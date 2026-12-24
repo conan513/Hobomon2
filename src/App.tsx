@@ -851,6 +851,12 @@ export function App() {
                 onSetMirrorEditor={setShowMirrorEditor}
                 isBagOpen={bagOpen}
                 gameMinutes={gameMinutes}
+                onSetGameMinutes={(next) => setGameMinutes(normalizeMinutes(next))}
+                timePaused={timePaused}
+                onToggleTimePaused={() => {
+                  soundFx.playSelect();
+                  setTimePaused((v) => !v);
+                }}
               />
             )}
 

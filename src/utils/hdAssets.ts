@@ -4,7 +4,8 @@ import hortobagyBattle from '../assets/images/hortobagy_hd2d_battle_179812073899
 import matraBalatonBattle from '../assets/images/matra_balaton_hd2d_battle_1798120737494.jpg';
 import panelBattle from '../assets/images/panel_battle_hd2d_1798141535564.jpg';
 import panelBathroom from '../assets/images/panel_bathroom_hd2d_1798142075967.jpg';
-import panelBedroomNight from '../assets/images/panel_bedroom_night_hd2d_1798141533295.jpg';
+import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
+import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
 import topdownPanelF4 from '../assets/images/panel_f4_corridor_narrow_1798147968418.jpg';
 import topdownPanelF3 from '../assets/images/panel_f3_corridor_narrow_1798147968048.jpg';
@@ -18,6 +19,7 @@ import titleBanner from '../assets/images/pixel_blaha_title_banner_1798119647268
 import { ZoneId } from '../types/game';
 
 export const TITLE_BANNER_IMG = titleBanner;
+export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
 
 export const PANEL_INTRO_BACKDROPS = {
   bedroom: panelBedroomNight,

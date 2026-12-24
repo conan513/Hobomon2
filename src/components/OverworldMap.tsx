@@ -13,9 +13,15 @@ import {
   polygonToClipPath
 } from '../utils/worldOccluders';
 import { soundFx } from '../utils/sound';
-import { formatGameClock } from '../utils/timeOfDay';
+import {
+  MINUTES_PER_DAY,
+  PHASE_JUMPS,
+  formatGameClock,
+  getTimeOfDayLighting,
+  normalizeMinutes
+} from '../utils/timeOfDay';
 import { AppearanceCustomizerPanel } from './AppearanceCustomizerPanel';
-import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
+import { AtmosphericLightingCanvas, flushCharacterLighting } from './AtmosphericLightingCanvas';
 import {
   ELEVATOR_CONFIGS,
   ElevatorDoorOverlay,
@@ -66,6 +72,9 @@ interface OverworldMapProps {
   onSetMirrorEditor?: (open: boolean) => void;
   isBagOpen?: boolean;
   gameMinutes?: number;
+  onSetGameMinutes?: (next: number) => void;
+  timePaused?: boolean;
+  onToggleTimePaused?: () => void;
 }
 
 const GRID_W = 16;
@@ -121,7 +130,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   showMirrorEditor: controlledMirrorEditor,
   onSetMirrorEditor,
   isBagOpen = false,
-  gameMinutes = 213
+  gameMinutes = 213,
+  onSetGameMinutes,
+  timePaused = false,
+  onToggleTimePaused
 }) => {
   const zone = ZONES[zoneId];
   const [facing, setFacing] = useState<'left' | 'right'>('right');
@@ -159,6 +171,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     isElevatorUnlocked && isPanelFloorId(zoneId) && elevatorFloor === zoneId
   );
   const [showElevatorPanel, setShowElevatorPanel] = useState<boolean>(false);
+  const [showClockModal, setShowClockModal] = useState<boolean>(false);
   const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
   const thoughtTimerRef = React.useRef<number | null>(null);
   const thoughtIdxRef = React.useRef<Partial<Record<PanelThoughtTopic, number>>>({});
@@ -202,6 +215,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       setDisplayedElevatorFloor(elevatorFloor);
     }
   }, [elevatorFloor, elevatorMoving]);
+
+  useEffect(() => {
+    if (zoneId !== 'room') {
+      setShowClockModal(false);
+    }
+  }, [zoneId]);
 
   // Open doors smoothly when arriving on the floor where the elevator is parked (if unlocked)
   useEffect(() => {
@@ -248,6 +267,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     elevatorMoving,
     elevatorDoorsOpen,
     showElevatorPanel,
+    showClockModal,
     isBagOpen,
     onMovePlayer,
     onInteractNpc,
@@ -271,6 +291,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     elevatorMoving,
     elevatorDoorsOpen,
     showElevatorPanel,
+    showClockModal,
     isBagOpen,
     onMovePlayer,
     onInteractNpc,
@@ -320,6 +341,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           thoughtTailRef.current.style.transform = `translateX(${tailOffsetPct}%)`;
         }
       }
+      flushCharacterLighting();
     },
     []
   );
@@ -915,6 +937,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && stateRef.current.showClockModal) {
+        e.preventDefault();
+        setShowClockModal(false);
+        return;
+      }
       if (document.activeElement?.tagName === 'INPUT') return;
       if (stateRef.current.isBagOpen) return;
 
@@ -1051,23 +1078,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           />
         )}
 
-        {/* Backdrop-only soft neutralizer for static baked yellow window streaks (sits BEHIND characters!) */}
-        {!imgFailed && zoneId === 'room' && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none z-[2]"
-            style={{ filter: 'blur(22px)' }}
-          >
-            <div
-              className="absolute inset-0"
-              style={{
-                clipPath: 'polygon(47% 20%, 54% 20%, 54% 50%, 81% 50%, 80% 91%, 28% 91%)',
-                background:
-                  'linear-gradient(205deg, rgba(16, 26, 48, 0.56) 0%, rgba(12, 20, 38, 0.68) 55%, rgba(10, 18, 34, 0.58) 100%)'
-              }}
-            />
-          </div>
-        )}
+        {/* Backdrop-only soft neutralizer for static baked window streaks in F3 stairwell (sits BEHIND characters!) */}
         {!imgFailed && zoneId === 'panel_f3' && (
           <div
             aria-hidden="true"
@@ -1084,11 +1095,61 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
-        {/* Live Digital Nightstand Alarm Clock inside the Bedroom (replaces baked 23:48) */}
+        {/* Interior Global Illumination: chromatic color bleed + multi-bounce radiosity directly over room artwork */}
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          layer="gi_color"
+          className="absolute inset-0 w-full h-full"
+        />
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          layer="gi_bounce"
+          className="absolute inset-0 w-full h-full"
+        />
+
+        {/* Window exterior sky & glass overlays rendered strictly BEHIND characters & props */}
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          layer="backdrop"
+          className="absolute inset-0 w-full h-full z-[3]"
+        />
+
+        {/* 3D Back Volumetric Light Shafts, Perspective Floor Patches & Carved Cast Shadows (strictly BEHIND hero!) */}
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          playerTargetRef={playerAvatarRef}
+          npcTargetsRef={npcTargetsRef}
+          layer="beams_back"
+          className="absolute inset-0 w-full h-full"
+        />
+
+        {/* Clickable Live Digital Nightstand Alarm Clock inside the Bedroom */}
         {zoneId === 'room' && (
-          <div
-            aria-label={`Ébresztőóra: ${formatGameClock(gameMinutes)}`}
-            className="absolute z-30 pointer-events-none flex items-center justify-center rounded-[2px] border border-[#2a1214]/90"
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              soundFx.playSelect();
+              setShowClockModal((v) => !v);
+            }}
+            title="Idő beállítása"
+            aria-label={`Ébresztőóra: ${formatGameClock(gameMinutes)} – kattints az idő beállításához`}
+            aria-expanded={showClockModal}
+            className={`absolute z-[1300] pointer-events-auto cursor-pointer flex items-center justify-center rounded-[2px] border transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
+              showClockModal
+                ? 'border-red-400 ring-1 ring-red-400/80 scale-110'
+                : 'border-[#2a1214]/90 hover:border-red-400/90'
+            }`}
             style={{
               left: '8.25%',
               top: '68.85%',
@@ -1096,11 +1157,13 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               height: '2.95%',
               transform: 'skewY(-7deg) rotate(-1deg)',
               backgroundColor: '#120809',
-              boxShadow: '0 0 10px rgba(255, 48, 38, 0.42), inset 0 0 4px rgba(0,0,0,0.9)'
+              boxShadow: showClockModal
+                ? '0 0 18px rgba(255, 56, 46, 0.85), inset 0 0 4px rgba(0,0,0,0.9)'
+                : '0 0 10px rgba(255, 48, 38, 0.42), inset 0 0 4px rgba(0,0,0,0.9)'
             }}
           >
             <span
-              className="font-mono-num font-bold leading-none tracking-[0.04em] select-none flex items-center justify-center w-full h-full"
+              className="font-mono-num font-bold leading-none tracking-[0.04em] select-none flex items-center justify-center w-full h-full pointer-events-none"
               style={{
                 fontSize: 'clamp(6px, 0.85vw, 13px)',
                 color: '#ff3b30',
@@ -1109,7 +1172,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             >
               {formatGameClock(gameMinutes)}
             </span>
-          </div>
+          </button>
         )}
 
         {/* Clickable Live Mirror Reflection inside the playable Bathroom */}
@@ -1540,7 +1603,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           style={{ zIndex: 1100 }}
         />
 
-        {/* Dynamic Volumetric 3D Lighting & Real-Time Shadow Occlusion Overlay */}
+        {/* Dynamic Lamps, Soft Cast Floor Shadows & Edge Vignette */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
           zoneId={zoneId}
@@ -1548,12 +1611,24 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           playerTargetRef={playerAvatarRef}
           npcTargetsRef={npcTargetsRef}
           dynamicLights={dynamicLights}
+          layer="foreground"
           className="absolute inset-0 w-full h-full z-[1200]"
+        />
+
+        {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts (0.5x res, zero blur filters) */}
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          playerTargetRef={playerAvatarRef}
+          npcTargetsRef={npcTargetsRef}
+          layer="beams"
+          className="absolute inset-0 w-full h-full"
         />
         </div>
 
         {/* Transient Auto-Hiding Status Toast (no permanent bar!) */}
-        {toastText && !activeDialogue && !showElevatorPanel && !isBagOpen && (
+        {toastText && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
             aria-live="polite"
             className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/88 backdrop-blur-sm border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
@@ -1677,7 +1752,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             zIndex: 1950
           }}
         >
-          {thoughtBubble && !activeDialogue && !showElevatorPanel && (
+          {thoughtBubble && !activeDialogue && !showElevatorPanel && !showClockModal && (
             <button
               key={thoughtBubble.id}
               type="button"
@@ -1761,6 +1836,150 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             />
           </div>
         )}
+
+        {/* Compact Retro LED Nightstand Alarm Clock Time Control Panel */}
+        {zoneId === 'room' && showClockModal && onSetGameMinutes && (() => {
+          const normMin = normalizeMinutes(gameMinutes);
+          const clockText = formatGameClock(normMin);
+          const tod = getTimeOfDayLighting(normMin);
+          const stepMinutes = (delta: number) => {
+            soundFx.playSelect();
+            onSetGameMinutes(normalizeMinutes(normMin + delta));
+          };
+          return (
+            <div
+              role="dialog"
+              aria-label="Digitális ébresztőóra – Idő beállítása"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className="fixed bottom-4 left-4 z-[2100] w-[min(390px,calc(100vw-6rem))] bg-[#0e0708]/95 backdrop-blur-md border-2 border-red-500/75 p-3.5 shadow-[0_0_28px_rgba(255,48,38,0.28)] text-slate-100 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-red-900/60 pb-2">
+                <div className="flex items-baseline gap-2.5">
+                  <span
+                    className="font-mono-num text-2xl sm:text-3xl font-bold leading-none tracking-wider select-none"
+                    style={{
+                      color: '#ff3b30',
+                      textShadow: '0 0 8px rgba(255, 59, 48, 0.85), 0 0 18px rgba(255, 40, 30, 0.45)'
+                    }}
+                  >
+                    {clockText}
+                  </span>
+                  <span className="font-pixel text-[11px] uppercase tracking-wide text-amber-200/90">
+                    {tod.phaseLabel}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {onToggleTimePaused && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleTimePaused()}
+                      className={`px-2 py-1 text-[11px] font-pixel border transition-colors cursor-pointer ${
+                        timePaused
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 hover:bg-amber-500/30'
+                          : 'bg-[#1f0c0e] border-red-500/60 text-red-200 hover:bg-[#2c1215]'
+                      }`}
+                    >
+                      {timePaused ? 'Folytat' : 'Szünet'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      setShowClockModal(false);
+                    }}
+                    className="px-2.5 py-1 text-[11px] font-pixel bg-slate-900 hover:bg-slate-800 border border-slate-600 text-slate-200 transition-colors cursor-pointer"
+                  >
+                    Kész
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <input
+                  type="range"
+                  min={0}
+                  max={MINUTES_PER_DAY - 1}
+                  step={1}
+                  value={normMin}
+                  onChange={(e) => onSetGameMinutes(Number(e.target.value))}
+                  aria-label="Játékbeli idő csúszka"
+                  className="w-full h-2 accent-red-500 bg-[#261012] cursor-pointer"
+                />
+                <div className="flex items-center justify-between text-[10px] font-mono-num text-red-300/65">
+                  <span>00:00</span>
+                  <span>06:00</span>
+                  <span>12:00</span>
+                  <span>18:00</span>
+                  <span>23:59</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <input
+                  type="time"
+                  value={clockText}
+                  onChange={(e) => {
+                    const parts = e.target.value.split(':');
+                    if (parts.length !== 2) return;
+                    const hh = Number(parts[0]);
+                    const mm = Number(parts[1]);
+                    if (Number.isFinite(hh) && Number.isFinite(mm)) {
+                      onSetGameMinutes(normalizeMinutes(hh * 60 + mm));
+                    }
+                  }}
+                  aria-label="Pontos idő megadása"
+                  className="px-2 py-1 bg-[#180a0b] border border-red-500/60 text-red-200 font-mono-num text-xs focus:outline-none focus:border-red-400"
+                />
+                {[
+                  { label: '-1 ó', delta: -60 },
+                  { label: '-15 p', delta: -15 },
+                  { label: '+15 p', delta: 15 },
+                  { label: '+1 ó', delta: 60 }
+                ].map((btn) => (
+                  <button
+                    key={btn.label}
+                    type="button"
+                    onClick={() => stepMinutes(btn.delta)}
+                    className="px-2 py-1 bg-[#1e0d0f] hover:bg-[#331418] border border-red-500/45 text-red-100 font-mono-num text-[11px] transition-colors cursor-pointer"
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                {PHASE_JUMPS.map((jump) => {
+                  const isActive = Math.abs(normMin - jump.minutes) <= 5;
+                  return (
+                    <button
+                      key={jump.short}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playSelect();
+                        onSetGameMinutes(jump.minutes);
+                      }}
+                      className={`px-2 py-1 border text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-red-500/25 border-red-400 text-red-100'
+                          : 'bg-[#17090b] hover:bg-[#2a1114] border-red-900/70 text-slate-200'
+                      }`}
+                    >
+                      <div className="font-mono-num text-[11px] font-bold text-red-300 leading-tight">
+                        {jump.short}
+                      </div>
+                      <div className="text-[10px] text-slate-300/85 truncate leading-tight">
+                        {jump.label}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

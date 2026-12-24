@@ -580,8 +580,8 @@ function drawCustomHero(
   const rightLift = isMoving ? Math.max(0, Math.round(-Math.sin(t * 11) * 1.8)) : 0;
   outlineRect(ctx, 16 - legSwing, 40 - leftLift, 6, 15, pants, OUT, undefined, pantsSh);
   outlineRect(ctx, 26 + legSwing, 40 - rightLift, 6, 15, pants, OUT, undefined, pantsSh);
-  outlineRect(ctx, 14 - legSwing, 54 - leftLift, 9, 4, '#27272a', OUT, '#52525b');
-  outlineRect(ctx, 25 + legSwing, 54 - rightLift, 9, 4, '#27272a', OUT, '#52525b');
+  outlineRect(ctx, 14 - legSwing, 54 - leftLift, 8, 4, '#27272a', OUT, '#52525b');
+  outlineRect(ctx, 26 + legSwing, 54 - rightLift, 8, 4, '#27272a', OUT, '#52525b');
 
   // Backpack peeking behind shoulder
   outlineRect(ctx, 10, 23 + bob, 5, 14, '#92400e', OUT, '#d97706', '#451a03');
@@ -683,6 +683,7 @@ export const HeroCustomSprite: React.FC<{
       drawCustomHero(ctx, appearance, now / 1000, 'full', facing === 'right', isMoving);
       rafId = requestAnimationFrame(render);
     };
+    drawCustomHero(ctx, appearance, performance.now() / 1000, 'full', facing === 'right', isMoving);
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
   }, [appearance, facing, isMoving]);

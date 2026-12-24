@@ -226,8 +226,8 @@ function drawHdNpc(
   // Legs & boots
   outlineRect(ctx, 16, 40, 6, 15, look.pants, OUT, undefined, pantsSh);
   outlineRect(ctx, 26, 40, 6, 15, look.pants, OUT, undefined, pantsSh);
-  outlineRect(ctx, 14, 54, 9, 4, look.shoes, OUT, '#52525b');
-  outlineRect(ctx, 25, 54, 9, 4, look.shoes, OUT, '#52525b');
+  outlineRect(ctx, 14, 54, 8, 4, look.shoes, OUT, '#52525b');
+  outlineRect(ctx, 26, 54, 8, 4, look.shoes, OUT, '#52525b');
 
   // Left arm
   outlineRect(ctx, 10, 24 + bob + sway, 5, 13, look.jacket, OUT, jacketHi, jacketSh);

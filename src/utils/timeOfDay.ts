@@ -97,6 +97,10 @@ export interface ZoneWindowSpec {
   kind: 'window' | 'frosted' | 'exterior' | 'doorway' | 'bounce';
   /** Number of vertical mullions to draw subtle pane shadow dividers (e.g. 3 for bedroom window). */
   panes?: number;
+  /** Exact normalized glass pane rects inside (x, w) when mullions are thicker or asymmetric. */
+  paneRects?: { x: number; w: number }[];
+  /** Optional vertical offset (in full-canvas height fraction) from glass bottom (y + h) down to the inner sill ledge. */
+  sillDrop?: number;
 }
 
 /**
@@ -107,13 +111,19 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
   room: [
     {
       id: 'bedroom_main_window',
-      x: 0.531,
-      y: 0.162,
-      w: 0.275,
-      h: 0.34,
-      reachY: 0.96,
+      x: 744 / 1376,
+      y: 135 / 768,
+      w: 359 / 1376,
+      h: 241 / 768,
+      reachY: 0.97,
       kind: 'window',
-      panes: 3
+      panes: 3,
+      paneRects: [
+        { x: 0, w: 101 / 359 },
+        { x: 126 / 359, w: 106 / 359 },
+        { x: 258 / 359, w: 101 / 359 }
+      ],
+      sillDrop: 21 / 768
     }
   ],
   bathroom: [
@@ -220,7 +230,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 28, g: 38, b: 74 },
     extHorizonGlow: { r: 255, g: 146, b: 58 },
     extBuildingTint: { r: 18, g: 24, b: 42 },
-    beamSkewX: -0.26,
+    beamSkewX: 0.26,
     beamLength: 0.96
   },
   {
@@ -239,7 +249,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 34, g: 44, b: 82 },
     extHorizonGlow: { r: 255, g: 148, b: 60 },
     extBuildingTint: { r: 22, g: 28, b: 46 },
-    beamSkewX: 0.24,
+    beamSkewX: -0.24,
     beamLength: 1.04
   },
   {
@@ -258,7 +268,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 184, g: 108, b: 136 },
     extHorizonGlow: { r: 255, g: 162, b: 112 },
     extBuildingTint: { r: 48, g: 44, b: 72 },
-    beamSkewX: -0.78,
+    beamSkewX: 0.76,
     beamLength: 1.24
   },
   {
@@ -277,7 +287,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 255, g: 196, b: 142 },
     extHorizonGlow: { r: 255, g: 224, b: 154 },
     extBuildingTint: { r: 92, g: 82, b: 96 },
-    beamSkewX: -0.68,
+    beamSkewX: 0.68,
     beamLength: 1.18
   },
   {
@@ -296,7 +306,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 224, g: 236, b: 252 },
     extHorizonGlow: { r: 255, g: 240, b: 198 },
     extBuildingTint: { r: 118, g: 122, b: 132 },
-    beamSkewX: -0.52,
+    beamSkewX: 0.52,
     beamLength: 1.04
   },
   {
@@ -315,7 +325,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 196, g: 228, b: 255 },
     extHorizonGlow: { r: 255, g: 252, b: 234 },
     extBuildingTint: { r: 138, g: 144, b: 152 },
-    beamSkewX: 0.02,
+    beamSkewX: -0.02,
     beamLength: 0.68
   },
   {
@@ -334,7 +344,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 248, g: 214, b: 162 },
     extHorizonGlow: { r: 255, g: 220, b: 138 },
     extBuildingTint: { r: 122, g: 112, b: 112 },
-    beamSkewX: 0.44,
+    beamSkewX: -0.44,
     beamLength: 0.96
   },
   {
@@ -353,7 +363,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 242, g: 128, b: 78 },
     extHorizonGlow: { r: 255, g: 178, b: 82 },
     extBuildingTint: { r: 80, g: 58, b: 76 },
-    beamSkewX: 0.72,
+    beamSkewX: -0.72,
     beamLength: 1.2
   },
   {
@@ -372,7 +382,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 128, g: 64, b: 96 },
     extHorizonGlow: { r: 255, g: 142, b: 68 },
     extBuildingTint: { r: 38, g: 30, b: 52 },
-    beamSkewX: 0.82,
+    beamSkewX: -0.82,
     beamLength: 1.15
   },
   {
@@ -391,7 +401,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 30, g: 40, b: 76 },
     extHorizonGlow: { r: 255, g: 146, b: 58 },
     extBuildingTint: { r: 20, g: 26, b: 44 },
-    beamSkewX: -0.45,
+    beamSkewX: 0.45,
     beamLength: 1.04
   },
   {
@@ -410,7 +420,7 @@ const KEYFRAMES: Keyframe[] = [
     extSkyBottom: { r: 28, g: 38, b: 74 },
     extHorizonGlow: { r: 255, g: 146, b: 58 },
     extBuildingTint: { r: 18, g: 24, b: 42 },
-    beamSkewX: -0.26,
+    beamSkewX: 0.26,
     beamLength: 0.96
   }
 ];
