@@ -1,0 +1,397 @@
+export type CreatureType =
+  | 'Átlag'
+  | 'Paprika'
+  | 'Fröccs'
+  | 'Trafó'
+  | 'Szotyi'
+  | 'Fagyos'
+  | 'Kocsmai'
+  | 'Dohány'
+  | 'Aszfalt'
+  | 'Galamb'
+  | 'Büro'
+  | 'Rágcsáló'
+  | 'Tégla'
+  | 'Fantom'
+  | 'Kriptid'
+  | 'Aluljáró'
+  | 'Bádog'
+  | 'Hungarikum';
+
+export type RarityTier = 'Kezdő' | 'Gyakori' | 'Ritka' | 'Legendás Kriptid';
+
+export type MoveCategory = 'physical' | 'special' | 'status';
+
+export interface Move {
+  id: string;
+  name: string;
+  type: CreatureType;
+  category?: MoveCategory;
+  power: number;
+  accuracy: number;
+  maxPp: number;
+  priority?: number;
+  healPercent?: number;
+  recoilPercent?: number;
+  atkBoost?: number;
+  statStages?: Partial<Record<Gen6BattleStageKey, number>>;
+  enemyStatStages?: Partial<Record<Gen6BattleStageKey, number>>;
+  armorBreak?: boolean;
+  fieldEffect?: string;
+  flinchChance?: number;
+  cooldownTurns?: number;
+  description: string;
+  battleFlavor: string;
+}
+
+export type LearnsetSource = 'level' | 'evolution' | 'tm';
+
+export interface LearnsetEntry {
+  level: number;
+  moveId: string;
+  source: LearnsetSource;
+  note?: string;
+}
+
+export interface PaletteMap {
+  [symbol: string]: string;
+}
+
+export type VisualArchetype =
+  | 'humanoid'
+  | 'heavy'
+  | 'hooded'
+  | 'cryptid_beast'
+  | 'avian'
+  | 'aquatic'
+  | 'phantom'
+  | 'golem';
+
+export type VisualHat =
+  | 'beanie'
+  | 'cap'
+  | 'ushanka'
+  | 'fedora'
+  | 'hood'
+  | 'crown'
+  | 'flatcap'
+  | 'chef'
+  | 'helmet'
+  | 'horns'
+  | 'none';
+
+export type VisualProp =
+  | 'pet_bottle'
+  | 'demijohn'
+  | 'beer_mug'
+  | 'cigarette'
+  | 'coin_cup'
+  | 'shopping_cart'
+  | 'bogracs'
+  | 'langos'
+  | 'chimney_cake'
+  | 'accordion'
+  | 'checks'
+  | 'scepter'
+  | 'ikea_bag'
+  | 'guitar'
+  | 'umbrella'
+  | 'broom'
+  | 'radio'
+  | 'sign'
+  | 'lantern'
+  | 'none';
+
+export interface CreatureVisualConfig {
+  archetype: VisualArchetype;
+  hat: VisualHat;
+  prop: VisualProp;
+  hasBeard?: boolean;
+  hasGlasses?: boolean;
+  stripes?: boolean;
+  scarfColor?: string;
+  capeColor?: string;
+  auraColor?: string;
+  stageScale?: 1 | 2 | 3;
+}
+
+export type BstTierId =
+  | 'starter_1'
+  | 'starter_2'
+  | 'starter_3'
+  | 'evo3_1'
+  | 'evo3_2'
+  | 'evo3_3'
+  | 'pseudo_1'
+  | 'pseudo_2'
+  | 'pseudo_3'
+  | 'evo2_1'
+  | 'evo2_2'
+  | 'standalone'
+  | 'legendary_minor'
+  | 'legendary_cover'
+  | 'mythical';
+
+export interface CreatureSpecies {
+  id: string;
+  dexNumber: number;
+  name: string;
+  title: string;
+  type: CreatureType;
+  secondaryType?: CreatureType;
+  rarity: RarityTier;
+  isLegendary?: boolean;
+  baseHp: number;
+  baseAtk: number;
+  baseDef: number;
+  baseSpAtk?: number;
+  baseSpDef?: number;
+  baseSpd: number;
+  fixedOneHp?: boolean;
+  bstTier?: BstTierId;
+  bstTargetRange?: [number, number];
+  catchRate: number; // 15 (hard legendary) to 230 (easy common)
+  evolvesTo?: string;
+  evolvesFrom?: string;
+  evolveLevel?: number;
+  evolutionStage?: 1 | 2 | 3;
+  visual?: CreatureVisualConfig;
+  moves: string[];
+  lore: string;
+  favoriteDrink: string;
+  normalPalette: PaletteMap;
+  shinyPalette: PaletteMap;
+  pixelGrid: string[];
+}
+
+export interface MoveInstance {
+  moveId: string;
+  currentPp: number;
+}
+
+export interface CreatureInstance {
+  uid: string;
+  speciesId: string;
+  nickname?: string;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  currentHp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  spAtk?: number;
+  spDef?: number;
+  spd: number;
+  ivs?: StatBlock;
+  hyperTrained?: HyperTrainedBlock;
+  evs?: StatBlock;
+  nature?: NatureId;
+  mintNature?: NatureId;
+  isShiny: boolean;
+  caughtWithItemId: string;
+  caughtZone: string;
+  moves: MoveInstance[];
+  unlockedMoveIds?: string[];
+}
+
+export type StatKey = 'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'spd';
+
+export interface StatBlock {
+  hp: number;
+  atk: number;
+  def: number;
+  spAtk: number;
+  spDef: number;
+  spd: number;
+}
+
+export type HyperTrainedBlock = Record<StatKey, boolean>;
+
+export type Gen6StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
+
+export interface Gen6StatBlock {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+}
+
+export type Gen6BattleStageKey = Exclude<Gen6StatKey, 'hp'>;
+
+export interface BattleStatStages {
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+}
+
+export interface Gen6CreatureStatSpec {
+  level: number;
+  nature: NatureId;
+  nature_effect: NatureId;
+  base_stats: Gen6StatBlock;
+  ivs: Gen6StatBlock;
+  hyper_trained: Record<Gen6StatKey, boolean>;
+  evs: Gen6StatBlock;
+  battle_stages: BattleStatStages;
+}
+
+export type NatureId =
+  | 'hardy'
+  | 'docile'
+  | 'serious'
+  | 'bashful'
+  | 'quirky'
+  | 'lonely'
+  | 'brave'
+  | 'adamant'
+  | 'naughty'
+  | 'bold'
+  | 'relaxed'
+  | 'impish'
+  | 'lax'
+  | 'timid'
+  | 'hasty'
+  | 'jolly'
+  | 'naive'
+  | 'modest'
+  | 'mild'
+  | 'quiet'
+  | 'rash'
+  | 'calm'
+  | 'gentle'
+  | 'sassy'
+  | 'careful';
+
+export interface NatureDef {
+  id: NatureId;
+  huName: string;
+  enName: string;
+  increased: Exclude<StatKey, 'hp'> | null;
+  decreased: Exclude<StatKey, 'hp'> | null;
+  flavor: string;
+}
+
+export type ItemCategory = 'capture' | 'heal' | 'charm';
+
+export interface GameItem {
+  id: string;
+  name: string;
+  shortName: string;
+  category: ItemCategory;
+  price: number;
+  catchMultiplier?: number;
+  guaranteedCatch?: boolean;
+  healAmount?: number;
+  revive?: boolean;
+  restorePp?: boolean;
+  description: string;
+  throwFlavor?: string;
+}
+
+export type ZoneId = 'room' | 'bathroom' | 'panel' | 'blaha' | 'kobanya' | 'hortobagy' | 'matra_balaton';
+
+export interface Checkpoint {
+  zoneId: ZoneId;
+  x: number;
+  y: number;
+  label: string;
+}
+
+export type TileKind =
+  | 'pavement'
+  | 'wall'
+  | 'ambush' // Aluljáró zug / Magas gaz / Ködös nádas (wild encounters)
+  | 'water'
+  | 'tram_track'
+  | 'heal_stand' // Lángos-Gyógyközpont
+  | 'shop_door' // Nemzeti Dohánybolt
+  | 'repont' // REpont 50 Ft automata
+  | 'portal_north'
+  | 'portal_south'
+  | 'portal_east'
+  | 'portal_west'
+  | 'shrine'; // Legendás Kriptid oltár/helyszín
+
+export interface MapNpc {
+  id: string;
+  name: string;
+  role: string;
+  x: number;
+  y: number;
+  spriteVariant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note';
+  dialogue: string[];
+  healsParty?: boolean;
+  opensShop?: boolean;
+  givesGiftItem?: { itemId: string; count: number; flagId: string };
+  trainerTeam?: { speciesId: string; level: number; isShiny?: boolean }[];
+  rewardForint?: number;
+  cryptidEncounter?: { speciesId: string; level: number };
+}
+
+export interface ZoneMap {
+  id: ZoneId;
+  name: string;
+  subtitle: string;
+  recommendedLevels: string;
+  ambientTheme: 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
+  grid: string[];
+  wildTable: { speciesId: string; weight: number; minLv: number; maxLv: number }[];
+  portals: {
+    direction: 'north' | 'south' | 'east' | 'west';
+    targetZone: ZoneId;
+    targetX: number;
+    targetY: number;
+    label: string;
+  }[];
+  npcs: MapNpc[];
+}
+
+export interface CsovidexRecord {
+  seen: boolean;
+  caught: boolean;
+  shinySeen: boolean;
+  shinyCaught: boolean;
+  countCaught: number;
+}
+
+export type ActiveTab = 'map' | 'party' | 'shop' | 'dex' | 'guide';
+
+export interface BattleContext {
+  kind: 'wild' | 'trainer' | 'cryptid';
+  trainerId?: string;
+  trainerName?: string;
+  rewardForint?: number;
+  enemyTeam: CreatureInstance[];
+  enemyIndex: number;
+  canCatch: boolean;
+  canRun: boolean;
+}
+
+export interface PlayerAppearance {
+  name: string;
+  skinTone: string;
+  hairStyle: 'short' | 'messy' | 'long' | 'bun' | 'bald';
+  hairColor: string;
+  hatStyle: 'cap_red' | 'beanie' | 'cap_black' | 'hood' | 'none';
+  jacketColor: string;
+  pantsColor: string;
+  hasGlasses: boolean;
+  hasBeard: boolean;
+}
+
+export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
+  name: 'Hősünk',
+  skinTone: '#f1be9e',
+  hairStyle: 'messy',
+  hairColor: '#4a2e1d',
+  hatStyle: 'cap_red',
+  jacketColor: '#2563eb',
+  pantsColor: '#1e293b',
+  hasGlasses: false,
+  hasBeard: false
+};

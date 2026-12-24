@@ -1,0 +1,6 @@
+{
+  "name": "Csövimon: Blaha Krónikák",
+  "description": "Magyar szatirikus retro pixel-art kaland- és gyűjtögetős szerepjáték klasszikus 2D körökre osztott harccal, hungarikum archetípusokkal, kriptid legendásokkal és csillogó (shiny) színváltozatokkal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

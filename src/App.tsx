@@ -1,0 +1,872 @@
+import React, { useEffect, useState } from 'react';
+import { BattleArena } from './components/BattleArena';
+import { CsovidexView } from './components/CsovidexView';
+import { GuideView } from './components/GuideView';
+import { IntroStoryScene } from './components/IntroStoryScene';
+import { OverworldMap } from './components/OverworldMap';
+import { PartyAndStorageView } from './components/PartyAndStorageView';
+import { CreatureSprite } from './components/PixelSprites';
+import { TitleStarterScreen } from './components/TitleStarterScreen';
+import { TrafikShopView } from './components/TrafikShopView';
+import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatures';
+import { ITEMS } from './data/items';
+import { MOVES } from './data/moves';
+import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile } from './data/maps';
+import {
+  computeAllStats,
+  ensureCreatureStats,
+  getNature
+} from './data/statsAndNatures';
+import {
+  ActiveTab,
+  BattleContext,
+  Checkpoint,
+  CreatureInstance,
+  CsovidexRecord,
+  DEFAULT_PLAYER_APPEARANCE,
+  MapNpc,
+  NatureId,
+  PlayerAppearance,
+  ZoneId
+} from './types/game';
+import { soundFx } from './utils/sound';
+
+const SAVE_STORAGE_KEY = 'csovimon_blaha_save_v1';
+
+interface SavedGameData {
+  started: boolean;
+  zoneId: ZoneId;
+  playerX: number;
+  playerY: number;
+  forint: number;
+  party: CreatureInstance[];
+  storage: CreatureInstance[];
+  inventory: Record<string, number>;
+  csovidex: Record<string, CsovidexRecord>;
+  defeatedTrainers: Record<string, boolean>;
+  claimedGifts: Record<string, boolean>;
+  caughtCryptidShrines: Record<string, boolean>;
+  stepsSinceRepont: number;
+  playerAppearance?: PlayerAppearance;
+  lastCheckpoint?: Checkpoint;
+}
+
+const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
+  zoneId: 'room',
+  x: 6,
+  y: 8,
+  label: HEAL_CHECKPOINT_LABELS.room
+};
+
+const DEFAULT_INVENTORY: Record<string, number> = {
+  apropenz: 8,
+  toltott_cigi: 4,
+  koccintos: 1,
+  futyulos: 1,
+  langos: 3
+};
+
+function loadSavedGame(): SavedGameData | null {
+  try {
+    const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedGameData;
+    if (!parsed || !parsed.started || !Array.isArray(parsed.party) || parsed.party.length === 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function App() {
+  const existingSave = loadSavedGame();
+
+  const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('map');
+  const [muted, setMuted] = useState<boolean>(false);
+
+  const [zoneId, setZoneId] = useState<ZoneId>(
+    existingSave?.zoneId && ZONES[existingSave.zoneId] ? existingSave.zoneId : 'panel'
+  );
+  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 2);
+  const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 2);
+  const [lastCheckpoint, setLastCheckpoint] = useState<Checkpoint>(() => {
+    const saved = existingSave?.lastCheckpoint;
+    if (saved && ZONES[saved.zoneId] && typeof saved.x === 'number' && typeof saved.y === 'number') {
+      return saved;
+    }
+    return DEFAULT_BEDROOM_CHECKPOINT;
+  });
+  const [forint, setForint] = useState<number>(existingSave?.forint ?? 1400);
+  const [party, setParty] = useState<CreatureInstance[]>(() =>
+    (existingSave?.party || []).map((c) => ensureCreatureStats(c, CREATURES[c.speciesId] || CREATURES.flakonos_feri))
+  );
+  const [storage, setStorage] = useState<CreatureInstance[]>(() =>
+    (existingSave?.storage || []).map((c) => ensureCreatureStats(c, CREATURES[c.speciesId] || CREATURES.flakonos_feri))
+  );
+  const [inventory, setInventory] = useState<Record<string, number>>(
+    existingSave?.inventory || DEFAULT_INVENTORY
+  );
+  const [csovidex, setCsovidex] = useState<Record<string, CsovidexRecord>>(
+    existingSave?.csovidex || {}
+  );
+  const [defeatedTrainers, setDefeatedTrainers] = useState<Record<string, boolean>>(
+    existingSave?.defeatedTrainers || {}
+  );
+  const [claimedGifts, setClaimedGifts] = useState<Record<string, boolean>>(
+    existingSave?.claimedGifts || {}
+  );
+  const [caughtCryptidShrines, setCaughtCryptidShrines] = useState<Record<string, boolean>>(
+    existingSave?.caughtCryptidShrines || {}
+  );
+  const [stepsSinceRepont, setStepsSinceRepont] = useState<number>(
+    existingSave?.stepsSinceRepont ?? 10
+  );
+  const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(
+    existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE
+  );
+
+  const [statusBanner, setStatusBanner] = useState<string>(
+    'Sétálj a bokros aluljáró-mezőkre vad Csövimonokért, vagy beszélj Professzor Tibi bácsival!'
+  );
+  const [activeDialogue, setActiveDialogue] = useState<{
+    speaker: string;
+    role: string;
+    lines: string[];
+    lineIdx: number;
+    npc?: MapNpc;
+  } | null>(null);
+  const [activeBattle, setActiveBattle] = useState<BattleContext | null>(null);
+  const [activeShrineId, setActiveShrineId] = useState<string | null>(null);
+
+  const hasShinyCharm = (inventory.kaparos_sorsjegy || 0) > 0;
+
+  // Auto-save whenever state changes after starting
+  useEffect(() => {
+    if (party.length === 0) return;
+    const payload: SavedGameData = {
+      started: true,
+      zoneId,
+      playerX,
+      playerY,
+      forint,
+      party,
+      storage,
+      inventory,
+      csovidex,
+      defeatedTrainers,
+      claimedGifts,
+      caughtCryptidShrines,
+      stepsSinceRepont,
+      playerAppearance,
+      lastCheckpoint
+    };
+    try {
+      window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [
+    zoneId,
+    playerX,
+    playerY,
+    forint,
+    party,
+    storage,
+    inventory,
+    csovidex,
+    defeatedTrainers,
+    claimedGifts,
+    caughtCryptidShrines,
+    stepsSinceRepont,
+    playerAppearance,
+    lastCheckpoint
+  ]);
+
+  const markDexSeen = (speciesId: string, isShiny: boolean) => {
+    setCsovidex((prev) => {
+      const curr = prev[speciesId] || {
+        seen: false,
+        caught: false,
+        shinySeen: false,
+        shinyCaught: false,
+        countCaught: 0
+      };
+      return {
+        ...prev,
+        [speciesId]: {
+          ...curr,
+          seen: true,
+          shinySeen: curr.shinySeen || isShiny
+        }
+      };
+    });
+  };
+
+  const markDexCaught = (speciesId: string, isShiny: boolean) => {
+    setCsovidex((prev) => {
+      const curr = prev[speciesId] || {
+        seen: true,
+        caught: false,
+        shinySeen: isShiny,
+        shinyCaught: false,
+        countCaught: 0
+      };
+      return {
+        ...prev,
+        [speciesId]: {
+          seen: true,
+          caught: true,
+          shinySeen: curr.shinySeen || isShiny,
+          shinyCaught: curr.shinyCaught || isShiny,
+          countCaught: curr.countCaught + 1
+        }
+      };
+    });
+  };
+
+  const handleStartNewGame = (starterId: string, appearance?: PlayerAppearance) => {
+    const chosenAppearance = appearance || DEFAULT_PLAYER_APPEARANCE;
+    setPlayerAppearance(chosenAppearance);
+    const starter = createCreatureInstance(starterId, 5, {
+      caughtWithItemId: 'apropenz',
+      caughtZone: 'Panelház Fürdőszoba'
+    });
+    const initialDex: Record<string, CsovidexRecord> = {
+      [starterId]: {
+        seen: true,
+        caught: true,
+        shinySeen: starter.isShiny,
+        shinyCaught: starter.isShiny,
+        countCaught: 1
+      }
+    };
+
+    setZoneId('panel');
+    setPlayerX(2);
+    setPlayerY(2);
+    setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
+    setForint(1400);
+    setParty([starter]);
+    setStorage([]);
+    setInventory({ ...DEFAULT_INVENTORY });
+    setCsovidex(initialDex);
+    setDefeatedTrainers({});
+    setClaimedGifts({});
+    setCaughtCryptidShrines({});
+    setStepsSinceRepont(10);
+    setActiveDialogue(null);
+    setActiveBattle(null);
+    setActiveTab('map');
+    setScreenMode('game');
+    setStatusBanner(
+      starter.isShiny
+        ? `SZERENCSÉS KEZDÉS! ${CREATURES[starterId].name} ★ SHINY csatlakozott! Mögötted a szobád ajtaja (alap checkpoint: Ágy) — indulj jobbra Lacihoz!`
+        : `Kiléptél a szobádból! ${CREATURES[starterId].name} veled tart — az ajtón bármikor visszamehetsz pihenni (alap checkpoint: Saját szoba / Ágy).`
+    );
+  };
+
+  const handleResetGame = () => {
+    try {
+      window.localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
+    setParty([]);
+    setScreenMode('title');
+  };
+
+  const triggerWildBattleInZone = (targetZoneId: ZoneId) => {
+    const z = ZONES[targetZoneId];
+    if (!z.wildTable || z.wildTable.length === 0) {
+      setStatusBanner('Ez a hely biztonságos menedék — itt nem bukkannak fel vad Csövimonok!');
+      return;
+    }
+    const totalWeight = z.wildTable.reduce((acc, row) => acc + row.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let picked = z.wildTable[0];
+    for (const entry of z.wildTable) {
+      roll -= entry.weight;
+      if (roll <= 0) {
+        picked = entry;
+        break;
+      }
+    }
+
+    const lv =
+      picked.minLv + Math.floor(Math.random() * (picked.maxLv - picked.minLv + 1));
+    const wildMon = createCreatureInstance(picked.speciesId, lv, {
+      hasShinyCharm,
+      caughtZone: z.name
+    });
+    const sp = CREATURES[wildMon.speciesId];
+
+    soundFx.playEncounter(Boolean(sp.isLegendary));
+    setActiveShrineId(null);
+    setActiveBattle({
+      kind: sp.isLegendary ? 'cryptid' : 'wild',
+      enemyTeam: [wildMon],
+      enemyIndex: 0,
+      canCatch: true,
+      canRun: true
+    });
+  };
+
+  const handleMovePlayer = (nx: number, ny: number, newZone?: ZoneId) => {
+    if (newZone) {
+      setZoneId(newZone);
+      setPlayerX(nx);
+      setPlayerY(ny);
+      setStatusBanner(`Megérkeztél ide: ${ZONES[newZone].name}!`);
+      return;
+    }
+
+    setPlayerX(nx);
+    setPlayerY(ny);
+    setStepsSinceRepont((s) => s + 1);
+
+    const tile = charToTile(ZONES[zoneId].grid[ny]?.[nx] || '.');
+    if (tile === 'ambush') {
+      const chance = zoneId === 'panel' ? 0.58 : 0.35;
+      if (Math.random() < chance) {
+        triggerWildBattleInZone(zoneId);
+      } else {
+        const theme = ZONES[zoneId].ambientTheme;
+        setStatusBanner(
+          theme === 'panel'
+            ? 'Megzörrent a lépcsőházi doboz... nézz be még egy kupachoz, vagy folytasd az utad!'
+            : theme === 'urban'
+            ? 'Zörög a kartondoboz és csörögnek a dobozos sörök... kutass át még egy kupacot!'
+            : theme === 'industrial'
+            ? 'Koppant egy üres üveg a sörösrekeszben... nézz körül egy másik lomhalomnál!'
+            : 'Susog a magas fű a szélben... sétálj tovább egy újabb bokorhoz!'
+        );
+      }
+    }
+  };
+
+  const restorePartyFull = () => {
+    soundFx.playHeal();
+    setParty((prev) =>
+      prev.map((c) => ({
+        ...c,
+        currentHp: c.maxHp,
+        moves: c.moves.map((m) => ({
+          ...m,
+          currentPp: MOVES[m.moveId]?.maxPp ?? 15
+        }))
+      }))
+    );
+  };
+
+  const healEntireParty = () => {
+    restorePartyFull();
+    setStatusBanner(
+      `Gyors lángos-szünet! Csapatod 100% HP-ra és PP-re gyógyult. (Aktív checkpoint változatlan: ${lastCheckpoint.label})`
+    );
+  };
+
+  const handleInteractHealStand = (
+    cpZoneId: ZoneId,
+    cpX: number,
+    cpY: number,
+    cpLabel: string
+  ) => {
+    restorePartyFull();
+    setLastCheckpoint({ zoneId: cpZoneId, x: cpX, y: cpY, label: cpLabel });
+    setStatusBanner(
+      cpZoneId === 'room'
+        ? `Jót pihentél a saját ágyadban! Csapatod 100% HP-ra és PP-re épült fel. Aktív checkpoint: ${cpLabel}.`
+        : `Csapatod 100% HP-ra és PP-re gyógyult! Új aktív checkpoint: ${cpLabel}.`
+    );
+  };
+
+  const handleUseRepont = () => {
+    if (stepsSinceRepont < 5) {
+      setStatusBanner(
+        `A REpont automata épp ürítés alatt áll! Sétálj még ${5 - stepsSinceRepont} lépést újabb eldobott palackokért.`
+      );
+      return;
+    }
+    const bottles = 2 + Math.floor(Math.random() * 4);
+    const payout = bottles * 50;
+    soundFx.playCoin();
+    setForint((f) => f + payout);
+    setStepsSinceRepont(0);
+    setStatusBanner(
+      `REpont siker! Visszaváltottál ${bottles} db horpadásmentes PET-palackot: +${payout} Ft!`
+    );
+  };
+
+  const handleInteractNpc = (npc: MapNpc) => {
+    // Handle one-time item gift
+    if (npc.givesGiftItem && !claimedGifts[npc.givesGiftItem.flagId]) {
+      const { itemId, count, flagId } = npc.givesGiftItem;
+      setClaimedGifts((prev) => ({ ...prev, [flagId]: true }));
+      setInventory((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + count }));
+      soundFx.playCoin();
+    }
+
+    if (npc.spriteVariant === 'clue_note') {
+      soundFx.playMysteryWhistle();
+    }
+
+    if (npc.trainerTeam && defeatedTrainers[npc.id]) {
+      setActiveDialogue({
+        speaker: npc.name,
+        role: npc.role,
+        lines: [
+          zoneId === 'panel'
+            ? '„Meggyőztél, mehetsz lefelé! Valaki viszont tényleg furcsa síppal csalta ide a csapatot...”'
+            : '„Rendben van, ma már igazoltattalak, mehetsz tovább békében!”'
+        ],
+        lineIdx: 0
+      });
+      return;
+    }
+
+    setActiveDialogue({
+      speaker: npc.name,
+      role: npc.role,
+      lines: npc.dialogue,
+      lineIdx: 0,
+      npc
+    });
+  };
+
+  const handleAdvanceDialogue = () => {
+    if (!activeDialogue) return;
+    soundFx.playSelect();
+
+    if (activeDialogue.lineIdx < activeDialogue.lines.length - 1) {
+      setActiveDialogue({
+        ...activeDialogue,
+        lineIdx: activeDialogue.lineIdx + 1
+      });
+      return;
+    }
+
+    const npc = activeDialogue.npc;
+    setActiveDialogue(null);
+
+    if (!npc) return;
+
+    if (npc.trainerTeam && !defeatedTrainers[npc.id]) {
+      const enemyTeam = npc.trainerTeam.map((t) =>
+        createCreatureInstance(t.speciesId, t.level, {
+          forceShiny: Boolean(t.isShiny),
+          caughtZone: ZONES[zoneId].name
+        })
+      );
+      soundFx.playEncounter(false);
+      setActiveShrineId(null);
+      setActiveBattle({
+        kind: 'trainer',
+        trainerId: npc.id,
+        trainerName: npc.name,
+        rewardForint: npc.rewardForint || 900,
+        enemyTeam,
+        enemyIndex: 0,
+        canCatch: false,
+        canRun: false
+      });
+      return;
+    }
+
+    if (npc.cryptidEncounter) {
+      const cryptid = createCreatureInstance(
+        npc.cryptidEncounter.speciesId,
+        npc.cryptidEncounter.level,
+        {
+          hasShinyCharm,
+          caughtZone: ZONES[zoneId].name
+        }
+      );
+      soundFx.playEncounter(true);
+      setActiveShrineId(npc.id);
+      setActiveBattle({
+        kind: 'cryptid',
+        enemyTeam: [cryptid],
+        enemyIndex: 0,
+        canCatch: true,
+        canRun: true
+      });
+    }
+  };
+
+  const handleConsumeItem = (itemId: string) => {
+    setInventory((prev) => ({
+      ...prev,
+      [itemId]: Math.max(0, (prev[itemId] || 0) - 1)
+    }));
+  };
+
+  const handleCatchCreature = (caught: CreatureInstance) => {
+    markDexCaught(caught.speciesId, caught.isShiny);
+    if (activeShrineId) {
+      setCaughtCryptidShrines((prev) => ({ ...prev, [activeShrineId]: true }));
+    }
+
+    if (party.length < 6) {
+      setParty((prev) => [...prev, caught]);
+    } else {
+      setStorage((prev) => [caught, ...prev]);
+    }
+  };
+
+  const handleBattleEnd = (
+    result: 'win' | 'lose' | 'run' | 'caught',
+    forintEarned: number
+  ) => {
+    if (forintEarned > 0) {
+      setForint((f) => f + forintEarned);
+    }
+
+    if (result === 'win' && activeBattle?.trainerId) {
+      setDefeatedTrainers((prev) => ({
+        ...prev,
+        [activeBattle.trainerId!]: true
+      }));
+    }
+
+    if (result === 'lose') {
+      const targetCp = ZONES[lastCheckpoint.zoneId]
+        ? lastCheckpoint
+        : DEFAULT_BEDROOM_CHECKPOINT;
+      setZoneId(targetCp.zoneId);
+      setPlayerX(targetCp.x);
+      setPlayerY(targetCp.y);
+      setStatusBanner(
+        `Elfogyott az erőd! Visszakerültél az utolsó checkpointodhoz: ${targetCp.label}. Csapatod felépült.`
+      );
+      setParty((prev) =>
+        prev.map((c) => ({
+          ...c,
+          currentHp: c.maxHp,
+          moves: c.moves.map((m) => ({
+            ...m,
+            currentPp: MOVES[m.moveId]?.maxPp ?? 15
+          }))
+        }))
+      );
+    } else if (result === 'caught') {
+      setStatusBanner(
+        party.length >= 6
+          ? 'Új Csövimon befogva! Mivel a 6 fős csapatod tele volt, a Kocsmapult Raktárba került.'
+          : 'Új Csövimon csatlakozott az aktív csapatodhoz!'
+      );
+    } else if (result === 'win') {
+      setStatusBanner(`Győzelem! Zsákmányoltál +${forintEarned} forintot!`);
+    }
+
+    setActiveBattle(null);
+    setActiveShrineId(null);
+  };
+
+  const handleBuyItem = (itemId: string, quantity: number) => {
+    const item = ITEMS[itemId];
+    if (!item) return;
+    const totalCost = item.price * quantity;
+    if (forint < totalCost) return;
+
+    soundFx.playCoin();
+    setForint((f) => f - totalCost);
+    setInventory((prev) => ({
+      ...prev,
+      [itemId]: (prev[itemId] || 0) + quantity
+    }));
+    setStatusBanner(`Megvásároltad a Trafikban: ${quantity}x ${item.shortName}!`);
+  };
+
+  const handleOutBattleHeal = (itemId: string, partyIdx: number) => {
+    const item = ITEMS[itemId];
+    const target = party[partyIdx];
+    if (!item || !target || (inventory[itemId] || 0) <= 0) return;
+
+    handleConsumeItem(itemId);
+    soundFx.playHeal();
+    setParty((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== partyIdx) return c;
+        const nextHp = item.revive
+          ? c.maxHp
+          : Math.min(c.maxHp, c.currentHp + (item.healAmount || 40));
+        const nextMoves = item.restorePp
+          ? c.moves.map((m) => ({ ...m, currentPp: MOVES[m.moveId]?.maxPp ?? 15 }))
+          : c.moves;
+        return { ...c, currentHp: nextHp, moves: nextMoves };
+      })
+    );
+  };
+
+  const handleApplyMint = (partyIdx: number, mintNature: NatureId) => {
+    const target = party[partyIdx];
+    if (!target || (inventory.term_menta || 0) <= 0) return;
+
+    const species = CREATURES[target.speciesId] || CREATURES.flakonos_feri;
+    const hydrated = ensureCreatureStats(target, species);
+    const recomputed = computeAllStats(
+      species,
+      hydrated.level,
+      hydrated.ivs,
+      hydrated.evs,
+      mintNature,
+      hydrated.hyperTrained
+    );
+
+    handleConsumeItem('term_menta');
+    soundFx.playShinySparkle();
+    setParty((prev) =>
+      prev.map((c, idx) =>
+        idx !== partyIdx
+          ? c
+          : {
+              ...hydrated,
+              mintNature,
+              maxHp: recomputed.hp,
+              currentHp: Math.min(recomputed.hp, hydrated.currentHp),
+              atk: recomputed.atk,
+              def: recomputed.def,
+              spAtk: recomputed.spAtk,
+              spDef: recomputed.spDef,
+              spd: recomputed.spd
+            }
+      )
+    );
+    const nDef = getNature(mintNature);
+    setStatusBanner(
+      `${species.name} megkapta a(z) ${nDef.huName} (${nDef.enName}) Mentát! (${nDef.flavor})`
+    );
+  };
+
+  const handleSetMove = (partyIdx: number, slotIdx: number, newMoveId: string) => {
+    const moveDef = MOVES[newMoveId];
+    const target = party[partyIdx];
+    if (!moveDef || !target) return;
+
+    setParty((prev) =>
+      prev.map((c, idx) => {
+        if (idx !== partyIdx) return c;
+        if (c.moves.some((m) => m.moveId === newMoveId)) return c;
+        const nextMoves = [...c.moves];
+        const nextInst = { moveId: newMoveId, currentPp: moveDef.maxPp };
+        if (slotIdx >= nextMoves.length && nextMoves.length < 4) {
+          nextMoves.push(nextInst);
+        } else if (slotIdx >= 0 && slotIdx < nextMoves.length) {
+          nextMoves[slotIdx] = nextInst;
+        }
+        const unlocked = new Set(c.unlockedMoveIds || c.moves.map((m) => m.moveId));
+        unlocked.add(newMoveId);
+        return { ...c, moves: nextMoves, unlockedMoveIds: [...unlocked] };
+      })
+    );
+    soundFx.playSelect();
+    setStatusBanner(`${CREATURES[target.speciesId].name} újratanulta: ${moveDef.name}!`);
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    soundFx.muted = next;
+    setMuted(next);
+    if (!next) soundFx.playSelect();
+  };
+
+  if (screenMode === 'intro') {
+    return (
+      <IntroStoryScene
+        initialAppearance={playerAppearance}
+        onComplete={handleStartNewGame}
+        onBackToTitle={() => setScreenMode('title')}
+      />
+    );
+  }
+
+  if (screenMode === 'title' || party.length === 0) {
+    return (
+      <TitleStarterScreen
+        hasSavedGame={party.length > 0}
+        onContinueGame={() => setScreenMode('game')}
+        onStartIntroStory={() => setScreenMode('intro')}
+      />
+    );
+  }
+
+  const leadCreature = party[0];
+  const leadSpecies = CREATURES[leadCreature.speciesId];
+  const totalCaughtCount = CREATURE_LIST.filter((c) => csovidex[c.id]?.caught).length;
+
+  const totalBaits =
+    (inventory.apropenz || 0) +
+    (inventory.toltott_cigi || 0) +
+    (inventory.koccintos || 0) +
+    (inventory.futyulos || 0) +
+    (inventory.unicum || 0) +
+    (inventory.tokaji_aszu || 0);
+
+  return (
+    <div className="min-h-screen bg-[#0c111a] text-[#f4f1ea] flex flex-col">
+      {/* Unified 3-Zone Top Bar — never clips on narrow or wide screens */}
+      <header className="w-full h-14 flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 bg-[#111722]/95 border-b border-slate-800/90 backdrop-blur-sm">
+        {/* Zone 1: Single wordmark */}
+        <button
+          type="button"
+          onClick={() => setScreenMode('title')}
+          className="font-pixel text-lg sm:text-xl font-bold tracking-tight text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
+        >
+          Csövimon
+        </button>
+
+        {/* Zone 2: 5 concise single-line text navigation links */}
+        <nav className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-semibold text-slate-300 min-w-0 overflow-x-auto">
+          {(
+            [
+              ['map', 'Térkép'],
+              ['party', 'Csapat'],
+              ['shop', 'Trafik'],
+              ['dex', 'Csövidex'],
+              ['guide', 'Súgó']
+            ] as const
+          ).map(([tabKey, label]) => {
+            const isActive = activeTab === tabKey && !activeBattle;
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                disabled={Boolean(activeBattle)}
+                onClick={() => {
+                  soundFx.playSelect();
+                  setActiveTab(tabKey);
+                }}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  isActive
+                    ? 'text-amber-300 border-amber-400'
+                    : 'border-transparent hover:text-white disabled:opacity-40'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: 1 primary control */}
+        <button
+          type="button"
+          onClick={toggleMute}
+          className="px-3 py-1.5 text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-600/90 transition-colors whitespace-nowrap shrink-0"
+        >
+          {muted ? 'Hang: Néma' : 'Hang: 8-bit'}
+        </button>
+      </header>
+
+      {/* Main Content Viewport — full wide presence for map & battles */}
+      <main
+        className={
+          activeBattle || activeTab === 'map'
+            ? 'flex-1 w-full max-w-[1600px] mx-auto px-2 sm:px-4 py-2 sm:py-3 flex flex-col justify-center'
+            : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-6'
+        }
+      >
+        {activeBattle ? (
+          <BattleArena
+            battle={activeBattle}
+            ambientTheme={ZONES[zoneId].ambientTheme}
+            party={party}
+            inventory={inventory}
+            csovidex={csovidex}
+            onUpdateParty={setParty}
+            onConsumeItem={handleConsumeItem}
+            onCatchCreature={handleCatchCreature}
+            onMarkSeen={markDexSeen}
+            onBattleEnd={handleBattleEnd}
+          />
+        ) : (
+          <>
+            {activeTab === 'map' && (
+              <OverworldMap
+                zoneId={zoneId}
+                playerX={playerX}
+                playerY={playerY}
+                leadCreature={leadCreature}
+                leadSpeciesName={leadSpecies.name}
+                forint={forint}
+                totalCaught={totalCaughtCount}
+                totalSpecies={CREATURE_LIST.length}
+                totalBaits={totalBaits}
+                defeatedTrainers={defeatedTrainers}
+                caughtCryptidShrines={caughtCryptidShrines}
+                activeDialogue={activeDialogue}
+                statusBanner={statusBanner}
+                hasShinyCharm={hasShinyCharm}
+                playerAppearance={playerAppearance}
+                activeCheckpoint={lastCheckpoint}
+                onMovePlayer={handleMovePlayer}
+                onInteractNpc={handleInteractNpc}
+                onAdvanceDialogue={handleAdvanceDialogue}
+                onTriggerHealStand={handleInteractHealStand}
+                onQuickHeal={healEntireParty}
+                onUpdateAppearance={(next) => {
+                  setPlayerAppearance(next);
+                  setStatusBanner(
+                    `Megjelenés frissítve a fürdőszobai tükörnél (${next.name || 'Hősünk'})!`
+                  );
+                }}
+                onOpenShop={() => setActiveTab('shop')}
+                onUseRepont={handleUseRepont}
+                onQuickWildEncounter={() => triggerWildBattleInZone(zoneId)}
+              />
+            )}
+
+            {activeTab === 'party' && (
+              <PartyAndStorageView
+                party={party}
+                storage={storage}
+                inventory={inventory}
+                onSetLead={(idx) => {
+                  setParty((prev) => {
+                    const copy = [...prev];
+                    const [picked] = copy.splice(idx, 1);
+                    return [picked, ...copy];
+                  });
+                }}
+                onMoveToStorage={(idx) => {
+                  if (party.length <= 1) return;
+                  const moving = party[idx];
+                  setParty((prev) => prev.filter((_, i) => i !== idx));
+                  setStorage((prev) => [moving, ...prev]);
+                }}
+                onWithdrawFromStorage={(sIdx) => {
+                  if (party.length >= 6) return;
+                  const moving = storage[sIdx];
+                  setStorage((prev) => prev.filter((_, i) => i !== sIdx));
+                  setParty((prev) => [...prev, moving]);
+                }}
+                onHealAllAtStand={healEntireParty}
+                onUseOutBattleHeal={handleOutBattleHeal}
+                onApplyMint={handleApplyMint}
+                onSetMove={handleSetMove}
+              />
+            )}
+
+            {activeTab === 'shop' && (
+              <TrafikShopView
+                forint={forint}
+                inventory={inventory}
+                onBuyItem={handleBuyItem}
+              />
+            )}
+
+            {activeTab === 'dex' && <CsovidexView csovidex={csovidex} />}
+
+            {activeTab === 'guide' && <GuideView onResetGame={handleResetGame} />}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
