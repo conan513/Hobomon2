@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { HEAL_CHECKPOINT_LABELS, ZONE_ORDER, ZONES, charToTile, isTileWalkable } from '../data/maps';
-import { Checkpoint, CreatureInstance, DEFAULT_PLAYER_APPEARANCE, MapNpc, PlayerAppearance, TileKind, ZoneId } from '../types/game';
+import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile, isTileWalkable } from '../data/maps';
+import {
+  PANEL_THOUGHT_LINES,
+  PanelThoughtTopic,
+  getPanelPropThought
+} from '../data/panelThoughts';
+import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PlayerAppearance, TileKind, ZoneId } from '../types/game';
 import { OVERWORLD_BACKDROPS } from '../utils/hdAssets';
 import {
   MAP_REF_H,
@@ -8,11 +13,19 @@ import {
   polygonToClipPath
 } from '../utils/worldOccluders';
 import { soundFx } from '../utils/sound';
+import { formatGameClock } from '../utils/timeOfDay';
 import { AppearanceCustomizerPanel } from './AppearanceCustomizerPanel';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
+import {
+  ELEVATOR_CONFIGS,
+  ElevatorDoorOverlay,
+  ElevatorPanelModal,
+  PanelFloorId,
+  isPanelFloorId
+} from './ElevatorSystem';
+import { HdNpcSprite } from './HdNpcSprites';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import {
-  CreatureSprite,
   EncounterPropSprite,
   NpcOverworldSprite,
   PlayerOverworldSprite
@@ -22,12 +35,6 @@ interface OverworldMapProps {
   zoneId: ZoneId;
   playerX: number;
   playerY: number;
-  leadCreature: CreatureInstance;
-  leadSpeciesName: string;
-  forint: number;
-  totalCaught: number;
-  totalSpecies: number;
-  totalBaits: number;
   defeatedTrainers: Record<string, boolean>;
   caughtCryptidShrines: Record<string, boolean>;
   activeDialogue: {
@@ -38,18 +45,27 @@ interface OverworldMapProps {
     npc?: MapNpc;
   } | null;
   statusBanner: string;
-  hasShinyCharm: boolean;
   playerAppearance?: PlayerAppearance;
   activeCheckpoint: Checkpoint;
   onMovePlayer: (nx: number, ny: number, newZone?: ZoneId) => void;
   onInteractNpc: (npc: MapNpc) => void;
   onAdvanceDialogue: () => void;
   onTriggerHealStand: (zoneId: ZoneId, x: number, y: number, label: string) => void;
-  onQuickHeal: () => void;
   onUpdateAppearance: (next: PlayerAppearance) => void;
   onOpenShop: () => void;
   onUseRepont: () => void;
-  onQuickWildEncounter: () => void;
+  elevatorFloor?: PanelFloorId;
+  pendingPistaExit?: boolean;
+  onChangeElevatorFloor?: (next: PanelFloorId) => void;
+  onPistaExitComplete?: () => void;
+  onStatusMessage?: (msg: string) => void;
+  showDpad?: boolean;
+  showLegend?: boolean;
+  onCloseLegend?: () => void;
+  showMirrorEditor?: boolean;
+  onSetMirrorEditor?: (open: boolean) => void;
+  isBagOpen?: boolean;
+  gameMinutes?: number;
 }
 
 const GRID_W = 16;
@@ -60,20 +76,17 @@ function rowFootZ(row: number): number {
   return Math.round((row + 1) * CELL_REF_H - 2);
 }
 
-const SHORT_ZONE_LABELS: Record<ZoneId, string> = {
-  room: 'Szoba',
-  bathroom: 'Fürdő',
-  panel: 'Panelház',
-  blaha: 'Blaha',
-  kobanya: 'Kőbánya',
-  hortobagy: 'Hortobágy',
-  matra_balaton: 'Mátra–Balaton'
-};
+function isPanelFloorZone(z: ZoneId): boolean {
+  return z === 'panel' || z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
+}
 
-const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
+export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   room: { x: 7, y: 8 },
   bathroom: { x: 5, y: 9 },
-  panel: { x: 2, y: 2 },
+  panel: { x: 3, y: 4 },
+  panel_f3: { x: 13, y: 5 },
+  panel_lift: { x: 2, y: 5 },
+  panel_lobby: { x: 2, y: 4 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
   hortobagy: { x: 7, y: 4 },
@@ -84,55 +97,167 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   zoneId,
   playerX,
   playerY,
-  leadCreature,
-  leadSpeciesName,
-  forint,
-  totalCaught,
-  totalSpecies,
-  totalBaits,
   defeatedTrainers,
   caughtCryptidShrines,
   activeDialogue,
   statusBanner,
-  hasShinyCharm,
   playerAppearance,
   activeCheckpoint,
   onMovePlayer,
   onInteractNpc,
   onAdvanceDialogue,
   onTriggerHealStand,
-  onQuickHeal,
   onUpdateAppearance,
   onOpenShop,
   onUseRepont,
-  onQuickWildEncounter
+  elevatorFloor = 'panel_lift',
+  pendingPistaExit = false,
+  onChangeElevatorFloor,
+  onPistaExitComplete,
+  onStatusMessage,
+  showDpad = false,
+  showLegend = false,
+  onCloseLegend,
+  showMirrorEditor: controlledMirrorEditor,
+  onSetMirrorEditor,
+  isBagOpen = false,
+  gameMinutes = 213
 }) => {
   const zone = ZONES[zoneId];
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [isMoving, setIsMoving] = useState<boolean>(false);
-  const [snapTeleport, setSnapTeleport] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
-  const [showDpad, setShowDpad] = useState<boolean>(false);
-  const [showLegend, setShowLegend] = useState<boolean>(false);
-  const [showMirrorEditor, setShowMirrorEditor] = useState<boolean>(false);
+  const [internalMirrorEditor, setInternalMirrorEditor] = useState<boolean>(false);
+  const showMirrorEditor = controlledMirrorEditor ?? internalMirrorEditor;
+  const setShowMirrorEditor = useCallback(
+    (next: boolean | ((v: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(showMirrorEditor) : next;
+      if (onSetMirrorEditor) onSetMirrorEditor(resolved);
+      else setInternalMirrorEditor(resolved);
+    },
+    [onSetMirrorEditor, showMirrorEditor]
+  );
 
-  const STEP_MS = 230;
+  // Transient auto-hiding toast for status updates (keeps viewport 100% clean)
+  const [toastText, setToastText] = useState<string | null>(null);
+  const toastInitRef = React.useRef<boolean>(false);
+  useEffect(() => {
+    if (!toastInitRef.current) {
+      toastInitRef.current = true;
+      return;
+    }
+    if (!statusBanner) return;
+    setToastText(statusBanner);
+    const t = window.setTimeout(() => setToastText(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [statusBanner]);
+
+  const isElevatorUnlocked = Boolean(defeatedTrainers['panel_pista']);
+  const [displayedElevatorFloor, setDisplayedElevatorFloor] = useState<PanelFloorId>(elevatorFloor);
+  const [elevatorMoving, setElevatorMoving] = useState<boolean>(false);
+  const [elevatorDoorsOpen, setElevatorDoorsOpen] = useState<boolean>(
+    isElevatorUnlocked && isPanelFloorId(zoneId) && elevatorFloor === zoneId
+  );
+  const [showElevatorPanel, setShowElevatorPanel] = useState<boolean>(false);
+  const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
+  const thoughtTimerRef = React.useRef<number | null>(null);
+  const thoughtIdxRef = React.useRef<Partial<Record<PanelThoughtTopic, number>>>({});
+  const thoughtAnchorRef = React.useRef<HTMLDivElement | null>(null);
+  const thoughtTailRef = React.useRef<HTMLDivElement | null>(null);
+  const [pistaPhase, setPistaPhase] = useState<
+    'idle' | 'unlocking' | 'walking_down' | 'walking_left' | 'walking_up' | 'done'
+  >(isElevatorUnlocked && !pendingPistaExit ? 'done' : 'idle');
+  const elevatorTimersRef = React.useRef<number[]>([]);
+
+  const clearElevatorTimers = useCallback(() => {
+    elevatorTimersRef.current.forEach((id) => window.clearTimeout(id));
+    elevatorTimersRef.current = [];
+  }, []);
+
+  const showThought = useCallback((topic: PanelThoughtTopic) => {
+    const lines = PANEL_THOUGHT_LINES[topic];
+    const idx = (thoughtIdxRef.current[topic] ?? 0) % lines.length;
+    thoughtIdxRef.current[topic] = idx + 1;
+    if (thoughtTimerRef.current !== null) {
+      window.clearTimeout(thoughtTimerRef.current);
+    }
+    setThoughtBubble({ id: Date.now() + Math.random(), text: lines[idx] });
+    thoughtTimerRef.current = window.setTimeout(() => {
+      setThoughtBubble(null);
+      thoughtTimerRef.current = null;
+    }, 4400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearElevatorTimers();
+      if (thoughtTimerRef.current !== null) {
+        window.clearTimeout(thoughtTimerRef.current);
+      }
+    };
+  }, [clearElevatorTimers]);
+
+  useEffect(() => {
+    if (!elevatorMoving) {
+      setDisplayedElevatorFloor(elevatorFloor);
+    }
+  }, [elevatorFloor, elevatorMoving]);
+
+  // Open doors smoothly when arriving on the floor where the elevator is parked (if unlocked)
+  useEffect(() => {
+    if (pendingPistaExit && zoneId === 'panel_lift') return;
+    if (isPanelFloorId(zoneId) && isElevatorUnlocked && elevatorFloor === zoneId && !elevatorMoving) {
+      setElevatorDoorsOpen(false);
+      const t = window.setTimeout(() => {
+        setElevatorDoorsOpen(true);
+      }, 140);
+      return () => window.clearTimeout(t);
+    } else {
+      setElevatorDoorsOpen(false);
+    }
+  }, [zoneId, elevatorFloor, isElevatorUnlocked, elevatorMoving, pendingPistaExit]);
+
+  const MOVE_SPEED = 4.6; // tiles per second (smooth continuous free movement)
+  const FOOT_OFFSET_Y = 0.72;
+  const HALF_W = 0.22;
+  const HALF_H = 0.14;
+
+  const cameraStageRef = React.useRef<HTMLDivElement | null>(null);
   const playerAvatarRef = React.useRef<HTMLDivElement | null>(null);
+  const npcTargetsRef = React.useRef<Record<string, HTMLElement | null>>({});
+  const posRef = React.useRef<{ x: number; y: number }>({ x: playerX, y: playerY });
+  const camPosRef = React.useRef<{ x: number; y: number }>({ x: playerX, y: playerY });
+  const lastReportedTileRef = React.useRef<{ x: number; y: number }>({ x: playerX, y: playerY });
+  const lastSyncedZoneRef = React.useRef<ZoneId>(zoneId);
+  const clickTargetRef = React.useRef<{ x: number; y: number } | null>(null);
+  const stepSfxAccRef = React.useRef<number>(0);
+  const npcBumpCooldownRef = React.useRef<number>(0);
+  const isMovingRef = React.useRef<boolean>(false);
+  const facingRef = React.useRef<'left' | 'right'>(facing);
   const heldStackRef = React.useRef<Array<'up' | 'down' | 'left' | 'right'>>([]);
-  const isSteppingRef = React.useRef<boolean>(false);
-  const stepTimerRef = React.useRef<number | null>(null);
+  const portalLockRef = React.useRef<boolean>(false);
   const stateRef = React.useRef({
     zone,
     zoneId,
     playerX,
     playerY,
     activeDialogue,
+    defeatedTrainers,
+    isElevatorUnlocked,
+    elevatorFloor,
+    elevatorMoving,
+    elevatorDoorsOpen,
+    showElevatorPanel,
+    isBagOpen,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
     onTriggerHealStand,
     onOpenShop,
-    onUseRepont
+    onUseRepont,
+    onChangeElevatorFloor,
+    onPistaExitComplete,
+    onStatusMessage
   });
   stateRef.current = {
     zone,
@@ -140,33 +265,160 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     playerX,
     playerY,
     activeDialogue,
+    defeatedTrainers,
+    isElevatorUnlocked,
+    elevatorFloor,
+    elevatorMoving,
+    elevatorDoorsOpen,
+    showElevatorPanel,
+    isBagOpen,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
     onTriggerHealStand,
     onOpenShop,
-    onUseRepont
+    onUseRepont,
+    onChangeElevatorFloor,
+    onPistaExitComplete,
+    onStatusMessage
   };
 
-  const prevZoneIdRef = React.useRef<ZoneId>(zoneId);
-  const isZoneChanging = prevZoneIdRef.current !== zoneId;
+  const applyVisualTransforms = useCallback(
+    (fx: number, fy: number, zId: ZoneId, camX: number = fx, camY: number = fy) => {
+      const avatar = playerAvatarRef.current;
+      if (avatar) {
+        avatar.style.transform = `translate3d(${fx * 100}%, ${fy * 100}%, 0)`;
+        avatar.style.zIndex = String(Math.round((fy + 1) * CELL_REF_H - 2));
+      }
+      const stage = cameraStageRef.current;
+      let sxPct = ((fx + 0.5) / GRID_W) * 100;
+      let syPct = ((fy - (isPanelFloorZone(zId) ? 1.15 : 0.35)) / GRID_H) * 100;
+      if (stage) {
+        if (isPanelFloorZone(zId)) {
+          const camScale = 1.48;
+          const minShiftPct = 100 / camScale - 100;
+          const pxPct = ((fx + 0.5) / GRID_W) * 100;
+          const camPxPct = ((camX + 0.5) / GRID_W) * 100;
+          const camPyPct = ((camY + 0.5) / GRID_H) * 100;
+          const tx = Math.max(minShiftPct, Math.min(0, 50 / camScale - camPxPct));
+          const ty = Math.max(minShiftPct, Math.min(0, 50 / camScale - camPyPct));
+          stage.style.transform = `scale(${camScale}) translate3d(${tx}%, ${ty}%, 0)`;
+          sxPct = camScale * (pxPct + tx);
+          syPct = camScale * (((fy - 1.15) / GRID_H) * 100 + ty);
+        } else {
+          stage.style.transform = 'none';
+        }
+      }
+      const anchor = thoughtAnchorRef.current;
+      if (anchor) {
+        const clampedX = Math.max(17, Math.min(83, sxPct));
+        const clampedY = Math.max(24, Math.min(84, syPct));
+        anchor.style.left = `${clampedX}%`;
+        anchor.style.top = `${clampedY}%`;
+        if (thoughtTailRef.current) {
+          const tailOffsetPct = Math.max(-36, Math.min(36, (sxPct - clampedX) * 2.2));
+          thoughtTailRef.current.style.transform = `translateX(${tailOffsetPct}%)`;
+        }
+      }
+    },
+    []
+  );
 
-  useEffect(() => {
-    prevZoneIdRef.current = zoneId;
+  React.useLayoutEffect(() => {
+    lastSyncedZoneRef.current = zoneId;
+    posRef.current = { x: playerX, y: playerY };
+    camPosRef.current = { x: playerX, y: playerY };
+    lastReportedTileRef.current = { x: playerX, y: playerY };
+    clickTargetRef.current = null;
     heldStackRef.current = [];
+    portalLockRef.current = false;
+    isMovingRef.current = false;
+    setIsMoving(false);
     setImgFailed(false);
+    setShowElevatorPanel(false);
+    setThoughtBubble(null);
     if (zoneId !== 'bathroom') {
       setShowMirrorEditor(false);
     } else {
+      facingRef.current = 'left';
       setFacing('left');
     }
-    // Momentarily disable slide transition when changing zones so player doesn't fly across the new map
-    setSnapTeleport(true);
-    const id = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => setSnapTeleport(false));
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [zoneId]);
+    applyVisualTransforms(playerX, playerY, zoneId, playerX, playerY);
+  }, [zoneId, applyVisualTransforms]);
+
+  // Pista defeat cutscene: unlock & open 2nd-floor elevator doors, then walk left up the stairs & despawn
+  useEffect(() => {
+    if (!pendingPistaExit || zoneId !== 'panel_lift') return;
+
+    // Ensure player is never overlapping Pista during the cutscene
+    if (posRef.current.y < 4.95) {
+      const safeX = Math.max(3.6, Math.min(5.2, posRef.current.x));
+      posRef.current = { x: safeX, y: 5.05 };
+      camPosRef.current = { x: safeX, y: 5.05 };
+      applyVisualTransforms(safeX, 5.05, 'panel_lift', safeX, 5.05);
+    }
+    heldStackRef.current = [];
+    clickTargetRef.current = null;
+    setElevatorDoorsOpen(false);
+    setPistaPhase('unlocking');
+
+    const t1 = window.setTimeout(() => {
+      soundFx.playElevatorDing();
+      soundFx.playElevatorDoors();
+      setElevatorDoorsOpen(true);
+    }, 650);
+
+    const t2 = window.setTimeout(() => {
+      setPistaPhase('walking_down');
+    }, 1250);
+
+    const t3 = window.setTimeout(() => {
+      setPistaPhase('walking_left');
+    }, 1650);
+
+    const t4 = window.setTimeout(() => {
+      setPistaPhase('walking_up');
+    }, 2600);
+
+    const t5 = window.setTimeout(() => {
+      setPistaPhase('done');
+      stateRef.current.onPistaExitComplete?.();
+      stateRef.current.onStatusMessage?.(
+        'A lift megnyílt! Lépj be a vezérlőpanelhez, vagy hívd le bármelyik emeletről!'
+      );
+    }, 3150);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
+      window.clearTimeout(t5);
+    };
+  }, [pendingPistaExit, zoneId, applyVisualTransforms]);
+
+  // Sync Pista idle/done state when entering or reloading panel_lift
+  useEffect(() => {
+    if (pendingPistaExit && zoneId === 'panel_lift') return;
+    if (isElevatorUnlocked) {
+      setPistaPhase('done');
+    } else {
+      setPistaPhase('idle');
+    }
+  }, [isElevatorUnlocked, pendingPistaExit, zoneId]);
+
+  // Sync float position if parent teleports player externally (e.g. respawn at checkpoint)
+  useEffect(() => {
+    if (lastSyncedZoneRef.current !== zoneId) return;
+    const dist = Math.hypot(playerX - posRef.current.x, playerY - posRef.current.y);
+    if (dist > 1.55) {
+      posRef.current = { x: playerX, y: playerY };
+      camPosRef.current = { x: playerX, y: playerY };
+      lastReportedTileRef.current = { x: playerX, y: playerY };
+      clickTargetRef.current = null;
+      applyVisualTransforms(playerX, playerY, zoneId, playerX, playerY);
+    }
+  }, [playerX, playerY, zoneId, applyVisualTransforms]);
 
   useEffect(() => {
     if (activeDialogue) {
@@ -195,143 +447,212 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   }, [zone, zoneId, playerX, playerY, onMovePlayer]);
 
   const stopStepLoop = useCallback(() => {
-    if (stepTimerRef.current !== null) {
-      window.clearTimeout(stepTimerRef.current);
-      stepTimerRef.current = null;
-    }
-    isSteppingRef.current = false;
+    heldStackRef.current = [];
+    clickTargetRef.current = null;
+    isMovingRef.current = false;
     setIsMoving(false);
   }, []);
 
-  const attemptStepRef = React.useRef<(dx: number, dy: number, fromHold?: boolean) => boolean>(
-    () => false
+  const animateElevatorSteps = useCallback(
+    (from: PanelFloorId, to: PanelFloorId, onArrive: () => void) => {
+      clearElevatorTimers();
+      const fromIdx = ELEVATOR_CONFIGS[from].floorIndex;
+      const toIdx = ELEVATOR_CONFIGS[to].floorIndex;
+      if (fromIdx === toIdx) {
+        onArrive();
+        return;
+      }
+
+      setElevatorMoving(true);
+      const stepDir = toIdx > fromIdx ? 1 : -1;
+      const steps: PanelFloorId[] = [];
+      let cur = fromIdx;
+      while (cur !== toIdx) {
+        cur += stepDir;
+        const found = (Object.keys(ELEVATOR_CONFIGS) as PanelFloorId[]).find(
+          (k) => ELEVATOR_CONFIGS[k].floorIndex === cur
+        );
+        if (found) steps.push(found);
+      }
+
+      steps.forEach((floorId, i) => {
+        const tid = window.setTimeout(() => {
+          setDisplayedElevatorFloor(floorId);
+          soundFx.playElevatorMove();
+          if (i === steps.length - 1) {
+            const doneId = window.setTimeout(() => {
+              setElevatorMoving(false);
+              soundFx.playElevatorDing();
+              onArrive();
+            }, 340);
+            elevatorTimersRef.current.push(doneId);
+          }
+        }, (i + 1) * 480);
+        elevatorTimersRef.current.push(tid);
+      });
+    },
+    [clearElevatorTimers]
   );
 
-  const runNextHeldStep = useCallback(() => {
-    const dir = heldStackRef.current[heldStackRef.current.length - 1];
-    if (!dir || stateRef.current.activeDialogue) {
-      isSteppingRef.current = false;
-      setIsMoving(false);
+  const handleCallElevator = useCallback(() => {
+    const s = stateRef.current;
+    if (!isPanelFloorId(s.zoneId)) return;
+    if (s.elevatorMoving) return;
+
+    if (!s.isElevatorUnlocked) {
+      if (s.zoneId === 'panel_lift') {
+        const pista = s.zone.npcs.find((n) => n.id === 'panel_pista');
+        if (pista) {
+          soundFx.playSelect();
+          showThought('lockedElevator');
+          s.onInteractNpc(pista);
+          return;
+        }
+      }
+      soundFx.playAlert();
+      showThought('lockedElevator');
+      s.onStatusMessage?.(
+        'A lift a 2. emeleten le van zárva — győzd le Őrmester Pistát a kulcsért!'
+      );
       return;
     }
-    const delta =
-      dir === 'up'
-        ? [0, -1]
-        : dir === 'down'
-        ? [0, 1]
-        : dir === 'left'
-        ? [-1, 0]
-        : [1, 0];
 
-    const moved = attemptStepRef.current(delta[0], delta[1], true);
-    if (!moved) {
-      isSteppingRef.current = false;
-      setIsMoving(false);
+    if (s.elevatorFloor === s.zoneId) {
+      if (!s.elevatorDoorsOpen) {
+        soundFx.playElevatorBeep();
+        soundFx.playElevatorDoors();
+        setElevatorDoorsOpen(true);
+      } else {
+        soundFx.playElevatorBeep();
+        setShowElevatorPanel(true);
+      }
+      return;
+    }
+
+    soundFx.playElevatorBeep();
+    showThought('callingElevator');
+    s.onStatusMessage?.(
+      `A lift elindult a(z) ${ELEVATOR_CONFIGS[s.elevatorFloor].label} szintről...`
+    );
+    const targetZone = s.zoneId;
+    animateElevatorSteps(s.elevatorFloor, targetZone, () => {
+      s.onChangeElevatorFloor?.(targetZone);
+      soundFx.playElevatorDoors();
+      setElevatorDoorsOpen(true);
+      s.onStatusMessage?.(
+        `A lift megérkezett: ${ELEVATOR_CONFIGS[targetZone].label}! Lépj be a vezérlőpanelhez!`
+      );
+    });
+  }, [animateElevatorSteps, showThought]);
+
+  const handleOpenElevatorPanel = useCallback(() => {
+    const s = stateRef.current;
+    if (!isPanelFloorId(s.zoneId) || s.elevatorMoving) return;
+    if (!s.isElevatorUnlocked || s.elevatorFloor !== s.zoneId) {
+      handleCallElevator();
+      return;
+    }
+    heldStackRef.current = [];
+    clickTargetRef.current = null;
+    soundFx.playElevatorBeep();
+    setShowElevatorPanel(true);
+  }, [handleCallElevator]);
+
+  const handleSelectElevatorFloor = useCallback(
+    (target: PanelFloorId) => {
+      const s = stateRef.current;
+      if (s.elevatorMoving) return;
+      if (target === s.zoneId) {
+        setShowElevatorPanel(false);
+        return;
+      }
+      soundFx.playElevatorBeep();
+      soundFx.playElevatorDoors();
+      setElevatorDoorsOpen(false);
+      animateElevatorSteps(s.elevatorFloor, target, () => {
+        s.onChangeElevatorFloor?.(target);
+        setShowElevatorPanel(false);
+        const cfg = ELEVATOR_CONFIGS[target];
+        s.onMovePlayer(cfg.spawnX, cfg.spawnY, target);
+      });
+    },
+    [animateElevatorSteps]
+  );
+
+  const canOccupy = useCallback(
+    (
+      fx: number,
+      fy: number,
+      targetZone: typeof zone,
+      curX?: number,
+      curY?: number
+    ): { ok: boolean; hitNpc?: MapNpc } => {
+      const cx = fx + 0.5;
+      const cy = fy + FOOT_OFFSET_Y;
+      const corners: [number, number][] = [
+        [cx - HALF_W, cy - HALF_H],
+        [cx + HALF_W, cy - HALF_H],
+        [cx - HALF_W, cy + HALF_H],
+        [cx + HALF_W, cy + HALF_H]
+      ];
+      for (const [px, py] of corners) {
+        const tx = Math.floor(px);
+        const ty = Math.floor(py);
+        if (ty < 0 || ty >= targetZone.grid.length || tx < 0 || tx >= targetZone.grid[0].length) {
+          return { ok: false };
+        }
+        const ch = targetZone.grid[ty][tx];
+        if (!isTileWalkable(charToTile(ch))) {
+          return { ok: false };
+        }
+      }
+
+      const unlocked = Boolean(stateRef.current.defeatedTrainers['panel_pista']);
+
+      // Unbypassable guard zone across the entire 2nd-floor elevator doorway until Pista is defeated
+      if (targetZone.id === 'panel_lift' && !unlocked) {
+        if (fx >= 3.35 && fx <= 5.65 && fy <= 4.38) {
+          const pista = targetZone.npcs.find((n) => n.id === 'panel_pista');
+          return { ok: false, hitNpc: pista };
+        }
+      }
+
+      for (const npc of targetZone.npcs) {
+        // Pista leaves after defeat
+        if (npc.id === 'panel_pista' && unlocked) continue;
+
+        const npcX = npc.id === 'panel_pista' ? 4.5 : npc.x;
+        const npcY = npc.id === 'panel_pista' ? 4.2 : npc.y;
+        const hitX = npc.id === 'panel_pista' ? 0.9 : 0.56;
+        const hitY = npc.id === 'panel_pista' ? 0.56 : 0.42;
+
+        if (Math.abs(fx - npcX) < hitX && Math.abs(fy - npcY) < hitY) {
+          // NEVER trap the player inside an NPC: allow moving away if already overlapping!
+          if (curX !== undefined && curY !== undefined) {
+            const alreadyInside =
+              Math.abs(curX - npcX) < hitX && Math.abs(curY - npcY) < hitY;
+            if (alreadyInside) {
+              const curD = Math.hypot(curX - npcX, curY - npcY);
+              const nextD = Math.hypot(fx - npcX, fy - npcY);
+              if (nextD >= curD) {
+                continue;
+              }
+            }
+          }
+          return { ok: false, hitNpc: npc };
+        }
+      }
+      return { ok: true };
+    },
+    []
+  );
+
+  const pushHeldDir = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
+    clickTargetRef.current = null;
+    if (!heldStackRef.current.includes(dir)) {
+      heldStackRef.current.push(dir);
     }
   }, []);
-
-  const attemptStep = useCallback(
-    (dx: number, dy: number, fromHold: boolean = false): boolean => {
-      const s = stateRef.current;
-      if (s.activeDialogue) {
-        if (!fromHold) s.onAdvanceDialogue();
-        return false;
-      }
-
-      if (dx < 0) setFacing('left');
-      if (dx > 0) setFacing('right');
-
-      const tx = s.playerX + dx;
-      const ty = s.playerY + dy;
-
-      if (ty < 0 || ty >= s.zone.grid.length || tx < 0 || tx >= s.zone.grid[0].length) {
-        return false;
-      }
-
-      const blockingNpc = s.zone.npcs.find((n) => n.x === tx && n.y === ty);
-      if (blockingNpc) {
-        if (!fromHold || !isSteppingRef.current) {
-          soundFx.playSelect();
-          s.onInteractNpc(blockingNpc);
-          heldStackRef.current = [];
-        }
-        return false;
-      }
-
-      const ch = s.zone.grid[ty][tx];
-      const tile: TileKind = charToTile(ch);
-      if (!isTileWalkable(tile)) return false;
-
-      if (
-        tile === 'portal_north' ||
-        tile === 'portal_south' ||
-        tile === 'portal_east' ||
-        tile === 'portal_west'
-      ) {
-        const dirMap: Record<string, 'north' | 'south' | 'east' | 'west'> = {
-          portal_north: 'north',
-          portal_south: 'south',
-          portal_east: 'east',
-          portal_west: 'west'
-        };
-        const portal = s.zone.portals.find((p) => p.direction === dirMap[tile]);
-        if (portal) {
-          soundFx.playSelect();
-          heldStackRef.current = [];
-          stopStepLoop();
-          s.onMovePlayer(portal.targetX, portal.targetY, portal.targetZone);
-          return false;
-        }
-      }
-
-      // Lock movement cadence so holding a key glides one tile per STEP_MS
-      isSteppingRef.current = true;
-      setIsMoving(true);
-      soundFx.playStep();
-      s.onMovePlayer(tx, ty);
-
-      if (stepTimerRef.current !== null) {
-        window.clearTimeout(stepTimerRef.current);
-      }
-
-      const triggeredSpecial = tile === 'heal_stand' || tile === 'shop_door' || tile === 'repont';
-      if (tile === 'heal_stand') {
-        s.onTriggerHealStand(s.zoneId, tx, ty, HEAL_CHECKPOINT_LABELS[s.zoneId]);
-      } else if (tile === 'shop_door') {
-        heldStackRef.current = [];
-        s.onOpenShop();
-      } else if (tile === 'repont') {
-        s.onUseRepont();
-      }
-
-      stepTimerRef.current = window.setTimeout(() => {
-        stepTimerRef.current = null;
-        if (!triggeredSpecial && heldStackRef.current.length > 0 && !stateRef.current.activeDialogue) {
-          runNextHeldStep();
-        } else {
-          isSteppingRef.current = false;
-          setIsMoving(false);
-        }
-      }, STEP_MS);
-
-      return true;
-    },
-    [runNextHeldStep, stopStepLoop]
-  );
-
-  attemptStepRef.current = attemptStep;
-
-  const pushHeldDir = useCallback(
-    (dir: 'up' | 'down' | 'left' | 'right') => {
-      if (!heldStackRef.current.includes(dir)) {
-        heldStackRef.current.push(dir);
-      }
-      if (!isSteppingRef.current) {
-        runNextHeldStep();
-      }
-    },
-    [runNextHeldStep]
-  );
 
   const releaseHeldDir = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
     heldStackRef.current = heldStackRef.current.filter((d) => d !== dir);
@@ -339,38 +660,250 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const interactAdjacent = useCallback(() => {
     const s = stateRef.current;
+    if (s.showElevatorPanel) {
+      if (!s.elevatorMoving) setShowElevatorPanel(false);
+      return;
+    }
     if (s.activeDialogue) {
       s.onAdvanceDialogue();
       return;
     }
 
-    const dirs = [
-      [0, -1],
-      [0, 1],
-      [-1, 0],
-      [1, 0]
-    ];
-    for (const [dx, dy] of dirs) {
-      const nx = s.playerX + dx;
-      const ny = s.playerY + dy;
-      const npc = s.zone.npcs.find((n) => n.x === nx && n.y === ny);
-      if (npc) {
-        soundFx.playSelect();
-        s.onInteractNpc(npc);
+    const fx = posRef.current.x;
+    const fy = posRef.current.y;
+    let nearestNpc: MapNpc | null = null;
+    let bestDist = 1.45;
+    for (const npc of s.zone.npcs) {
+      if (npc.id === 'panel_pista' && s.isElevatorUnlocked) continue;
+      const nx = npc.id === 'panel_pista' ? 4.5 : npc.x;
+      const ny = npc.id === 'panel_pista' ? 4.2 : npc.y;
+      const d = Math.hypot(nx - fx, ny - fy);
+      if (d < bestDist) {
+        bestDist = d;
+        nearestNpc = npc;
+      }
+    }
+    if (nearestNpc) {
+      soundFx.playSelect();
+      s.onInteractNpc(nearestNpc);
+      return;
+    }
+
+    if (isPanelFloorId(s.zoneId)) {
+      const cfg = ELEVATOR_CONFIGS[s.zoneId];
+      if (Math.hypot(fx - cfg.interactX, fy - cfg.interactY) < 1.55) {
+        handleOpenElevatorPanel();
         return;
       }
     }
 
-    const currentTile = charToTile(s.zone.grid[s.playerY]?.[s.playerX] || '.');
+    const tx = Math.max(0, Math.min(GRID_W - 1, Math.floor(fx + 0.5)));
+    const ty = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy + FOOT_OFFSET_Y)));
+    const currentTile = charToTile(s.zone.grid[ty]?.[tx] || '.');
     if (currentTile === 'heal_stand') {
-      s.onTriggerHealStand(s.zoneId, s.playerX, s.playerY, HEAL_CHECKPOINT_LABELS[s.zoneId]);
+      s.onTriggerHealStand(s.zoneId, tx, ty, HEAL_CHECKPOINT_LABELS[s.zoneId]);
     } else if (currentTile === 'shop_door') s.onOpenShop();
     else if (currentTile === 'repont') s.onUseRepont();
-    else if (s.zoneId === 'bathroom' && s.playerX <= 5) {
+    else if (s.zoneId === 'bathroom' && fx <= 5.2) {
       soundFx.playSelect();
       setShowMirrorEditor((v) => !v);
     }
-  }, []);
+  }, [handleOpenElevatorPanel]);
+
+  // Continuous 60fps free-movement rAF loop with smooth diagonal normalization & wall sliding
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const s = stateRef.current;
+      if (npcBumpCooldownRef.current > 0) {
+        npcBumpCooldownRef.current = Math.max(0, npcBumpCooldownRef.current - dt);
+      }
+
+      let mx = 0;
+      let my = 0;
+
+      if (!s.activeDialogue && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
+        const held = heldStackRef.current;
+        if (held.includes('left')) mx -= 1;
+        if (held.includes('right')) mx += 1;
+        if (held.includes('up')) my -= 1;
+        if (held.includes('down')) my += 1;
+
+        if (mx !== 0 || my !== 0) {
+          const len = Math.hypot(mx, my);
+          mx = (mx / len) * MOVE_SPEED * dt;
+          my = (my / len) * MOVE_SPEED * dt;
+        } else if (clickTargetRef.current) {
+          const dx = clickTargetRef.current.x - posRef.current.x;
+          const dy = clickTargetRef.current.y - posRef.current.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.08) {
+            clickTargetRef.current = null;
+          } else {
+            const step = Math.min(dist, MOVE_SPEED * dt);
+            mx = (dx / dist) * step;
+            my = (dy / dist) * step;
+          }
+        }
+      }
+
+      const movingNow = mx !== 0 || my !== 0;
+      if (movingNow) {
+        if (mx < -0.001 && facingRef.current !== 'left') {
+          facingRef.current = 'left';
+          setFacing('left');
+        } else if (mx > 0.001 && facingRef.current !== 'right') {
+          facingRef.current = 'right';
+          setFacing('right');
+        }
+
+        let nx = posRef.current.x;
+        let ny = posRef.current.y;
+        let bumpedNpc: MapNpc | undefined;
+
+        if (mx !== 0) {
+          const resX = canOccupy(nx + mx, ny, s.zone, nx, ny);
+          if (resX.ok) nx += mx;
+          else if (resX.hitNpc) bumpedNpc = resX.hitNpc;
+        }
+        if (my !== 0) {
+          const resY = canOccupy(nx, ny + my, s.zone, nx, ny);
+          if (resY.ok) ny += my;
+          else if (resY.hitNpc && !bumpedNpc) bumpedNpc = resY.hitNpc;
+        }
+
+        const actuallyMoved =
+          Math.abs(nx - posRef.current.x) > 0.0005 || Math.abs(ny - posRef.current.y) > 0.0005;
+
+        if (actuallyMoved) {
+          posRef.current = { x: nx, y: ny };
+
+          stepSfxAccRef.current += dt;
+          if (stepSfxAccRef.current >= 0.28) {
+            stepSfxAccRef.current = 0;
+            soundFx.playStep();
+          }
+
+          const tileX = Math.max(0, Math.min(GRID_W - 1, Math.floor(nx + 0.5)));
+          const tileY = Math.max(0, Math.min(GRID_H - 1, Math.floor(ny + FOOT_OFFSET_Y)));
+          if (
+            tileX !== lastReportedTileRef.current.x ||
+            tileY !== lastReportedTileRef.current.y
+          ) {
+            lastReportedTileRef.current = { x: tileX, y: tileY };
+            const ch = s.zone.grid[tileY]?.[tileX] || '.';
+            const tile: TileKind = charToTile(ch);
+
+            // Elevator doors on panel_lift (E) & panel_lobby (A) open the interactive Lift Control Panel / Call button
+            const isElevatorTile =
+              (s.zoneId === 'panel_lift' && tile === 'portal_east') ||
+              (s.zoneId === 'panel_lobby' && tile === 'portal_west');
+
+            if (isElevatorTile) {
+              clickTargetRef.current = null;
+              heldStackRef.current = [];
+              handleOpenElevatorPanel();
+              rafId = window.requestAnimationFrame(tick);
+              return;
+            }
+
+            if (
+              tile === 'portal_north' ||
+              tile === 'portal_south' ||
+              tile === 'portal_east' ||
+              tile === 'portal_west'
+            ) {
+              const dirMap: Record<string, 'north' | 'south' | 'east' | 'west'> = {
+                portal_north: 'north',
+                portal_south: 'south',
+                portal_east: 'east',
+                portal_west: 'west'
+              };
+              const portal = s.zone.portals.find((p) => p.direction === dirMap[tile]);
+              if (portal) {
+                portalLockRef.current = true;
+                clickTargetRef.current = null;
+                heldStackRef.current = [];
+                isMovingRef.current = false;
+                setIsMoving(false);
+                soundFx.playSelect();
+                s.onMovePlayer(portal.targetX, portal.targetY, portal.targetZone);
+                rafId = window.requestAnimationFrame(tick);
+                return;
+              }
+            }
+
+            s.onMovePlayer(tileX, tileY);
+
+            if (tile === 'heal_stand') {
+              clickTargetRef.current = null;
+              s.onTriggerHealStand(s.zoneId, tileX, tileY, HEAL_CHECKPOINT_LABELS[s.zoneId]);
+            } else if (tile === 'shop_door') {
+              clickTargetRef.current = null;
+              heldStackRef.current = [];
+              s.onOpenShop();
+            } else if (tile === 'repont') {
+              clickTargetRef.current = null;
+              s.onUseRepont();
+            }
+          }
+        } else if (clickTargetRef.current) {
+          // Stop auto-walk when blocked by a wall or NPC
+          clickTargetRef.current = null;
+        }
+
+        if (bumpedNpc && npcBumpCooldownRef.current <= 0) {
+          npcBumpCooldownRef.current = 0.8;
+          clickTargetRef.current = null;
+          heldStackRef.current = [];
+          soundFx.playSelect();
+          s.onInteractNpc(bumpedNpc);
+        }
+
+        if (actuallyMoved && !isMovingRef.current) {
+          isMovingRef.current = true;
+          setIsMoving(true);
+        } else if (!actuallyMoved && isMovingRef.current) {
+          isMovingRef.current = false;
+          setIsMoving(false);
+        }
+      } else if (isMovingRef.current) {
+        isMovingRef.current = false;
+        setIsMoving(false);
+      }
+
+      // Smooth exponential camera damping (eliminates jitter & snap-jumps completely)
+      const dxCam = posRef.current.x - camPosRef.current.x;
+      const dyCam = posRef.current.y - camPosRef.current.y;
+      const camDist = Math.hypot(dxCam, dyCam);
+      if (camDist > 0.0015) {
+        const alpha = 1 - Math.exp(-11 * dt);
+        camPosRef.current = {
+          x: camPosRef.current.x + dxCam * alpha,
+          y: camPosRef.current.y + dyCam * alpha
+        };
+      } else if (camDist > 0) {
+        camPosRef.current = { x: posRef.current.x, y: posRef.current.y };
+      }
+      applyVisualTransforms(
+        posRef.current.x,
+        posRef.current.y,
+        s.zoneId,
+        camPosRef.current.x,
+        camPosRef.current.y
+      );
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [canOccupy, applyVisualTransforms, handleOpenElevatorPanel, pendingPistaExit]);
 
   useEffect(() => {
     const mapKeyToDir = (key: string): 'up' | 'down' | 'left' | 'right' | null => {
@@ -383,13 +916,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.activeElement?.tagName === 'INPUT') return;
+      if (stateRef.current.isBagOpen) return;
 
       const dir = mapKeyToDir(e.key);
       if (dir) {
         e.preventDefault();
-        // Ignore rapid OS key-repeat events; our fixed-cadence loop handles smooth stepping
         if (e.repeat) return;
         pushHeldDir(dir);
+        return;
+      }
+
+      if (e.key === 'Escape' && stateRef.current.showElevatorPanel && !stateRef.current.elevatorMoving) {
+        e.preventDefault();
+        setShowElevatorPanel(false);
         return;
       }
 
@@ -408,6 +947,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
     const onBlur = () => {
       heldStackRef.current = [];
+      clickTargetRef.current = null;
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -417,9 +957,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
-      if (stepTimerRef.current !== null) {
-        window.clearTimeout(stepTimerRef.current);
-      }
     };
   }, [interactAdjacent, pushHeldDir, releaseHeldDir]);
 
@@ -487,22 +1024,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     return lights;
   }, [zone, zoneId, defeatedTrainers, activeCheckpoint]);
 
-  const playerLightPct = {
-    x: (playerX + 0.5) / GRID_W,
-    y: (playerY + 0.5) / GRID_H
-  };
+  const useClosePanelCam = isPanelFloorZone(zoneId);
 
   return (
-    <div className="w-full flex flex-col bg-[#0f1521] border border-slate-700/85 shadow-2xl overflow-hidden">
-      {/* Main Full-Width HD-2D World Stage locked to exact 1376x768 map aspect ratio so collision matches pixels on every screen */}
-      <div className="w-full bg-[#070a11] flex justify-center">
+    <div className="w-screen h-screen bg-[#070a11] flex items-center justify-center overflow-hidden">
+      {/* Full-Viewport HD-2D World Stage locked to exact 1376x768 map aspect ratio so collision matches pixels on every screen */}
+      <div
+        className="relative aspect-[1376/768] w-full max-w-[calc(100vh*1376/768)] max-h-screen bg-[#0a0e16] overflow-hidden select-none"
+      >
+        {/* Camera-Transformed Inner World Stage (driven exclusively via rAF + useLayoutEffect — never overwritten by React re-renders!) */}
         <div
-          className="relative w-full aspect-[1376/768] bg-[#0a0e16] overflow-hidden select-none"
+          ref={cameraStageRef}
+          className="absolute inset-0 origin-top-left transition-none"
           style={{
-            maxWidth:
-              zoneId === 'bathroom' && showMirrorEditor
-                ? 'calc((100vh - 340px) * 1376 / 768)'
-                : 'calc((100vh - 146px) * 1376 / 768)'
+            willChange: useClosePanelCam ? 'transform' : 'auto'
           }}
         >
         {/* Top-Down HD-2D Environment Backdrop */}
@@ -514,6 +1049,67 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             onError={() => setImgFailed(true)}
             className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
           />
+        )}
+
+        {/* Backdrop-only soft neutralizer for static baked yellow window streaks (sits BEHIND characters!) */}
+        {!imgFailed && zoneId === 'room' && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none z-[2]"
+            style={{ filter: 'blur(22px)' }}
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                clipPath: 'polygon(47% 20%, 54% 20%, 54% 50%, 81% 50%, 80% 91%, 28% 91%)',
+                background:
+                  'linear-gradient(205deg, rgba(16, 26, 48, 0.56) 0%, rgba(12, 20, 38, 0.68) 55%, rgba(10, 18, 34, 0.58) 100%)'
+              }}
+            />
+          </div>
+        )}
+        {!imgFailed && zoneId === 'panel_f3' && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none z-[2]"
+            style={{ filter: 'blur(16px)' }}
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                clipPath: 'polygon(57% 11%, 69% 11%, 79% 74%, 47% 74%)',
+                background: 'rgba(14, 22, 38, 0.56)'
+              }}
+            />
+          </div>
+        )}
+
+        {/* Live Digital Nightstand Alarm Clock inside the Bedroom (replaces baked 23:48) */}
+        {zoneId === 'room' && (
+          <div
+            aria-label={`Ébresztőóra: ${formatGameClock(gameMinutes)}`}
+            className="absolute z-30 pointer-events-none flex items-center justify-center rounded-[2px] border border-[#2a1214]/90"
+            style={{
+              left: '8.25%',
+              top: '68.85%',
+              width: '3.65%',
+              height: '2.95%',
+              transform: 'skewY(-7deg) rotate(-1deg)',
+              backgroundColor: '#120809',
+              boxShadow: '0 0 10px rgba(255, 48, 38, 0.42), inset 0 0 4px rgba(0,0,0,0.9)'
+            }}
+          >
+            <span
+              className="font-mono-num font-bold leading-none tracking-[0.04em] select-none flex items-center justify-center w-full h-full"
+              style={{
+                fontSize: 'clamp(6px, 0.85vw, 13px)',
+                color: '#ff3b30',
+                textShadow: '0 0 5px rgba(255, 59, 48, 0.95), 0 0 10px rgba(255, 40, 30, 0.55)'
+              }}
+            >
+              {formatGameClock(gameMinutes)}
+            </span>
+          </div>
         )}
 
         {/* Clickable Live Mirror Reflection inside the playable Bathroom */}
@@ -580,24 +1176,35 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   key={`${x}-${y}`}
                   type="button"
                   onClick={() => {
-                    if (isAdjacent) {
-                      attemptStep(x - playerX, y - playerY);
-                    } else if (npcHere) {
-                      soundFx.playSelect();
-                      onInteractNpc(npcHere);
-                    } else if (walkable) {
-                      const dx = x - playerX;
-                      const dy = y - playerY;
-                      if (Math.abs(dx) >= Math.abs(dy)) {
-                        attemptStep(dx > 0 ? 1 : -1, 0);
+                    if (activeDialogue) {
+                      onAdvanceDialogue();
+                      return;
+                    }
+                    if (npcHere && !(npcHere.id === 'panel_pista' && isElevatorUnlocked)) {
+                      const nx = npcHere.id === 'panel_pista' ? 4.5 : npcHere.x;
+                      const ny = npcHere.id === 'panel_pista' ? 4.2 : npcHere.y;
+                      const d = Math.hypot(nx - posRef.current.x, ny - posRef.current.y);
+                      if (d <= 1.8) {
+                        soundFx.playSelect();
+                        onInteractNpc(npcHere);
                       } else {
-                        attemptStep(0, dy > 0 ? 1 : -1);
+                        clickTargetRef.current = { x: nx, y: Math.min(ny + 0.85, GRID_H - 1) };
+                      }
+                    } else if (walkable) {
+                      clickTargetRef.current = { x, y };
+                    } else {
+                      const topic = getPanelPropThought(zoneId, x, y);
+                      if (topic) {
+                        soundFx.playSelect();
+                        showThought(topic);
                       }
                     }
                   }}
                   aria-label={`Mező ${x},${y}`}
                   className={`relative flex items-center justify-center p-0 transition-colors duration-150 ${
-                    walkable ? 'cursor-pointer' : 'cursor-default'
+                    walkable || getPanelPropThought(zoneId, x, y)
+                      ? 'cursor-pointer'
+                      : 'cursor-default'
                   } ${isAdjacent && walkable ? 'hover:bg-amber-200/12' : ''}`}
                 >
                   {/* Glowing Landmarks */}
@@ -649,15 +1256,42 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     </div>
                   )}
 
-                  {/* Zone Portals */}
+                  {/* Zone Portals (hide legacy static LIFT badge now replaced by animated elevator doors) */}
                   {(tile === 'portal_north' ||
                     tile === 'portal_south' ||
                     tile === 'portal_east' ||
-                    tile === 'portal_west') && (
+                    tile === 'portal_west') &&
+                    !(zoneId === 'panel_lift' && tile === 'portal_east') &&
+                    !(zoneId === 'panel_lobby' && tile === 'portal_west') && (
                     <div className="flex flex-col items-center pointer-events-none">
                       {zoneId === 'panel' && tile === 'portal_north' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           SZOBA
+                        </span>
+                      )}
+                      {zoneId === 'panel' && tile === 'portal_east' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          3. EM
+                        </span>
+                      )}
+                      {zoneId === 'panel_f3' && tile === 'portal_west' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          4. EM
+                        </span>
+                      )}
+                      {zoneId === 'panel_f3' && tile === 'portal_east' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          2. EM
+                        </span>
+                      )}
+                      {zoneId === 'panel_lift' && tile === 'portal_west' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          3. EM
+                        </span>
+                      )}
+                      {zoneId === 'panel_lobby' && tile === 'portal_east' && y === 6 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          BLAHA
                         </span>
                       )}
                       {zoneId === 'room' && tile === 'portal_east' && (
@@ -677,7 +1311,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       )}
                       <div className="w-7 h-7 bg-amber-500/35 border border-amber-300/90 shadow-[0_0_14px_rgba(251,191,36,0.7)] flex items-center justify-center">
                         <span className="font-pixel text-xs text-amber-100 leading-none">
-                          {tile === 'portal_north'
+                          {useClosePanelCam && tile === 'portal_west'
+                            ? '▲'
+                            : useClosePanelCam && zoneId !== 'panel_lobby' && tile === 'portal_east'
+                            ? '▼'
+                            : tile === 'portal_north'
                             ? '▲'
                             : tile === 'portal_south'
                             ? '▼'
@@ -702,7 +1340,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               <div
                 key={`prop-${x}-${y}`}
                 className={`absolute pointer-events-none flex items-end justify-center ${
-                  zoneId === 'panel' ? 'pb-2 sm:pb-2.5' : ''
+                  useClosePanelCam ? 'pb-1' : ''
                 }`}
                 style={{
                   left: `${(x / GRID_W) * 100}%`,
@@ -715,71 +1353,151 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 <EncounterPropSprite
                   theme={zone.ambientTheme}
                   variantSeed={x * 7 + y * 13}
-                  size={48}
+                  size={useClosePanelCam ? 58 : 48}
                 />
               </div>
             );
           })
         )}
 
-        {/* Y-Sorted Animated NPCs & Cryptid Shrines Layer */}
-        {zone.npcs.map((npc) => (
-          <div
-            key={`npc-${npc.id}`}
-            className={`absolute pointer-events-none flex flex-col items-center justify-end ${
-              zoneId === 'panel' ? 'pb-2 sm:pb-2.5' : 'pb-0.5'
-            }`}
-            style={{
-              left: `${(npc.x / GRID_W) * 100}%`,
-              top: `${(npc.y / GRID_H) * 100}%`,
-              width: `${100 / GRID_W}%`,
-              height: `${100 / GRID_H}%`,
-              zIndex: rowFootZ(npc.y)
-            }}
-          >
-            {npc.spriteVariant === 'clue_note' && (
-              <span className="font-pixel text-[10px] text-amber-950 bg-amber-300/95 border border-amber-100 px-1 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
-                NYOM ?
-              </span>
-            )}
-            {npc.cryptidEncounter && !caughtCryptidShrines[npc.id] && (
-              <span className="font-pixel text-[10px] text-amber-200 bg-purple-950/95 border border-purple-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(192,132,252,0.85)]">
-                KRIPTID
-              </span>
-            )}
-            {npc.trainerTeam && !defeatedTrainers[npc.id] && (
-              <span className="font-pixel text-[10px] text-white bg-red-700/95 border border-red-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(248,113,113,0.75)]">
-                !
-              </span>
-            )}
-            <NpcOverworldSprite variant={npc.spriteVariant} size={46} />
-          </div>
-        ))}
+        {/* Animated Elevator Doors, Floor LED Indicator & Wall Call Button (all 4 panel floors) */}
+        {isPanelFloorId(zoneId) && (
+          <ElevatorDoorOverlay
+            zoneId={zoneId}
+            displayedFloor={displayedElevatorFloor}
+            doorsOpen={elevatorDoorsOpen}
+            isUnlocked={isElevatorUnlocked}
+            isMoving={elevatorMoving}
+            isPlayerNear={
+              Math.hypot(
+                playerX - ELEVATOR_CONFIGS[zoneId].interactX,
+                playerY - ELEVATOR_CONFIGS[zoneId].interactY
+              ) < 1.55
+            }
+            onClickDoor={handleOpenElevatorPanel}
+            onClickCallButton={handleCallElevator}
+          />
+        )}
 
-        {/* Smoothly Animated Player Avatar Layer — Y-sorted with world props & NPCs */}
+        {/* Y-Sorted Animated NPCs & Cryptid Shrines Layer */}
+        {zone.npcs.map((npc) => {
+          const isPista = npc.id === 'panel_pista';
+          if (isPista && pistaPhase === 'done') return null;
+
+          let leftPct = (npc.x / GRID_W) * 100;
+          let topPct = (npc.y / GRID_H) * 100;
+          let widthPct = 100 / GRID_W;
+          let opacity = 1;
+          let npcFacing: 'left' | 'right' = playerX < npc.x ? 'left' : 'right';
+          let transMs = 0;
+
+          if (isPista) {
+            widthPct = (1 / GRID_W) * 100;
+            // Stand squarely centered over the 2nd-floor elevator doorway opening (x=4.5, y=4.05)
+            leftPct = (4.5 / GRID_W) * 100;
+            topPct = (4.05 / GRID_H) * 100;
+            if (pistaPhase === 'walking_down') {
+              topPct = (4.95 / GRID_H) * 100;
+              transMs = 380;
+            } else if (pistaPhase === 'walking_left') {
+              leftPct = (1.5 / GRID_W) * 100;
+              topPct = (4.95 / GRID_H) * 100;
+              npcFacing = 'left';
+              transMs = 950;
+            } else if (pistaPhase === 'walking_up') {
+              leftPct = (1.5 / GRID_W) * 100;
+              topPct = (3.95 / GRID_H) * 100;
+              npcFacing = 'left';
+              opacity = 0;
+              transMs = 520;
+            }
+          }
+
+          return (
+            <div
+              key={`npc-${npc.id}`}
+              ref={(el) => {
+                if (el) npcTargetsRef.current[npc.id] = el;
+                else delete npcTargetsRef.current[npc.id];
+              }}
+              className="absolute pointer-events-none flex flex-col items-center justify-end pb-0.5"
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                width: `${widthPct}%`,
+                height: `${100 / GRID_H}%`,
+                opacity,
+                transition: transMs
+                  ? `left ${transMs}ms linear, top ${transMs}ms linear, opacity ${transMs}ms ease-out`
+                  : undefined,
+                zIndex: isPista
+                  ? rowFootZ(pistaPhase === 'walking_down' || pistaPhase === 'walking_left' ? 5 : 4.2)
+                  : rowFootZ(npc.y)
+              }}
+            >
+              {isPista && pistaPhase === 'unlocking' && (
+                <span className="font-pixel text-[9px] text-emerald-100 bg-slate-950/95 border border-emerald-400 px-1.5 py-0.5 mb-0.5 shadow-lg whitespace-nowrap">
+                  Kinyitom a liftet!
+                </span>
+              )}
+              {npc.spriteVariant === 'clue_note' && (
+                <span className="font-pixel text-[10px] text-amber-950 bg-amber-300/95 border border-amber-100 px-1 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.85)] whitespace-nowrap">
+                  NYOM ?
+                </span>
+              )}
+              {npc.cryptidEncounter && !caughtCryptidShrines[npc.id] && (
+                <span className="font-pixel text-[10px] text-amber-200 bg-purple-950/95 border border-purple-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(192,132,252,0.85)] whitespace-nowrap">
+                  KRIPTID
+                </span>
+              )}
+              {npc.trainerTeam && !defeatedTrainers[npc.id] && (
+                <span className="font-pixel text-[10px] text-white bg-red-700/95 border border-red-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(248,113,113,0.75)] whitespace-nowrap">
+                  !
+                </span>
+              )}
+              {useClosePanelCam ? (
+                <div
+                  className="pointer-events-none flex items-end justify-center shrink-0"
+                  style={{
+                    height: npc.spriteVariant === 'clue_note' ? '135%' : '215%'
+                  }}
+                >
+                  <HdNpcSprite
+                    variant={npc.spriteVariant}
+                    npcId={npc.id}
+                    facing={npcFacing}
+                    fullHeight
+                  />
+                </div>
+              ) : (
+                <NpcOverworldSprite variant={npc.spriteVariant} size={46} />
+              )}
+            </div>
+          );
+        })}
+
+        {/* Smoothly Animated Free-Movement Player Avatar Layer — driven exclusively via rAF + useLayoutEffect */}
         <div
           ref={playerAvatarRef}
-          className={`absolute pointer-events-none ${
-            snapTeleport || isZoneChanging
-              ? 'transition-none'
-              : 'transition-transform duration-[230ms] ease-linear'
-          }`}
+          className="absolute pointer-events-none transition-none"
           style={{
             width: `${100 / GRID_W}%`,
             height: `${100 / GRID_H}%`,
-            transform: `translate(${playerX * 100}%, ${playerY * 100}%)`,
-            zIndex: rowFootZ(playerY)
+            willChange: 'transform'
           }}
         >
-          <div
-            className={`w-full h-full flex items-end justify-center relative ${
-              zoneId === 'panel' ? 'pb-2 sm:pb-2.5' : 'pb-0.5'
-            }`}
-          >
-            {zoneId === 'room' || zoneId === 'bathroom' ? (
+          <div className="w-full h-full flex items-end justify-center relative pb-0.5">
+            {zoneId === 'room' || zoneId === 'bathroom' || useClosePanelCam ? (
               <div
                 className="pointer-events-none flex items-end justify-center shrink-0"
-                style={{ height: zoneId === 'bathroom' ? '590%' : '540%' }}
+                style={{
+                  height:
+                    zoneId === 'bathroom'
+                      ? '590%'
+                      : zoneId === 'room'
+                      ? '540%'
+                      : '215%'
+                }}
               >
                 <HeroCustomSprite
                   appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
@@ -822,90 +1540,29 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           style={{ zIndex: 1100 }}
         />
 
-        {/* Dynamic Volumetric Lighting & Particle Overlay */}
+        {/* Dynamic Volumetric 3D Lighting & Real-Time Shadow Occlusion Overlay */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
-          playerLightPct={playerLightPct}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
           playerTargetRef={playerAvatarRef}
+          npcTargetsRef={npcTargetsRef}
           dynamicLights={dynamicLights}
           className="absolute inset-0 w-full h-full z-[1200]"
         />
-
-        {/* UNIFIED FLOATING TOP HUD INSIDE VIEWPORT (Zero wasted height!) */}
-        <div
-          className="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none"
-          style={{ zIndex: 1500 }}
-        >
-          {/* Top-Left: Zone Title + Lead Creature Compact Glass Chip */}
-          <div className="pointer-events-auto bg-slate-950/78 backdrop-blur-md border border-slate-600/75 px-3 py-2 flex items-center gap-3 shadow-lg">
-            <CreatureSprite
-              speciesId={leadCreature.speciesId}
-              isShiny={leadCreature.isShiny}
-              size={34}
-              showSparkles={false}
-              rimTheme={zone.ambientTheme}
-            />
-            <div className="leading-tight">
-              <div className="font-pixel text-sm sm:text-base text-amber-300">
-                {zone.name}
-              </div>
-              <div className="text-[11px] text-slate-300 font-mono-num">
-                {leadCreature.isShiny ? '★ ' : ''}
-                {leadSpeciesName} · Lv.{leadCreature.level} · HP {leadCreature.currentHp}/{leadCreature.maxHp}
-                {hasShinyCharm ? ' · ★ 25% Shiny' : ''}
-              </div>
-            </div>
-          </div>
-
-          {/* Top-Right: Unified Stats + Quick Battle Trigger */}
-          <div className="pointer-events-auto bg-slate-950/78 backdrop-blur-md border border-slate-600/75 px-3 py-2 flex items-center gap-3 shadow-lg text-xs">
-            <div className="hidden sm:flex items-center gap-2.5 font-mono-num text-slate-200">
-              <span className="text-amber-300 font-bold">{forint.toLocaleString('hu-HU')} Ft</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>
-                Dex <strong className="text-emerald-400">{totalCaught}/{totalSpecies}</strong>
-              </span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>
-                Csali <strong>{totalBaits}</strong>
-              </span>
-            </div>
-
-            {zoneId === 'room' ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onTriggerHealStand('room', 6, 8, HEAL_CHECKPOINT_LABELS.room)
-                }
-                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-pixel text-xs font-bold border border-emerald-300 transition-colors whitespace-nowrap"
-              >
-                Pihenés (Ágy)
-              </button>
-            ) : zoneId === 'bathroom' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playSelect();
-                  setFacing('left');
-                  setShowMirrorEditor((v) => !v);
-                }}
-                className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs font-bold border border-amber-200 transition-colors whitespace-nowrap"
-              >
-                {showMirrorEditor ? 'Tükör bezár' : 'Külső (Tükör)'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onQuickWildEncounter}
-                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-pixel text-xs font-bold border border-emerald-300 transition-colors whitespace-nowrap"
-              >
-                Cserkészés
-              </button>
-            )}
-          </div>
         </div>
 
-        {/* Optional Floating Touch D-Pad (Bottom-Left inside viewport, toggled cleanly) */}
+        {/* Transient Auto-Hiding Status Toast (no permanent bar!) */}
+        {toastText && !activeDialogue && !showElevatorPanel && !isBagOpen && (
+          <div
+            aria-live="polite"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/88 backdrop-blur-sm border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
+          >
+            {toastText}
+          </div>
+        )}
+
+        {/* Optional Floating Touch D-Pad (Bottom-Left inside viewport, toggled from Bag) */}
         {showDpad && (
           <div className="absolute bottom-3 left-3 z-[1500] bg-slate-950/82 backdrop-blur-md border border-slate-600/80 p-2 shadow-xl">
             <div className="grid grid-cols-3 gap-1 w-28">
@@ -969,15 +1626,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
-        {/* Optional Compact Legend Popover (Bottom-Right inside viewport) */}
+        {/* Optional Compact Legend Popover (toggled from Bag) */}
         {showLegend && (
-          <div className="absolute bottom-3 right-3 z-[1500] w-72 bg-slate-950/90 backdrop-blur-md border border-slate-600/85 p-3.5 text-xs text-slate-200 space-y-1.5 shadow-2xl">
+          <div className="fixed bottom-20 right-4 z-[1550] w-72 bg-slate-950/92 backdrop-blur-md border border-slate-600/85 p-3.5 text-xs text-slate-200 space-y-1.5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-1">
               <span className="font-pixel text-xs text-amber-300">Világ Jelmagyarázat</span>
               <button
                 type="button"
-                onClick={() => setShowLegend(false)}
-                className="text-slate-400 hover:text-white text-xs"
+                onClick={() => onCloseLegend?.()}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer"
               >
                 Bezár
               </button>
@@ -1012,9 +1669,60 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
+        {/* Crisp Comic-Book Hero Thought Bubble (above lighting overlay, auto-clamped via rAF) */}
+        <div
+          ref={thoughtAnchorRef}
+          className="absolute -translate-x-1/2 -translate-y-full pointer-events-none"
+          style={{
+            zIndex: 1950
+          }}
+        >
+          {thoughtBubble && !activeDialogue && !showElevatorPanel && (
+            <button
+              key={thoughtBubble.id}
+              type="button"
+              onClick={() => setThoughtBubble(null)}
+              aria-label="Gondolatbuborék bezárása"
+              className="pointer-events-auto cursor-pointer flex flex-col items-center animate-thought-pop focus:outline-none"
+            >
+              <div
+                className="max-w-[235px] sm:max-w-[270px] bg-[#fffdf4] text-slate-900 border-[2.5px] border-slate-950 rounded-[22px] px-3.5 py-2 text-[11px] sm:text-xs font-semibold italic leading-snug text-center"
+                style={{
+                  boxShadow: '3px 3px 0 #0f172a'
+                }}
+              >
+                {thoughtBubble.text}
+              </div>
+              <div ref={thoughtTailRef} className="flex flex-col items-center -mt-0.5 pointer-events-none">
+                <span
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 -translate-x-1"
+                  style={{ boxShadow: '2px 2px 0 #0f172a' }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 mt-0.5 -translate-x-2.5"
+                  style={{ boxShadow: '1.5px 1.5px 0 #0f172a' }}
+                />
+              </div>
+            </button>
+          )}
+        </div>
+
+        {/* Retro Panelház Elevator Control Panel Modal */}
+        {showElevatorPanel && isPanelFloorId(zoneId) && (
+          <ElevatorPanelModal
+            currentZone={zoneId}
+            activeFloor={displayedElevatorFloor}
+            isTravelling={elevatorMoving}
+            onSelectFloor={handleSelectElevatorFloor}
+            onClose={() => setShowElevatorPanel(false)}
+          />
+        )}
+
         {/* In-Viewport RPG Dialogue Box */}
         {activeDialogue && (
-          <div className="absolute bottom-3 inset-x-3 sm:inset-x-8 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl backdrop-blur-sm">
+          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl backdrop-blur-sm">
             <div className="flex items-baseline justify-between gap-2 mb-1">
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
                 {activeDialogue.speaker}
@@ -1042,106 +1750,17 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             </div>
           </div>
         )}
-        </div>
-      </div>
-
-      {/* Live Appearance Customizer Dock below the Bathroom viewport */}
-      {zoneId === 'bathroom' && showMirrorEditor && (
-        <div className="bg-[#0b1019] border-t border-slate-700/85 px-3 py-2.5">
-          <AppearanceCustomizerPanel
-            appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
-            onChange={onUpdateAppearance}
-            onClose={() => setShowMirrorEditor(false)}
-            title="Fürdőszobai Tükör · Megjelenés és Név"
-          />
-        </div>
-      )}
-
-      {/* SINGLE UNIFIED BOTTOM CONSOLE DOCK (Replaces the 3 stacked right sidebar boxes!) */}
-      <div className="bg-[#111722] border-t border-slate-700/85 px-3 py-2 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Compact MÁV Zone Travel Segmented Control */}
-        <div className="inline-flex flex-wrap items-center gap-1 p-0.5 bg-[#0b0f17] border border-slate-800">
-          {ZONE_ORDER.map((zId) => {
-            const active = zId === zoneId;
-            const hasCp = activeCheckpoint.zoneId === zId;
-            return (
-              <button
-                key={zId}
-                type="button"
-                title={hasCp ? `Aktív checkpoint: ${activeCheckpoint.label}` : undefined}
-                onClick={() => {
-                  if (!active) {
-                    soundFx.playSelect();
-                    heldStackRef.current = [];
-                    stopStepLoop();
-                    onMovePlayer(SAFE_SPAWN[zId].x, SAFE_SPAWN[zId].y, zId);
-                  }
-                }}
-                className={`px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
-                  active
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {hasCp && (
-                  <span
-                    aria-hidden="true"
-                    className={`inline-block w-1.5 h-1.5 rounded-full ${
-                      active ? 'bg-slate-950' : 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]'
-                    }`}
-                  />
-                )}
-                {SHORT_ZONE_LABELS[zId]}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Center: Quiet Live Status Line */}
-        <div className="text-xs text-slate-300 truncate max-w-lg flex-1 min-w-[200px]">
-          {statusBanner}
-        </div>
-
-        {/* Right: Compact Action Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            title={`Gyors gyógyítás (a checkpointod marad: ${activeCheckpoint.label})`}
-            onClick={onQuickHeal}
-            className="px-2.5 py-1 bg-red-900/80 hover:bg-red-800 text-amber-100 border border-red-500/50 text-xs font-semibold whitespace-nowrap transition-colors"
-          >
-            Lángos
-          </button>
-          <button
-            type="button"
-            onClick={onUseRepont}
-            className="px-2.5 py-1 bg-sky-900/80 hover:bg-sky-800 text-sky-100 border border-sky-500/50 text-xs font-semibold whitespace-nowrap transition-colors"
-          >
-            REpont
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowDpad((v) => !v)}
-            className={`px-2.5 py-1 border text-xs font-semibold whitespace-nowrap transition-colors ${
-              showDpad
-                ? 'bg-amber-500 text-slate-950 border-amber-200'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
-            }`}
-          >
-            Irányító
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowLegend((v) => !v)}
-            className={`px-2.5 py-1 border text-xs font-semibold whitespace-nowrap transition-colors ${
-              showLegend
-                ? 'bg-slate-200 text-slate-950 border-white'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
-            }`}
-          >
-            Jelmagy.
-          </button>
-        </div>
+        {/* Floating Bathroom Appearance Customizer Overlay */}
+        {zoneId === 'bathroom' && showMirrorEditor && (
+          <div className="fixed bottom-4 left-4 right-20 z-[2100] max-w-4xl mx-auto bg-[#0b1019]/96 backdrop-blur-md border-2 border-amber-400/80 p-3 shadow-2xl max-h-[65vh] overflow-y-auto">
+            <AppearanceCustomizerPanel
+              appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+              onChange={onUpdateAppearance}
+              onClose={() => setShowMirrorEditor(false)}
+              title="Fürdőszobai Tükör · Megjelenés és Név"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

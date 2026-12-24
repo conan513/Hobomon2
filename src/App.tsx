@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { BattleArena } from './components/BattleArena';
 import { CsovidexView } from './components/CsovidexView';
+import { GamePhoneButton, GamePhoneDrawer } from './components/GamePhone';
 import { GuideView } from './components/GuideView';
 import { IntroStoryScene } from './components/IntroStoryScene';
-import { OverworldMap } from './components/OverworldMap';
+import { OverworldMap, SAFE_SPAWN } from './components/OverworldMap';
 import { PartyAndStorageView } from './components/PartyAndStorageView';
-import { CreatureSprite } from './components/PixelSprites';
 import { TitleStarterScreen } from './components/TitleStarterScreen';
 import { TrafikShopView } from './components/TrafikShopView';
+import { PanelFloorId } from './components/ElevatorSystem';
 import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatures';
 import { ITEMS } from './data/items';
 import { MOVES } from './data/moves';
@@ -30,6 +31,7 @@ import {
   ZoneId
 } from './types/game';
 import { soundFx } from './utils/sound';
+import { START_GAME_MINUTES, normalizeMinutes } from './utils/timeOfDay';
 
 const SAVE_STORAGE_KEY = 'csovimon_blaha_save_v1';
 
@@ -49,6 +51,8 @@ interface SavedGameData {
   stepsSinceRepont: number;
   playerAppearance?: PlayerAppearance;
   lastCheckpoint?: Checkpoint;
+  elevatorFloor?: PanelFloorId;
+  gameMinutes?: number;
 }
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
@@ -86,12 +90,22 @@ export function App() {
   const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [muted, setMuted] = useState<boolean>(false);
+  const [bagOpen, setBagOpen] = useState<boolean>(false);
+  const [showDpad, setShowDpad] = useState<boolean>(false);
+  const [showLegend, setShowLegend] = useState<boolean>(false);
+  const [showMirrorEditor, setShowMirrorEditor] = useState<boolean>(false);
+  const [gameMinutes, setGameMinutes] = useState<number>(() =>
+    typeof existingSave?.gameMinutes === 'number'
+      ? normalizeMinutes(existingSave.gameMinutes)
+      : START_GAME_MINUTES
+  );
+  const [timePaused, setTimePaused] = useState<boolean>(false);
 
   const [zoneId, setZoneId] = useState<ZoneId>(
     existingSave?.zoneId && ZONES[existingSave.zoneId] ? existingSave.zoneId : 'panel'
   );
-  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 2);
-  const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 2);
+  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 3);
+  const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 4);
   const [lastCheckpoint, setLastCheckpoint] = useState<Checkpoint>(() => {
     const saved = existingSave?.lastCheckpoint;
     if (saved && ZONES[saved.zoneId] && typeof saved.x === 'number' && typeof saved.y === 'number') {
@@ -127,6 +141,13 @@ export function App() {
   const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(
     existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE
   );
+  const [elevatorFloor, setElevatorFloor] = useState<PanelFloorId>(
+    existingSave?.elevatorFloor &&
+      ['panel', 'panel_f3', 'panel_lift', 'panel_lobby'].includes(existingSave.elevatorFloor)
+      ? existingSave.elevatorFloor
+      : 'panel_lift'
+  );
+  const [pendingPistaExit, setPendingPistaExit] = useState<boolean>(false);
 
   const [statusBanner, setStatusBanner] = useState<string>(
     'Sétálj a bokros aluljáró-mezőkre vad Csövimonokért, vagy beszélj Professzor Tibi bácsival!'
@@ -142,6 +163,43 @@ export function App() {
   const [activeShrineId, setActiveShrineId] = useState<string | null>(null);
 
   const hasShinyCharm = (inventory.kaparos_sorsjegy || 0) > 0;
+
+  // Global keyboard shortcuts for the single Phone menu (P / B / I / Tab to toggle, Esc to close)
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (
+        e.key === 'p' ||
+        e.key === 'P' ||
+        e.key === 'b' ||
+        e.key === 'B' ||
+        e.key === 'i' ||
+        e.key === 'I' ||
+        e.key === 'Tab'
+      ) {
+        e.preventDefault();
+        soundFx.playSelect();
+        setBagOpen((v) => !v);
+      } else if (e.key === 'Escape' && bagOpen) {
+        e.preventDefault();
+        soundFx.playSelect();
+        setBagOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screenMode, activeBattle, bagOpen]);
+
+  // Natural in-game clock progression (starts at 03:33; +1 minute every 2.5s while exploring)
+  useEffect(() => {
+    if (screenMode !== 'game' || timePaused || activeBattle) return;
+    const timer = window.setInterval(() => {
+      setGameMinutes((prev) => normalizeMinutes(prev + 1));
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [screenMode, timePaused, activeBattle]);
 
   // Auto-save whenever state changes after starting
   useEffect(() => {
@@ -161,7 +219,9 @@ export function App() {
       caughtCryptidShrines,
       stepsSinceRepont,
       playerAppearance,
-      lastCheckpoint
+      lastCheckpoint,
+      elevatorFloor,
+      gameMinutes
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -182,7 +242,9 @@ export function App() {
     caughtCryptidShrines,
     stepsSinceRepont,
     playerAppearance,
-    lastCheckpoint
+    lastCheckpoint,
+    elevatorFloor,
+    gameMinutes
   ]);
 
   const markDexSeen = (speciesId: string, isShiny: boolean) => {
@@ -245,8 +307,8 @@ export function App() {
     };
 
     setZoneId('panel');
-    setPlayerX(2);
-    setPlayerY(2);
+    setPlayerX(3);
+    setPlayerY(4);
     setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
     setForint(1400);
     setParty([starter]);
@@ -257,6 +319,10 @@ export function App() {
     setClaimedGifts({});
     setCaughtCryptidShrines({});
     setStepsSinceRepont(10);
+    setElevatorFloor('panel_lift');
+    setPendingPistaExit(false);
+    setGameMinutes(START_GAME_MINUTES);
+    setTimePaused(false);
     setActiveDialogue(null);
     setActiveBattle(null);
     setActiveTab('map');
@@ -330,7 +396,7 @@ export function App() {
 
     const tile = charToTile(ZONES[zoneId].grid[ny]?.[nx] || '.');
     if (tile === 'ambush') {
-      const chance = zoneId === 'panel' ? 0.58 : 0.35;
+      const chance = ZONES[zoneId].ambientTheme === 'panel' ? 0.5 : 0.35;
       if (Math.random() < chance) {
         triggerWildBattleInZone(zoneId);
       } else {
@@ -419,7 +485,7 @@ export function App() {
         speaker: npc.name,
         role: npc.role,
         lines: [
-          zoneId === 'panel'
+          ZONES[zoneId].ambientTheme === 'panel'
             ? '„Meggyőztél, mehetsz lefelé! Valaki viszont tényleg furcsa síppal csalta ide a csapatot...”'
             : '„Rendben van, ma már igazoltattalak, mehetsz tovább békében!”'
         ],
@@ -526,10 +592,15 @@ export function App() {
     }
 
     if (result === 'win' && activeBattle?.trainerId) {
+      const tid = activeBattle.trainerId;
       setDefeatedTrainers((prev) => ({
         ...prev,
-        [activeBattle.trainerId!]: true
+        [tid]: true
       }));
+      if (tid === 'panel_pista') {
+        setElevatorFloor('panel_lift');
+        setPendingPistaExit(true);
+      }
     }
 
     if (result === 'lose') {
@@ -559,7 +630,11 @@ export function App() {
           : 'Új Csövimon csatlakozott az aktív csapatodhoz!'
       );
     } else if (result === 'win') {
-      setStatusBanner(`Győzelem! Zsákmányoltál +${forintEarned} forintot!`);
+      setStatusBanner(
+        activeBattle?.trainerId === 'panel_pista'
+          ? `Győzelem (+${forintEarned} Ft)! Őrmester Pista kinyitja a liftet és elindul felfelé a lépcsőn...`
+          : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`
+      );
     }
 
     setActiveBattle(null);
@@ -706,68 +781,24 @@ export function App() {
     (inventory.unicum || 0) +
     (inventory.tokaji_aszu || 0);
 
+  const isFullMap = activeTab === 'map' && !activeBattle;
+
   return (
-    <div className="min-h-screen bg-[#0c111a] text-[#f4f1ea] flex flex-col">
-      {/* Unified 3-Zone Top Bar — never clips on narrow or wide screens */}
-      <header className="w-full h-14 flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 bg-[#111722]/95 border-b border-slate-800/90 backdrop-blur-sm">
-        {/* Zone 1: Single wordmark */}
-        <button
-          type="button"
-          onClick={() => setScreenMode('title')}
-          className="font-pixel text-lg sm:text-xl font-bold tracking-tight text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
-        >
-          Csövimon
-        </button>
-
-        {/* Zone 2: 5 concise single-line text navigation links */}
-        <nav className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-semibold text-slate-300 min-w-0 overflow-x-auto">
-          {(
-            [
-              ['map', 'Térkép'],
-              ['party', 'Csapat'],
-              ['shop', 'Trafik'],
-              ['dex', 'Csövidex'],
-              ['guide', 'Súgó']
-            ] as const
-          ).map(([tabKey, label]) => {
-            const isActive = activeTab === tabKey && !activeBattle;
-            return (
-              <button
-                key={tabKey}
-                type="button"
-                disabled={Boolean(activeBattle)}
-                onClick={() => {
-                  soundFx.playSelect();
-                  setActiveTab(tabKey);
-                }}
-                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                  isActive
-                    ? 'text-amber-300 border-amber-400'
-                    : 'border-transparent hover:text-white disabled:opacity-40'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: 1 primary control */}
-        <button
-          type="button"
-          onClick={toggleMute}
-          className="px-3 py-1.5 text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-600/90 transition-colors whitespace-nowrap shrink-0"
-        >
-          {muted ? 'Hang: Néma' : 'Hang: 8-bit'}
-        </button>
-      </header>
-
-      {/* Main Content Viewport — full wide presence for map & battles */}
+    <div
+      className={
+        isFullMap
+          ? 'h-screen w-screen overflow-hidden bg-[#070a11] text-[#f4f1ea]'
+          : 'min-h-screen bg-[#0c111a] text-[#f4f1ea] flex flex-col'
+      }
+    >
+      {/* Main Content Viewport — full viewport for the map, zero permanent top/bottom bars */}
       <main
         className={
-          activeBattle || activeTab === 'map'
-            ? 'flex-1 w-full max-w-[1600px] mx-auto px-2 sm:px-4 py-2 sm:py-3 flex flex-col justify-center'
-            : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-6'
+          isFullMap
+            ? 'w-screen h-screen overflow-hidden'
+            : activeBattle
+            ? 'min-h-screen w-full max-w-[1600px] mx-auto px-2 sm:px-4 py-2 flex flex-col justify-center'
+            : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 pb-24'
         }
       >
         {activeBattle ? (
@@ -790,24 +821,16 @@ export function App() {
                 zoneId={zoneId}
                 playerX={playerX}
                 playerY={playerY}
-                leadCreature={leadCreature}
-                leadSpeciesName={leadSpecies.name}
-                forint={forint}
-                totalCaught={totalCaughtCount}
-                totalSpecies={CREATURE_LIST.length}
-                totalBaits={totalBaits}
                 defeatedTrainers={defeatedTrainers}
                 caughtCryptidShrines={caughtCryptidShrines}
                 activeDialogue={activeDialogue}
                 statusBanner={statusBanner}
-                hasShinyCharm={hasShinyCharm}
                 playerAppearance={playerAppearance}
                 activeCheckpoint={lastCheckpoint}
                 onMovePlayer={handleMovePlayer}
                 onInteractNpc={handleInteractNpc}
                 onAdvanceDialogue={handleAdvanceDialogue}
                 onTriggerHealStand={handleInteractHealStand}
-                onQuickHeal={healEntireParty}
                 onUpdateAppearance={(next) => {
                   setPlayerAppearance(next);
                   setStatusBanner(
@@ -816,8 +839,34 @@ export function App() {
                 }}
                 onOpenShop={() => setActiveTab('shop')}
                 onUseRepont={handleUseRepont}
-                onQuickWildEncounter={() => triggerWildBattleInZone(zoneId)}
+                elevatorFloor={elevatorFloor}
+                pendingPistaExit={pendingPistaExit}
+                onChangeElevatorFloor={setElevatorFloor}
+                onPistaExitComplete={() => setPendingPistaExit(false)}
+                onStatusMessage={setStatusBanner}
+                showDpad={showDpad}
+                showLegend={showLegend}
+                onCloseLegend={() => setShowLegend(false)}
+                showMirrorEditor={showMirrorEditor}
+                onSetMirrorEditor={setShowMirrorEditor}
+                isBagOpen={bagOpen}
+                gameMinutes={gameMinutes}
               />
+            )}
+
+            {activeTab !== 'map' && (
+              <div className="flex justify-end mb-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setActiveTab('map');
+                  }}
+                  className="px-3.5 py-1.5 bg-[#121826] hover:bg-[#1e2940] text-amber-300 border border-amber-400/70 font-pixel text-xs transition-colors cursor-pointer"
+                >
+                  ◀ Térkép
+                </button>
+              </div>
             )}
 
             {activeTab === 'party' && (
@@ -865,6 +914,83 @@ export function App() {
           </>
         )}
       </main>
+
+      {/* Single persistent UI element: bottom-right Phone button + smartphone app launcher */}
+      {!activeBattle && (
+        <>
+          <GamePhoneButton
+            open={bagOpen}
+            gameMinutes={gameMinutes}
+            onClick={() => {
+              soundFx.playSelect();
+              setBagOpen((v) => !v);
+            }}
+          />
+          <GamePhoneDrawer
+            open={bagOpen}
+            activeTab={activeTab}
+            zoneId={zoneId}
+            gameMinutes={gameMinutes}
+            timePaused={timePaused}
+            leadCreature={leadCreature}
+            leadSpeciesName={leadSpecies.name}
+            forint={forint}
+            totalCaught={totalCaughtCount}
+            totalSpecies={CREATURE_LIST.length}
+            totalBaits={totalBaits}
+            hasShinyCharm={hasShinyCharm}
+            activeCheckpoint={lastCheckpoint}
+            muted={muted}
+            showDpad={showDpad}
+            showLegend={showLegend}
+            onClose={() => setBagOpen(false)}
+            onSelectTab={(tab) => {
+              soundFx.playSelect();
+              setActiveTab(tab);
+            }}
+            onTravelZone={(zId) => {
+              soundFx.playSelect();
+              const sp = SAFE_SPAWN[zId];
+              handleMovePlayer(sp.x, sp.y, zId);
+              setActiveTab('map');
+            }}
+            onSetGameMinutes={(next) => {
+              soundFx.playSelect();
+              setGameMinutes(normalizeMinutes(next));
+            }}
+            onToggleTimePaused={() => {
+              soundFx.playSelect();
+              setTimePaused((v) => !v);
+            }}
+            onQuickHeal={healEntireParty}
+            onUseRepont={handleUseRepont}
+            onQuickWildEncounter={() => {
+              triggerWildBattleInZone(zoneId);
+              setActiveTab('map');
+            }}
+            onRestInBed={() =>
+              handleInteractHealStand('room', 6, 8, HEAL_CHECKPOINT_LABELS.room)
+            }
+            onToggleMirror={() => {
+              setShowMirrorEditor((v) => !v);
+              setActiveTab('map');
+            }}
+            onToggleDpad={() => {
+              setShowDpad((v) => !v);
+              setActiveTab('map');
+            }}
+            onToggleLegend={() => {
+              setShowLegend((v) => !v);
+              setActiveTab('map');
+            }}
+            onToggleMute={toggleMute}
+            onGoToTitle={() => {
+              setBagOpen(false);
+              setScreenMode('title');
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

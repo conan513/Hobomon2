@@ -6,7 +6,10 @@ import panelBattle from '../assets/images/panel_battle_hd2d_1798141535564.jpg';
 import panelBathroom from '../assets/images/panel_bathroom_hd2d_1798142075967.jpg';
 import panelBedroomNight from '../assets/images/panel_bedroom_night_hd2d_1798141533295.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
-import topdownPanel from '../assets/images/topdown_panel_map_1798141535748.jpg';
+import topdownPanelF4 from '../assets/images/panel_f4_corridor_narrow_1798147968418.jpg';
+import topdownPanelF3 from '../assets/images/panel_f3_corridor_narrow_1798147968048.jpg';
+import topdownPanelLift from '../assets/images/panel_f2_corridor_narrow_1798147970097.jpg';
+import topdownPanelLobby from '../assets/images/panel_lobby_tight_1798147986746.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
 import topdownHortobagy from '../assets/images/topdown_hortobagy_map_1798121216675.jpg';
@@ -36,7 +39,10 @@ export const BATTLE_BACKDROPS: Record<
 export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   room: panelBedroomNight,
   bathroom: panelBathroom,
-  panel: topdownPanel,
+  panel: topdownPanelF4,
+  panel_f3: topdownPanelF3,
+  panel_lift: topdownPanelLift,
+  panel_lobby: topdownPanelLobby,
   blaha: topdownBlaha,
   kobanya: topdownKobanya,
   hortobagy: topdownHortobagy,

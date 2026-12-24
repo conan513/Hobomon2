@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CREATURE_LIST, CREATURES } from '../data/creatures';
 import { getSpeciesLearnset } from '../data/learnsets';
-import { MOVES } from '../data/moves';
+import { MOVES, getMoveEffectTags } from '../data/moves';
 import { ALL_TYPES, TYPE_META, getDefensiveMatchups } from '../data/types';
 import { CreatureSpecies, CreatureType, CsovidexRecord } from '../types/game';
 import { soundFx } from '../utils/sound';
@@ -490,39 +490,38 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                     : mv.category === 'special'
                     ? 'Spec.'
                     : 'Fiz.';
-                const tags: string[] = [];
-                if (mv.priority) tags.push(`Prio +${mv.priority}`);
-                if (mv.armorBreak) tags.push('Páncéltörő');
-                if (mv.recoilPercent) tags.push('Recoil');
-                if (mv.cooldownTurns) tags.push('Töltés');
-                if (mv.fieldEffect) tags.push(mv.fieldEffect);
-                if (mv.flinchChance) tags.push('Flinch');
+                const tags = getMoveEffectTags(mv);
                 return (
                   <div
                     key={`${entry.source}-${entry.level}-${entry.moveId}`}
-                    className="grid grid-cols-[44px_1fr_auto] items-center gap-2 py-1.5"
+                    className="py-1.5 space-y-0.5"
                   >
-                    <span
-                      className={`font-mono-num text-[10px] ${
-                        entry.source === 'evolution'
-                          ? 'text-emerald-300 font-semibold'
-                          : entry.source === 'tm'
-                          ? 'text-sky-300 font-semibold'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {src}
-                    </span>
-                    <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                      <TypeBadge type={mv.type} size="xs" short />
-                      <span className="text-slate-200 font-medium truncate">{mv.name}</span>
-                      {tags.length > 0 && (
-                        <span className="text-[10px] text-purple-300">· {tags.join(', ')}</span>
-                      )}
+                    <div className="grid grid-cols-[44px_1fr_auto] items-center gap-2">
+                      <span
+                        className={`font-mono-num text-[10px] ${
+                          entry.source === 'evolution'
+                            ? 'text-emerald-300 font-semibold'
+                            : entry.source === 'tm'
+                            ? 'text-sky-300 font-semibold'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {src}
+                      </span>
+                      <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                        <TypeBadge type={mv.type} size="xs" short />
+                        <span className="text-slate-200 font-medium truncate">{mv.name}</span>
+                        {tags.length > 0 && (
+                          <span className="text-[10px] text-purple-300">· {tags.join(', ')}</span>
+                        )}
+                      </div>
+                      <span className="font-mono-num text-[10px] text-slate-400 whitespace-nowrap">
+                        {cat} · {mv.power > 0 ? mv.power : '—'} / {mv.accuracy}% · PP {mv.maxPp}
+                      </span>
                     </div>
-                    <span className="font-mono-num text-[10px] text-slate-400 whitespace-nowrap">
-                      {cat} · {mv.power > 0 ? mv.power : '—'} / {mv.accuracy}%
-                    </span>
+                    <p className="pl-[52px] text-[10.5px] leading-snug text-slate-400">
+                      {mv.description}
+                    </p>
                   </div>
                 );
               })}

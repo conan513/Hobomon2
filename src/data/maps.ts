@@ -83,9 +83,9 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'east',
         targetZone: 'panel',
-        targetX: 2,
-        targetY: 2,
-        label: 'Kilépés a lépcsőházba'
+        targetX: 3,
+        targetY: 4,
+        label: 'Kilépés a 4. emeleti folyosóra'
       }
     ],
     wildTable: [],
@@ -129,28 +129,25 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
 
   panel: {
     id: 'panel',
-    name: 'Panelház Lépcsőház (Bevezető)',
-    subtitle: 'Éjszakai folyosó, pislákoló lámpa és a betévedt csövesek',
-    recommendedLevels: 'Lv. 2–3 (Útmutató)',
+    name: 'Panelház · 4. Emelet (Folyosó)',
+    subtitle: 'Lakásod ajtaja balra, zárt lift mellette, lépcső lefelé a 3. emeletre jobbra',
+    recommendedLevels: 'Lv. 2 (Bevezető)',
     ambientTheme: 'panel',
-    // Pixel-aligned 2-LANE linear S-shaped path on topdown_panel_map_1798141535748.jpg (1376x768, 16x11):
-    // Rows 1-2: Top hallway (2 lanes!) from Hero door N (2,1) / (2,2) -> right landing (13-14,1-2)
-    // Rows 3-4: Right stairs down at (14,3) into Corridor 2
-    // Rows 4-5: Middle hallway (2 lanes!) past elevator (8,4) & mailboxes (10-12,4) -> left to (1,5)
-    // Rows 6-7: Left stairs down at (1,6)-(1,7) into lobby
-    // Rows 8-9: Ground-floor lobby (2 lanes!), desk corner blocked (3,8), thermos/lamp H at (5,8),
-    //           bulletin board clue note at (10,8), open exit doors E at (11,8-9)
+    // Pixel-aligned with panel_f4_corridor_narrow_1798147968418.jpg (1376x768, 16x11):
+    // Row 3: hero ajar door N (3,3) and right stairs down E (12-13,3); walls/lift/radiator blocked
+    // Rows 4-6: narrow 3-row speckled terrazzo apartment corridor floor
+    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
     grid: [
       '################',
-      '#.N............#',
-      '#...G....G.....#',
-      '##############.#',
+      '################',
+      '################',
+      '###N########EE##',
+      '#..........G...#',
+      '#...G...G......#',
       '#..............#',
-      '#.....G....G...#',
-      '#.##############',
-      '#.##############',
-      '#..#.H.....E####',
-      '#...G......E####',
+      '################',
+      '################',
+      '################',
       '################'
     ],
     portals: [
@@ -160,6 +157,219 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         targetX: 13,
         targetY: 8,
         label: 'Vissza a saját szobádba (Ágy)'
+      },
+      {
+        direction: 'east',
+        targetZone: 'panel_f3',
+        targetX: 13,
+        targetY: 5,
+        label: 'Lépcsőn le a 3. emeletre'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'repontos_robi', weight: 50, minLv: 2, maxLv: 2 },
+      { speciesId: 'szotyis_sanyi', weight: 30, minLv: 2, maxLv: 2 },
+      { speciesId: 'toltottcigis_toni', weight: 20, minLv: 2, maxLv: 2 }
+    ],
+    npcs: [
+      {
+        id: 'panel_laci',
+        name: 'Lépcsőházi Laci',
+        role: 'Szomszéd · Alapok',
+        x: 5,
+        y: 4,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Szervusz, szomszéd! A lift sajnos fent nem jár — menj le a jobb oldali lépcsőn a harmadikra!”',
+          '„Bőven van hely a folyosón: szabadon kikerülheted a kupacokat, vagy átvághatsz közöttük új Csövimonokért!”',
+          '„Fogadd el ezt a 2 Marék Aprópénzt! Harcban előbb gyengítsd le őket, aztán válaszd a Csali menüt a befogáshoz!”'
+        ],
+        givesGiftItem: {
+          itemId: 'apropenz',
+          count: 2,
+          flagId: 'gift_panel_laci'
+        }
+      }
+    ]
+  },
+
+  panel_f3: {
+    id: 'panel_f3',
+    name: 'Panelház · 3. Emelet (Lépcsőház)',
+    subtitle: 'Fel a 4. emeletre jobbra, zárt lift és lefelé tartó lépcső a 2. emeletre balra',
+    recommendedLevels: 'Lv. 2–3 (1. Párbaj)',
+    ambientTheme: 'panel',
+    // Pixel-aligned with panel_f3_corridor_narrow_1798147968048.jpg (1376x768, 16x11):
+    // Row 4: closed elevator (col 1-2 above row 5), left stairs DOWN E (5,4), right stairs UP A (13-14,4)
+    // Rows 5-6: narrow 2-row speckled terrazzo stairwell landing
+    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '#####E#######AA#',
+      '#..........G...#',
+      '#...G...G......#',
+      '################',
+      '################',
+      '################',
+      '################'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel',
+        targetX: 12,
+        targetY: 4,
+        label: 'Fel a 4. emeletre'
+      },
+      {
+        direction: 'east',
+        targetZone: 'panel_lift',
+        targetX: 2,
+        targetY: 5,
+        label: 'Le a 2. emeleti lifttérbe'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'repontos_robi', weight: 40, minLv: 2, maxLv: 3 },
+      { speciesId: 'toltottcigis_toni', weight: 35, minLv: 2, maxLv: 3 },
+      { speciesId: 'szotyis_sanyi', weight: 25, minLv: 2, maxLv: 3 }
+    ],
+    npcs: [
+      {
+        id: 'panel_bela',
+        name: 'Bódult Béla',
+        role: 'Betévedt · 1. Gyakorló Párbaj',
+        x: 9,
+        y: 5,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Hé, te vagy a negyedikről?! Itt a bal oldali lépcsőn tudsz lemenni a másodikra — de előbb játsszunk le egy párbajt a lámpa fényében!”',
+          '„Itt megtanulod a támadást, a PP-t, a típus-előnyöket és a Forint zsákmányolást. Mutasd, mit tud az új társad!”'
+        ],
+        trainerTeam: [{ speciesId: 'repontos_robi', level: 2 }],
+        rewardForint: 350
+      }
+    ]
+  },
+
+  panel_lift: {
+    id: 'panel_lift',
+    name: 'Panelház · 2. Emelet (Lifttér)',
+    subtitle: 'Balra a 3. emeleti lépcső, mellette félig nyitott lift lefelé — jobbra eltorlaszolt lépcső',
+    recommendedLevels: 'Lv. 2–3 (2. Párbaj)',
+    ambientTheme: 'panel',
+    // Pixel-aligned with panel_f2_corridor_narrow_1798147970097.jpg (1376x768, 16x11):
+    // Row 4: glowing left stairs UP A (1-2,4), half-open glowing elevator DOWN E (4-5,4), barricaded right stairs (blocked)
+    // Rows 5-6: narrow 2-row elevator corridor (crates/barricade blocked at cols 11-15 in row 5)
+    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '#AA#EE##########',
+      '#..........#####',
+      '#...G...G...G..#',
+      '################',
+      '################',
+      '################',
+      '################'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_f3',
+        targetX: 5,
+        targetY: 5,
+        label: 'Fel a 3. emeleti lépcsőházba'
+      },
+      {
+        direction: 'east',
+        targetZone: 'panel_lobby',
+        targetX: 2,
+        targetY: 4,
+        label: 'Lifttel le a földszintre'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'toltottcigis_toni', weight: 40, minLv: 2, maxLv: 3 },
+      { speciesId: 'repontos_robi', weight: 35, minLv: 2, maxLv: 3 },
+      { speciesId: 'szotyis_sanyi', weight: 25, minLv: 2, maxLv: 3 }
+    ],
+    npcs: [
+      {
+        id: 'panel_jani',
+        name: 'Kíváncsi Jani',
+        role: 'Lifttér · Befogási Tipp',
+        x: 7,
+        y: 5,
+        spriteVariant: 'prof',
+        dialogue: [
+          '„Szerencse, hogy itt a félig nyitott lift! A jobb oldali lépcsőt deszkákkal és ládákkal eltorlaszolták.”',
+          '„Minél kevesebb a vad csöves HP-ja, annál nagyobb eséllyel áll melléd egy Aprópénzért vagy Töltött Cigiért. Ha ★ Csillogó (Shiny) egyedet látsz, ne engedd el!”',
+          '„Tessék, itt van még 2 szál Töltött Cigi! Ha már lent jársz a földszinten, nézd meg a faliújság alatti furcsa cédulát is...”'
+        ],
+        givesGiftItem: {
+          itemId: 'toltott_cigi',
+          count: 2,
+          flagId: 'gift_panel_jani'
+        }
+      },
+      {
+        id: 'panel_pista',
+        name: 'Őrmester Pista',
+        role: 'Liftőr · 2. Gyakorló Párbaj',
+        x: 4,
+        y: 4,
+        spriteVariant: 'inspector',
+        dialogue: [
+          '„Állj meg! A lépcsőt eltorlaszoltuk, a lift kulcsát pedig nálam zártam le — amíg nem győzöl le, senki nem megy sehova!”',
+          '„...De őszintén szólva én sem értem, mit keresünk itt ennyien. Valami furcsa sípszót hallottunk a Blaha felől, meg olcsó bor szagát, és idehúzott minket a lábunk!”'
+        ],
+        trainerTeam: [
+          { speciesId: 'toltottcigis_toni', level: 3 },
+          { speciesId: 'szotyis_sanyi', level: 3 }
+        ],
+        rewardForint: 550
+      }
+    ]
+  },
+
+  panel_lobby: {
+    id: 'panel_lobby',
+    name: 'Panelház · Földszinti Kapualj',
+    subtitle: 'Balra a félig nyitott lift, gőzölgő termosz, eltorlaszolt lépcső és kijárat a Blahára',
+    recommendedLevels: 'Lv. 2–3 (Kijárat)',
+    ambientTheme: 'panel',
+    // Pixel-aligned with panel_lobby_tight_1798147986746.jpg (1376x768, 16x11):
+    // Compact L-shaped ground-floor corridor + right entrance vestibule:
+    // Row 3: half-open glowing elevator UP A (2,3)
+    // Row 4: L-desk vertical wing blocked (4,4), steaming thermos heal checkpoint H (5,4), crates & barricaded stairs blocked (10-15,4)
+    // Row 5: narrow main hallway crossing to right glass entrance door E (12,5)
+    // Rows 6-8: right entrance vestibule (cols 11-12) leading to open double glass doors E (12,5-7) -> Blaha
+    grid: [
+      '################',
+      '################',
+      '################',
+      '##A#############',
+      '#...#H....######',
+      '#......G....E###',
+      '###########.E###',
+      '###########.E###',
+      '###########..###',
+      '################',
+      '################'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_lift',
+        targetX: 4,
+        targetY: 5,
+        label: 'Lifttel fel a 2. emeletre'
       },
       {
         direction: 'east',
@@ -176,78 +386,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     ],
     npcs: [
       {
-        id: 'panel_laci',
-        name: 'Lépcsőházi Laci',
-        role: 'Szomszéd · Alapok',
-        x: 6,
-        y: 1,
-        spriteVariant: 'villager',
-        dialogue: [
-          '„Szervusz, szomszéd! Hallottam, ahogy le akarod csillapítani a lenti bandát.”',
-          '„Két sávos a folyosó: ha akarsz, kikerülheted a szemétkupacokat és a szomszédokat — vagy rám lépve bármikor beszélgethetsz!”',
-          '„Fogadd el ezt a 2 Marék Aprópénzt! Harcban előbb gyengítsd le őket, aztán válaszd a Csali menüt a befogáshoz!”'
-        ],
-        givesGiftItem: {
-          itemId: 'apropenz',
-          count: 2,
-          flagId: 'gift_panel_laci'
-        }
-      },
-      {
-        id: 'panel_bela',
-        name: 'Bódult Béla',
-        role: 'Betévedt · 1. Gyakorló Párbaj',
-        x: 13,
-        y: 1,
-        spriteVariant: 'villager',
-        dialogue: [
-          '„Hé, te vagy a negyedikről?! Nincs nálam se cigi, se alvás — de egy gyors párbajt lejátszhatunk a lépcső előtt!”',
-          '„Itt megtanulod a támadást, a PP-t, a típus-előnyöket és a Forint zsákmányolást. Mutasd, mit tud az új társad!”'
-        ],
-        trainerTeam: [{ speciesId: 'repontos_robi', level: 2 }],
-        rewardForint: 350
-      },
-      {
-        id: 'panel_jani',
-        name: 'Kíváncsi Jani',
-        role: 'Lifttér · Befogási Tipp',
-        x: 8,
-        y: 4,
-        spriteVariant: 'prof',
-        dialogue: [
-          '„Szép munka! Minél kevesebb a vad csöves HP-ja, annál nagyobb eséllyel áll melléd egy Aprópénzért vagy Töltött Cigiért.”',
-          '„Ha ritka ★ Csillogó (Shiny) egyedet látsz, semmiképp ne engedd el! A fenti Csapat menüben cserélhetsz sorrendet, a Csövidexben pedig láthatod a fogásaidat.”',
-          '„Tessék, itt van még 2 szál Töltött Cigi! Ha már lent jársz, nézd meg a faliújság alatti furcsa cédulát is...”'
-        ],
-        givesGiftItem: {
-          itemId: 'toltott_cigi',
-          count: 2,
-          flagId: 'gift_panel_jani'
-        }
-      },
-      {
-        id: 'panel_pista',
-        name: 'Őrmester Pista',
-        role: 'Lépcsőházi Főnök · 2. Gyakorló Párbaj',
-        x: 3,
-        y: 4,
-        spriteVariant: 'inspector',
-        dialogue: [
-          '„Állj meg! Innen lefelé már a kapualjhoz vezet a lépcső. Előbb bizonyítsd, hogy elbírsz két csövessel is!”',
-          '„...De őszintén szólva én sem értem, mit keresünk itt ennyien. Valami furcsa sípszót hallottunk a Blaha felől, meg olcsó bor szagát, és egyszerűen idehúzott minket a lábunk!”'
-        ],
-        trainerTeam: [
-          { speciesId: 'toltottcigis_toni', level: 3 },
-          { speciesId: 'szotyis_sanyi', level: 3 }
-        ],
-        rewardForint: 550
-      },
-      {
         id: 'panel_clue_note',
         name: 'Gyűrött Szórólap & Síp',
         role: 'Gyanús Nyom · Kapualj',
-        x: 10,
-        y: 8,
+        x: 9,
+        y: 4,
         spriteVariant: 'clue_note',
         dialogue: [
           'A faliújság alá egy ázott, ismeretlen pecsétes cédula szorult: „Szállítsd őket a Blaha alá még ma éjjel. A síp és az édes csalétek mindent elintéz. — K.”',
@@ -635,11 +778,25 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
 export const HEAL_CHECKPOINT_LABELS: Record<ZoneId, string> = {
   room: 'Saját szoba (Ágy)',
   bathroom: 'Fürdőszoba (Tükör)',
-  panel: 'Panelház földszint (Termosz)',
+  panel: 'Panelház 4. emelet (Folyosó)',
+  panel_f3: 'Panelház 3. emelet (Lépcsőház)',
+  panel_lift: 'Panelház 2. emelet (Lifttér)',
+  panel_lobby: 'Panelház földszint (Termosz)',
   blaha: 'Blaha Lujza Tér (Lángos-Gyógyközpont)',
   kobanya: 'Kőbánya-Alsó (Talponálló Pult)',
   hortobagy: 'Hortobágyi Csárda',
   matra_balaton: 'Mátrai Fenyves (Erdei Pihenő)'
 };
 
-export const ZONE_ORDER: ZoneId[] = ['room', 'bathroom', 'panel', 'blaha', 'kobanya', 'hortobagy', 'matra_balaton'];
+export const ZONE_ORDER: ZoneId[] = [
+  'room',
+  'bathroom',
+  'panel',
+  'panel_f3',
+  'panel_lift',
+  'panel_lobby',
+  'blaha',
+  'kobanya',
+  'hortobagy',
+  'matra_balaton'
+];

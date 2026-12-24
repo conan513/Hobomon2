@@ -145,6 +145,9 @@ export const WORLD_OCCLUDERS: Record<ZoneId, WorldOccluder[]> = {
   room: [],
   bathroom: [],
   panel: [],
+  panel_f3: [],
+  panel_lift: [],
+  panel_lobby: [],
   blaha: [
     // Tram shelter roof + 4 slender metal posts + inner bench + translucent glass back panel
     {

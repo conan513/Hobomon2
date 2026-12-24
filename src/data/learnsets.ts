@@ -18,14 +18,14 @@ function rowsToEntries(rows: readonly LearnRow[]): LearnsetEntry[] {
  * their evolutions, and the Legendary Cryptids.
  */
 const CUSTOM_LEARNSETS: Record<string, readonly LearnRow[]> = {
-  // === STARTER 1: Flakonos Feri (Special / Control — starts with 3 moves, 1 open slot!) ===
+  // === STARTER 1: Flakonos Feri (Fröccs -> Kannás Kázmér: Fröccs -> Demizson Dénes: Fröccs / Dohány) ===
   flakonos_feri: [
     [1, 'flakon_csapas', 'level', 'Alap STAB'],
     [1, 'fust_pajzs', 'level', 'Setup (+1 SpA, -1 SpD)'],
     [5, 'koccintos_csepp', 'level', 'Biztos chip'],
     [7, 'korty_nyugalom', 'level', 'Első új skill'],
-    [10, 'fustfelho', 'level', 'STAB + buff'],
-    [13, 'harmonika_szolo', 'level', 'Coverage'],
+    [10, 'fustfelho', 'level', 'Buff + köd'],
+    [13, 'nikotin_hullam', 'level', 'SpD debuff'],
     [18, 'borlovag_roham', 'evolution', 'Fejlődési skill'],
     [24, 'vedono_korty', 'level', 'Erős heal + buff'],
     [32, 'kerites_szaggato', 'level', 'Recoil finisher'],
@@ -39,7 +39,7 @@ const CUSTOM_LEARNSETS: Record<string, readonly LearnRow[]> = {
     [7, 'korty_nyugalom', 'level'],
     [10, 'fustfelho', 'level'],
     [16, 'borlovag_roham', 'evolution', 'Átalakuláskor'],
-    [21, 'kobanyai_tuske', 'level'],
+    [21, 'nikotin_hullam', 'level'],
     [26, 'vedono_korty', 'level'],
     [32, 'kerites_szaggato', 'level'],
     [40, 'demizson_ozon', 'level']
@@ -48,140 +48,157 @@ const CUSTOM_LEARNSETS: Record<string, readonly LearnRow[]> = {
     [1, 'flakon_csapas', 'level'],
     [1, 'fustfelho', 'level'],
     [16, 'borlovag_roham', 'evolution'],
+    [21, 'nikotin_hullam', 'level'],
     [24, 'vedono_korty', 'level'],
     [32, 'kerites_szaggato', 'evolution', 'Csúcsforma skill'],
     [40, 'demizson_ozon', 'level', 'Signature finisher'],
     [48, 'tihanyi_orveny', 'level', 'Mérföldkő']
   ],
 
-  // === STARTER 2: Szotyis Sanyi (Physical / Speed — starts with 3 moves, 1 open slot!) ===
+  // === STARTER 2: Szotyis Sanyi (Szotyi -> Pirosarany Pista: Szotyi / Paprika -> Erőspista Uralkodó: Szotyi / Paprika) ===
   szotyis_sanyi: [
     [1, 'szotyi_sorozat', 'level', 'Alap STAB'],
     [1, 'pimasz_vigyor', 'level', 'Debuff + Spe'],
     [5, 'gyors_bokas', 'level', 'Priority +1'],
-    [7, 'koccintos_csepp', 'level', 'Első új skill'],
-    [11, 'kobanyai_tuske', 'level', 'Fizikai buff'],
+    [7, 'piros_arany_csepp', 'level', 'Első új skill'],
+    [11, 'napraforgo_zapor', 'level', 'STAB + Spe'],
     [16, 'paprika_szoritas', 'evolution', 'Fejlődési skill'],
     [22, 'pacal_rotyogas', 'level', 'Erős elem'],
-    [29, 'bevasarlokocsi_roham', 'level', 'Flinch esély'],
+    [29, 'hejtenger_lavina', 'level', 'STAB finisher'],
     [40, 'erospista_robbanas', 'level', 'Recoil finisher'],
     [0, 'borlovag_roham', 'tm', 'Opcionális TM']
   ],
   pirosarany_pista: [
     [1, 'szotyi_sorozat', 'level'],
     [1, 'pimasz_vigyor', 'level'],
-    [5, 'gyors_bokas', 'level'],
-    [11, 'kobanyai_tuske', 'level'],
+    [5, 'piros_arany_csepp', 'level'],
+    [11, 'napraforgo_zapor', 'level'],
     [16, 'paprika_szoritas', 'evolution', 'Átalakuláskor'],
     [21, 'pacal_rotyogas', 'level'],
-    [28, 'bevasarlokocsi_roham', 'level'],
-    [34, 'kerites_szaggato', 'level'],
+    [28, 'hejtenger_lavina', 'level'],
+    [34, 'kobanyai_tuske', 'level'],
     [42, 'erospista_robbanas', 'level']
   ],
   erospista_uralkodo: [
     [1, 'szotyi_sorozat', 'level'],
-    [1, 'gyors_bokas', 'level'],
+    [1, 'piros_arany_csepp', 'level'],
+    [11, 'napraforgo_zapor', 'level'],
     [16, 'paprika_szoritas', 'evolution'],
     [24, 'pacal_rotyogas', 'level'],
-    [32, 'bevasarlokocsi_roham', 'evolution', 'Csúcsforma skill'],
+    [32, 'hejtenger_lavina', 'evolution', 'Csúcsforma skill'],
     [40, 'erospista_robbanas', 'level', 'Signature finisher'],
     [48, 'matrai_uvoltes', 'level', 'Mérföldkő']
   ],
 
-  // === STARTER 3: Aluljáró Árpi (Tank / Support — 4 justified slots incl. light heal!) ===
+  // === STARTER 3: Aluljáró Árpi (Aluljáró -> Blaha Bárója: Aluljáró / Hungarikum -> Nagykörút Nagyura: Aluljáró / Hungarikum) ===
   aluljaro_arpi: [
-    [1, 'buszjegy_tarha', 'level', 'Biztos alap'],
+    [1, 'neon_villanas', 'level', 'Alap STAB'],
     [1, 'szanalmas_pillantas', 'level', 'Debuff (-1 Atk)'],
     [4, 'vedekezes_allas', 'level', 'Tank buff'],
     [5, 'korty_nyugalom', 'level', 'Support heal'],
     [8, 'fokhagyma_pajzs', 'level', 'Első új skill'],
-    [11, 'potdij_csekk', 'level', 'Flinch kontroll'],
-    [14, 'harmonika_szolo', 'level', 'Spe debuff'],
+    [11, 'mozgolepcso_szoritas', 'level', 'STAB + Spe debuff'],
+    [14, 'kurtos_spiral', 'level', 'SpA buff'],
     [18, 'aluljaro_kiraly', 'evolution', 'Fejlődési skill'],
-    [25, 'ptk_paragrafus', 'level', 'Coverage'],
+    [25, 'potdij_csekk', 'level', 'Coverage'],
     [33, 'vedono_korty', 'level', 'Erős heal'],
+    [40, 'tokaji_csoda', 'level', 'Hungarikum csúcs'],
     [42, 'nagykorut_vihar', 'level', 'Signature + pálya'],
     [0, 'rez_huhogas', 'tm', 'Opcionális TM']
   ],
   blaha_baroja: [
-    [1, 'buszjegy_tarha', 'level'],
+    [1, 'neon_villanas', 'level'],
     [1, 'szanalmas_pillantas', 'level'],
     [5, 'vedekezes_allas', 'level'],
     [8, 'fokhagyma_pajzs', 'level'],
-    [11, 'potdij_csekk', 'level'],
+    [11, 'mozgolepcso_szoritas', 'level'],
+    [14, 'kurtos_spiral', 'level'],
     [18, 'aluljaro_kiraly', 'evolution', 'Átalakuláskor'],
-    [24, 'ptk_paragrafus', 'level'],
+    [24, 'potdij_csekk', 'level'],
     [31, 'vedono_korty', 'level'],
-    [40, 'nagykorut_vihar', 'level']
+    [38, 'tokaji_csoda', 'level'],
+    [42, 'nagykorut_vihar', 'level']
   ],
   nagykorut_nagyura: [
-    [1, 'buszjegy_tarha', 'level'],
+    [1, 'neon_villanas', 'level'],
     [1, 'vedekezes_allas', 'level'],
+    [14, 'kurtos_spiral', 'level'],
     [18, 'aluljaro_kiraly', 'evolution'],
-    [26, 'ptk_paragrafus', 'level'],
+    [25, 'mozgolepcso_szoritas', 'level'],
     [33, 'vedono_korty', 'evolution', 'Csúcsforma skill'],
+    [38, 'tokaji_csoda', 'level', 'Hungarikum csúcs'],
     [42, 'nagykorut_vihar', 'level', 'Signature finisher'],
     [49, 'kobanyai_arnyek', 'level', 'Mérföldkő']
   ],
 
-  // === LEGENDARY CRYPTIDS (Signature Rule-Breakers!) ===
+  // === LEGENDARY CRYPTIDS (Signature Rule-Breakers aligned with actual types!) ===
+  // Mátrai Farkasember: Aluljáró / Kocsmai
   matrai_farkasember: [
-    [1, 'gyors_bokas', 'level'],
-    [1, 'pimasz_vigyor', 'level'],
+    [1, 'neon_villanas', 'level'],
+    [1, 'pult_koppantas', 'level'],
     [10, 'kobanyai_tuske', 'level'],
-    [18, 'bevasarlokocsi_roham', 'level'],
+    [18, 'mozgolepcso_szoritas', 'level'],
     [25, 'matrai_uvoltes', 'level', 'Páncéltörés + Köd'],
-    [34, 'erospista_robbanas', 'level']
+    [34, 'kocsmai_nagymafon', 'level']
   ],
+  // Rézfaszú Bagoly: Bádog / Galamb
   rezfaszu_bagoly: [
-    [1, 'koccintos_csepp', 'level'],
-    [1, 'vedekezes_allas', 'level'],
+    [1, 'doboz_csatt', 'level'],
+    [1, 'szarny_csattanas', 'level'],
     [10, 'harmonika_szolo', 'level'],
-    [18, 'potdij_csekk', 'level'],
+    [18, 'bevasarlokocsi_roham', 'level'],
     [26, 'rez_huhogas', 'level', 'Páncéltörés + -1 SpD'],
-    [36, 'ptk_paragrafus', 'level']
+    [36, 'turbekolo_tornados', 'level']
   ],
+  // Balatoni Harcsaszörny: Fröccs / Kriptid
   balatoni_harcsaszorny: [
     [1, 'flakon_csapas', 'level'],
     [1, 'korty_nyugalom', 'level'],
-    [10, 'fokhagyma_pajzs', 'level'],
-    [20, 'vedono_korty', 'level'],
+    [10, 'osi_morgas', 'level'],
+    [20, 'nepmese_villanas', 'level'],
     [28, 'tihanyi_orveny', 'level', 'Drain + Hullám'],
     [38, 'demizson_ozon', 'level']
   ],
+  // Kőbányai Szopófantom: Fantom / Aluljáró
   kobanyai_szopofantom: [
-    [1, 'szanalmas_pillantas', 'level'],
-    [1, 'gyors_bokas', 'level'],
-    [12, 'fustfelho', 'level'],
+    [1, 'suttogo_arny', 'level'],
+    [1, 'neon_villanas', 'level'],
+    [12, 'ejszakai_dermes', 'level'],
     [20, 'aluljaro_kiraly', 'level'],
     [28, 'kobanyai_arnyek', 'level', 'Priority + Páncéltörés'],
     [38, 'nagykorut_vihar', 'level']
   ]
 };
 
-/** Maps CreatureType to a balanced Stage 1 / Stage 2 / Stage 3 fallback move progression */
-const TYPE_MOVE_POOLS: Record<
-  CreatureType,
-  { basic: string; tactic: string; mid: string; peak: string }
-> = {
-  Átlag: { basic: 'buszjegy_tarha', tactic: 'gyors_bokas', mid: 'kobanyai_tuske', peak: 'aluljaro_kiraly' },
-  Fröccs: { basic: 'flakon_csapas', tactic: 'korty_nyugalom', mid: 'borlovag_roham', peak: 'demizson_ozon' },
-  Dohány: { basic: 'koccintos_csepp', tactic: 'fust_pajzs', mid: 'fustfelho', peak: 'kerites_szaggato' },
-  Szotyi: { basic: 'szotyi_sorozat', tactic: 'pimasz_vigyor', mid: 'paprika_szoritas', peak: 'erospista_robbanas' },
-  Rágcsáló: { basic: 'gyors_bokas', tactic: 'pimasz_vigyor', mid: 'kobanyai_tuske', peak: 'erospista_robbanas' },
-  Paprika: { basic: 'koccintos_csepp', tactic: 'pimasz_vigyor', mid: 'paprika_szoritas', peak: 'pacal_rotyogas' },
-  Trafó: { basic: 'vonalkod_szkenner', tactic: 'gyors_bokas', mid: 'potdij_csekk', peak: 'nagykorut_vihar' },
-  Bádog: { basic: 'buszjegy_tarha', tactic: 'vedekezes_allas', mid: 'bevasarlokocsi_roham', peak: 'rez_huhogas' },
-  Galamb: { basic: 'gyors_bokas', tactic: 'pimasz_vigyor', mid: 'harmonika_szolo', peak: 'nagykorut_vihar' },
-  Büro: { basic: 'buszjegy_tarha', tactic: 'szanalmas_pillantas', mid: 'potdij_csekk', peak: 'ptk_paragrafus' },
-  Fagyos: { basic: 'koccintos_csepp', tactic: 'vedekezes_allas', mid: 'potdij_csekk', peak: 'ptk_paragrafus' },
-  Kocsmai: { basic: 'buszjegy_tarha', tactic: 'korty_nyugalom', mid: 'kobanyai_tuske', peak: 'kerites_szaggato' },
-  Aszfalt: { basic: 'buszjegy_tarha', tactic: 'vedekezes_allas', mid: 'bevasarlokocsi_roham', peak: 'erospista_robbanas' },
-  Tégla: { basic: 'buszjegy_tarha', tactic: 'vedekezes_allas', mid: 'bevasarlokocsi_roham', peak: 'matrai_uvoltes' },
-  Fantom: { basic: 'koccintos_csepp', tactic: 'szanalmas_pillantas', mid: 'fustfelho', peak: 'kobanyai_arnyek' },
-  Kriptid: { basic: 'flakon_csapas', tactic: 'szanalmas_pillantas', mid: 'aluljaro_kiraly', peak: 'tihanyi_orveny' },
-  Aluljáró: { basic: 'buszjegy_tarha', tactic: 'szanalmas_pillantas', mid: 'aluljaro_kiraly', peak: 'nagykorut_vihar' },
-  Hungarikum: { basic: 'fokhagyma_pajzs', tactic: 'korty_nyugalom', mid: 'pacal_rotyogas', peak: 'demizson_ozon' }
+interface TypeMovePool {
+  basic: string;
+  tactic: string;
+  mid: string;
+  peak: string;
+  support: string;
+  coverageType: CreatureType;
+}
+
+/** Maps every CreatureType strictly to its own-type basic / mid / peak STAB progression + thematic tactic/support */
+const TYPE_MOVE_POOLS: Record<CreatureType, TypeMovePool> = {
+  Átlag: { basic: 'buszjegy_tarha', tactic: 'gyors_bokas', mid: 'megallo_konyokles', peak: 'havi_berlet_vihar', support: 'korty_nyugalom', coverageType: 'Kocsmai' },
+  Paprika: { basic: 'piros_arany_csepp', tactic: 'pimasz_vigyor', mid: 'paprika_szoritas', peak: 'erospista_robbanas', support: 'fust_pajzs', coverageType: 'Dohány' },
+  Fröccs: { basic: 'flakon_csapas', tactic: 'korty_nyugalom', mid: 'borlovag_roham', peak: 'demizson_ozon', support: 'fust_pajzs', coverageType: 'Kocsmai' },
+  Trafó: { basic: 'vonalkod_szkenner', tactic: 'gyors_bokas', mid: 'aramszunet_zarlat', peak: 'magasfesz_kisules', support: 'vedekezes_allas', coverageType: 'Bádog' },
+  Szotyi: { basic: 'szotyi_sorozat', tactic: 'pimasz_vigyor', mid: 'napraforgo_zapor', peak: 'hejtenger_lavina', support: 'korty_nyugalom', coverageType: 'Átlag' },
+  Fagyos: { basic: 'hajnali_dera', tactic: 'vedekezes_allas', mid: 'jegcsap_zaraz', peak: 'ptk_paragrafus', support: 'korty_nyugalom', coverageType: 'Fröccs' },
+  Kocsmai: { basic: 'pult_koppantas', tactic: 'korty_nyugalom', mid: 'kobanyai_tuske', peak: 'kocsmai_nagymafon', support: 'pimasz_vigyor', coverageType: 'Fröccs' },
+  Dohány: { basic: 'koccintos_csepp', tactic: 'fust_pajzs', mid: 'nikotin_hullam', peak: 'kerites_szaggato', support: 'fustfelho', coverageType: 'Paprika' },
+  Aszfalt: { basic: 'macskako_dobas', tactic: 'vedekezes_allas', mid: 'katyu_csapda', peak: 'utbontas_renges', support: 'pimasz_vigyor', coverageType: 'Tégla' },
+  Galamb: { basic: 'szarny_csattanas', tactic: 'pimasz_vigyor', mid: 'harmonika_szolo', peak: 'turbekolo_tornados', support: 'gyors_bokas', coverageType: 'Átlag' },
+  Büro: { basic: 'sorszam_huzas', tactic: 'szanalmas_pillantas', mid: 'potdij_csekk', peak: 'nav_revizio', support: 'vedekezes_allas', coverageType: 'Fagyos' },
+  Rágcsáló: { basic: 'kuka_harapas', tactic: 'pimasz_vigyor', mid: 'rajzas_roham', peak: 'csatorna_invazio', support: 'gyors_bokas', coverageType: 'Aluljáró' },
+  Tégla: { basic: 'kavics_zapor', tactic: 'vedekezes_allas', mid: 'panel_omlas', peak: 'haromtegla_csapas', support: 'pimasz_vigyor', coverageType: 'Aszfalt' },
+  Fantom: { basic: 'suttogo_arny', tactic: 'szanalmas_pillantas', mid: 'ejszakai_dermes', peak: 'kobanyai_arnyek', support: 'fust_pajzs', coverageType: 'Aluljáró' },
+  Kriptid: { basic: 'osi_morgas', tactic: 'szanalmas_pillantas', mid: 'nepmese_villanas', peak: 'tihanyi_orveny', support: 'fust_pajzs', coverageType: 'Fantom' },
+  Aluljáró: { basic: 'neon_villanas', tactic: 'szanalmas_pillantas', mid: 'mozgolepcso_szoritas', peak: 'nagykorut_vihar', support: 'fust_pajzs', coverageType: 'Fantom' },
+  Bádog: { basic: 'doboz_csatt', tactic: 'vedekezes_allas', mid: 'bevasarlokocsi_roham', peak: 'rez_huhogas', support: 'korty_nyugalom', coverageType: 'Trafó' },
+  Hungarikum: { basic: 'fokhagyma_pajzs', tactic: 'korty_nyugalom', mid: 'kurtos_spiral', peak: 'tokaji_csoda', support: 'fust_pajzs', coverageType: 'Paprika' }
 };
 
 /** Generates a disciplined paced learnset table for any species without a custom table */
@@ -194,7 +211,8 @@ export function getSpeciesLearnset(species: CreatureSpecies): LearnsetEntry[] {
   const primary = TYPE_MOVE_POOLS[species.type] || TYPE_MOVE_POOLS['Átlag'];
   const secondary = species.secondaryType
     ? TYPE_MOVE_POOLS[species.secondaryType]
-    : TYPE_MOVE_POOLS['Átlag'];
+    : TYPE_MOVE_POOLS[primary.coverageType];
+  const isDual = Boolean(species.secondaryType && species.secondaryType !== species.type);
 
   const dedupe = new Set<string>();
   const rows: LearnRow[] = [];
@@ -207,22 +225,22 @@ export function getSpeciesLearnset(species: CreatureSpecies): LearnsetEntry[] {
   // Lv. 1–15 (pacing: 2–3 levels): reliable STAB basic + tactical utility + early reward at Lv. 7
   pushRow(1, primary.basic, 'level', 'Alap STAB');
   pushRow(1, primary.tactic, 'level', 'Taktikai skill');
-  pushRow(5, secondary.basic, 'level', 'Coverage');
-  pushRow(7, 'fustfelho', 'level', 'Korai tanulás');
-  pushRow(10, 'fokhagyma_pajzs', 'level', 'Utility + heal');
-  pushRow(13, secondary.tactic, 'level', 'Kiegészítő');
+  pushRow(5, secondary.basic, 'level', isDual ? 'Másodlagos STAB' : 'Coverage');
+  pushRow(7, primary.support, 'level', 'Korai tanulás');
+  pushRow(10, secondary.tactic, 'level', 'Kiegészítő');
+  pushRow(13, secondary.support, 'level', 'Utility');
 
-  // Lv. 16–35 (pacing: 4–6 levels): Stage 2 tactical power curve (Power 60–80)
-  pushRow(18, primary.mid, species.evolutionStage && species.evolutionStage >= 2 ? 'evolution' : 'level', 'Köztes csapás');
-  pushRow(23, secondary.mid, 'level', 'Elemes fedezet');
+  // Lv. 16–35 (pacing: 4–6 levels): Stage 2 tactical power curve (Power 62–78)
+  pushRow(18, primary.mid, species.evolutionStage && species.evolutionStage >= 2 ? 'evolution' : 'level', 'Köztes STAB');
+  pushRow(23, secondary.mid, 'level', isDual ? 'Másodlagos köztes' : 'Elemes fedezet');
   pushRow(29, 'vedono_korty', 'level', 'Setup / heal');
 
   // Lv. 36+ (pacing: 6–10 levels): Stage 3 finishers / legendary rule-breakers
-  pushRow(38, primary.peak, species.evolutionStage === 3 ? 'evolution' : 'level', 'Csúcsmozdulat');
+  pushRow(38, primary.peak, species.evolutionStage === 3 ? 'evolution' : 'level', 'Csúcs STAB');
   if (species.isLegendary) {
     pushRow(45, secondary.peak, 'level', 'Legendás skill');
   } else {
-    pushRow(46, secondary.peak, 'level', 'Signature');
+    pushRow(46, secondary.peak, 'level', isDual ? 'Másodlagos csúcs' : 'Signature');
   }
 
   return rowsToEntries(rows);
@@ -245,8 +263,24 @@ export function getStarterOrWildMovesAtLevel(species: CreatureSpecies, level: nu
   if (ids.length === 0) {
     return ['buszjegy_tarha', 'szanalmas_pillantas'];
   }
-  // Keep up to 4 most recent (starting from reliable core)
-  return ids.length > 4 ? ids.slice(ids.length - 4) : ids;
+  // Keep up to 4 most recent moves while ALWAYS guaranteeing the strongest unlocked primary STAB attack
+  if (ids.length <= 4) {
+    return ids;
+  }
+  const latest = ids.slice(ids.length - 4);
+  const hasPrimaryStab = latest.some(
+    (mId) => MOVES[mId]?.type === species.type && (MOVES[mId]?.power ?? 0) > 0
+  );
+  if (hasPrimaryStab) {
+    return latest;
+  }
+  const bestPrimaryStab = ids
+    .filter((mId) => MOVES[mId]?.type === species.type && (MOVES[mId]?.power ?? 0) > 0)
+    .sort((a, b) => (MOVES[b]?.power ?? 0) - (MOVES[a]?.power ?? 0))[0];
+  if (!bestPrimaryStab) {
+    return latest;
+  }
+  return [bestPrimaryStab, ...ids.slice(ids.length - 3)];
 }
 
 /** Returns newly unlocked moves between prevLevel and nextLevel (and evolution moves if evolved) */

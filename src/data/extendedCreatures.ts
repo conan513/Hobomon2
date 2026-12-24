@@ -7,6 +7,7 @@ import {
   VisualHat,
   VisualProp
 } from '../types/game';
+import { MOVES } from './moves';
 import { TYPE_META } from './types';
 
 // Compact spec for generating distinct, handcrafted satirical Hungarian Csövimons (#020-#150)
@@ -58,24 +59,24 @@ const DEFAULT_GRID = [
 ];
 
 const TYPE_MOVES: Record<CreatureType, string[]> = {
-  Átlag: ['buszjegy_tarha', 'harmonika_szolo', 'bevasarlokocsi_roham', 'aluljaro_kiraly'],
-  Paprika: ['pacal_rotyogas', 'fustfelho', 'kerites_szaggato', 'szotyi_sorozat'],
-  Fröccs: ['flakon_csapas', 'vedono_korty', 'kobanyai_tuske', 'tihanyi_orveny'],
-  Trafó: ['vonalkod_szkenner', 'potdij_csekk', 'aluljaro_kiraly', 'rez_huhogas'],
-  Szotyi: ['szotyi_sorozat', 'fokhagyma_pajzs', 'pacal_rotyogas', 'harmonika_szolo'],
-  Fagyos: ['ptk_paragrafus', 'flakon_csapas', 'potdij_csekk', 'vedono_korty'],
-  Kocsmai: ['kobanyai_tuske', 'bevasarlokocsi_roham', 'kerites_szaggato', 'buszjegy_tarha'],
-  Dohány: ['fustfelho', 'kerites_szaggato', 'flakon_csapas', 'kobanyai_tuske'],
-  Aszfalt: ['bevasarlokocsi_roham', 'pacal_rotyogas', 'szotyi_sorozat', 'potdij_csekk'],
-  Galamb: ['harmonika_szolo', 'buszjegy_tarha', 'vonalkod_szkenner', 'rez_huhogas'],
-  Büro: ['potdij_csekk', 'ptk_paragrafus', 'vonalkod_szkenner', 'buszjegy_tarha'],
-  Rágcsáló: ['szotyi_sorozat', 'buszjegy_tarha', 'fustfelho', 'kobanyai_arnyek'],
-  Tégla: ['bevasarlokocsi_roham', 'kobanyai_tuske', 'pacal_rotyogas', 'rez_huhogas'],
-  Fantom: ['kobanyai_arnyek', 'aluljaro_kiraly', 'fustfelho', 'ptk_paragrafus'],
-  Kriptid: ['tihanyi_orveny', 'matrai_uvoltes', 'rez_huhogas', 'kobanyai_arnyek'],
-  Aluljáró: ['aluljaro_kiraly', 'matrai_uvoltes', 'buszjegy_tarha', 'kobanyai_arnyek'],
-  Bádog: ['bevasarlokocsi_roham', 'rez_huhogas', 'vonalkod_szkenner', 'potdij_csekk'],
-  Hungarikum: ['fokhagyma_pajzs', 'harmonika_szolo', 'pacal_rotyogas', 'vedono_korty']
+  Átlag: ['buszjegy_tarha', 'megallo_konyokles', 'havi_berlet_vihar', 'gyors_bokas'],
+  Paprika: ['pacal_rotyogas', 'paprika_szoritas', 'erospista_robbanas', 'piros_arany_csepp'],
+  Fröccs: ['flakon_csapas', 'borlovag_roham', 'demizson_ozon', 'vedono_korty'],
+  Trafó: ['vonalkod_szkenner', 'aramszunet_zarlat', 'magasfesz_kisules', 'gyors_bokas'],
+  Szotyi: ['szotyi_sorozat', 'napraforgo_zapor', 'hejtenger_lavina', 'pimasz_vigyor'],
+  Fagyos: ['hajnali_dera', 'jegcsap_zaraz', 'ptk_paragrafus', 'vedekezes_allas'],
+  Kocsmai: ['pult_koppantas', 'kobanyai_tuske', 'kocsmai_nagymafon', 'korty_nyugalom'],
+  Dohány: ['koccintos_csepp', 'fustfelho', 'nikotin_hullam', 'kerites_szaggato'],
+  Aszfalt: ['macskako_dobas', 'katyu_csapda', 'utbontas_renges', 'vedekezes_allas'],
+  Galamb: ['szarny_csattanas', 'harmonika_szolo', 'turbekolo_tornados', 'pimasz_vigyor'],
+  Büro: ['sorszam_huzas', 'potdij_csekk', 'nav_revizio', 'szanalmas_pillantas'],
+  Rágcsáló: ['kuka_harapas', 'rajzas_roham', 'csatorna_invazio', 'pimasz_vigyor'],
+  Tégla: ['kavics_zapor', 'panel_omlas', 'haromtegla_csapas', 'vedekezes_allas'],
+  Fantom: ['suttogo_arny', 'ejszakai_dermes', 'kobanyai_arnyek', 'szanalmas_pillantas'],
+  Kriptid: ['osi_morgas', 'nepmese_villanas', 'tihanyi_orveny', 'szanalmas_pillantas'],
+  Aluljáró: ['neon_villanas', 'mozgolepcso_szoritas', 'aluljaro_kiraly', 'nagykorut_vihar'],
+  Bádog: ['doboz_csatt', 'bevasarlokocsi_roham', 'rez_huhogas', 'vedekezes_allas'],
+  Hungarikum: ['fokhagyma_pajzs', 'kurtos_spiral', 'tokaji_csoda', 'vedono_korty']
 };
 
 function pickMoves(
@@ -83,10 +84,35 @@ function pickMoves(
   secondary: CreatureType | undefined,
   baseMoves: [string, string, string, string]
 ): string[] {
-  const pool = [...baseMoves, ...TYPE_MOVES[primary], ...(secondary ? TYPE_MOVES[secondary] : [])];
   const unique: string[] = [];
-  for (const m of pool) {
-    if (!unique.includes(m)) unique.push(m);
+  const add = (m: string | undefined) => {
+    if (!m || !MOVES[m] || unique.includes(m) || unique.length >= 4) return;
+    unique.push(m);
+  };
+
+  const candidates = [
+    ...baseMoves,
+    ...TYPE_MOVES[primary],
+    ...(secondary && secondary !== primary ? TYPE_MOVES[secondary] : [])
+  ];
+
+  // Guarantee first move is a damaging primary STAB move
+  add(
+    candidates.find((m) => MOVES[m]?.type === primary && (MOVES[m]?.power ?? 0) > 0) ||
+      TYPE_MOVES[primary][0]
+  );
+
+  // Guarantee a damaging secondary STAB move for dual-type creatures
+  if (secondary && secondary !== primary) {
+    add(
+      candidates.find((m) => MOVES[m]?.type === secondary && (MOVES[m]?.power ?? 0) > 0) ||
+        TYPE_MOVES[secondary][0]
+    );
+  }
+
+  // Fill remaining slots with thematic / base moves, then primary/secondary STAB
+  for (const m of candidates) {
+    add(m);
     if (unique.length === 4) break;
   }
   return unique;
@@ -108,7 +134,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     catchRate: 45,
     evolvesFrom: 'kannas_kazmer',
     evolutionStage: 3,
-    moves: ['tihanyi_orveny', 'kerites_szaggato', 'kobanyai_tuske', 'vedono_korty'],
+    moves: ['demizson_ozon', 'borlovag_roham', 'kerites_szaggato', 'nikotin_hullam'],
     lore: 'Flakonos Feri végső legendás alakja. Hátán egy huszonöt literes fonott demizsont hordoz, amelyből sosem fogy ki a szürkebarát.',
     favoriteDrink: '6 Puttonyos Tokaji Aszú',
     normalPalette: {
@@ -158,7 +184,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     catchRate: 45,
     evolvesFrom: 'pirosarany_pista',
     evolutionStage: 3,
-    moves: ['pacal_rotyogas', 'szotyi_sorozat', 'fokhagyma_pajzs', 'kerites_szaggato'],
+    moves: ['hejtenger_lavina', 'napraforgo_zapor', 'erospista_robbanas', 'paprika_szoritas'],
     lore: 'Szotyis Sanyi csúcsformája. Ha egyet tüsszent a Keleti pályaudvarnál, még Győrben is csípős lesz a halászlé.',
     favoriteDrink: 'Házi Erőspaprikás Pálinka',
     normalPalette: {
@@ -208,7 +234,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     catchRate: 40,
     evolvesFrom: 'blaha_baroja',
     evolutionStage: 3,
-    moves: ['aluljaro_kiraly', 'matrai_uvoltes', 'fokhagyma_pajzs', 'ptk_paragrafus'],
+    moves: ['nagykorut_vihar', 'aluljaro_kiraly', 'tokaji_csoda', 'kurtos_spiral'],
     lore: 'Aluljáró Árpi koronás végformája. Egyetlen csettintéssel késlelteti a villamost és zöldre váltja az összes zebrát.',
     favoriteDrink: 'Zwack Unicum & Tokaji Aszú',
     normalPalette: {

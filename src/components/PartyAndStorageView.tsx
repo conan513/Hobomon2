@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CREATURES } from '../data/creatures';
 import { ITEMS } from '../data/items';
 import { getRemindableMoves } from '../data/learnsets';
-import { MOVES } from '../data/moves';
+import { MOVES, getMoveEffectTags } from '../data/moves';
 import {
   STAT_META,
   getEffectiveNatureId,
@@ -158,21 +158,42 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                   <div className="text-[11px] text-slate-400">
                     Meggyőzve ezzel: <span className="text-amber-200">{caughtItem.shortName}</span> · Helyszín: {mon.caughtZone}
                   </div>
-                  <div className="pt-1 flex flex-wrap gap-1.5 text-[11px] text-slate-300">
+                  <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
                     {mon.moves.map((m, mIdx) => {
                       const mv = MOVES[m.moveId];
                       if (!mv) return null;
+                      const cat =
+                        mv.category === 'status'
+                          ? 'Státusz'
+                          : mv.category === 'special'
+                          ? `Spec ${mv.power}`
+                          : mv.power > 0
+                          ? `Fiz ${mv.power}`
+                          : 'Gyógyít';
+                      const tags = getMoveEffectTags(mv);
                       return (
-                        <span
+                        <div
                           key={`${m.moveId}-${mIdx}`}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#12171f] border border-slate-800"
+                          className="px-2 py-1.5 bg-[#12171f] border border-slate-800 space-y-0.5"
                         >
-                          <TypeBadge type={mv.type} size="xs" short />
-                          <span>{mv.name}</span>
-                          <span className="text-slate-400 font-mono-num">
-                            {m.currentPp}/{mv.maxPp}
-                          </span>
-                        </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 min-w-0">
+                              <TypeBadge type={mv.type} size="xs" short />
+                              <span className="font-medium text-slate-100 truncate">{mv.name}</span>
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-mono-num shrink-0">
+                              {cat} · {mv.accuracy}% · {m.currentPp}/{mv.maxPp}
+                            </span>
+                          </div>
+                          <p className="text-[10.5px] leading-snug text-slate-400">
+                            {mv.description}
+                          </p>
+                          {tags.length > 0 && (
+                            <div className="text-[10px] text-sky-300/90">
+                              {tags.join(' · ')}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -226,7 +247,7 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                             {remindable.map((entry) => {
                               const mv = MOVES[entry.moveId];
                               if (!mv) return null;
@@ -236,20 +257,40 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                                   : entry.source === 'tm'
                                   ? 'TM'
                                   : `Lv.${entry.level}`;
+                              const cat =
+                                mv.category === 'status'
+                                  ? 'Státusz'
+                                  : mv.category === 'special'
+                                  ? `Spec ${mv.power}`
+                                  : mv.power > 0
+                                  ? `Fiz ${mv.power}`
+                                  : 'Gyógyít';
+                              const tags = getMoveEffectTags(mv);
                               return (
                                 <button
                                   key={entry.moveId}
                                   type="button"
-                                  title={mv.description}
                                   onClick={() => onSetMove(idx, chosenSlot, entry.moveId)}
-                                  className="inline-flex items-center gap-1.5 px-2 py-1 bg-[#12171f] hover:bg-slate-800 border border-slate-700 hover:border-amber-400 text-[11px] text-slate-200 transition-colors"
+                                  className="text-left px-2 py-1.5 bg-[#12171f] hover:bg-slate-800 border border-slate-700 hover:border-amber-400 text-[11px] text-slate-200 transition-colors space-y-0.5"
                                 >
-                                  <span className="text-slate-400 font-mono-num">{srcLabel}</span>
-                                  <TypeBadge type={mv.type} size="xs" short />
-                                  <span>{mv.name}</span>
-                                  <span className="text-slate-500 font-mono-num">
-                                    {mv.power > 0 ? mv.power : 'Stát.'}
-                                  </span>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                                      <span className="text-slate-400 font-mono-num shrink-0">{srcLabel}</span>
+                                      <TypeBadge type={mv.type} size="xs" short />
+                                      <span className="font-medium truncate">{mv.name}</span>
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 font-mono-num shrink-0">
+                                      {cat} · {mv.accuracy}%
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] leading-snug text-slate-400">
+                                    {mv.description}
+                                  </p>
+                                  {tags.length > 0 && (
+                                    <div className="text-[10px] text-sky-300/90">
+                                      {tags.join(' · ')}
+                                    </div>
+                                  )}
                                 </button>
                               );
                             })}

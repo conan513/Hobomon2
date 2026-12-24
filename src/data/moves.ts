@@ -156,6 +156,139 @@ export const MOVES: Record<string, Move> = {
     description: 'Varázslatos fokhagymás lángos-aurás támadás, ami közben 30% HP-t gyógyít.',
     battleFlavor: 'bekente magát gyógyító fokhagymás olajjal és támadott!'
   },
+  piros_arany_csepp: {
+    id: 'piros_arany_csepp',
+    name: 'Piros Arany Csepp',
+    type: 'Paprika',
+    category: 'special',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Gyors, csípős csepp a legendás tubusból — biztos találatú alap támadás.',
+    battleFlavor: 'ráspriccentett egy csípős Piros Arany Cseppet!'
+  },
+  hajnali_dera: {
+    id: 'hajnali_dera',
+    name: 'Hajnali Dér',
+    type: 'Fagyos',
+    category: 'special',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Csípős hajnali hideg a buszmegállóból, megbízható alap sebzéssel.',
+    battleFlavor: 'rálehelt egy fagyos Hajnali Deret!'
+  },
+  pult_koppantas: {
+    id: 'pult_koppantas',
+    name: 'Pultkoppantás',
+    type: 'Kocsmai',
+    category: 'physical',
+    power: 45,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Egy határozott ökölsújtás a talponálló könyöklőjéről.',
+    battleFlavor: 'egy nagy Pultkoppantással indított!'
+  },
+  macskako_dobas: {
+    id: 'macskako_dobas',
+    name: 'Macskakő Dobás',
+    type: 'Aszfalt',
+    category: 'physical',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Pesti járdáról felszedett megbízható utcai alaptámadás.',
+    battleFlavor: 'elrúgott egy laza Macskakő Dobást!'
+  },
+  szarny_csattanas: {
+    id: 'szarny_csattanas',
+    name: 'Szárnycsattantás',
+    type: 'Galamb',
+    category: 'physical',
+    power: 42,
+    accuracy: 100,
+    maxPp: 24,
+    priority: 1,
+    description: 'Elsőbbségi (+1 Priority) szárnycsapás — gyorsan felreppen és lecsap.',
+    battleFlavor: 'hangos Szárnycsattantással csapott le először!'
+  },
+  sorszam_huzas: {
+    id: 'sorszam_huzas',
+    name: 'Sorszámhúzás',
+    type: 'Büro',
+    category: 'special',
+    power: 42,
+    accuracy: 100,
+    maxPp: 24,
+    description: 'Lelombozó ügyfélkapus sorszám: biztos, fárasztó találat.',
+    battleFlavor: 'nyomott egy kötelező Sorszámhúzást!'
+  },
+  kuka_harapas: {
+    id: 'kuka_harapas',
+    name: 'Kukaharapás',
+    type: 'Rágcsáló',
+    category: 'physical',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Fürge, szemtelen kis csapás egyenesen a szelektív mellől.',
+    battleFlavor: 'fürgén előreszökött egy Kukaharapással!'
+  },
+  kavics_zapor: {
+    id: 'kavics_zapor',
+    name: 'Kavicszápor',
+    type: 'Tégla',
+    category: 'physical',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Kemény építkezési törmelék-szórás megbízható pontossággal.',
+    battleFlavor: 'megszórta a terepet egy Kavicszáporral!'
+  },
+  suttogo_arny: {
+    id: 'suttogo_arny',
+    name: 'Suttogó Árny',
+    type: 'Fantom',
+    category: 'special',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Hátborzongató, halk városi legenda-suhanás a sötétből.',
+    battleFlavor: 'megidézett egy fagyos Suttogó Árnyat!'
+  },
+  osi_morgas: {
+    id: 'osi_morgas',
+    name: 'Ősi Morgás',
+    type: 'Kriptid',
+    category: 'special',
+    power: 48,
+    accuracy: 100,
+    maxPp: 20,
+    description: 'Mély, népmesei morajlás, amitől megremeg a talaj.',
+    battleFlavor: 'elengedett egy sötét Ősi Morgást!'
+  },
+  neon_villanas: {
+    id: 'neon_villanas',
+    name: 'Neon Villódzás',
+    type: 'Aluljáró',
+    category: 'special',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Zúgó aluljárói neoncső-villanás, biztos alap csapással.',
+    battleFlavor: 'megvakította az ellenfelet egy Neon Villódzással!'
+  },
+  doboz_csatt: {
+    id: 'doboz_csatt',
+    name: 'Dobozcsatt',
+    type: 'Bádog',
+    category: 'physical',
+    power: 44,
+    accuracy: 100,
+    maxPp: 22,
+    description: 'Élesen csattanó, összenyomott alumínium sörösdoboz-csapás.',
+    battleFlavor: 'lesújtott egy fémes Dobozcsattal!'
+  },
 
   // === TIER 2: Stage 2 Tactical & Setup Moves (Power 60–80) ===
   potdij_csekk: {
@@ -254,6 +387,150 @@ export const MOVES: Record<string, Move> = {
     description: 'Visszatölti a max HP 45%-át és növeli a támadóerőt (+1 Atk, +1 SpA).',
     battleFlavor: 'tartott egy rövid pihenőt és visszanyerte az erejét!'
   },
+  megallo_konyokles: {
+    id: 'megallo_konyokles',
+    name: 'Megálló Könyöklés',
+    type: 'Átlag',
+    category: 'physical',
+    power: 66,
+    accuracy: 95,
+    maxPp: 15,
+    enemyStatStages: { def: -1 },
+    description: 'Rutinos csúcsidős tolakodás: sebez és bontja a védelmet (-1 Def).',
+    battleFlavor: 'előrenyomult egy rutinos Megálló Könyökléssel!'
+  },
+  aramszunet_zarlat: {
+    id: 'aramszunet_zarlat',
+    name: 'Áramszünet Zárlat',
+    type: 'Trafó',
+    category: 'special',
+    power: 70,
+    accuracy: 95,
+    maxPp: 14,
+    flinchChance: 0.2,
+    description: 'Villogó trolifeszültség-kisülés, 20% eséllyel meghátráltat (flinch).',
+    battleFlavor: 'ráküldött egy szikrázó Áramszünet Zárlatot!'
+  },
+  napraforgo_zapor: {
+    id: 'napraforgo_zapor',
+    name: 'Napraforgó Zápor',
+    type: 'Szotyi',
+    category: 'physical',
+    power: 68,
+    accuracy: 95,
+    maxPp: 15,
+    statStages: { spe: 1 },
+    description: 'Tempós szotyihéj-vihar, ami közben felpörgeti a sebességet (+1 Spe).',
+    battleFlavor: 'lendületes Napraforgó Záport lőtt ki!'
+  },
+  jegcsap_zaraz: {
+    id: 'jegcsap_zaraz',
+    name: 'Jégcsap Zár',
+    type: 'Fagyos',
+    category: 'special',
+    power: 68,
+    accuracy: 95,
+    maxPp: 14,
+    enemyStatStages: { spe: -1 },
+    description: 'Fagyos találat a téli megállóból — lelassítja az ellenfelet (-1 Spe).',
+    battleFlavor: 'befagyasztotta a terepet egy Jégcsap Zárral!'
+  },
+  nikotin_hullam: {
+    id: 'nikotin_hullam',
+    name: 'Nikotin Hullám',
+    type: 'Dohány',
+    category: 'special',
+    power: 70,
+    accuracy: 95,
+    maxPp: 14,
+    enemyStatStages: { spd: -1 },
+    description: 'Sűrű füsthullám, ami gyengíti az ellenfél speciális védelmét (-1 SpD).',
+    battleFlavor: 'rádöntött egy maró Nikotin Hullámot!'
+  },
+  katyu_csapda: {
+    id: 'katyu_csapda',
+    name: 'Kátyúcsapda',
+    type: 'Aszfalt',
+    category: 'physical',
+    power: 72,
+    accuracy: 95,
+    maxPp: 14,
+    enemyStatStages: { spe: -1 },
+    description: 'Mély pesti úthiba: nagyot üt és visszafogja a sebességet (-1 Spe).',
+    battleFlavor: 'belerántotta az ellenfelet egy mély Kátyúcsapdába!'
+  },
+  rajzas_roham: {
+    id: 'rajzas_roham',
+    name: 'Rajzás Roham',
+    type: 'Rágcsáló',
+    category: 'physical',
+    power: 68,
+    accuracy: 95,
+    maxPp: 15,
+    flinchChance: 0.2,
+    description: 'Fürge rágcsálóroham 20% meghátrálási (flinch) eséllyel.',
+    battleFlavor: 'megindította a féktelen Rajzás Rohamot!'
+  },
+  panel_omlas: {
+    id: 'panel_omlas',
+    name: 'Panel Omlás',
+    type: 'Tégla',
+    category: 'physical',
+    power: 72,
+    accuracy: 95,
+    maxPp: 14,
+    flinchChance: 0.2,
+    description: 'Nehéz vasbeton-csapás 20% flinch eséllyel.',
+    battleFlavor: 'megeresztett egy súlyos Panel Omlást!'
+  },
+  ejszakai_dermes: {
+    id: 'ejszakai_dermes',
+    name: 'Éjszakai Dermesztés',
+    type: 'Fantom',
+    category: 'special',
+    power: 68,
+    accuracy: 95,
+    maxPp: 14,
+    enemyStatStages: { spd: -1 },
+    description: 'Kísérteties fuvallat, amely rontja a speciális védelmet (-1 SpD).',
+    battleFlavor: 'rálehelte az Éjszakai Dermesztést!'
+  },
+  nepmese_villanas: {
+    id: 'nepmese_villanas',
+    name: 'Népmese Villanás',
+    type: 'Kriptid',
+    category: 'special',
+    power: 74,
+    accuracy: 95,
+    maxPp: 12,
+    statStages: { spa: 1 },
+    description: 'Ősi varázsvillanás: sebez és feltölti a speciális erőt (+1 SpA).',
+    battleFlavor: 'felragyogott egy misztikus Népmese Villanással!'
+  },
+  mozgolepcso_szoritas: {
+    id: 'mozgolepcso_szoritas',
+    name: 'Mozgólépcső Szorítás',
+    type: 'Aluljáró',
+    category: 'special',
+    power: 68,
+    accuracy: 95,
+    maxPp: 15,
+    enemyStatStages: { spe: -1 },
+    description: 'Fékezett aluljárói nyomás — lelassítja az ellenfelet (-1 Spe).',
+    battleFlavor: 'beszorította ellenfelét a Mozgólépcső Szorításba!'
+  },
+  kurtos_spiral: {
+    id: 'kurtos_spiral',
+    name: 'Kürtős Spirál',
+    type: 'Hungarikum',
+    category: 'special',
+    power: 68,
+    accuracy: 95,
+    maxPp: 14,
+    statStages: { spa: 1 },
+    description: 'Illatos fahéj-örvény, ami megemeli a speciális támadást (+1 SpA).',
+    battleFlavor: 'megpörgetett egy aranyló Kürtős Spirált!'
+  },
 
   // === TIER 3: Stage 3 / Peak Finishers (Power 85–120 with Recoil / Cooldown / Stat Drop) ===
   kerites_szaggato: {
@@ -329,6 +606,127 @@ export const MOVES: Record<string, Move> = {
     description: 'Módosítja a pályát (Neon Zárlat) és brutális sebzést mér — 1 kör töltéssel.',
     battleFlavor: 'teljes áramellátást szabadított rá a Nagykörútra!'
   },
+  havi_berlet_vihar: {
+    id: 'havi_berlet_vihar',
+    name: 'Havi Bérlet Vihar',
+    type: 'Átlag',
+    category: 'physical',
+    power: 96,
+    accuracy: 92,
+    maxPp: 8,
+    recoilPercent: 0.2,
+    description: 'Mindent elsöprő rutinroham — erős sebzés, 20% visszarúgással (recoil).',
+    battleFlavor: 'elszabadította a könyörtelen Havi Bérlet Vihart!'
+  },
+  magasfesz_kisules: {
+    id: 'magasfesz_kisules',
+    name: 'Magasfeszültségű Kisülés',
+    type: 'Trafó',
+    category: 'special',
+    power: 102,
+    accuracy: 90,
+    maxPp: 6,
+    cooldownTurns: 1,
+    fieldEffect: 'Neon Zárlat',
+    description: 'Óriási trafó-kisülés, Neon Zárlatot idéz elő — 1 kör töltéssel.',
+    battleFlavor: 'robbantott egy Magasfeszültségű Kisülést!'
+  },
+  hejtenger_lavina: {
+    id: 'hejtenger_lavina',
+    name: 'Héjtenger Lavina',
+    type: 'Szotyi',
+    category: 'physical',
+    power: 94,
+    accuracy: 92,
+    maxPp: 8,
+    enemyStatStages: { def: -1 },
+    description: 'Hatalmas szotyihéj-hullám, ami megtöri a védelmet (-1 Def).',
+    battleFlavor: 'elárasztotta a küzdőteret egy Héjtenger Lavinával!'
+  },
+  kocsmai_nagymafon: {
+    id: 'kocsmai_nagymafon',
+    name: 'Kocsmai Nagypofon',
+    type: 'Kocsmai',
+    category: 'physical',
+    power: 98,
+    accuracy: 90,
+    maxPp: 8,
+    recoilPercent: 0.2,
+    description: 'Legendás zárórás nagy pofon — óriási erő, 20% recoil árán.',
+    battleFlavor: 'kiosztott egy visszhangzó Kocsmai Nagypofont!'
+  },
+  utbontas_renges: {
+    id: 'utbontas_renges',
+    name: 'Útbontás Rengés',
+    type: 'Aszfalt',
+    category: 'physical',
+    power: 100,
+    accuracy: 90,
+    maxPp: 6,
+    recoilPercent: 0.2,
+    description: 'Légkalapács-erejű talajrengés a Nagykörúton (20% recoil).',
+    battleFlavor: 'felszakította a járdát egy Útbontás Rengéssel!'
+  },
+  turbekolo_tornados: {
+    id: 'turbekolo_tornados',
+    name: 'Turbékoló Tornádó',
+    type: 'Galamb',
+    category: 'special',
+    power: 96,
+    accuracy: 92,
+    maxPp: 8,
+    enemyStatStages: { spe: -1 },
+    description: 'Több száz szárnyas forgószele, amely visszavet (-1 Spe).',
+    battleFlavor: 'felkavart egy szélsebes Turbékoló Tornádót!'
+  },
+  nav_revizio: {
+    id: 'nav_revizio',
+    name: 'Végleges Határozat',
+    type: 'Büro',
+    category: 'special',
+    power: 98,
+    accuracy: 92,
+    maxPp: 6,
+    armorBreak: true,
+    description: 'Pecsétes páncéltörő határozat: figyelmen kívül hagyja a védelmi buffokat!',
+    battleFlavor: 'kihirdette a megfellebbezhetetlen Végleges Határozatot!'
+  },
+  csatorna_invazio: {
+    id: 'csatorna_invazio',
+    name: 'Csatorna Invázió',
+    type: 'Rágcsáló',
+    category: 'physical',
+    power: 95,
+    accuracy: 92,
+    maxPp: 8,
+    enemyStatStages: { def: -1 },
+    description: 'Féktelen mélyvárosi roham, amely széttöri a védelmet (-1 Def).',
+    battleFlavor: 'bevetette a hatalmas Csatorna Inváziót!'
+  },
+  haromtegla_csapas: {
+    id: 'haromtegla_csapas',
+    name: 'Háromtégla Csapás',
+    type: 'Tégla',
+    category: 'physical',
+    power: 100,
+    accuracy: 90,
+    maxPp: 6,
+    recoilPercent: 0.2,
+    description: 'Törhetetlen vasbeton-csúcsmozdulat, 20% önsebzéssel (recoil).',
+    battleFlavor: 'sziklaszilárd Háromtégla Csapást zúdított le!'
+  },
+  tokaji_csoda: {
+    id: 'tokaji_csoda',
+    name: 'Tokaji Csoda',
+    type: 'Hungarikum',
+    category: 'special',
+    power: 98,
+    accuracy: 95,
+    maxPp: 6,
+    healPercent: 0.2,
+    description: 'Aranyló hungarikum-csapás: nagy erő és 20% HP visszatöltés.',
+    battleFlavor: 'megáldotta a harcot egy ragyogó Tokaji Csodával!'
+  },
 
   // === LEGENDARY CRYPTID RULE-BREAKERS (armorBreak, fieldEffect, unique status) ===
   matrai_uvoltes: {
@@ -384,3 +782,35 @@ export const MOVES: Record<string, Move> = {
     battleFlavor: 'átsuhant a ködön a legendás Csepel kerékpárral!'
   }
 };
+
+const STAGE_LABELS: Record<string, string> = {
+  atk: 'Atk',
+  def: 'Def',
+  spa: 'SpA',
+  spd: 'SpD',
+  spe: 'Spe'
+};
+
+export function getMoveEffectTags(move: Move): string[] {
+  const tags: string[] = [];
+  if (move.priority) tags.push(`Prio +${move.priority}`);
+  if (move.armorBreak) tags.push('Páncéltörő');
+  if (move.healPercent) tags.push(`Gyógyít ${Math.round(move.healPercent * 100)}%`);
+  if (move.recoilPercent) tags.push(`Recoil ${Math.round(move.recoilPercent * 100)}%`);
+  if (move.flinchChance) tags.push(`Flinch ${Math.round(move.flinchChance * 100)}%`);
+  if (move.cooldownTurns) tags.push(`${move.cooldownTurns} kör töltés`);
+  if (move.fieldEffect) tags.push(move.fieldEffect);
+  if (move.statStages) {
+    const parts = Object.entries(move.statStages)
+      .filter(([, v]) => Boolean(v))
+      .map(([k, v]) => `${(v as number) > 0 ? '+' : ''}${v} ${STAGE_LABELS[k] || k}`);
+    if (parts.length > 0) tags.push(`Saját: ${parts.join(', ')}`);
+  }
+  if (move.enemyStatStages) {
+    const parts = Object.entries(move.enemyStatStages)
+      .filter(([, v]) => Boolean(v))
+      .map(([k, v]) => `${(v as number) > 0 ? '+' : ''}${v} ${STAGE_LABELS[k] || k}`);
+    if (parts.length > 0) tags.push(`Ellenfél: ${parts.join(', ')}`);
+  }
+  return tags;
+}

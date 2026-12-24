@@ -258,7 +258,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolvesTo: 'blaha_baroja',
     evolveLevel: 8,
     evolutionStage: 1,
-    moves: ['buszjegy_tarha', 'fustfelho', 'vonalkod_szkenner', 'flakon_csapas'],
+    moves: ['neon_villanas', 'mozgolepcso_szoritas', 'szanalmas_pillantas', 'vedekezes_allas'],
     lore: 'Tíz éve gyűjt egyetlen csepeli HÉV-jegyre. Bármilyen irányból érkezel a mozgólépcsőn, már ott áll előtted.',
     favoriteDrink: 'Házi Töltött Cigi & Kőbányai',
     normalPalette: {
@@ -316,7 +316,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolvesTo: 'nagykorut_nagyura',
     evolveLevel: 16,
     evolutionStage: 2,
-    moves: ['buszjegy_tarha', 'fustfelho', 'vonalkod_szkenner', 'aluljaro_kiraly'],
+    moves: ['aluljaro_kiraly', 'mozgolepcso_szoritas', 'kurtos_spiral', 'fokhagyma_pajzs'],
     lore: 'Aluljáró Árpi fejedelmi formája. Aranyozott villamoskapaszkodó-jogart hord, és a Blaha összes galambja neki jelent.',
     favoriteDrink: '6 Puttonyos Tokaji Aszú',
     normalPalette: {
@@ -475,7 +475,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 52,
     catchRate: 160,
     evolutionStage: 1,
-    moves: ['harmonika_szolo', 'buszjegy_tarha', 'fokhagyma_pajzs', 'flakon_csapas'],
+    moves: ['buszjegy_tarha', 'megallo_konyokles', 'harmonika_szolo', 'havi_berlet_vihar'],
     lore: 'Felszáll a Margit hídnál és a Corvin-negyedig megállás nélkül húzza a lakodalmas slágereket. A csend fizetős szolgáltatás nála.',
     favoriteDrink: 'Koccintós & Fütyülős',
     normalPalette: {
@@ -527,7 +527,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 48,
     catchRate: 150,
     evolutionStage: 1,
-    moves: ['potdij_csekk', 'ptk_paragrafus', 'buszjegy_tarha', 'bevasarlokocsi_roham'],
+    moves: ['potdij_csekk', 'sorszam_huzas', 'nav_revizio', 'ptk_paragrafus'],
     lore: 'Két teszkós szatyornyi 1996-os közüzemi számlával és pecsétes beadvánnyal jár. Bármelyik közterületest leérveli paragrafusokkal.',
     favoriteDrink: 'Fütyülős Barack',
     normalPalette: {
@@ -632,7 +632,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 44,
     catchRate: 110,
     evolutionStage: 1,
-    moves: ['bevasarlokocsi_roham', 'vonalkod_szkenner', 'potdij_csekk', 'ptk_paragrafus'],
+    moves: ['bevasarlokocsi_roham', 'panel_omlas', 'haromtegla_csapas', 'doboz_csatt'],
     lore: 'Műanyag kupakkal is kioldja a bevásárlókocsi lánczárát. Mobil bázisán mindig balra húz a jobb első kerék.',
     favoriteDrink: 'Fütyülős & Töltött Cigi',
     normalPalette: {
@@ -736,7 +736,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 52,
     catchRate: 95,
     evolutionStage: 1,
-    moves: ['fokhagyma_pajzs', 'pacal_rotyogas', 'harmonika_szolo', 'bevasarlokocsi_roham'],
+    moves: ['macskako_dobas', 'katyu_csapda', 'utbontas_renges', 'fokhagyma_pajzs'],
     lore: 'Pajzsa egy félméteres sajtos-tejfölös lángos, amelyről lepattan minden helyszíni bírság és rosszindulat.',
     favoriteDrink: 'Fütyülős & Unicum',
     normalPalette: {
@@ -847,7 +847,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 94,
     catchRate: 30,
     evolutionStage: 1,
-    moves: ['matrai_uvoltes', 'kerites_szaggato', 'aluljaro_kiraly', 'fustfelho'],
+    moves: ['matrai_uvoltes', 'kocsmai_nagymafon', 'kobanyai_tuske', 'aluljaro_kiraly'],
     lore: 'A Mátra sűrű bükkerdeiben és a TV-torony ködében kísértő Fanyűvő Farkasember. Csak a legnemesebb Unicum vagy Tokaji Aszú lágyítja meg vad szívét.',
     favoriteDrink: 'Zwack Unicum & Tokaji Aszú',
     normalPalette: {
@@ -899,7 +899,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 90,
     catchRate: 28,
     evolutionStage: 1,
-    moves: ['rez_huhogas', 'matrai_uvoltes', 'ptk_paragrafus', 'vedono_korty'],
+    moves: ['rez_huhogas', 'turbekolo_tornados', 'harmonika_szolo', 'bevasarlokocsi_roham'],
     lore: 'A magyar folklór és gyerekkori riogatások legrettegettebb legendás kriptidje. Szárnya vörösrézből kovácsolódott, huhogása mérföldekre elhallatszik.',
     favoriteDrink: '6 Puttonyos Tokaji Aszú',
     normalPalette: {
@@ -951,7 +951,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 76,
     catchRate: 28,
     evolutionStage: 1,
-    moves: ['tihanyi_orveny', 'pacal_rotyogas', 'kerites_szaggato', 'fokhagyma_pajzs'],
+    moves: ['tihanyi_orveny', 'demizson_ozon', 'borlovag_roham', 'nepmese_villanas'],
     lore: 'A Tihanyi-félsziget melletti tizenegy méteres árokban élő, vízibicikli-méretű ősharcsa. Hanyistók távoli unokatestvére, imádja a fokhagymás lángost.',
     favoriteDrink: 'Fütyülős & Tokaji Aszú',
     normalPalette: {
@@ -1003,7 +1003,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     baseSpd: 108,
     catchRate: 25,
     evolutionStage: 1,
-    moves: ['kobanyai_arnyek', 'aluljaro_kiraly', 'fustfelho', 'rez_huhogas'],
+    moves: ['kobanyai_arnyek', 'aluljaro_kiraly', 'ejszakai_dermes', 'nagykorut_vihar'],
     lore: 'A 2010-es évek legrejtélyesebb budapesti internetes és kőbányai városi kriptidje. Rozsdás Csepel kerékpáron suhan át az éjszakai ködön, mielőtt bárki észrevenné.',
     favoriteDrink: 'Zwack Unicum & Tokaji Aszú',
     normalPalette: {

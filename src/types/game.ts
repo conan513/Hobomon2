@@ -293,7 +293,17 @@ export interface GameItem {
   throwFlavor?: string;
 }
 
-export type ZoneId = 'room' | 'bathroom' | 'panel' | 'blaha' | 'kobanya' | 'hortobagy' | 'matra_balaton';
+export type ZoneId =
+  | 'room'
+  | 'bathroom'
+  | 'panel'
+  | 'panel_f3'
+  | 'panel_lift'
+  | 'panel_lobby'
+  | 'blaha'
+  | 'kobanya'
+  | 'hortobagy'
+  | 'matra_balaton';
 
 export interface Checkpoint {
   zoneId: ZoneId;

@@ -142,6 +142,25 @@ class ChiptuneAudio {
     freqs.forEach((f, idx) => this.tone(f, 0.045, idx * 0.045, 'triangle', 0.045));
     this.tone(520, 0.09, 0.23, 'sine', 0.05);
   }
+
+  public playElevatorBeep() {
+    this.tone(820, 0.045, 0, 'square', 0.04);
+  }
+
+  public playElevatorMove() {
+    this.tone(115, 0.14, 0, 'triangle', 0.05);
+    this.tone(142, 0.09, 0.06, 'sine', 0.035);
+  }
+
+  public playElevatorDoors() {
+    const freqs = [180, 155, 135, 120];
+    freqs.forEach((f, idx) => this.tone(f, 0.09, idx * 0.06, 'triangle', 0.03));
+  }
+
+  public playElevatorDing() {
+    this.tone(880, 0.18, 0, 'sine', 0.065);
+    this.tone(1174.66, 0.42, 0.13, 'triangle', 0.065);
+  }
 }
 
 export const soundFx = new ChiptuneAudio();

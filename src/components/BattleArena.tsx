@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CREATURES } from '../data/creatures';
 import { ITEMS } from '../data/items';
 import { getNewlyLearnedMoves } from '../data/learnsets';
-import { MOVES, TYPE_META, getTypeEffectiveness } from '../data/moves';
+import { MOVES, TYPE_META, getMoveEffectTags, getTypeEffectiveness } from '../data/moves';
 import {
   addEvs,
   computeAllStats,
@@ -1099,6 +1099,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     enemySpecies.type,
                     enemySpecies.secondaryType
                   );
+                  const effectTags = getMoveEffectTags(move);
                   return (
                     <button
                       key={`${mInst.moveId}-${idx}`}
@@ -1126,15 +1127,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             ? `Fiz ${move.power}`
                             : 'Gyógyít'}
                         </span>
-                        {move.priority ? (
-                          <span className="text-sky-300 font-semibold">Prio +{move.priority}</span>
-                        ) : null}
-                        {move.armorBreak ? (
-                          <span className="text-purple-300 font-semibold">Páncéltörő</span>
-                        ) : null}
-                        {move.recoilPercent ? (
-                          <span className="text-rose-300">Recoil</span>
-                        ) : null}
+                        <span className="font-mono-num text-[10px] text-slate-400">
+                          {move.accuracy}%
+                        </span>
                         {move.power > 0 && eff !== 1 && (
                           <span
                             className={`font-mono-num font-bold ${
@@ -1151,6 +1146,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           </span>
                         )}
                       </div>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-300/90 line-clamp-2">
+                        {move.description}
+                      </p>
+                      {effectTags.length > 0 && (
+                        <div className="mt-1 text-[10px] font-medium text-sky-300/90">
+                          {effectTags.join(' · ')}
+                        </div>
+                      )}
                     </button>
                   );
                 })}
