@@ -180,6 +180,52 @@ class ChiptuneAudio {
     this.tone(783.99, 0.22, 0.14, 'triangle', 0.07);
     this.tone(1046.5, 0.28, 0.19, 'sine', 0.065);
   }
+
+  public playGlassShatter() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // White-noise crash burst through highpass filter
+    const dur = 0.28;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 1800;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start();
+
+    // Tinkling glass shards bouncing on floor
+    const shardFreqs = [3400, 4200, 2900, 4800, 3850, 2600, 5200, 3150];
+    shardFreqs.forEach((f, idx) => {
+      this.tone(f, 0.09 + (idx % 3) * 0.03, 0.02 + idx * 0.045, 'triangle', 0.045);
+    });
+    // Thud impact
+    this.tone(110, 0.14, 0, 'sawtooth', 0.11);
+  }
+
+  public playPigeonCoo() {
+    // Soft comic pigeon "brr-ruu-kuu"
+    this.tone(360, 0.07, 0, 'sine', 0.055);
+    this.tone(392, 0.08, 0.06, 'sine', 0.055);
+    this.tone(330, 0.11, 0.13, 'sine', 0.05);
+    this.tone(440, 0.14, 0.28, 'sine', 0.06);
+    this.tone(392, 0.18, 0.39, 'triangle', 0.05);
+  }
 }
 
 export const soundFx = new ChiptuneAudio();

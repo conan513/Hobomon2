@@ -376,20 +376,20 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
         })}
       </div>
 
-      {/* Kocsmapult Raktár (PC Storage Box) */}
+      {/* Postagalamb Raktár (PC Storage Box) */}
       <div className="pt-6 border-t border-slate-800">
         <div className="mb-4">
           <h3 className="font-pixel text-lg text-amber-300">
-            Kocsmapult Raktár ({storage.length} befogott tartalék)
+            Postagalamb Raktár ({storage.length} befogott tartalék)
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Ha tele a 6 fős csapatod, az újonnan befogott lények és Kriptidek ide kerülnek pihenni.
+            Ha tele a 6 fős csapatod, az újonnan befogott lények és Kriptidek a szobádban ülő postagalambnál pihennek.
           </p>
         </div>
 
         {storage.length === 0 ? (
           <div className="bg-[#18202c] border border-slate-800 p-6 text-sm text-slate-400">
-            A Kocsmapult Raktár jelenleg üres. Fogj be több mint 6 Csövimont az aluljáróban vagy a vidéki zónákban!
+            A Postagalamb Raktár jelenleg üres. Fogj be több mint 6 Csövimont az aluljáróban vagy a vidéki zónákban!
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

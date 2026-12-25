@@ -6,7 +6,7 @@ import {
   PanelThoughtTopic,
   getPanelPropThought
 } from '../data/panelThoughts';
-import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
+import { Checkpoint, CreatureInstance, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
 import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
 import {
   MAP_REF_H,
@@ -26,7 +26,13 @@ import {
   getTimeOfDayLighting,
   normalizeMinutes
 } from '../utils/timeOfDay';
-import { AppearanceCustomizerPanel } from './AppearanceCustomizerPanel';
+import { MirrorCustomizerModal } from './AppearanceCustomizerPanel';
+import {
+  BrokenWindowPaneOverlay,
+  GlassShatterBurst,
+  PigeonPcModal,
+  PigeonPixelSprite
+} from './PigeonPc';
 import { AtmosphericLightingCanvas, flushCharacterLighting } from './AtmosphericLightingCanvas';
 import {
   ELEVATOR_CONFIGS,
@@ -83,6 +89,7 @@ interface OverworldMapProps {
   showMirrorEditor?: boolean;
   onSetMirrorEditor?: (open: boolean) => void;
   isBagOpen?: boolean;
+  isZoneTransitioning?: boolean;
   gameMinutes?: number;
   gameDay?: number;
   knockedOutBeggars?: Record<string, number>;
@@ -94,6 +101,14 @@ interface OverworldMapProps {
   onSetSeason?: (next: SeasonId) => void;
   timePaused?: boolean;
   onToggleTimePaused?: () => void;
+  party?: CreatureInstance[];
+  storage?: CreatureInstance[];
+  pigeonEventDone?: boolean;
+  pigeonIntroPending?: boolean;
+  onPigeonEventComplete?: () => void;
+  onSetPartyLead?: (partyIndex: number) => void;
+  onMoveToStorage?: (partyIndex: number) => void;
+  onWithdrawFromStorage?: (storageIndex: number) => void;
 }
 
 const GRID_W = 16;
@@ -186,6 +201,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   showMirrorEditor: controlledMirrorEditor,
   onSetMirrorEditor,
   isBagOpen = false,
+  isZoneTransitioning = false,
   gameMinutes = 213,
   gameDay = 1,
   knockedOutBeggars = {},
@@ -196,7 +212,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   season = DEFAULT_SEASON,
   onSetSeason,
   timePaused = false,
-  onToggleTimePaused
+  onToggleTimePaused,
+  party = [],
+  storage = [],
+  pigeonEventDone = false,
+  pigeonIntroPending = false,
+  onPigeonEventComplete,
+  onSetPartyLead,
+  onMoveToStorage,
+  onWithdrawFromStorage
 }) => {
   const zone = ZONES[zoneId];
   const gridW = zone.grid[0]?.length ?? GRID_W;
@@ -206,6 +230,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
   const [internalMirrorEditor, setInternalMirrorEditor] = useState<boolean>(false);
+  const [showPigeonPc, setShowPigeonPc] = useState<boolean>(false);
+  const [pigeonPhase, setPigeonPhase] = useState<
+    'idle' | 'flying_in' | 'shatter' | 'landed' | 'dialogue'
+  >('idle');
+  const [pigeonLineIdx, setPigeonLineIdx] = useState<number>(0);
+  const pigeonCutsceneActive = pigeonPhase !== 'idle';
   const showMirrorEditor = controlledMirrorEditor ?? internalMirrorEditor;
   const setShowMirrorEditor = useCallback(
     (next: boolean | ((v: boolean) => boolean)) => {
@@ -359,7 +389,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     elevatorDoorsOpen,
     showElevatorPanel,
     showClockModal,
+    showMirrorEditor,
+    showPigeonPc,
+    pigeonEventDone,
+    pigeonCutsceneActive,
     isBagOpen,
+    isZoneTransitioning,
     pendingAmbush,
     beggarLockMovement,
     onMovePlayer,
@@ -386,7 +421,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     elevatorDoorsOpen,
     showElevatorPanel,
     showClockModal,
+    showMirrorEditor,
+    showPigeonPc,
+    pigeonEventDone,
+    pigeonCutsceneActive,
     isBagOpen,
+    isZoneTransitioning,
     pendingAmbush,
     beggarLockMovement,
     onMovePlayer,
@@ -673,11 +713,149 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   }, [playerX, playerY, zoneId, applyVisualTransforms]);
 
   useEffect(() => {
-    if (activeDialogue || pendingAmbush) {
+    if (
+      activeDialogue ||
+      pendingAmbush ||
+      pigeonCutsceneActive ||
+      showPigeonPc ||
+      showMirrorEditor ||
+      isZoneTransitioning
+    ) {
       heldStackRef.current = [];
       clickTargetRef.current = null;
     }
-  }, [activeDialogue, pendingAmbush]);
+  }, [
+    activeDialogue,
+    pendingAmbush,
+    pigeonCutsceneActive,
+    showPigeonPc,
+    showMirrorEditor,
+    isZoneTransitioning
+  ]);
+
+  // Close Pigeon PC when leaving the bedroom
+  useEffect(() => {
+    if (zoneId !== 'room') {
+      setShowPigeonPc(false);
+    }
+  }, [zoneId]);
+
+  // Carrier pigeon crashes through the middle bedroom window when returning from the bathroom!
+  const pigeonDialogueLines = useMemo(
+    () => [
+      {
+        speaker: playerAppearance?.name?.trim() || 'Hősünk',
+        role: 'Saját szoba · Betört ablak',
+        text: '„Mi a fasz?! A rohadt életbe, épp most fizettem be a közös költséget, erre egy kurva galamb betöri az ablakomat!!”'
+      },
+      {
+        speaker: playerAppearance?.name?.trim() || 'Hősünk',
+        role: 'Dühroham',
+        text: '„Na jó, ebből elég — megfogom és kibaszom ezt a dögöt vissza az ablakon!”'
+      },
+      {
+        speaker: 'Postagalamb',
+        role: 'Ablakpárkány',
+        text: '„Bruuu… kruu…” (Fémesen megcsillan a piros-arany üzenetgyűrű a lábán!)'
+      },
+      {
+        speaker: playerAppearance?.name?.trim() || 'Hősünk',
+        role: 'Felismerés',
+        text: '„Várj csak… ez egy postagalamb? Gyűrű van a lábán! Basszus, az elcsalt csövimonokkal való kapcsolattartáshoz pont jól fog jönni!”'
+      },
+      {
+        speaker: playerAppearance?.name?.trim() || 'Hősünk',
+        role: 'Új szövetséges · PC',
+        text: '„Nem dobom ki — mától te vagy a hírvivőm! A 6 fős csapatomba már nem férő Csövimonokat nálad tárolom el!”'
+      }
+    ],
+    [playerAppearance?.name]
+  );
+
+  const pigeonTimersRef = React.useRef<number[]>([]);
+  const pigeonStartedRef = React.useRef<boolean>(false);
+
+  useEffect(() => {
+    if (zoneId !== 'room') {
+      pigeonTimersRef.current.forEach((id) => window.clearTimeout(id));
+      pigeonTimersRef.current = [];
+      pigeonStartedRef.current = false;
+      setPigeonPhase('idle');
+      return;
+    }
+    if (!pigeonIntroPending || pigeonEventDone || pigeonStartedRef.current || isZoneTransitioning) return;
+
+    pigeonStartedRef.current = true;
+    setPigeonPhase('flying_in');
+    setPigeonLineIdx(0);
+    setFacing('right');
+    setDir8('north');
+    heldStackRef.current = [];
+    clickTargetRef.current = null;
+
+    const t1 = window.setTimeout(() => {
+      setPigeonPhase('shatter');
+      soundFx.playGlassShatter();
+    }, 380);
+
+    const t2 = window.setTimeout(() => {
+      setPigeonPhase('landed');
+      soundFx.playPigeonCoo();
+    }, 960);
+
+    const t3 = window.setTimeout(() => {
+      setPigeonPhase('dialogue');
+      setPigeonLineIdx(0);
+    }, 1420);
+
+    pigeonTimersRef.current = [t1, t2, t3];
+  }, [zoneId, pigeonIntroPending, pigeonEventDone, isZoneTransitioning]);
+
+  useEffect(() => {
+    return () => {
+      pigeonTimersRef.current.forEach((id) => window.clearTimeout(id));
+      pigeonTimersRef.current = [];
+    };
+  }, []);
+
+  const handleAdvancePigeonDialogue = useCallback(() => {
+    if (pigeonPhase !== 'dialogue') return;
+    soundFx.playSelect();
+    if (pigeonLineIdx < pigeonDialogueLines.length - 1) {
+      setPigeonLineIdx((i) => i + 1);
+      if (pigeonLineIdx === 1) {
+        soundFx.playPigeonCoo();
+      }
+      return;
+    }
+    setPigeonPhase('idle');
+    onPigeonEventComplete?.();
+  }, [pigeonPhase, pigeonLineIdx, pigeonDialogueLines.length, onPigeonEventComplete]);
+
+  useEffect(() => {
+    if (pigeonPhase !== 'dialogue') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleAdvancePigeonDialogue();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pigeonPhase, handleAdvancePigeonDialogue]);
+
+  useEffect(() => {
+    if (!showPigeonPc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundFx.playSelect();
+        setShowPigeonPc(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPigeonPc]);
 
   // Quick keyboard shortcuts during aggressive begging confrontation (1 = give, 2 = fallback bribe, Enter/H = fight)
   useEffect(() => {
@@ -954,6 +1132,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       s.onAdvanceDialogue();
       return;
     }
+    if (s.pigeonCutsceneActive || s.showPigeonPc) return;
 
     const fx = posRef.current.x;
     const fy = posRef.current.y;
@@ -991,7 +1170,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       s.onTriggerHealStand(s.zoneId, tx, ty, HEAL_CHECKPOINT_LABELS[s.zoneId]);
     } else if (currentTile === 'shop_door') s.onOpenShop();
     else if (currentTile === 'repont') s.onUseRepont();
-    else if (s.zoneId === 'bathroom' && fx <= 4.0) {
+    else if (
+      s.zoneId === 'room' &&
+      s.pigeonEventDone &&
+      fx >= 9.5 &&
+      fx <= 10.95 &&
+      fy <= 8.3
+    ) {
+      soundFx.playPigeonCoo();
+      setShowPigeonPc(true);
+    } else if (s.zoneId === 'bathroom' && fx <= 4.0) {
       soundFx.playSelect();
       setShowMirrorEditor((v) => !v);
     }
@@ -1014,7 +1202,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       let mx = 0;
       let my = 0;
 
-      if (!s.activeDialogue && !s.pendingAmbush && !s.beggarLockMovement && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
+      if (!s.activeDialogue && !s.pendingAmbush && !s.beggarLockMovement && !s.showElevatorPanel && !s.showMirrorEditor && !s.showPigeonPc && !s.pigeonCutsceneActive && !s.isBagOpen && !s.isZoneTransitioning && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
         const held = heldStackRef.current;
         if (held.includes('left')) mx -= 1;
         if (held.includes('right')) mx += 1;
@@ -1215,7 +1403,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         return;
       }
       if (document.activeElement?.tagName === 'INPUT') return;
-      if (stateRef.current.isBagOpen) return;
+      if (stateRef.current.isBagOpen || stateRef.current.isZoneTransitioning) return;
 
       const dir = mapKeyToDir(e.key);
       if (dir) {
@@ -1331,7 +1519,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       {/* Full-Viewport HD-2D World Stage locked to exact 1376x768 map aspect ratio so collision matches pixels on every screen */}
       <div
         className={`relative aspect-[1376/768] w-full max-w-[calc(100vh*1376/768)] max-h-screen bg-[#0a0e16] overflow-hidden select-none ${
-          pendingAmbush ? 'animate-intro-shake' : ''
+          pendingAmbush || pigeonPhase === 'shatter' ? 'animate-intro-shake' : ''
         }`}
       >
         {/* Camera-Transformed Inner World Stage (driven exclusively via rAF + useLayoutEffect — never overwritten by React re-renders!) */}
@@ -1348,6 +1536,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           <img
             src={OVERWORLD_BACKDROPS[zoneId]}
             alt={zone.name}
+            decoding="sync"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             style={
@@ -1469,6 +1658,102 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             </>
           );
         })()}
+
+        {/* Broken middle bedroom windowpane & Postagalamb (PC storage) */}
+        {zoneId === 'room' && (
+          <>
+            {(pigeonEventDone ||
+              pigeonPhase === 'shatter' ||
+              pigeonPhase === 'landed' ||
+              pigeonPhase === 'dialogue') && <BrokenWindowPaneOverlay />}
+
+            {pigeonPhase === 'flying_in' && (
+              <div
+                ref={(el) => {
+                  if (el) npcTargetsRef.current['__pigeon_fly__'] = el;
+                  else delete npcTargetsRef.current['__pigeon_fly__'];
+                }}
+                aria-hidden="true"
+                className="absolute pointer-events-none"
+                style={{
+                  left: '67.1%',
+                  top: '33%',
+                  transform: 'translate(-50%, -50%)',
+                  animation: 'pigeon-crash-in 380ms cubic-bezier(0.22, 0.9, 0.32, 1) forwards',
+                  zIndex: 20
+                }}
+              >
+                <PigeonPixelSprite mode="flying" size={76} flipX />
+              </div>
+            )}
+
+            {pigeonPhase === 'shatter' && <GlassShatterBurst />}
+
+            {pigeonPhase === 'shatter' && (
+              <div
+                ref={(el) => {
+                  if (el) npcTargetsRef.current['__pigeon_shatter__'] = el;
+                  else delete npcTargetsRef.current['__pigeon_shatter__'];
+                }}
+                aria-hidden="true"
+                className="absolute pointer-events-none"
+                style={{
+                  left: '67.1%',
+                  top: '41%',
+                  transform: 'translate(-50%, -50%)',
+                  zIndex: 20
+                }}
+              >
+                <PigeonPixelSprite mode="startled" size={62} />
+              </div>
+            )}
+
+            {(pigeonEventDone ||
+              pigeonPhase === 'landed' ||
+              pigeonPhase === 'dialogue') && (
+              <>
+                <button
+                  ref={(el) => {
+                    if (el) npcTargetsRef.current['__pigeon__'] = el;
+                    else delete npcTargetsRef.current['__pigeon__'];
+                  }}
+                  type="button"
+                  disabled={pigeonCutsceneActive}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (pigeonCutsceneActive) return;
+                    soundFx.playPigeonCoo();
+                    setShowPigeonPc(true);
+                  }}
+                  aria-label="Postagalamb PC Raktár megnyitása"
+                  title="Postagalamb PC · Csövimon Raktár"
+                  className={`absolute flex items-center justify-center transition-transform ${
+                    pigeonCutsceneActive
+                      ? 'pointer-events-none'
+                      : 'cursor-pointer hover:scale-110'
+                  }`}
+                  style={{
+                    left: '67.1%',
+                    top: '49.6%',
+                    transform: 'translate(-50%, -86%)',
+                    zIndex: 20
+                  }}
+                >
+                  <PigeonPixelSprite
+                    mode={
+                      pigeonPhase === 'dialogue' && pigeonLineIdx <= 1
+                        ? 'startled'
+                        : 'perched'
+                    }
+                    size={68}
+                  />
+                </button>
+              </>
+            )}
+          </>
+        )}
 
         {/* Clickable Live Mirror Reflection inside the playable Bathroom */}
         {zoneId === 'bathroom' && (
@@ -2508,16 +2793,53 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             </div>
           </div>
         )}
-        {/* Floating Bathroom Appearance Customizer Overlay */}
-        {zoneId === 'bathroom' && showMirrorEditor && (
-          <div className="fixed bottom-4 left-4 right-20 z-[2100] max-w-4xl mx-auto bg-[#0b1019]/96 backdrop-blur-md border-2 border-amber-400/80 p-3 shadow-2xl max-h-[65vh] overflow-y-auto">
-            <AppearanceCustomizerPanel
-              appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
-              onChange={onUpdateAppearance}
-              onClose={() => setShowMirrorEditor(false)}
-              title="Fürdőszobai Tükör · Megjelenés és Név"
-            />
+        {/* Pigeon Window-Crash Cutscene RPG Dialogue Box */}
+        {zoneId === 'room' && pigeonPhase === 'dialogue' && (
+          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2050] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl backdrop-blur-sm">
+            <div className="flex items-baseline justify-between gap-2 mb-1">
+              <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
+                {pigeonDialogueLines[pigeonLineIdx]?.speaker}
+              </span>
+              <span className="text-xs text-slate-600">
+                {pigeonDialogueLines[pigeonLineIdx]?.role}
+              </span>
+            </div>
+            <p className="text-sm sm:text-base font-medium leading-relaxed">
+              {pigeonDialogueLines[pigeonLineIdx]?.text}
+            </p>
+            <div className="flex justify-end mt-2.5">
+              <button
+                type="button"
+                onClick={handleAdvancePigeonDialogue}
+                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {pigeonLineIdx < pigeonDialogueLines.length - 1 ? 'Tovább ▶' : 'Rendben!'}
+              </button>
+            </div>
           </div>
+        )}
+
+        {/* Carrier Pigeon Pokémon-PC Style Storage Modal */}
+        {zoneId === 'room' && showPigeonPc && onSetPartyLead && onMoveToStorage && onWithdrawFromStorage && (
+          <PigeonPcModal
+            party={party}
+            storage={storage}
+            onSetLead={onSetPartyLead}
+            onMoveToStorage={onMoveToStorage}
+            onWithdrawFromStorage={onWithdrawFromStorage}
+            onClose={() => setShowPigeonPc(false)}
+          />
+        )}
+
+        {/* Side-by-Side Bathroom Mirror Customizer Modal */}
+        {zoneId === 'bathroom' && showMirrorEditor && (
+          <MirrorCustomizerModal
+            appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+            onChange={onUpdateAppearance}
+            onClose={() => setShowMirrorEditor(false)}
+            title="Fürdőszobai Tükör · Megjelenés és Név"
+            confirmLabel="Kész"
+          />
         )}
 
         {/* Compact Retro LED Nightstand Alarm Clock Time & Season Control Panel */}

@@ -680,6 +680,7 @@ export const HeroCustomSprite: React.FC<{
   isMoving?: boolean;
   fullHeight?: boolean;
   disableDropShadow?: boolean;
+  silhouette?: boolean;
 }> = ({
   appearance,
   size = 148,
@@ -687,7 +688,8 @@ export const HeroCustomSprite: React.FC<{
   dir8,
   isMoving = false,
   fullHeight = false,
-  disableDropShadow = false
+  disableDropShadow = false,
+  silhouette = false
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
@@ -732,16 +734,23 @@ export const HeroCustomSprite: React.FC<{
     };
   }, [appearance, resolvedDir8, resolvedDir4, isMoving]);
 
+  const silhouetteStyle: React.CSSProperties | undefined = silhouette
+    ? {
+        filter:
+          'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.68)) drop-shadow(-1px 0 0 rgba(148,197,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.32))'
+      }
+    : undefined;
+
   return (
     <canvas
       ref={ref}
       width={128}
       height={128}
-      style={fullHeight ? undefined : { width: size, height: size }}
-      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'} ${
-        fullHeight ? 'h-full w-auto aspect-square' : ''
-      }`}
-      aria-label={appearance.name}
+      style={fullHeight ? silhouetteStyle : { width: size, height: size, ...silhouetteStyle }}
+      className={`pixelated transition-[filter] duration-700 ${
+        disableDropShadow || silhouette ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'
+      } ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
+      aria-label={silhouette ? 'Hős sziluett' : appearance.name}
     />
   );
 };
@@ -749,7 +758,8 @@ export const HeroCustomSprite: React.FC<{
 export const HeroMirrorPortrait: React.FC<{
   appearance: PlayerAppearance;
   size?: number;
-}> = ({ appearance, size = 112 }) => {
+  silhouette?: boolean;
+}> = ({ appearance, size = 112, silhouette = false }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -781,9 +791,19 @@ export const HeroMirrorPortrait: React.FC<{
       ref={ref}
       width={80}
       height={80}
-      style={{ width: size, height: size }}
-      className="pixelated"
-      aria-label="Hős tükörképe"
+      style={{
+        width: size,
+        height: size,
+        ...(silhouette
+          ? {
+              filter:
+                'brightness(0) saturate(0) drop-shadow(0 0 3px rgba(245,176,79,0.45))',
+              opacity: 0.88
+            }
+          : undefined)
+      }}
+      className="pixelated transition-[filter,opacity] duration-700"
+      aria-label={silhouette ? 'Ismeretlen tükörkép' : 'Hős tükörképe'}
     />
   );
 };

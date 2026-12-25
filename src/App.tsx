@@ -36,8 +36,18 @@ import {
   PlayerAppearance,
   ZoneId
 } from './types/game';
+import {
+  ZoneTransitionOverlay,
+  ZoneTransitionPhase
+} from './components/ZoneTransitionOverlay';
 import { getDailyPanelBeggars } from './utils/panelBeggars';
 import { soundFx } from './utils/sound';
+import {
+  isZoneCached,
+  preloadAdjacentZones,
+  preloadRemainingZones,
+  preloadZone
+} from './utils/zoneCache';
 import {
   DEFAULT_SEASON,
   MINUTES_PER_DAY,
@@ -71,6 +81,7 @@ interface SavedGameData {
   gameDay?: number;
   knockedOutBeggars?: Record<string, number>;
   season?: SeasonId;
+  pigeonEventDone?: boolean;
 }
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
@@ -182,6 +193,10 @@ export function App() {
       : 'panel_lift'
   );
   const [pendingPistaExit, setPendingPistaExit] = useState<boolean>(false);
+  const [pigeonEventDone, setPigeonEventDone] = useState<boolean>(
+    Boolean(existingSave?.pigeonEventDone)
+  );
+  const [pigeonIntroPending, setPigeonIntroPending] = useState<boolean>(false);
 
   const [statusBanner, setStatusBanner] = useState<string>(
     'Sétálj a bokros aluljáró-mezőkre vad Csövimonokért, vagy beszélj Professzor Tibi bácsival!'
@@ -218,6 +233,146 @@ export function App() {
   } | null>(null);
   const transitionSwapTimerRef = useRef<number | null>(null);
   const transitionEndTimerRef = useRef<number | null>(null);
+
+  const [zoneTransition, setZoneTransition] = useState<{
+    phase: ZoneTransitionPhase;
+    targetZone: ZoneId;
+    isCached: boolean;
+  } | null>(null);
+  const zoneTransitionRef = useRef<boolean>(false);
+  const zoneTransitionTokenRef = useRef<number>(0);
+  const zoneTransitionTimersRef = useRef<number[]>([]);
+
+  const clearZoneTransitionTimers = () => {
+    zoneTransitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    zoneTransitionTimersRef.current = [];
+  };
+
+  const scheduleZoneTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      zoneTransitionTimersRef.current = zoneTransitionTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    zoneTransitionTimersRef.current.push(id);
+  };
+
+  const waitFrames = (count: number, cb: () => void, token: number) => {
+    if (count <= 0) {
+      if (zoneTransitionTokenRef.current === token) cb();
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      if (zoneTransitionTokenRef.current !== token) return;
+      waitFrames(count - 1, cb, token);
+    });
+  };
+
+  const transitionToZone = (
+    newZone: ZoneId,
+    nx: number,
+    ny: number,
+    options?: {
+      statusText?: string;
+      pigeonIntro?: boolean;
+      skipIfSame?: boolean;
+    }
+  ) => {
+    if (options?.skipIfSame && newZone === zoneId) {
+      setPlayerX(nx);
+      setPlayerY(ny);
+      if (options.statusText) setStatusBanner(options.statusText);
+      return;
+    }
+    if (zoneTransitionRef.current) return;
+
+    const token = zoneTransitionTokenRef.current + 1;
+    zoneTransitionTokenRef.current = token;
+    zoneTransitionRef.current = true;
+    clearZoneTransitionTimers();
+    clearPendingAmbush();
+    setPendingBeggarResolution(null);
+    setBagOpen(false);
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const cached = isZoneCached(newZone);
+    const loadPromise = Promise.race([
+      preloadZone(newZone),
+      new Promise<void>((resolve) => scheduleZoneTimer(resolve, 6000))
+    ]);
+
+    const swapAndReveal = () => {
+      if (zoneTransitionTokenRef.current !== token) return;
+      setZoneId(newZone);
+      setPlayerX(nx);
+      setPlayerY(ny);
+      if (options?.pigeonIntro) {
+        setPigeonIntroPending(true);
+      }
+      if (options?.statusText) {
+        setStatusBanner(options.statusText);
+      }
+      preloadAdjacentZones(newZone);
+
+      // Let React commit the new backdrop + canvases and paint 2 frames behind the curtain
+      waitFrames(
+        2,
+        () => {
+          const holdMs = prefersReduced ? 0 : cached ? 110 : 190;
+          scheduleZoneTimer(() => {
+            if (zoneTransitionTokenRef.current !== token) return;
+            if (prefersReduced) {
+              zoneTransitionRef.current = false;
+              setZoneTransition(null);
+              return;
+            }
+            setZoneTransition({ phase: 'opening', targetZone: newZone, isCached: cached });
+            scheduleZoneTimer(() => {
+              if (zoneTransitionTokenRef.current !== token) return;
+              zoneTransitionRef.current = false;
+              setZoneTransition(null);
+            }, 300);
+          }, holdMs);
+        },
+        token
+      );
+    };
+
+    if (prefersReduced) {
+      setZoneTransition({ phase: 'loading', targetZone: newZone, isCached: cached });
+      void loadPromise.then(() => {
+        if (zoneTransitionTokenRef.current !== token) return;
+        swapAndReveal();
+      });
+      return;
+    }
+
+    setZoneTransition({ phase: 'closing', targetZone: newZone, isCached: cached });
+    let closed = false;
+    let loaded = false;
+
+    const tryProceed = () => {
+      if (zoneTransitionTokenRef.current !== token) return;
+      if (closed && loaded) {
+        swapAndReveal();
+      } else if (closed && !loaded) {
+        setZoneTransition({ phase: 'loading', targetZone: newZone, isCached: false });
+      }
+    };
+
+    scheduleZoneTimer(() => {
+      closed = true;
+      tryProceed();
+    }, 230);
+
+    void loadPromise.then(() => {
+      loaded = true;
+      tryProceed();
+    });
+  };
 
   const clearPendingAmbush = () => {
     pendingAmbushBattleRef.current = null;
@@ -282,14 +437,24 @@ export function App() {
   useEffect(() => {
     return () => {
       clearBattleTransitionTimers();
+      zoneTransitionTokenRef.current += 1;
+      clearZoneTransitionTimers();
+      zoneTransitionRef.current = false;
     };
   }, []);
+
+  // Preload current zone + adjacent rooms into memory immediately, then warm remaining maps on idle
+  useEffect(() => {
+    void preloadZone(zoneId);
+    const cancel = preloadRemainingZones(zoneId);
+    return () => cancel();
+  }, [zoneId]);
 
   const hasShinyCharm = (inventory.kaparos_sorsjegy || 0) > 0;
 
   // Global keyboard shortcuts for the single Phone menu (P / B / I / Tab to toggle, Esc to close)
   useEffect(() => {
-    if (screenMode !== 'game' || activeBattle || battleTransition || pendingAmbush) return;
+    if (screenMode !== 'game' || activeBattle || battleTransition || zoneTransition || pendingAmbush) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -313,7 +478,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screenMode, activeBattle, bagOpen]);
+  }, [screenMode, activeBattle, bagOpen, battleTransition, zoneTransition, pendingAmbush]);
 
   // Natural in-game clock progression (starts at 03:33; +1 minute every 2.5s while exploring; rolls gameDay at midnight)
   useEffect(() => {
@@ -353,7 +518,8 @@ export function App() {
       gameMinutes,
       gameDay,
       knockedOutBeggars,
-      season
+      season,
+      pigeonEventDone
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -379,7 +545,8 @@ export function App() {
     gameMinutes,
     gameDay,
     knockedOutBeggars,
-    season
+    season,
+    pigeonEventDone
   ]);
 
   const markDexSeen = (speciesId: string, isShiny: boolean) => {
@@ -441,9 +608,10 @@ export function App() {
       }
     };
 
-    setZoneId('panel');
-    setPlayerX(2);
-    setPlayerY(8);
+    // Give player free control right inside the bathroom after recruiting their starter!
+    setZoneId('bathroom');
+    setPlayerX(4);
+    setPlayerY(9);
     setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
     setForint(1400);
     setParty([starter]);
@@ -456,6 +624,8 @@ export function App() {
     setStepsSinceRepont(10);
     setElevatorFloor('panel_lift');
     setPendingPistaExit(false);
+    setPigeonEventDone(false);
+    setPigeonIntroPending(false);
     setGameMinutes(START_GAME_MINUTES);
     setSeason(DEFAULT_SEASON);
     setTimePaused(false);
@@ -465,8 +635,8 @@ export function App() {
     setScreenMode('game');
     setStatusBanner(
       starter.isShiny
-        ? `SZERENCSÉS KEZDÉS! ${CREATURES[starterId].name} ★ SHINY csatlakozott! Mögötted a szobád ajtaja (alap checkpoint: Ágy) — indulj jobbra Lacihoz!`
-        : `Kiléptél a szobádból! ${CREATURES[starterId].name} veled tart — az ajtón bármikor visszamehetsz pihenni (alap checkpoint: Saját szoba / Ágy).`
+        ? `SZERENCSÉS KEZDÉS! ${CREATURES[starterId].name} ★ SHINY csatlakozott! Szabadon mozoghatsz — indulj jobbra vissza a szobádba!`
+        : `${CREATURES[starterId].name} csatlakozott hozzád! Szabadon nézz körül a fürdőben, vagy lépj ki jobbra a szobádba!`
     );
   };
 
@@ -693,14 +863,15 @@ export function App() {
   };
 
   const handleMovePlayer = (nx: number, ny: number, newZone?: ZoneId) => {
-    if (pendingAmbush || battleTransition) return;
+    if (pendingAmbush || battleTransition || zoneTransitionRef.current) return;
     if (newZone) {
-      clearPendingAmbush();
-      setPendingBeggarResolution(null);
-      setZoneId(newZone);
-      setPlayerX(nx);
-      setPlayerY(ny);
-      setStatusBanner(`Megérkeztél ide: ${ZONES[newZone].name}!`);
+      const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
+      transitionToZone(newZone, nx, ny, {
+        pigeonIntro: enteringRoomFromBath,
+        statusText: enteringRoomFromBath
+          ? 'Visszaértél a szobádba...'
+          : `Megérkeztél ide: ${ZONES[newZone].name}!`
+      });
       return;
     }
 
@@ -958,12 +1129,11 @@ export function App() {
       const targetCp = ZONES[lastCheckpoint.zoneId]
         ? lastCheckpoint
         : DEFAULT_BEDROOM_CHECKPOINT;
-      setZoneId(targetCp.zoneId);
-      setPlayerX(targetCp.x);
-      setPlayerY(targetCp.y);
-      setStatusBanner(
-        `Elfogyott az erőd! Visszakerültél az utolsó checkpointodhoz: ${targetCp.label}. Csapatod felépült.`
-      );
+      const loseBanner = `Elfogyott az erőd! Visszakerültél az utolsó checkpointodhoz: ${targetCp.label}. Csapatod felépült.`;
+      transitionToZone(targetCp.zoneId, targetCp.x, targetCp.y, {
+        statusText: loseBanner,
+        skipIfSame: true
+      });
       setParty((prev) =>
         prev.map((c) => ({
           ...c,
@@ -979,7 +1149,7 @@ export function App() {
         koId
           ? 'Új Csövimon befogva! Pacsi a haverrel — a helyén holnapig csak a szőnyege marad!'
           : party.length >= 6
-          ? 'Új Csövimon befogva! Mivel a 6 fős csapatod tele volt, a Kocsmapult Raktárba került.'
+          ? 'Új Csövimon befogva! Mivel a 6 fős csapatod tele volt, a Postagalamb Raktárba (PC) került.'
           : 'Új Csövimon csatlakozott az aktív csapatodhoz!'
       );
     } else if (result === 'win') {
@@ -1210,6 +1380,7 @@ export function App() {
                 showMirrorEditor={showMirrorEditor}
                 onSetMirrorEditor={setShowMirrorEditor}
                 isBagOpen={bagOpen}
+                isZoneTransitioning={Boolean(zoneTransition)}
                 gameMinutes={gameMinutes}
                 gameDay={gameDay}
                 knockedOutBeggars={knockedOutBeggars}
@@ -1243,6 +1414,42 @@ export function App() {
                 onToggleTimePaused={() => {
                   soundFx.playSelect();
                   setTimePaused((v) => !v);
+                }}
+                party={party}
+                storage={storage}
+                pigeonEventDone={pigeonEventDone}
+                pigeonIntroPending={pigeonIntroPending}
+                onPigeonEventComplete={() => {
+                  setPigeonIntroPending(false);
+                  setPigeonEventDone(true);
+                  setStatusBanner(
+                    'A postagalamb mától a párkányon ül — kattints rá bármikor a Csövimon Raktár (PC) megnyitásához!'
+                  );
+                }}
+                onSetPartyLead={(idx) => {
+                  setParty((prev) => {
+                    const copy = [...prev];
+                    const [picked] = copy.splice(idx, 1);
+                    return [picked, ...copy];
+                  });
+                }}
+                onMoveToStorage={(idx) => {
+                  if (party.length <= 1) return;
+                  const moving = party[idx];
+                  setParty((prev) => prev.filter((_, i) => i !== idx));
+                  setStorage((prev) => [moving, ...prev]);
+                  setStatusBanner(
+                    `${CREATURES[moving.speciesId].name} átrepült a Postagalamb Raktárba!`
+                  );
+                }}
+                onWithdrawFromStorage={(sIdx) => {
+                  if (party.length >= 6) return;
+                  const moving = storage[sIdx];
+                  setStorage((prev) => prev.filter((_, i) => i !== sIdx));
+                  setParty((prev) => [...prev, moving]);
+                  setStatusBanner(
+                    `${CREATURES[moving.speciesId].name} visszatért a csapatodba (${party.length + 1}/6)!`
+                  );
                 }}
               />
             )}
@@ -1390,6 +1597,14 @@ export function App() {
             }}
           />
         </>
+      )}
+      {/* Full-Screen Retro 16-bit Loading Zone Transition Overlay */}
+      {zoneTransition && (
+        <ZoneTransitionOverlay
+          phase={zoneTransition.phase}
+          targetZone={zoneTransition.targetZone}
+          isCached={zoneTransition.isCached}
+        />
       )}
       {/* Full-Screen Retro Shutter Battle Transition Overlay */}
       {battleTransition && (

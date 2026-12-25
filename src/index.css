@@ -290,6 +290,58 @@
   animation: battle-slash-badge 0.64s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes pigeon-crash-in {
+  0% {
+    transform: translate(170px, -120px) scale(0.45) rotate(-14deg);
+    opacity: 0.25;
+  }
+  65% {
+    transform: translate(22px, -18px) scale(0.88) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.18) rotate(6deg);
+    opacity: 1;
+  }
+}
+
+@keyframes zone-curtain-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes zone-curtain-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes zone-card-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes zone-bar-pulse {
+  0% { width: 12%; transform: translateX(0%); }
+  50% { width: 58%; transform: translateX(48%); }
+  100% { width: 22%; transform: translateX(350%); }
+}
+
+.animate-zone-curtain-in {
+  animation: zone-curtain-in 0.22s ease-out both;
+}
+
+.animate-zone-curtain-out {
+  animation: zone-curtain-out 0.28s ease-in both;
+}
+
+.animate-zone-card-in {
+  animation: zone-card-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-zone-bar-pulse {
+  animation: zone-bar-pulse 1.05s steps(10, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -312,7 +364,11 @@
   .animate-shutter-in-right,
   .animate-shutter-out-left,
   .animate-shutter-out-right,
-  .animate-battle-slash-badge {
+  .animate-battle-slash-badge,
+  .animate-zone-curtain-in,
+  .animate-zone-curtain-out,
+  .animate-zone-card-in,
+  .animate-zone-bar-pulse {
     animation: none;
   }
 }

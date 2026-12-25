@@ -7,12 +7,12 @@ import panelBathroom from '../assets/images/panel_bathroom_final_1798190034429.j
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
-// 4th floor uses the exact original panel_f4_west_v2 + panel_f4_east_v3 stitched seamlessly
-// into panel_f4_panorama_hd2d.jpg (2307x768) with the center pillar/ceiling/floor seam repaired.
-import panelF4Panorama from '../assets/images/panel_f4_panorama_hd2d.jpg';
-import topdownPanelF3 from '../assets/images/panel_f3_corridor_narrow_1798147968048.jpg';
-import topdownPanelLift from '../assets/images/panel_f2_corridor_narrow_1798147970097.jpg';
-import topdownPanelLobby from '../assets/images/panel_lobby_tight_1798147986746.jpg';
+// 4th floor panorama (2307x768) unified to a single central vanishing point (VP_x=1153.5, VP_y=270)
+// with numbered doors (17/18), IV. EM. pillar sign, plant shelf, framed print, no mailboxes, and zero baked lamp halos.
+import panelF4Panorama from '../assets/images/panel_f4_panorama_new.jpg';
+import topdownPanelF3 from '../assets/images/panel_f3_nolight_1798194171880.jpg';
+import topdownPanelLift from '../assets/images/panel_f2_nolight_1798194170085.jpg';
+import topdownPanelLobby from '../assets/images/panel_lobby_nolight_1798194173142.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
 import topdownHortobagy from '../assets/images/topdown_hortobagy_map_1798121216675.jpg';

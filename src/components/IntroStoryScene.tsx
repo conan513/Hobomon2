@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Shuffle } from 'lucide-react';
 import { CREATURES, STARTER_IDS } from '../data/creatures';
 import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance } from '../types/game';
 import { PANEL_INTRO_BACKDROPS } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
+import { DEFAULT_SEASON, START_GAME_MINUTES } from '../utils/timeOfDay';
+import { MirrorCustomizerModal } from './AppearanceCustomizerPanel';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { DetailedStarterSprite } from './DetailedStarters';
 import {
@@ -13,7 +14,6 @@ import {
 } from './HeroSprites';
 import { BaitItemSprite } from './PixelSprites';
 import { DualTypeBadges } from './TypeBadge';
-import { BAG_STYLES, BAG_SWATCHES } from './AppearanceCustomizerPanel';
 
 interface IntroStorySceneProps {
   initialAppearance?: PlayerAppearance;
@@ -26,6 +26,7 @@ type IntroBeat =
   | 'bedroom_shout'
   | 'bedroom_gear'
   | 'bedroom_to_bath'
+  | 'bathroom_enter'
   | 'bathroom_mirror'
   | 'bathroom_noise'
   | 'bathroom_reveal'
@@ -36,32 +37,18 @@ const BEAT_ORDER: IntroBeat[] = [
   'bedroom_shout',
   'bedroom_gear',
   'bedroom_to_bath',
+  'bathroom_enter',
   'bathroom_mirror',
   'bathroom_noise',
   'bathroom_reveal',
   'bathroom_recruit'
 ];
 
-const SKIN_SWATCHES = ['#f9d5be', '#f1be9e', '#dea079', '#b87650', '#7e4a30'];
-const HAIR_SWATCHES = ['#2a1b14', '#4a2e1d', '#8c5328', '#d6a44e', '#64748b'];
-const JACKET_SWATCHES = ['#2563eb', '#dc2626', '#0f766e', '#7c3aed', '#d97706', '#334155'];
-const PANTS_SWATCHES = ['#1e293b', '#334155', '#1d4ed8', '#3f3f46', '#57534e'];
-
-const HAIR_STYLES: { id: PlayerAppearance['hairStyle']; label: string }[] = [
-  { id: 'messy', label: 'Kócos' },
-  { id: 'short', label: 'Rövid' },
-  { id: 'long', label: 'Hosszú' },
-  { id: 'bun', label: 'Konty' },
-  { id: 'bald', label: 'Kopasz' }
-];
-
-const HAT_STYLES: { id: PlayerAppearance['hatStyle']; label: string }[] = [
-  { id: 'cap_red', label: 'Piros sildes' },
-  { id: 'cap_black', label: 'Fekete sildes' },
-  { id: 'beanie', label: 'Sapka' },
-  { id: 'hood', label: 'Kapucni' },
-  { id: 'none', label: 'Nincs' }
-];
+const BATHROOM_THOUGHTS = [
+  '„Brhh… jéghideg ez a járólap mezítláb.”',
+  '„Mintha zörögne valami a függöny mögött…? Á, csak a szellőző.”',
+  '„Na nézzük a tükörben, hogy festek ilyenkor…”'
+] as const;
 
 const STARTER_REACTIONS: Record<string, { bubble: string; line: string }> = {
   flakonos_feri: {
@@ -87,27 +74,37 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const [appearance, setAppearance] = useState<PlayerAppearance>(
     initialAppearance || DEFAULT_PLAYER_APPEARANCE
   );
+  const [hasRevealedSelf, setHasRevealedSelf] = useState<boolean>(false);
+  const [mirrorModalOpen, setMirrorModalOpen] = useState<boolean>(false);
   const [selectedStarter, setSelectedStarter] = useState<string>(STARTER_IDS[0]);
   const [shoutStep, setShoutStep] = useState<number>(0);
   const [noiseStep, setNoiseStep] = useState<number>(0);
   const [tossActive, setTossActive] = useState<boolean>(false);
   const [isHeroWalking, setIsHeroWalking] = useState<boolean>(false);
+  const [bathWalkStep, setBathWalkStep] = useState<number>(0);
+  const [bathFadeIn, setBathFadeIn] = useState<boolean>(false);
+  const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
   const [burstTrigger, setBurstTrigger] = useState<{
     id: number;
     xPct: number;
     yPct: number;
     color: string;
   } | null>(null);
+
   const burstIdRef = useRef<number>(1);
+  const thoughtIdRef = useRef<number>(1);
+  const heroRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const beat = BEAT_ORDER[beatIndex];
   const isBathroom =
+    beat === 'bathroom_enter' ||
     beat === 'bathroom_mirror' ||
     beat === 'bathroom_noise' ||
     beat === 'bathroom_reveal' ||
     beat === 'bathroom_recruit';
   const curtainOpen = beat === 'bathroom_reveal' || beat === 'bathroom_recruit';
+  const isHeroSilhouette = !hasRevealedSelf;
   const chosenSpecies = CREATURES[selectedStarter];
 
   const clearTimers = () => {
@@ -120,9 +117,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     setBurstTrigger({ id: burstIdRef.current, xPct, yPct, color });
   };
 
+  const showThought = (text: string) => {
+    thoughtIdRef.current += 1;
+    setThoughtBubble({ id: thoughtIdRef.current, text });
+  };
+
   useEffect(() => {
     clearTimers();
     if (beat === 'bedroom_shout') {
+      setThoughtBubble(null);
       soundFx.playShout();
       setShoutStep(1);
       timersRef.current.push(
@@ -136,18 +139,76 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }, 1400)
       );
     } else if (beat === 'bedroom_gear') {
+      setThoughtBubble(null);
       setIsHeroWalking(false);
       soundFx.playCoin();
       triggerBurst(0.4, 0.56, '#fde047');
     } else if (beat === 'bedroom_to_bath') {
+      setThoughtBubble(null);
       soundFx.playStep();
       setIsHeroWalking(true);
       timersRef.current.push(
-        window.setTimeout(() => setIsHeroWalking(false), 720)
+        window.setTimeout(() => soundFx.playStep(), 320),
+        window.setTimeout(() => setIsHeroWalking(false), 740)
+      );
+    } else if (beat === 'bathroom_enter') {
+      // Smooth room entry: fade in, walk across bathroom tiles toward the mirror, dropping thoughts
+      setBathFadeIn(true);
+      setBathWalkStep(0);
+      setIsHeroWalking(false);
+      setThoughtBubble(null);
+
+      timersRef.current.push(
+        // Fade lifts right away
+        window.setTimeout(() => {
+          setBathFadeIn(false);
+        }, 60),
+        // Begin walking from doorway (~72%) toward center (~49%)
+        window.setTimeout(() => {
+          setBathWalkStep(1);
+          setIsHeroWalking(true);
+          soundFx.playStep();
+          showThought(BATHROOM_THOUGHTS[0]);
+        }, 220),
+        window.setTimeout(() => soundFx.playStep(), 620),
+        window.setTimeout(() => soundFx.playStep(), 1020),
+        window.setTimeout(() => soundFx.playStep(), 1420),
+        // Brief pause passing the bathtub/shower curtain with 2nd thought
+        window.setTimeout(() => {
+          setBathWalkStep(2);
+          setIsHeroWalking(false);
+          showThought(BATHROOM_THOUGHTS[1]);
+        }, 1820),
+        // Continue walking from center (~47%) to mirror (~23.5%)
+        window.setTimeout(() => {
+          setBathWalkStep(3);
+          setIsHeroWalking(true);
+          soundFx.playStep();
+        }, 3250),
+        window.setTimeout(() => soundFx.playStep(), 3650),
+        window.setTimeout(() => soundFx.playStep(), 4050),
+        // Stop in front of the mirror with 3rd thought
+        window.setTimeout(() => {
+          setBathWalkStep(4);
+          setIsHeroWalking(false);
+          showThought(BATHROOM_THOUGHTS[2]);
+        }, 4500),
+        // Transition to interactive mirror beat so player can click the mirror
+        window.setTimeout(() => {
+          setBeatIndex(BEAT_ORDER.indexOf('bathroom_mirror'));
+        }, 5650)
       );
     } else if (beat === 'bathroom_mirror') {
+      setBathFadeIn(false);
       setIsHeroWalking(false);
+      setBathWalkStep(4);
+      if (!hasRevealedSelf) {
+        showThought(BATHROOM_THOUGHTS[2]);
+      } else {
+        setThoughtBubble(null);
+      }
     } else if (beat === 'bathroom_noise') {
+      setThoughtBubble(null);
       soundFx.playAlert();
       setNoiseStep(1);
       setIsHeroWalking(true);
@@ -163,11 +224,13 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }, 1500)
       );
     } else if (beat === 'bathroom_reveal') {
+      setThoughtBubble(null);
       triggerBurst(0.49, 0.54, '#e0f2fe');
       timersRef.current.push(
         window.setTimeout(() => triggerBurst(0.49, 0.46, '#fde047'), 280)
       );
     } else if (beat === 'bathroom_recruit') {
+      setThoughtBubble(null);
       setTossActive(true);
       soundFx.playThrow();
       const targetX =
@@ -186,10 +249,46 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       );
     }
     return clearTimers;
-  }, [beat, selectedStarter]);
+  }, [beat, selectedStarter, hasRevealedSelf]);
+
+  const cleanAppearance = (app: PlayerAppearance): PlayerAppearance => ({
+    ...app,
+    name: app.name.trim() || DEFAULT_PLAYER_APPEARANCE.name
+  });
+
+  const openMirrorCustomizer = () => {
+    soundFx.playSelect();
+    setThoughtBubble(null);
+    setHasRevealedSelf(true);
+    setMirrorModalOpen(true);
+  };
+
+  const closeMirrorCustomizer = () => {
+    soundFx.playSelect();
+    setMirrorModalOpen(false);
+    setHasRevealedSelf(true);
+    setThoughtBubble(null);
+    if (beat === 'bathroom_mirror') {
+      setBeatIndex(BEAT_ORDER.indexOf('bathroom_noise'));
+    }
+  };
 
   const advanceBeat = () => {
+    if (mirrorModalOpen) return;
     if (beat === 'bathroom_reveal') return;
+    if (beat === 'bathroom_enter') {
+      clearTimers();
+      soundFx.playSelect();
+      setBathFadeIn(false);
+      setIsHeroWalking(false);
+      setBathWalkStep(4);
+      setBeatIndex(BEAT_ORDER.indexOf('bathroom_mirror'));
+      return;
+    }
+    if (beat === 'bathroom_mirror') {
+      openMirrorCustomizer();
+      return;
+    }
     if (beat === 'bathroom_noise') {
       soundFx.playCurtainSlide();
       setBeatIndex(BEAT_ORDER.indexOf('bathroom_reveal'));
@@ -209,6 +308,13 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         return;
       }
+      if (mirrorModalOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeMirrorCustomizer();
+        }
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (beat === 'bathroom_reveal') {
@@ -223,29 +329,6 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const cleanAppearance = (app: PlayerAppearance): PlayerAppearance => ({
-    ...app,
-    name: app.name.trim() || DEFAULT_PLAYER_APPEARANCE.name
-  });
-
-  const randomizeAppearance = () => {
-    soundFx.playSelect();
-    const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
-    setAppearance((prev) => ({
-      ...prev,
-      skinTone: pick(SKIN_SWATCHES),
-      hairStyle: pick(HAIR_STYLES).id,
-      hairColor: pick(HAIR_SWATCHES),
-      hatStyle: pick(HAT_STYLES).id,
-      jacketColor: pick(JACKET_SWATCHES),
-      pantsColor: pick(PANTS_SWATCHES),
-      bagStyle: pick(BAG_STYLES).id,
-      bagColor: pick(BAG_SWATCHES),
-      hasGlasses: Math.random() > 0.65,
-      hasBeard: Math.random() > 0.65
-    }));
-  };
-
   const handleOpenCurtain = () => {
     if (beat !== 'bathroom_noise') return;
     soundFx.playCurtainSlide();
@@ -259,40 +342,29 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const skipToBathroom = () => {
     soundFx.playSelect();
-    setBeatIndex(BEAT_ORDER.indexOf('bathroom_mirror'));
+    clearTimers();
+    setBeatIndex(BEAT_ORDER.indexOf('bathroom_enter'));
   };
 
   const dynamicLights = useMemo(() => {
     if (!isBathroom) {
       return [
-        {
-          xPct: 0.065,
-          yPct: 0.56,
-          radius: 195,
-          color: '255, 194, 96',
-          intensity: beat === 'bedroom_gear' ? 0.5 : 0.34
-        },
+        // Subtle boost on top of the built-in bedroom bedside lamp during gear beat
+        ...(beat === 'bedroom_gear'
+          ? [{ xPct: 0.062, yPct: 0.628, radius: 170, color: '255, 196, 108', intensity: 0.24 }]
+          : []),
+        // Red alarm clock pulse
         {
           xPct: 0.1,
-          yPct: 0.64,
-          radius: 68,
+          yPct: 0.688,
+          radius: 58,
           color: '239, 68, 68',
-          intensity: beat === 'bedroom_shout' ? 0.4 : 0.2
+          intensity: beat === 'bedroom_shout' ? 0.42 : 0.2
         },
-        {
-          xPct: 0.72,
-          yPct: 0.3,
-          radius: 255,
-          color: '255, 178, 72',
-          intensity: beat === 'bedroom_shout' ? 0.44 : 0.28
-        },
-        {
-          xPct: 0.94,
-          yPct: 0.54,
-          radius: 150,
-          color: '255, 210, 120',
-          intensity: beat === 'bedroom_to_bath' ? 0.48 : 0.14
-        }
+        // Warm glow from the right door when heading to the bathroom
+        ...(beat === 'bedroom_to_bath'
+          ? [{ xPct: 0.94, yPct: 0.54, radius: 150, color: '255, 210, 120', intensity: 0.42 }]
+          : [])
       ];
     }
 
@@ -304,20 +376,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         : 0.584;
 
     return [
-      {
-        xPct: 0.16,
-        yPct: 0.275,
-        radius: 215,
-        color: '255, 198, 106',
-        intensity: beat === 'bathroom_mirror' ? 0.54 : 0.4
-      },
-      {
-        xPct: 0.5,
-        yPct: 0.21,
-        radius: 170,
-        color: '186, 230, 253',
-        intensity: 0.24
-      },
+      // Gentle boost on the mirror sconce during mirror customizer beat
+      ...(beat === 'bathroom_mirror'
+        ? [{ xPct: 0.242, yPct: 0.305, radius: 175, color: '255, 206, 128', intensity: 0.24 }]
+        : []),
       ...(curtainOpen
         ? [
             {
@@ -335,14 +397,14 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               yPct: 0.5,
               radius: 165,
               color: '56, 189, 248',
-              intensity: 0.26
+              intensity: 0.28
             }
           ]
         : [])
     ];
   }, [isBathroom, beat, curtainOpen, selectedStarter]);
 
-  // Matches OverworldMap room hero scale (540% of cell height / 11 rows ≈ 49.1% stage height)
+  // Bedroom hero placement matching OverworldMap scale
   const bedroomHeroPlacement = (() => {
     switch (beat) {
       case 'bedroom_gear':
@@ -352,50 +414,78 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     }
   })();
 
-  const storyCopy: Record<IntroBeat, { chapter: string; speaker: string; text: string }> = {
+  // Bathroom hero placement: enters from doorway (72%) -> center past tub (47%) -> mirror (23.5%)
+  const bathroomHeroLeft = (() => {
+    if (beat === 'bathroom_enter') {
+      if (bathWalkStep === 0) return '72%';
+      if (bathWalkStep === 1 || bathWalkStep === 2) return '47%';
+      return '23.5%';
+    }
+    if (beat === 'bathroom_mirror') return '23.5%';
+    return '22%';
+  })();
+
+  const bathroomHeroTransition = (() => {
+    if (beat === 'bathroom_enter') {
+      if (bathWalkStep === 1) return 'left 1600ms linear';
+      if (bathWalkStep === 3) return 'left 1250ms linear';
+      return 'none';
+    }
+    return 'left 700ms ease-out';
+  })();
+
+  const speakerLabel = hasRevealedSelf
+    ? appearance.name.trim() || 'Hősünk'
+    : 'Hősünk';
+
+  const storyCopy: Partial<
+    Record<IntroBeat, { speaker: string; role: string; text: string }>
+  > = {
     bedroom_sleep: {
-      chapter: '02:47 · A panel hálószoba',
       speaker: 'Narrátor',
+      role: '02:47 · Panel hálószoba',
       text: 'Késő éjjel van a pesti lakótelepen. A nátriumlámpa fénye csíkokban ömlik be az ablakon, és végre elnyomna az álom...'
     },
     bedroom_shout: {
-      chapter: '02:47 · Zaj az utcáról',
-      speaker: appearance.name.trim() || 'Hősünk',
+      speaker: speakerLabel,
+      role: '02:47 · Zaj az utcáról',
       text: '„Már megint odalent ordibálnak! Képtelenség aludni ebben a városban — ebből elég!”'
     },
     bedroom_gear: {
-      chapter: 'Elhatározás',
-      speaker: appearance.name.trim() || 'Hősünk',
+      speaker: speakerLabel,
+      role: 'Elhatározás',
       text: 'Magadhoz veszel némi aprópénzt és pár szál töltött cigit. Egyedül nem bírsz minddel: előbb magad mellé kell állítanod néhányat, hogy legyőzhesd a többit!'
     },
     bedroom_to_bath: {
-      chapter: 'Irány a fürdőszoba',
       speaker: 'Narrátor',
+      role: 'Irány a fürdőszoba',
       text: 'Mielőtt kilépnél a lakásból a lépcsőházba, még benézel a fürdőbe a tükör elé, hogy rendbe szedd magad...'
     },
     bathroom_mirror: {
-      chapter: 'A fürdőszoba · Tükörkép',
-      speaker: 'Készülj fel',
-      text: 'Szabd testre hősöd megjelenését a tükör előtt! Minden változtatás azonnal látszik a tükörben és később a térképen is.'
+      speaker: 'Fürdőszoba · Tükör',
+      role: 'Kattints a tükörre!',
+      text: 'Kattints a fali tükörre, hogy megnézd magad közelről, és testre szabd a nevedet meg a megjelenésedet!'
     },
     bathroom_noise: {
-      chapter: 'A fürdőszoba · Gyanús zaj',
-      speaker: appearance.name.trim() || 'Hősünk',
+      speaker: speakerLabel,
+      role: 'Gyanús zaj',
       text: '„Várjunk csak… mi zörög a zuhanyfüggöny mögött a kádban?!” Kattints a függönyre vagy a gombra, hogy elhúzd!'
     },
     bathroom_reveal: {
-      chapter: 'Meglepetés a fürdőkádban',
       speaker: 'Döntés',
-      text: 'Három csöves kuporog a kádban! Kattints arra a kezdő társra, akinek odaadod az apródat és a cigidet — ő lesz az első szövetségesed!'
+      role: 'Meglepetés a kádban',
+      text: 'Három csöves kuporog a kádban! Válaszd ki azt a kezdő társat, akinek odaadod az apródat és a cigidet!'
     },
     bathroom_recruit: {
-      chapter: 'Szövetség megkötve!',
       speaker: chosenSpecies.name,
-      text: STARTER_REACTIONS[selectedStarter]?.line || `${chosenSpecies.name} csatlakozott hozzád!`
+      role: 'Szövetség megkötve!',
+      text:
+        STARTER_REACTIONS[selectedStarter]?.line ||
+        `${chosenSpecies.name} csatlakozott hozzád!`
     }
   };
 
-  const activeCopy = storyCopy[beat];
+  const activeCopy = storyCopy[beat] || null;
 
   // Relative horizontal slots inside the bathtub clip container (left: 31.8%, width: 33.2%)
   const tubStarterSlots = [
@@ -412,721 +502,595 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       : '56.8%';
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-[#f4f1ea] flex flex-col justify-between">
-      {/* Minimal Single-Line Top Bar */}
-      <header className="w-full h-12 px-4 sm:px-6 flex items-center justify-between gap-4 border-b border-slate-800/80 bg-[#0d131d]/95">
-        <div className="flex items-center gap-3 text-xs min-w-0">
-          <span className="font-pixel text-sm text-amber-300 whitespace-nowrap shrink-0">
-            Csövimon
-          </span>
-          <span aria-hidden="true" className="text-slate-600 shrink-0">
-            ·
-          </span>
-          <span className="text-slate-300 truncate">{activeCopy.chapter}</span>
-        </div>
+    <div className="w-screen h-screen bg-[#070a11] flex items-center justify-center overflow-hidden text-[#f4f1ea]">
+      {/* Exact same Full-Viewport HD-2D World Stage as OverworldMap (no separate frame/header!) */}
+      <div
+        className={`relative aspect-[1376/768] w-full max-w-[calc(100vh*1376/768)] max-h-screen bg-[#0a0e16] overflow-hidden select-none ${
+          beat === 'bedroom_shout' ? 'animate-intro-shake' : ''
+        }`}
+      >
+        {/* HD-2D Pixel Backdrop */}
+        <img
+          src={isBathroom ? PANEL_INTRO_BACKDROPS.bathroom : PANEL_INTRO_BACKDROPS.bedroom}
+          alt={
+            isBathroom
+              ? 'Panel lakás fürdőszoba tükörrel és káddal'
+              : 'Panel lakás hálószoba éjszaka'
+          }
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
+        />
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {beatIndex < BEAT_ORDER.indexOf('bathroom_mirror') && (
-            <button
-              type="button"
-              onClick={skipToBathroom}
-              className="px-3 py-1 text-xs font-semibold text-amber-300 hover:text-amber-200 border border-amber-500/50 bg-amber-950/35 transition-colors whitespace-nowrap"
-            >
-              Átugrás a fürdőszobába
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onBackToTitle}
-            className="px-3 py-1 text-xs font-semibold text-slate-300 hover:text-white border border-slate-700 bg-slate-900/70 transition-colors whitespace-nowrap"
-          >
-            Főmenü
-          </button>
-        </div>
-      </header>
+        {/* Exact same 6-layer Atmospheric Lighting Pipeline as OverworldMap */}
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          layer="backdrop"
+          className="absolute inset-0 w-full h-full z-[3]"
+        />
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          playerTargetRef={heroRef}
+          layer="beams_back"
+          className="absolute inset-0 w-full h-full"
+        />
 
-      {/* Main HD-2D Cutscene Stage */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-6 py-3 sm:py-4 flex flex-col justify-center gap-3.5">
+        {/* Uniform ambient vignette matching OverworldMap */}
         <div
-          className={`relative w-full aspect-[16/9] max-w-[calc(60vh*16/9)] mx-auto bg-[#070a11] border border-slate-700/90 shadow-2xl overflow-hidden select-none ${
-            beat === 'bedroom_shout' ? 'animate-intro-shake' : ''
-          }`}
-        >
-          {/* HD-2D Pixel Backdrop */}
-          <img
-            src={isBathroom ? PANEL_INTRO_BACKDROPS.bathroom : PANEL_INTRO_BACKDROPS.bedroom}
-            alt={isBathroom ? 'Panel lakás fürdőszoba tükörrel és káddal' : 'Panel lakás hálószoba éjszaka'}
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover pixelated brightness-[0.96] contrast-[1.06] transition-opacity duration-500"
-          />
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/45 pointer-events-none"
+          style={{ zIndex: 1100 }}
+        />
 
-          {/* Dynamic Lighting & Atmospheric Particles */}
-          <AtmosphericLightingCanvas
-            theme="panel"
-            dynamicLights={dynamicLights}
-            burstTrigger={burstTrigger}
-            className="absolute inset-0 w-full h-full z-10"
-          />
+        {/* Dynamic Lamps, Hero Rim/Backlight, Cast Shadows, Bursts & Vignette */}
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          playerTargetRef={heroRef}
+          dynamicLights={dynamicLights}
+          burstTrigger={burstTrigger}
+          layer="foreground"
+          className="absolute inset-0 w-full h-full z-[1200]"
+        />
 
-          {/* === BEDROOM ELEMENTS === */}
-          {!isBathroom && (
-            <>
-              {beat === 'bedroom_shout' && (
-                <>
-                  <div
-                    className="absolute z-20 w-24 h-24 rounded-full border-2 border-amber-400/75 pointer-events-none animate-intro-ripple"
-                    style={{ left: '66%', top: '30%' }}
-                  />
-                  <div
-                    className="absolute z-20 w-24 h-24 rounded-full border-2 border-red-400/75 pointer-events-none animate-intro-ripple"
-                    style={{ left: '66%', top: '30%', animationDelay: '0.5s' }}
-                  />
-                  {shoutStep >= 1 && (
-                    <div
-                      className="absolute z-30 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-red-700 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop"
-                      style={{ left: '53%', top: '18%' }}
-                    >
-                      „NINCS EGY 50-ESED, ÖCSÉM?!”
-                    </div>
-                  )}
-                  {shoutStep >= 2 && (
-                    <div
-                      className="absolute z-30 px-2 py-0.5 bg-red-600 text-white border border-amber-200 font-pixel text-base shadow-lg animate-intro-pop"
-                      style={{ left: '16%', top: '24%' }}
-                    >
-                      !
-                    </div>
-                  )}
-                  {shoutStep >= 3 && (
-                    <div
-                      className="absolute z-30 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-amber-600 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop"
-                      style={{ left: '61%', top: '42%' }}
-                    >
-                      „HEEEJ! KIÁLTOK A LÉPCSŐHÁZBA!”
-                    </div>
-                  )}
-                </>
-              )}
+        {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts */}
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          playerTargetRef={heroRef}
+          layer="beams"
+          className="absolute inset-0 w-full h-full"
+        />
 
-              {beat === 'bedroom_gear' && (
+        {/* Full-Scene Global Illumination: chromatic color grade + window bounce */}
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          layer="gi_color"
+          className="absolute inset-0 w-full h-full"
+        />
+        <AtmosphericLightingCanvas
+          theme="panel"
+          zoneId={isBathroom ? 'bathroom' : 'room'}
+          gameMinutes={START_GAME_MINUTES}
+          season={DEFAULT_SEASON}
+          layer="gi_bounce"
+          className="absolute inset-0 w-full h-full"
+        />
+
+        {/* === BEDROOM ELEMENTS === */}
+        {!isBathroom && (
+          <>
+            {beat === 'bedroom_shout' && (
+              <>
                 <div
-                  className="absolute z-30 flex items-center gap-3 px-3 py-2 bg-slate-950/82 border border-amber-400/80 shadow-xl animate-intro-float"
-                  style={{ left: '35%', bottom: '56%' }}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-pixel text-amber-200">
-                    <BaitItemSprite itemId="apropenz" size={26} />
-                    <span>+Aprópénz</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs font-pixel text-slate-100">
-                    <BaitItemSprite itemId="toltott_cigi" size={26} />
-                    <span>+Töltött Cigi</span>
-                  </div>
-                </div>
-              )}
-
-              {beat === 'bedroom_to_bath' && (
+                  className="absolute z-20 w-24 h-24 rounded-full border-2 border-amber-400/75 pointer-events-none animate-intro-ripple"
+                  style={{ left: '66%', top: '30%' }}
+                />
                 <div
-                  className="absolute z-40 pointer-events-none"
-                  style={{ left: '67%', top: '80%', transform: 'translateX(-50%)' }}
-                >
-                  <div className="font-pixel text-sm px-2 py-1 bg-slate-950/85 border border-amber-400/80 text-amber-300 shadow-lg whitespace-nowrap animate-intro-float">
-                    Fürdőszoba ▼
-                  </div>
-                </div>
-              )}
-
-              {/* Hero: bed silhouette while sleeping/waking, current 128x128 model at gameplay scale when standing */}
-              {beat === 'bedroom_sleep' || beat === 'bedroom_shout' ? (
-                <div
-                  className="absolute z-30 pointer-events-none"
-                  style={{
-                    left: '9.5%',
-                    width: '35%',
-                    top: beat === 'bedroom_sleep' ? '41%' : '32%',
-                    height: beat === 'bedroom_sleep' ? '36%' : '44%'
-                  }}
-                >
-                  <HeroBedSilhouetteSprite
-                    pose={beat === 'bedroom_sleep' ? 'sleeping' : 'waking'}
-                  />
-                </div>
-              ) : (
-                <div
-                  className="absolute z-30 transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
-                  style={{
-                    left: bedroomHeroPlacement.left,
-                    bottom: bedroomHeroPlacement.bottom,
-                    height: '49%',
-                    transform: 'translateX(-50%)'
-                  }}
-                >
+                  className="absolute z-20 w-24 h-24 rounded-full border-2 border-red-400/75 pointer-events-none animate-intro-ripple"
+                  style={{ left: '66%', top: '30%', animationDelay: '0.5s' }}
+                />
+                {shoutStep >= 1 && (
                   <div
-                    aria-hidden="true"
-                    className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/50 blur-[2px]"
-                  />
-                  <div
-                    className={`h-full flex items-end justify-center transition-[filter] duration-700 ${
-                      beat === 'bedroom_gear'
-                        ? 'brightness-[0.76] contrast-[1.08]'
-                        : 'brightness-[0.88] contrast-[1.05]'
-                    }`}
+                    className="absolute z-[1350] px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-red-700 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop"
+                    style={{ left: '53%', top: '18%' }}
                   >
-                    <HeroCustomSprite
-                      appearance={appearance}
-                      facing="right"
-                      isMoving={bedroomHeroPlacement.walking}
-                      fullHeight
-                      disableDropShadow
-                    />
+                    „NINCS EGY 50-ESED, ÖCSÉM?!”
                   </div>
-                </div>
-              )}
-            </>
-          )}
+                )}
+                {shoutStep >= 2 && (
+                  <div
+                    className="absolute z-[1350] px-2 py-0.5 bg-red-600 text-white border border-amber-200 font-pixel text-base shadow-lg animate-intro-pop"
+                    style={{ left: '16%', top: '24%' }}
+                  >
+                    !
+                  </div>
+                )}
+                {shoutStep >= 3 && (
+                  <div
+                    className="absolute z-[1350] px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-amber-600 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop"
+                    style={{ left: '61%', top: '42%' }}
+                  >
+                    „HEEEJ! KIÁLTOK A LÉPCSŐHÁZBA!”
+                  </div>
+                )}
+              </>
+            )}
 
-          {/* === BATHROOM ELEMENTS === */}
-          {isBathroom && (
-            <>
-              {/* Live Mirror Reflection nestled inside the angled left wall mirror */}
+            {beat === 'bedroom_gear' && (
               <div
-                className="absolute z-20 overflow-hidden pointer-events-none flex items-end justify-center border border-amber-100/20"
+                className="absolute z-[1350] flex items-center gap-3 px-3 py-2 bg-slate-950/82 border border-amber-400/80 shadow-xl animate-intro-float"
+                style={{ left: '35%', bottom: '56%' }}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-pixel text-amber-200">
+                  <BaitItemSprite itemId="apropenz" size={26} />
+                  <span>+Aprópénz</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-pixel text-slate-100">
+                  <BaitItemSprite itemId="toltott_cigi" size={26} />
+                  <span>+Töltött Cigi</span>
+                </div>
+              </div>
+            )}
+
+            {beat === 'bedroom_to_bath' && (
+              <div
+                className="absolute z-[1350] pointer-events-none"
+                style={{ left: '67%', top: '76%', transform: 'translateX(-50%)' }}
+              >
+                <div className="font-pixel text-sm px-2 py-1 bg-slate-950/85 border border-amber-400/80 text-amber-300 shadow-lg whitespace-nowrap animate-intro-float">
+                  Fürdőszoba ▼
+                </div>
+              </div>
+            )}
+
+            {/* Hero: bed silhouette while sleeping/waking, black silhouette of 128x128 hero when standing */}
+            {beat === 'bedroom_sleep' || beat === 'bedroom_shout' ? (
+              <div
+                ref={heroRef}
+                className="absolute pointer-events-none"
                 style={{
-                  left: '13.5%',
-                  top: '36.3%',
-                  width: '4.6%',
-                  height: '16.6%',
-                  transform: 'perspective(320px) rotateY(18deg)',
-                  background:
-                    'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.72) 100%)'
+                  left: '9.5%',
+                  width: '35%',
+                  top: beat === 'bedroom_sleep' ? '41%' : '32%',
+                  height: beat === 'bedroom_sleep' ? '36%' : '44%',
+                  zIndex: 30
                 }}
               >
-                <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] [&_canvas]:!w-full [&_canvas]:!h-full">
-                  <HeroMirrorPortrait appearance={appearance} size={120} />
-                </div>
-                {/* Glass highlight diagonal sheen */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      'linear-gradient(125deg, rgba(255,255,255,0.18) 0%, transparent 32%, transparent 66%, rgba(255,255,255,0.08) 100%)'
-                  }}
+                <HeroBedSilhouetteSprite
+                  pose={beat === 'bedroom_sleep' ? 'sleeping' : 'waking'}
                 />
               </div>
-
-              {/* Bathtub interior clip plane — starters clearly stand INSIDE the enameled tub */}
+            ) : (
               <div
-                className="absolute z-20 overflow-hidden"
+                ref={heroRef}
+                className="absolute transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
                 style={{
-                  left: '31.8%',
-                  width: '33.2%',
-                  top: '29.4%',
-                  bottom: '32.0%'
+                  left: bedroomHeroPlacement.left,
+                  bottom: bedroomHeroPlacement.bottom,
+                  height: '49%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 30
                 }}
               >
-                {curtainOpen &&
-                  tubStarterSlots.map((slot) => {
-                    const sp = CREATURES[slot.id];
-                    const isSelected = selectedStarter === slot.id;
-                    const isRecruited = beat === 'bathroom_recruit' && isSelected;
-                    const scattered = beat === 'bathroom_recruit' && !isSelected;
-
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        disabled={beat !== 'bathroom_reveal'}
-                        onClick={() => {
-                          if (beat === 'bathroom_reveal') {
-                            soundFx.playSelect();
-                            setSelectedStarter(slot.id);
-                          }
-                        }}
-                        className={`absolute bottom-[-5%] flex flex-col items-center transition-all duration-500 ${
-                          beat === 'bathroom_reveal' ? 'cursor-pointer' : 'cursor-default'
-                        } ${
-                          scattered
-                            ? 'opacity-0 translate-y-12 scale-90 pointer-events-none'
-                            : 'opacity-100'
-                        }`}
-                        style={{
-                          left: slot.leftPct,
-                          width: '35%',
-                          transform: 'translateX(-50%)'
-                        }}
-                      >
-                        <div
-                          className={`w-full aspect-square transition-transform duration-200 [&_canvas]:!w-full [&_canvas]:!h-full ${
-                            isSelected && (beat === 'bathroom_reveal' || isRecruited)
-                              ? 'scale-105'
-                              : 'opacity-90 hover:opacity-100'
-                          }`}
-                        >
-                          <DetailedStarterSprite
-                            speciesId={sp.id}
-                            size={160}
-                            highlighted={isSelected && (beat === 'bathroom_reveal' || isRecruited)}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/50 blur-[2px]"
+                />
+                <HeroCustomSprite
+                  appearance={appearance}
+                  facing="right"
+                  isMoving={bedroomHeroPlacement.walking}
+                  fullHeight
+                  disableDropShadow
+                  silhouette={isHeroSilhouette}
+                />
               </div>
+            )}
+          </>
+        )}
 
-              {/* Floating name/reaction badges rendered on z-40 ABOVE the shower curtain */}
+        {/* === BATHROOM ELEMENTS === */}
+        {isBathroom && (
+          <>
+            {/* Clickable Live Mirror Reflection nestled inside the angled left wall mirror (matches OverworldMap!) */}
+            <button
+              type="button"
+              disabled={beat !== 'bathroom_mirror' && beat !== 'bathroom_noise'}
+              onClick={() => {
+                if (beat === 'bathroom_mirror' || beat === 'bathroom_noise') {
+                  openMirrorCustomizer();
+                }
+              }}
+              aria-label="Külső megváltoztatása a tükörnél"
+              className={`absolute z-30 overflow-hidden flex items-end justify-center transition-all ${
+                beat === 'bathroom_mirror'
+                  ? 'cursor-pointer border-2 border-amber-300 shadow-[0_0_26px_rgba(251,191,36,0.85)] animate-pulse'
+                  : beat === 'bathroom_noise'
+                  ? 'cursor-pointer border border-amber-200/45 hover:border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.3)]'
+                  : 'pointer-events-none border border-amber-100/20'
+              }`}
+              style={{
+                left: '13.5%',
+                top: '36.3%',
+                width: '4.6%',
+                height: '16.6%',
+                transform: 'perspective(320px) rotateY(18deg)',
+                background:
+                  'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.72) 100%)'
+              }}
+            >
+              <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
+                <HeroMirrorPortrait
+                  appearance={appearance}
+                  size={120}
+                  silhouette={isHeroSilhouette}
+                />
+              </div>
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background:
+                    'linear-gradient(125deg, rgba(255,255,255,0.18) 0%, transparent 32%, transparent 66%, rgba(255,255,255,0.08) 100%)'
+                }}
+              />
+            </button>
+
+            {/* In-game style glowing TÜKÖR badge when mirror is ready to click */}
+            {(beat === 'bathroom_mirror' || beat === 'bathroom_noise') && (
+              <span
+                aria-hidden="true"
+                className={`absolute z-[1350] pointer-events-none font-pixel text-[10px] px-1.5 py-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_12px_rgba(251,191,36,0.9)] ${
+                  beat === 'bathroom_mirror' ? 'animate-intro-float' : ''
+                }`}
+                style={{ left: '12.6%', top: '31.2%' }}
+              >
+                {beat === 'bathroom_mirror' ? '▼ TÜKÖR' : 'TÜKÖR'}
+              </span>
+            )}
+
+            {/* Bathtub interior clip plane — starters clearly stand INSIDE the enameled tub */}
+            <div
+              className="absolute z-20 overflow-hidden"
+              style={{
+                left: '31.8%',
+                width: '33.2%',
+                top: '29.4%',
+                bottom: '32.0%'
+              }}
+            >
               {curtainOpen &&
                 tubStarterSlots.map((slot) => {
                   const sp = CREATURES[slot.id];
                   const isSelected = selectedStarter === slot.id;
                   const isRecruited = beat === 'bathroom_recruit' && isSelected;
-                  if (!isSelected || (beat !== 'bathroom_reveal' && !isRecruited)) {
-                    return null;
-                  }
+                  const scattered = beat === 'bathroom_recruit' && !isSelected;
+
                   return (
-                    <div
-                      key={`label-${slot.id}`}
-                      className="absolute z-40 pointer-events-none flex justify-center"
+                    <button
+                      key={slot.id}
+                      type="button"
+                      disabled={beat !== 'bathroom_reveal'}
+                      onClick={() => {
+                        if (beat === 'bathroom_reveal') {
+                          soundFx.playSelect();
+                          setSelectedStarter(slot.id);
+                        }
+                      }}
+                      className={`absolute bottom-[-5%] flex flex-col items-center transition-all duration-500 ${
+                        beat === 'bathroom_reveal' ? 'cursor-pointer' : 'cursor-default'
+                      } ${
+                        scattered
+                          ? 'opacity-0 translate-y-12 scale-90 pointer-events-none'
+                          : 'opacity-100'
+                      }`}
                       style={{
-                        left: slot.stageLeftPct,
-                        bottom: '54%',
+                        left: slot.leftPct,
+                        width: '35%',
                         transform: 'translateX(-50%)'
                       }}
                     >
-                      {beat === 'bathroom_reveal' ? (
-                        <span className="px-2 py-0.5 bg-amber-400 text-slate-950 font-pixel text-[10px] sm:text-xs font-bold border border-amber-100 shadow-lg whitespace-nowrap animate-intro-float">
-                          ▼ {sp.name}
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 bg-[#f6f1e4] text-slate-900 border-2 border-amber-500 font-pixel text-[10px] sm:text-xs shadow-lg whitespace-nowrap animate-intro-pop">
-                          {STARTER_REACTIONS[slot.id]?.bubble}
-                        </span>
-                      )}
-                    </div>
+                      <div
+                        className={`w-full aspect-square transition-transform duration-200 [&_canvas]:!w-full [&_canvas]:!h-full ${
+                          isSelected && (beat === 'bathroom_reveal' || isRecruited)
+                            ? 'scale-105'
+                            : 'opacity-90 hover:opacity-100'
+                        }`}
+                      >
+                        <DetailedStarterSprite
+                          speciesId={sp.id}
+                          size={160}
+                          highlighted={isSelected && (beat === 'bathroom_reveal' || isRecruited)}
+                        />
+                      </div>
+                    </button>
                   );
                 })}
+            </div>
 
-              {/* Subtle enameled tub-rim lip highlight sitting over starters' lower waist */}
-              <div
-                aria-hidden="true"
-                className="absolute z-20 pointer-events-none"
-                style={{
-                  left: '31.6%',
-                  width: '33.4%',
-                  top: '67.6%',
-                  height: '2.2%',
-                  background:
-                    'linear-gradient(180deg, rgba(226,232,240,0.68) 0%, rgba(148,163,184,0.35) 100%)',
-                  boxShadow: '0 -2px 6px rgba(0,0,0,0.28)'
-                }}
-              />
-
-              {/* Animated Shower Curtain hanging on the chrome rod */}
-              <button
-                type="button"
-                disabled={beat !== 'bathroom_noise'}
-                onClick={handleOpenCurtain}
-                aria-label="Zuhanyfüggöny elhúzása"
-                className={`absolute z-30 origin-left transition-transform duration-700 ease-out ${
-                  beat === 'bathroom_noise' ? 'cursor-pointer animate-intro-shake' : 'pointer-events-none'
-                }`}
-                style={{
-                  left: '31.2%',
-                  width: '34.8%',
-                  top: '29.4%',
-                  bottom: '20.5%',
-                  transform: curtainOpen ? 'scaleX(0.08)' : 'scaleX(1)'
-                }}
-              >
-                {/* Curtain metal hanging rings along the chrome rod */}
-                <div className="absolute -top-1.5 left-0 right-0 flex justify-around px-2">
-                  {Array.from({ length: 9 }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className="w-2.5 h-3.5 rounded-full border-2 border-slate-200/90 bg-slate-900/30 shadow-sm"
-                    />
-                  ))}
-                </div>
-                {/* Retro Hungarian pleated translucent vinyl shower curtain */}
-                <div
-                  className="w-full h-full border-x border-b border-slate-900/45 shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
-                  style={{
-                    backgroundImage: `
-                      repeating-linear-gradient(
-                        90deg,
-                        rgba(220, 232, 224, 0.90) 0%,
-                        rgba(167, 194, 182, 0.92) 7%,
-                        rgba(118, 146, 136, 0.93) 12%,
-                        rgba(210, 224, 214, 0.90) 17%
-                      ),
-                      repeating-linear-gradient(
-                        180deg,
-                        rgba(15, 23, 42, 0.08) 0px,
-                        rgba(15, 23, 42, 0.08) 12px,
-                        rgba(255, 255, 255, 0.08) 12px,
-                        rgba(255, 255, 255, 0.08) 26px
-                      )
-                    `
-                  }}
-                >
-                  {/* Subtle retro tile-band stripe across the vinyl curtain */}
-                  <div className="absolute inset-x-0 top-[26%] h-[8%] bg-teal-900/25 border-y border-amber-200/20" />
-                  <div className="absolute inset-x-0 bottom-[16%] h-[6%] bg-teal-900/20 border-y border-slate-100/20" />
-                  {/* Dark shadows of the 3 creatures shifting behind the closed vinyl */}
-                  {!curtainOpen && (
-                    <div className="absolute inset-0 flex items-end justify-around pb-[20%] px-[8%] pointer-events-none">
-                      <div className="w-[20%] h-[42%] rounded-t-full bg-slate-950/32 blur-[4px]" />
-                      <div className="w-[22%] h-[48%] rounded-t-full bg-slate-950/38 blur-[4px]" />
-                      <div className="w-[20%] h-[44%] rounded-t-full bg-slate-950/34 blur-[4px]" />
-                    </div>
-                  )}
-                </div>
-              </button>
-
-              {/* Muffled noise ripples & comic bubbles during bathroom_noise */}
-              {beat === 'bathroom_noise' && (
-                <>
+            {/* Floating name/reaction badges rendered ABOVE the shower curtain */}
+            {curtainOpen &&
+              tubStarterSlots.map((slot) => {
+                const sp = CREATURES[slot.id];
+                const isSelected = selectedStarter === slot.id;
+                const isRecruited = beat === 'bathroom_recruit' && isSelected;
+                if (!isSelected || (beat !== 'bathroom_reveal' && !isRecruited)) {
+                  return null;
+                }
+                return (
                   <div
-                    className="absolute z-40 w-24 h-24 rounded-full border-2 border-amber-300/75 pointer-events-none animate-intro-ripple"
-                    style={{ left: '44%', top: '46%' }}
-                  />
-                  {noiseStep >= 1 && (
-                    <div
-                      className="absolute z-40 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-amber-600 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
-                      style={{ left: '34%', top: '34%' }}
-                    >
-                      „Pszt, ne zörögj a szotyival!”
-                    </div>
-                  )}
-                  {noiseStep >= 2 && (
-                    <div
-                      className="absolute z-40 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-red-700 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
-                      style={{ left: '44%', top: '53%' }}
-                    >
-                      „Halkan, bejön a lakó!”
-                    </div>
-                  )}
-                  {noiseStep >= 3 && (
-                    <button
-                      type="button"
-                      onClick={handleOpenCurtain}
-                      className="absolute z-40 px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-slate-900 font-pixel text-xs sm:text-sm font-bold shadow-xl animate-intro-float whitespace-nowrap"
-                      style={{ left: '38%', top: '65%' }}
-                    >
-                      ◀ Húzd el a függönyt!
-                    </button>
-                  )}
-                </>
-              )}
+                    key={`label-${slot.id}`}
+                    className="absolute z-[1350] pointer-events-none flex justify-center"
+                    style={{
+                      left: slot.stageLeftPct,
+                      bottom: '54%',
+                      transform: 'translateX(-50%)'
+                    }}
+                  >
+                    {beat === 'bathroom_reveal' ? (
+                      <span className="px-2 py-0.5 bg-amber-400 text-slate-950 font-pixel text-[10px] sm:text-xs font-bold border border-amber-100 shadow-lg whitespace-nowrap animate-intro-float">
+                        ▼ {sp.name}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 bg-[#f6f1e4] text-slate-900 border-2 border-amber-500 font-pixel text-[10px] sm:text-xs shadow-lg whitespace-nowrap animate-intro-pop">
+                        {STARTER_REACTIONS[slot.id]?.bubble}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
 
-              {/* Customized Full-Body 128x128 Hero at OverworldMap bathroom scale (545% / 11 ≈ 49.5%) */}
+            {/* Subtle enameled tub-rim lip highlight sitting over starters' lower waist */}
+            <div
+              aria-hidden="true"
+              className="absolute z-20 pointer-events-none"
+              style={{
+                left: '31.6%',
+                width: '33.4%',
+                top: '67.6%',
+                height: '2.2%',
+                background:
+                  'linear-gradient(180deg, rgba(226,232,240,0.68) 0%, rgba(148,163,184,0.35) 100%)',
+                boxShadow: '0 -2px 6px rgba(0,0,0,0.28)'
+              }}
+            />
+
+            {/* Animated Shower Curtain hanging on the chrome rod */}
+            <button
+              type="button"
+              disabled={beat !== 'bathroom_noise'}
+              onClick={handleOpenCurtain}
+              aria-label="Zuhanyfüggöny elhúzása"
+              className={`absolute z-30 origin-left transition-transform duration-700 ease-out ${
+                beat === 'bathroom_noise'
+                  ? 'cursor-pointer animate-intro-shake'
+                  : 'pointer-events-none'
+              }`}
+              style={{
+                left: '31.2%',
+                width: '34.8%',
+                top: '29.4%',
+                bottom: '20.5%',
+                transform: curtainOpen ? 'scaleX(0.08)' : 'scaleX(1)'
+              }}
+            >
+              {/* Curtain metal hanging rings along the chrome rod */}
+              <div className="absolute -top-1.5 left-0 right-0 flex justify-around px-2">
+                {Array.from({ length: 9 }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className="w-2.5 h-3.5 rounded-full border-2 border-slate-200/90 bg-slate-900/30 shadow-sm"
+                  />
+                ))}
+              </div>
+              {/* Retro Hungarian pleated translucent vinyl shower curtain */}
               <div
-                className="absolute z-30 transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
+                className="w-full h-full border-x border-b border-slate-900/45 shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
                 style={{
-                  left: beat === 'bathroom_mirror' ? '23.5%' : '22%',
-                  bottom: '3%',
-                  height: '49.5%',
-                  transform: 'translateX(-50%)'
+                  backgroundImage: `
+                    repeating-linear-gradient(
+                      90deg,
+                      rgba(220, 232, 224, 0.90) 0%,
+                      rgba(167, 194, 182, 0.92) 7%,
+                      rgba(118, 146, 136, 0.93) 12%,
+                      rgba(210, 224, 214, 0.90) 17%
+                    ),
+                    repeating-linear-gradient(
+                      180deg,
+                      rgba(15, 23, 42, 0.08) 0px,
+                      rgba(15, 23, 42, 0.08) 12px,
+                      rgba(255, 255, 255, 0.08) 12px,
+                      rgba(255, 255, 255, 0.08) 26px
+                    )
+                  `
                 }}
               >
-                <div
-                  aria-hidden="true"
-                  className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/45 blur-[2px]"
-                />
-                <HeroCustomSprite
-                  appearance={appearance}
-                  facing={beat === 'bathroom_mirror' ? 'left' : 'right'}
-                  isMoving={beat === 'bathroom_noise' && isHeroWalking}
-                  fullHeight
-                  disableDropShadow
-                />
-              </div>
-
-              {/* Flying coin & cigi arc during bathroom_recruit */}
-              {beat === 'bathroom_recruit' && tossActive && (
-                <div
-                  className="absolute z-40 transition-all duration-500 ease-out pointer-events-none"
-                  style={{ left: tossTargetX, bottom: '45%' }}
-                >
-                  <div className="flex items-center gap-1 animate-wobble">
-                    <BaitItemSprite itemId="apropenz" size={30} />
-                    <BaitItemSprite itemId="toltott_cigi" size={26} />
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Scene Progress Indicator in Top-Left */}
-          <div className="absolute top-3 left-3 z-40 flex items-center gap-1.5 bg-slate-950/65 backdrop-blur-sm px-2.5 py-1.5 border border-slate-700/70">
-            {BEAT_ORDER.map((b, i) => (
-              <span
-                key={b}
-                className={`h-1.5 transition-all ${
-                  i === beatIndex
-                    ? 'w-5 bg-amber-400'
-                    : i < beatIndex
-                    ? 'w-2 bg-amber-300/60'
-                    : 'w-2 bg-slate-600'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* === COMPACT CHARACTER CUSTOMIZER (ONLY during bathroom_mirror) === */}
-        {beat === 'bathroom_mirror' && (
-          <section className="max-w-5xl w-full mx-auto bg-[#101622] border border-slate-700/90 p-3.5 sm:p-4 shadow-xl grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            {/* Column 1: Name, Skin, Hair */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="hero-name-input" className="font-semibold text-amber-300">
-                  Hős neve
-                </label>
-                <button
-                  type="button"
-                  onClick={randomizeAppearance}
-                  className="flex items-center gap-1 px-2 py-0.5 text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition-colors"
-                >
-                  <Shuffle className="w-3 h-3" />
-                  Véletlen
-                </button>
-              </div>
-              <input
-                id="hero-name-input"
-                type="text"
-                maxLength={18}
-                value={appearance.name}
-                onChange={(e) => setAppearance((p) => ({ ...p, name: e.target.value }))}
-                placeholder="Hősünk"
-                className="w-full px-2.5 py-1.5 bg-[#090d16] border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-400"
-              />
-
-              <div className="space-y-1">
-                <span className="text-slate-400">Bőrszín</span>
-                <div className="flex items-center gap-1.5">
-                  {SKIN_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Bőrszín ${hex}`}
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setAppearance((p) => ({ ...p, skinTone: hex }));
-                      }}
-                      className={`w-6 h-6 border transition-transform ${
-                        appearance.skinTone === hex
-                          ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
-                          : 'border-slate-700'
-                      }`}
-                      style={{ backgroundColor: hex }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Column 2: Hair Style, Hair Color, Headwear */}
-            <div className="space-y-2.5">
-              <div className="space-y-1">
-                <span className="text-slate-400">Frizura</span>
-                <div className="flex flex-wrap gap-1">
-                  {HAIR_STYLES.map((hs) => (
-                    <button
-                      key={hs.id}
-                      type="button"
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setAppearance((p) => ({ ...p, hairStyle: hs.id }));
-                      }}
-                      className={`px-2 py-1 border text-[11px] transition-colors ${
-                        appearance.hairStyle === hs.id
-                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
-                          : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                      }`}
-                    >
-                      {hs.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-slate-400">Hajszín</span>
-                <div className="flex items-center gap-1.5">
-                  {HAIR_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Hajszín ${hex}`}
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setAppearance((p) => ({ ...p, hairColor: hex }));
-                      }}
-                      className={`w-6 h-6 border transition-transform ${
-                        appearance.hairColor === hex
-                          ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
-                          : 'border-slate-700'
-                      }`}
-                      style={{ backgroundColor: hex }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.playSelect();
-                    setAppearance((p) => ({ ...p, hasGlasses: !p.hasGlasses }));
-                  }}
-                  className={`px-2.5 py-1 border text-[11px] transition-colors ${
-                    appearance.hasGlasses
-                      ? 'bg-sky-500/25 border-sky-400 text-sky-200 font-semibold'
-                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  Szemüveg: {appearance.hasGlasses ? 'Van' : 'Nincs'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.playSelect();
-                    setAppearance((p) => ({ ...p, hasBeard: !p.hasBeard }));
-                  }}
-                  className={`px-2.5 py-1 border text-[11px] transition-colors ${
-                    appearance.hasBeard
-                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-semibold'
-                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  Szakáll: {appearance.hasBeard ? 'Van' : 'Nincs'}
-                </button>
-              </div>
-            </div>
-
-            {/* Column 3: Hat, Jacket, Pants */}
-            <div className="space-y-2.5">
-              <div className="space-y-1">
-                <span className="text-slate-400">Fejfedő</span>
-                <div className="flex flex-wrap gap-1">
-                  {HAT_STYLES.map((ht) => (
-                    <button
-                      key={ht.id}
-                      type="button"
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setAppearance((p) => ({ ...p, hatStyle: ht.id }));
-                      }}
-                      className={`px-2 py-1 border text-[11px] transition-colors ${
-                        appearance.hatStyle === ht.id
-                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
-                          : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                      }`}
-                    >
-                      {ht.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <span className="text-slate-400">Kabát</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {JACKET_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`Kabát ${hex}`}
-                        onClick={() => {
-                          soundFx.playSelect();
-                          setAppearance((p) => ({ ...p, jacketColor: hex }));
-                        }}
-                        className={`w-6 h-6 border transition-transform ${
-                          appearance.jacketColor === hex
-                            ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
-                            : 'border-slate-700'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-slate-400">Nadrág</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PANTS_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`Nadrág ${hex}`}
-                        onClick={() => {
-                          soundFx.playSelect();
-                          setAppearance((p) => ({ ...p, pantsColor: hex }));
-                        }}
-                        className={`w-6 h-6 border transition-transform ${
-                          appearance.pantsColor === hex
-                            ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
-                            : 'border-slate-700'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
-                <span className="text-slate-400">Táska</span>
-                <div className="flex flex-wrap gap-1">
-                  {BAG_STYLES.map((bg) => (
-                    <button
-                      key={bg.id}
-                      type="button"
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setAppearance((p) => ({ ...p, bagStyle: bg.id }));
-                      }}
-                      className={`px-2 py-1 border text-[11px] transition-colors ${
-                        (appearance.bagStyle || 'classic') === bg.id
-                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
-                          : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                      }`}
-                    >
-                      {bg.label}
-                    </button>
-                  ))}
-                </div>
-                {(appearance.bagStyle || 'classic') !== 'none' && (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {BAG_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`Táska szín ${hex}`}
-                        onClick={() => {
-                          soundFx.playSelect();
-                          setAppearance((p) => ({ ...p, bagColor: hex }));
-                        }}
-                        className={`w-6 h-6 border transition-transform ${
-                          (appearance.bagColor || '#3b82f6') === hex
-                            ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
-                            : 'border-slate-700'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
+                <div className="absolute inset-x-0 top-[26%] h-[8%] bg-teal-900/25 border-y border-amber-200/20" />
+                <div className="absolute inset-x-0 bottom-[16%] h-[6%] bg-teal-900/20 border-y border-slate-100/20" />
+                {!curtainOpen && (
+                  <div className="absolute inset-0 flex items-end justify-around pb-[20%] px-[8%] pointer-events-none">
+                    <div className="w-[20%] h-[42%] rounded-t-full bg-slate-950/32 blur-[4px]" />
+                    <div className="w-[22%] h-[48%] rounded-t-full bg-slate-950/38 blur-[4px]" />
+                    <div className="w-[20%] h-[44%] rounded-t-full bg-slate-950/34 blur-[4px]" />
                   </div>
                 )}
               </div>
+            </button>
+
+            {/* Muffled noise ripples & comic bubbles during bathroom_noise */}
+            {beat === 'bathroom_noise' && (
+              <>
+                <div
+                  className="absolute z-[1350] w-24 h-24 rounded-full border-2 border-amber-300/75 pointer-events-none animate-intro-ripple"
+                  style={{ left: '44%', top: '46%' }}
+                />
+                {noiseStep >= 1 && (
+                  <div
+                    className="absolute z-[1350] px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-amber-600 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
+                    style={{ left: '34%', top: '34%' }}
+                  >
+                    „Pszt, ne zörögj a szotyival!”
+                  </div>
+                )}
+                {noiseStep >= 2 && (
+                  <div
+                    className="absolute z-[1350] px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-red-700 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
+                    style={{ left: '44%', top: '53%' }}
+                  >
+                    „Halkan, bejön a lakó!”
+                  </div>
+                )}
+                {noiseStep >= 3 && (
+                  <button
+                    type="button"
+                    onClick={handleOpenCurtain}
+                    className="absolute z-[1350] px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-slate-900 font-pixel text-xs sm:text-sm font-bold shadow-xl animate-intro-float whitespace-nowrap cursor-pointer"
+                    style={{ left: '38%', top: '65%' }}
+                  >
+                    ◀ Húzd el a függönyt!
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* Hero at exact OverworldMap bathroom scale (49.5% height) — BLACK SILHOUETTE until mirror reveal! */}
+            <div
+              ref={heroRef}
+              className="absolute pointer-events-none flex items-end justify-center"
+              style={{
+                left: bathroomHeroLeft,
+                bottom: '3%',
+                height: '49.5%',
+                transform: 'translateX(-50%)',
+                transition: bathroomHeroTransition,
+                zIndex: 30
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/45 blur-[2px]"
+              />
+              <HeroCustomSprite
+                appearance={appearance}
+                facing={
+                  beat === 'bathroom_enter' || beat === 'bathroom_mirror'
+                    ? 'left'
+                    : 'right'
+                }
+                isMoving={
+                  (beat === 'bathroom_enter' || beat === 'bathroom_noise') &&
+                  isHeroWalking
+                }
+                fullHeight
+                disableDropShadow
+                silhouette={isHeroSilhouette}
+              />
             </div>
-          </section>
+
+            {/* Comic-Book Hero Thought Bubble hoisted above all lighting layers */}
+            {thoughtBubble && !mirrorModalOpen && (
+              <div
+                key={thoughtBubble.id}
+                className="absolute flex flex-col items-center pointer-events-none animate-thought-pop z-[1950]"
+                style={{
+                  left: bathroomHeroLeft,
+                  bottom: '53.5%',
+                  transform: 'translateX(-50%)',
+                  transition: bathroomHeroTransition
+                }}
+              >
+                <div
+                  className="w-max max-w-[230px] sm:max-w-[270px] bg-[#fffdf4] text-slate-900 border-[2.5px] border-slate-950 rounded-[22px] px-3.5 py-2 text-[11px] sm:text-xs font-semibold italic leading-snug text-center"
+                  style={{ boxShadow: '3px 3px 0 #0f172a' }}
+                >
+                  {thoughtBubble.text}
+                </div>
+                <div className="flex flex-col items-center -mt-0.5 pointer-events-none">
+                  <span
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 -translate-x-1"
+                    style={{ boxShadow: '2px 2px 0 #0f172a' }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 mt-0.5 -translate-x-2.5"
+                    style={{ boxShadow: '1.5px 1.5px 0 #0f172a' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Flying coin & cigi arc during bathroom_recruit */}
+            {beat === 'bathroom_recruit' && tossActive && (
+              <div
+                className="absolute z-[1350] transition-all duration-500 ease-out pointer-events-none"
+                style={{ left: tossTargetX, bottom: '45%' }}
+              >
+                <div className="flex items-center gap-1 animate-wobble">
+                  <BaitItemSprite itemId="apropenz" size={30} />
+                  <BaitItemSprite itemId="toltott_cigi" size={26} />
+                </div>
+              </div>
+            )}
+
+            {/* Brief dark fade-in when stepping through the door into the bathroom */}
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 bg-[#070a11] pointer-events-none z-[1800] transition-opacity duration-500 ${
+                bathFadeIn ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          </>
         )}
 
-        {/* === STARTER COMPACT SELECTION CARDS (ONLY during bathroom_reveal) === */}
+        {/* Minimal Unobtrusive Top-Right Corner Controls (no header bar or separate frame!) */}
+        {!mirrorModalOpen && (
+          <div className="absolute top-3 right-3 z-[2050] flex items-center gap-2">
+            {beatIndex < BEAT_ORDER.indexOf('bathroom_enter') && (
+              <button
+                type="button"
+                onClick={skipToBathroom}
+                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-amber-400/45 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Átugrás ▶
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBackToTitle}
+              className="px-2.5 py-1 text-[11px] font-pixel text-slate-300 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-slate-700/70 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Főmenü
+            </button>
+          </div>
+        )}
+
+        {/* Click-anywhere-to-skip overlay during the animated bathroom entrance walk */}
+        {beat === 'bathroom_enter' && (
+          <button
+            type="button"
+            onClick={advanceBeat}
+            aria-label="Séta átugrása a tükörhöz"
+            className="absolute inset-0 z-[1900] cursor-pointer bg-transparent"
+          />
+        )}
+
+        {/* Compact Starter Selection Cards overlaid inside the viewport during bathroom_reveal */}
         {beat === 'bathroom_reveal' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 max-w-5xl w-full mx-auto">
+          <div className="absolute bottom-[148px] sm:bottom-[142px] left-3 sm:left-8 right-3 sm:right-8 z-[1980] grid grid-cols-1 md:grid-cols-3 gap-2.5 max-w-5xl mx-auto">
             {STARTER_IDS.map((id) => {
               const sp = CREATURES[id];
               const active = selectedStarter === id;
@@ -1138,19 +1102,27 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     soundFx.playSelect();
                     setSelectedStarter(id);
                   }}
-                  className={`p-3 border text-left transition-colors flex flex-col gap-1.5 ${
+                  className={`p-2.5 border text-left transition-colors flex flex-col gap-1 backdrop-blur-sm cursor-pointer ${
                     active
-                      ? 'bg-[#1a2436] border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.22)]'
-                      : 'bg-[#101622] hover:bg-[#162030] border-slate-800'
+                      ? 'bg-[#1a2436]/94 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.28)]'
+                      : 'bg-[#0e1420]/88 hover:bg-[#162030]/94 border-slate-700/85'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-pixel text-base text-white">{sp.name}</span>
-                    <DualTypeBadges primary={sp.type} secondary={sp.secondaryType} size="xs" />
+                    <span className="font-pixel text-sm sm:text-base text-white">
+                      {sp.name}
+                    </span>
+                    <DualTypeBadges
+                      primary={sp.type}
+                      secondary={sp.secondaryType}
+                      size="xs"
+                    />
                   </div>
-                  <div className="text-xs text-amber-300">{sp.title}</div>
-                  <p className="text-xs text-slate-300 leading-snug line-clamp-2">{sp.lore}</p>
-                  <div className="text-[11px] font-mono-num text-slate-400 pt-1 border-t border-slate-800/80">
+                  <div className="text-[11px] text-amber-300">{sp.title}</div>
+                  <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 hidden sm:block">
+                    {sp.lore}
+                  </p>
+                  <div className="text-[10px] font-mono-num text-slate-400 pt-1 border-t border-slate-800/80">
                     HP {sp.baseHp} · Tám {sp.baseAtk} · Fejlődik: Lv.8 / Lv.16
                   </div>
                 </button>
@@ -1159,65 +1131,80 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           </div>
         )}
 
-        {/* Dialogue & Action Bar */}
-        <section className="max-w-5xl w-full mx-auto bg-[#f6f1e4] text-slate-900 border-2 border-amber-400 p-4 sm:p-5 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 flex-1 min-w-0">
-            <div className="font-pixel text-sm sm:text-base font-bold text-red-800">
-              {activeCopy.speaker}
+        {/* Exact Same In-Viewport RPG Dialogue Box as OverworldMap! */}
+        {activeCopy && !mirrorModalOpen && (
+          <div className="absolute bottom-3 left-3 sm:left-8 right-3 sm:right-8 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-3.5 sm:p-4 shadow-2xl backdrop-blur-sm">
+            <div className="flex items-baseline justify-between gap-2 mb-1">
+              <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
+                {activeCopy.speaker}
+              </span>
+              <span className="text-xs text-slate-600">{activeCopy.role}</span>
             </div>
-            <p className="text-sm sm:text-base font-medium leading-relaxed text-slate-900">
-              {activeCopy.text}
-            </p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <p className="text-sm sm:text-base font-medium leading-relaxed flex-1">
+                {activeCopy.text}
+              </p>
+              <div className="shrink-0 flex justify-end">
+                {beat === 'bathroom_mirror' ? (
+                  <button
+                    type="button"
+                    onClick={openMirrorCustomizer}
+                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Tükörbe nézek ▶
+                  </button>
+                ) : beat === 'bathroom_noise' ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenCurtain}
+                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Zuhanyfüggöny elhúzása ▶
+                  </button>
+                ) : beat === 'bathroom_reveal' ? (
+                  <button
+                    type="button"
+                    onClick={handlePickStarter}
+                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Aprót adok neki: {chosenSpecies.name} ▶
+                  </button>
+                ) : beat === 'bathroom_recruit' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      onComplete(selectedStarter, cleanAppearance(appearance));
+                    }}
+                    className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Indulás! ▶
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={advanceBeat}
+                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Tovább ▶
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
+        )}
 
-          <div className="shrink-0 flex items-center gap-2">
-            {beat === 'bathroom_mirror' ? (
-              <button
-                type="button"
-                onClick={advanceBeat}
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-sm sm:text-base font-bold border-2 border-slate-900 transition-colors whitespace-nowrap shadow-md"
-              >
-                Kész vagyok ▶
-              </button>
-            ) : beat === 'bathroom_noise' ? (
-              <button
-                type="button"
-                onClick={handleOpenCurtain}
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-sm sm:text-base font-bold border-2 border-slate-900 transition-colors whitespace-nowrap shadow-md"
-              >
-                Zuhanyfüggöny elhúzása ▶
-              </button>
-            ) : beat === 'bathroom_reveal' ? (
-              <button
-                type="button"
-                onClick={handlePickStarter}
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-sm sm:text-base font-bold border-2 border-slate-900 transition-colors whitespace-nowrap shadow-md"
-              >
-                Aprót adok neki: {chosenSpecies.name} ▶
-              </button>
-            ) : beat === 'bathroom_recruit' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playSelect();
-                  onComplete(selectedStarter, cleanAppearance(appearance));
-                }}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-sm sm:text-base font-bold border-2 border-slate-900 transition-colors whitespace-nowrap shadow-md"
-              >
-                Kilépés a lépcsőházba ▶
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={advanceBeat}
-                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-sm sm:text-base border border-slate-700 transition-colors whitespace-nowrap"
-              >
-                Tovább ▶
-              </button>
-            )}
-          </div>
-        </section>
-      </main>
+        {/* Enlarged Side-by-Side Bathroom Mirror Customizer Modal */}
+        {mirrorModalOpen && (
+          <MirrorCustomizerModal
+            appearance={appearance}
+            onChange={setAppearance}
+            onClose={closeMirrorCustomizer}
+            title="Fürdőszobai Tükör · Megjelenés és Név"
+            confirmLabel="Kész vagyok ▶"
+          />
+        )}
+      </div>
     </div>
   );
 };
