@@ -418,6 +418,7 @@ export interface PlayerAppearance {
   bagColor?: string;
   hasGlasses: boolean;
   hasBeard: boolean;
+  expression?: 'gentle' | 'determined' | 'sleepy' | 'happy' | 'smug' | 'surprised';
 }
 
 export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
@@ -431,5 +432,6 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   bagStyle: 'classic',
   bagColor: '#8b6d4e',
   hasGlasses: false,
-  hasBeard: false
+  hasBeard: false,
+  expression: 'gentle'
 };

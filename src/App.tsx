@@ -86,7 +86,7 @@ interface SavedGameData {
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
   zoneId: 'room',
-  x: 6,
+  x: 7,
   y: 8,
   label: HEAL_CHECKPOINT_LABELS.room
 };
@@ -879,8 +879,8 @@ export function App() {
     setPlayerY(ny);
     setStepsSinceRepont((s) => s + 1);
 
-    if (zoneId === 'panel') {
-      const dailyBeggars = getDailyPanelBeggars(gameDay, ZONES.panel, knockedOutBeggars);
+    if (zoneId === 'panel' || zoneId === 'panel_f3' || zoneId === 'panel_lift') {
+      const dailyBeggars = getDailyPanelBeggars(gameDay, ZONES[zoneId], knockedOutBeggars);
       const hitBeggar = dailyBeggars.find((b) => b.x === nx && b.y === ny);
       if (hitBeggar) {
         if (hitBeggar.isKnockedOut) return;
@@ -1576,7 +1576,7 @@ export function App() {
               setActiveTab('map');
             }}
             onRestInBed={() =>
-              handleInteractHealStand('room', 6, 8, HEAL_CHECKPOINT_LABELS.room)
+              handleInteractHealStand('room', 7, 8, HEAL_CHECKPOINT_LABELS.room)
             }
             onToggleMirror={() => {
               setShowMirrorEditor((v) => !v);

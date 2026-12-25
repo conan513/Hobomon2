@@ -34,6 +34,15 @@ export const BAG_STYLES: { id: NonNullable<PlayerAppearance['bagStyle']>; label:
   { id: 'none', label: 'Nincs' }
 ];
 
+export const EXPRESSION_STYLES: { id: NonNullable<PlayerAppearance['expression']>; label: string }[] = [
+  { id: 'gentle', label: 'Kedves' },
+  { id: 'determined', label: 'Eltökélt' },
+  { id: 'sleepy', label: 'Álmos' },
+  { id: 'happy', label: 'Vidám' },
+  { id: 'smug', label: 'Gúnyos' },
+  { id: 'surprised', label: 'Meglepett' }
+];
+
 interface AppearanceCustomizerPanelProps {
   appearance: PlayerAppearance;
   onChange: (next: PlayerAppearance) => void;
@@ -69,7 +78,8 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
       bagStyle: pick(BAG_STYLES).id,
       bagColor: pick(BAG_SWATCHES),
       hasGlasses: Math.random() < 0.35,
-      hasBeard: Math.random() < 0.4
+      hasBeard: Math.random() < 0.4,
+      expression: pick(EXPRESSION_STYLES).id
     });
   };
 
@@ -195,6 +205,29 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                   }`}
                   style={{ backgroundColor: hex }}
                 />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-slate-400">Tekintet</span>
+            <div className="flex flex-wrap gap-1">
+              {EXPRESSION_STYLES.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    patch({ expression: ex.id });
+                  }}
+                  className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                    (appearance.expression || 'gentle') === ex.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  {ex.label}
+                </button>
               ))}
             </div>
           </div>

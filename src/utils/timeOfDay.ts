@@ -274,9 +274,9 @@ export interface StaticLightOccluder {
 /** Static scene props positioned directly in front of windows that break light shafts. */
 export const STATIC_LIGHT_OCCLUDERS: Partial<Record<ZoneId, StaticLightOccluder[]>> = {
   panel_f3: [
-    // Classic leaning bicycle right beneath the frosted stairwell window
-    { id: 'f3_bike_frame', x: 0.654, y: 0.345, w: 0.042, h: 0.115, opacity: 0.85 },
-    { id: 'f3_bike_body', x: 0.696, y: 0.365, w: 0.082, h: 0.095, opacity: 0.72 }
+    // Vintage Csepel bicycle chained beneath the frosted stairwell window on the 2307x768 panorama
+    { id: 'f3_bike_handlebars', x: 0.391, y: 0.528, w: 0.036, h: 0.068, opacity: 0.85 },
+    { id: 'f3_bike_frame', x: 0.365, y: 0.578, w: 0.135, h: 0.185, opacity: 0.78 }
   ],
   bathroom: [
     // Shower curtain rod & showerhead silhouette across the high frosted window light
@@ -339,6 +339,19 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
       reachY: 0.84,
       kind: 'frosted',
       panes: 1
+    }
+  ],
+  panel_f3: [
+    {
+      id: 'f3_stairwell_window',
+      x: 943 / 2307,
+      y: 163 / 768,
+      w: 161 / 2307,
+      h: 272 / 768,
+      reachY: 0.96,
+      kind: 'frosted',
+      panes: 1,
+      sillDrop: 12 / 768
     }
   ],
   panel_lobby: [

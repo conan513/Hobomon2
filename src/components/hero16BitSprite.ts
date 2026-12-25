@@ -842,23 +842,117 @@ function renderHeroFrame(
   const idleExhaleY = !isMoving && frameIdx === 1 ? 1 : 0;
   const blink = !isMoving && frameIdx === 2;
 
-  // Compact grounded natural 16-bit eyes (drawn strictly relative to integer head anchor!)
-  const drawCompactEyes = (headX: number, headY: number) => {
-    const y = headY - 2;
-    const drawOne = (ex: number) => {
-      pb.rect(ex, y - 2, 3, 1, app.hairStyle === 'bald' ? p.skin.deep : p.hair.deep);
-      if (blink) {
-        pb.rect(ex, y + 1, 3, 1, INK);
-        return;
+  const expr = app.expression || 'gentle';
+
+  // Shared Studio Ghibli eye renderer used for BOTH front and side views so every expression matches 1:1 from all angles!
+  const drawGhibliEye = (ex: number, y: number, variant: 'left' | 'right' | 'side') => {
+    const isLeft = variant === 'left';
+    const isSide = variant === 'side';
+    const scleraBack = isLeft || isSide; // back/outer sclera on left edge for left & side-right views
+    const browCol = app.hairStyle === 'bald' ? p.skin.deep : p.hair.sh;
+
+    // Brows tuned per expression (side brow sits 1px lower on smug/surprised/gentle only where hair curves lower)
+    if (expr === 'determined') {
+      pb.rect(isLeft || isSide ? ex : ex + 1, y - 2, 2, 1, browCol);
+      pb.set(isLeft || isSide ? ex + 2 : ex, y - 1, browCol);
+    } else if (expr === 'sleepy') {
+      pb.rect(ex, y - 1, 3, 1, browCol);
+    } else if (expr === 'happy') {
+      pb.rect(ex + 1, y - 2, 2, 1, browCol);
+      pb.set(isLeft ? ex : ex + 3, y - 1, browCol);
+    } else if (expr === 'smug') {
+      if (isLeft) {
+        pb.rect(ex, y - 3, 2, 1, browCol);
+        pb.set(ex + 2, y - 2, browCol);
+      } else {
+        pb.rect(ex + 1, y - 2, 3, 1, browCol);
       }
-      pb.rect(ex, y - 1, 3, 1, INK);
-      pb.rect(ex, y, 3, 3, '#f8fafc');
-      pb.rect(ex + 1, y, 2, 3, '#2563eb');
-      pb.rect(ex + 1, y + 1, 2, 2, '#0f172a');
-      pb.set(ex + 1, y, '#ffffff');
-    };
-    drawOne(headX - 5);
-    drawOne(headX + 2);
+    } else if (expr === 'surprised') {
+      pb.rect(ex + 1, y - 3, 2, 1, browCol);
+      pb.set(isLeft ? ex : ex + 3, y - 2, browCol);
+    } else {
+      // gentle: soft gently arched eyebrow
+      pb.rect(ex, y - 2, 3, 1, browCol);
+    }
+
+    if (expr === 'happy') {
+      // Joyful curved upturned smiling eyes
+      pb.set(ex, y + 1, '#2b2024');
+      pb.rect(ex + 1, y, 2, 1, '#1e171c');
+      pb.set(ex + 3, y + 1, '#2b2024');
+      pb.set(ex + 1, y + 1, '#3b2b2c', 110);
+      pb.set(ex + 2, y + 1, '#3b2b2c', 110);
+      return;
+    }
+
+    if (blink) {
+      // Gentle curved resting blink
+      pb.set(ex, y + 1, '#2b2024');
+      pb.rect(ex + 1, y + 2, 2, 1, '#2b2024');
+      pb.set(ex + 3, y + 1, '#2b2024');
+      return;
+    }
+
+    if (expr === 'sleepy') {
+      // Cozy half-lidded Ghibli gaze (heavy lid, slim dark eye)
+      pb.rect(ex, y, 4, 1, '#1e171c');
+      pb.set(scleraBack ? ex : ex + 3, y + 1, '#f5efe6');
+      pb.rect(scleraBack ? ex + 1 : ex, y + 1, 3, 1, '#242940');
+      pb.set(scleraBack ? ex + 1 : ex + 2, y + 1, '#cbd5e1');
+      pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 95);
+      return;
+    }
+
+    if (expr === 'surprised') {
+      // Cute wide-open Ghibli surprise: tall rounded dark iris flanked by clean sclera slivers (no fish-eye!)
+      pb.set(ex, y - 1, '#3b2b2c');
+      pb.rect(ex + 1, y - 1, 2, 1, '#1e171c');
+      pb.set(ex + 3, y - 1, '#3b2b2c');
+      pb.rect(ex, y, 4, 2, '#fffdf7');
+      pb.rect(ex + 1, y, 2, 3, '#1f2336');
+      pb.set(scleraBack ? ex + 1 : ex + 2, y, '#ffffff');
+      pb.set(scleraBack ? ex + 2 : ex + 1, y + 2, '#4a628c');
+      return;
+    }
+
+    if (expr === 'smug') {
+      // Cool half-lidded sideways glance looking right
+      pb.set(ex, y - 1, '#3b2b2c', 180);
+      pb.rect(ex, y, 4, 1, '#1e171c');
+      pb.set(ex, y + 1, '#f5efe6');
+      pb.rect(ex + 1, y + 1, 3, 1, '#1f2336');
+      pb.set(ex + 1, y + 1, '#e2e8f0');
+      pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 100);
+      return;
+    }
+
+    if (expr === 'determined') {
+      // Sharp, focused Ghibli gaze with crisp dark upper lid & deep iris
+      pb.rect(ex, y - 1, 4, 1, '#1e171c');
+      pb.set(scleraBack ? ex : ex + 3, y, '#f5efe6');
+      pb.set(scleraBack ? ex : ex + 3, y + 1, '#f5efe6');
+      pb.rect(scleraBack ? ex + 1 : ex, y, 3, 2, '#171c2e');
+      pb.set(scleraBack ? ex + 1 : ex + 2, y, '#dbeafe');
+      pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, '#4a628c');
+      pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 110);
+      return;
+    }
+
+    // gentle (default): warm dark Ghibli iris with a delicate sclera sliver & luminous catchlight
+    pb.set(ex, y - 1, '#3b2b2c');
+    pb.rect(ex + 1, y - 1, 2, 1, '#1e171c');
+    pb.set(ex + 3, y - 1, '#3b2b2c');
+    pb.rect(scleraBack ? ex : ex + 3, y, 1, 2, '#f5efe6');
+    pb.rect(scleraBack ? ex + 1 : ex, y, 3, 2, '#1f2336');
+    pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, '#4a628c'); // warm lower iris bounce
+    pb.set(scleraBack ? ex + 1 : ex + 2, y, '#ffffff'); // crisp Ghibli catchlight
+    pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 95); // soft bottom roundness
+  };
+
+  const drawCompactEyes = (headX: number, headY: number) => {
+    const y = headY - 1;
+    drawGhibliEye(headX - 6, y, 'left');
+    drawGhibliEye(headX + 2, y, 'right');
   };
 
   // Helper: single-pass seamless cel-shaded cloth hood (ZERO internal black seams!)
@@ -1059,40 +1153,56 @@ function renderHeroFrame(
       pb.set(bunX - 2, bunY - 2, hair.spec ?? hair.hi);
     }
 
-    // Exposed hair bangs (more pronounced when hat is 'none'!)
-    if (mode === 'front' && app.hairStyle !== 'bald') {
-      pb.rect(headX - 7, headY - 6, 14, 2, hair.sh);
-      if (app.hairStyle === 'messy') {
-        pb.tuft(headX - 6, headY - 6, headX - 2, headY - 6, headX - 4, headY - 3, hair.base);
-        pb.tuft(headX - 1, headY - 6, headX + 3, headY - 6, headX + 1, headY - 3, hair.hi);
-        pb.tuft(headX + 3, headY - 6, headX + 7, headY - 6, headX + 5, headY - 3, hair.base);
-      } else if (app.hairStyle === 'short') {
-        pb.rect(headX - 6, headY - 5, 8, 2, hair.base);
-        pb.rect(headX + 2, headY - 5, 4, 1, hair.sh);
-      } else {
-        pb.rect(headX - 5, headY - 5, 3, 2, hair.base);
-        pb.rect(headX + 2, headY - 5, 3, 2, hair.base);
-      }
-    }
-
     // ---- Hat / Headwear (4 sharply distinct silhouettes!) ----
     if (app.hatStyle === 'none') {
-      const crownRamp = app.hairStyle === 'bald' ? p.skin : hair;
-      pb.ellipse(headX, headY - 7, isSide ? 9.4 : 10.2, 6.2, crownRamp, INK);
       if (app.hairStyle === 'bald') {
-        // Distinct gleaming bald scalp highlight!
-        pb.rect(headX - 4, headY - 11, 5, 2, p.skin.spec ?? '#ffffff');
-        pb.set(headX - 3, headY - 12, '#ffffff');
-      } else if (app.hairStyle === 'messy') {
+        // Clean round bald skull directly on the existing head ellipse (no extra tumor/dome!)
+        if (!isBack) {
+          pb.rect(headX - 3, headY - 6, 4, 1, p.skin.hi);
+          pb.rect(headX - 2, headY - 5, 2, 1, p.skin.spec ?? '#ffffff');
+          if (isSide) {
+            pb.rect(headX - 2, headY - 5, 3, 1, p.skin.hi);
+            pb.set(headX - 1, headY - 6, p.skin.spec ?? '#ffffff');
+          }
+        }
+        return;
+      }
+
+      // Fit hair crown above eyebrows & eyes in front/side views so NO hairstyle covers the eyes!
+      const crownY = isBack ? headY - 4.8 : isSide ? headY - 6.0 : headY - 7.1;
+      const crownRx = isSide ? 7.9 : isBack ? 9.0 : 8.8;
+      const crownRy = isBack ? 4.6 : isSide ? 3.2 : 2.7;
+      pb.ellipse(isSide ? headX - 0.5 : headX, crownY, crownRx, crownRy, hair, INK);
+
+      // Subtle styled bangs kept cleanly on the upper forehead (never overlapping brows/eyes)
+      if (mode === 'front') {
+        if (app.hairStyle === 'messy') {
+          pb.tuft(headX - 8, headY - 6, headX - 5, headY - 6, headX - 7, headY - 3, hair.sh);
+          pb.tuft(headX - 2, headY - 6, headX + 2, headY - 6, headX, headY - 3, hair.base);
+          pb.tuft(headX + 5, headY - 6, headX + 8, headY - 6, headX + 7, headY - 3, hair.sh);
+        } else if (app.hairStyle === 'short') {
+          pb.rect(headX - 6, headY - 6, 12, 1, hair.sh);
+          pb.rect(headX - 5, headY - 5, 3, 1, hair.base);
+          pb.rect(headX + 2, headY - 5, 3, 1, hair.base);
+        } else {
+          // long / bun: delicate side-parted temple wisps keeping center forehead & eyes open
+          pb.rect(headX - 8, headY - 6, 3, 2, hair.base);
+          pb.rect(headX + 5, headY - 6, 3, 2, hair.base);
+        }
+      }
+
+      if (app.hairStyle === 'messy') {
+        const ty = isBack ? headY - 7 : headY - 8;
         // Big spiky anime/SEGA hair peaks across top of crown!
-        pb.tuft(headX - 6, headY - 10, headX, headY - 10, headX - 4, headY - 17, hair.base, hair.hi);
-        pb.tuft(headX - 2, headY - 10, headX + 4, headY - 10, headX + 1, headY - 18, hair.base, hair.spec ?? hair.hi);
-        pb.tuft(headX + 3, headY - 10, headX + 8, headY - 10, headX + 7, headY - 16, hair.sh, hair.base);
+        pb.tuft(headX - 6, ty, headX, ty, headX - 4, ty - 7, hair.base, hair.hi);
+        pb.tuft(headX - 2, ty, headX + 4, ty, headX + 1, ty - 8, hair.base, hair.spec ?? hair.hi);
+        pb.tuft(headX + 3, ty, headX + 8, ty, headX + 7, ty - 6, hair.sh, hair.base);
       } else if (app.hairStyle === 'short') {
-        pb.rect(headX - 6, headY - 11, 9, 2, crownRamp.hi);
-        pb.rect(headX - 4, headY - 12, 5, 1, crownRamp.spec ?? crownRamp.hi);
+        const sy = isBack ? headY - 7 : headY - 8;
+        pb.rect(headX - 5, sy, 8, 1, hair.hi);
+        pb.rect(headX - 3, sy - 1, 4, 1, hair.spec ?? hair.hi);
       } else {
-        pb.rect(headX - 5, headY - 10, 6, 2, crownRamp.hi);
+        pb.rect(headX - 5, isBack ? headY - 7 : headY - 8, 6, 1, hair.hi);
       }
       return;
     }
@@ -1131,7 +1241,7 @@ function renderHeroFrame(
       pb.roundRect(headX - 3, headY - 12, 7, 4, 1, SHIRT_WHITE, INK);
       pb.rect(headX - 2, headY - 11, 2, 2, '#16a34a');
       pb.rect(headX + 1, headY - 11, 2, 2, app.hatStyle === 'cap_black' ? '#94a3b8' : '#dc2626');
-      pb.ellipse(headX, headY - 5, 8.8, 2.4, p.hatBand, INK);
+      pb.ellipse(headX, headY - 5.4, 8.8, 2.0, p.hatBand, INK);
       pb.rect(headX - 5, headY - 6, 7, 1, p.hatBand.spec ?? '#b8cde8');
     } else if (isSide) {
       pb.roundRect(headX + 4, headY - 12, 4, 4, 1, SHIRT_WHITE, INK);
@@ -1151,10 +1261,35 @@ function renderHeroFrame(
   const drawFaceDetails = (headX: number, headY: number, mode: 'front' | 'side') => {
     const glassesFrame = '#0f172a';
     if (mode === 'front') {
-      pb.rect(headX - 6, headY + 1, 2, 2, '#cf947e', 42);
-      pb.rect(headX + 4, headY + 1, 2, 2, '#cf947e', 42);
-      pb.rect(headX - 1, headY + 1, 2, 1, p.skin.sh);
-      pb.rect(headX - 2, headY + 4, 4, 1, '#9c4e3d');
+      // Soft rosy Ghibli cheek blush (slightly stronger when happy)
+      const blushAlpha = expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : 85;
+      pb.rect(headX - 7, headY + 2, 3, 2, '#e58e86', blushAlpha);
+      pb.rect(headX + 4, headY + 2, 3, 2, '#e58e86', blushAlpha);
+      // Crisp tiny Ghibli nose (clearly visible on both lit & shaded sides of the face)
+      pb.rect(headX - 1, headY + 2, 2, 1, p.skin.deep);
+      pb.set(headX - 1, headY + 1, p.skin.hi, 180);
+      // Expression-matched mouth
+      if (expr === 'determined') {
+        pb.rect(headX - 2, headY + 4, 4, 1, '#8c453e');
+      } else if (expr === 'sleepy') {
+        pb.rect(headX - 1, headY + 4, 2, 1, '#9e625a');
+      } else if (expr === 'happy') {
+        pb.rect(headX - 2, headY + 4, 4, 1, '#a64d44');
+        pb.rect(headX - 1, headY + 5, 2, 1, '#d97e75');
+        pb.set(headX - 2, headY + 3, '#a64d44');
+        pb.set(headX + 1, headY + 3, '#a64d44');
+      } else if (expr === 'smug') {
+        pb.rect(headX - 1, headY + 4, 3, 1, '#9c4e46');
+        pb.set(headX + 2, headY + 3, '#a6544b');
+      } else if (expr === 'surprised') {
+        pb.rect(headX - 1, headY + 4, 2, 2, '#994740');
+        pb.set(headX, headY + 4, '#d97e75', 140);
+      } else {
+        // gentle: warm soft smile
+        pb.rect(headX - 1, headY + 4, 2, 1, '#a6544b');
+        pb.set(headX - 2, headY + 3, '#b8685c', 110);
+        pb.set(headX + 1, headY + 3, '#b8685c', 110);
+      }
       drawCompactEyes(headX, headY);
       if (app.hasBeard) {
         // Full sculpted jaw beard + crisp mustache
@@ -1179,29 +1314,42 @@ function renderHeroFrame(
         pb.set(headX + 4, headY, '#ffffff');
       }
     } else {
-      pb.rect(headX + 2, headY + 1, 2, 2, '#cf947e', 42);
-      pb.rect(headX + 5, headY + 4, 3, 1, '#9c4e3d');
-      if (blink) {
-        pb.rect(headX + 3, headY - 1, 3, 1, INK);
+      // Soft rosy Ghibli cheek blush right beneath the side eye
+      const blushAlpha = expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : 85;
+      pb.rect(headX + 1, headY + 3, 3, 1, '#e58e86', blushAlpha);
+      // Expression-matched side-profile mouth
+      if (expr === 'determined') {
+        pb.rect(headX + 4, headY + 4, 3, 1, '#8c453e');
+      } else if (expr === 'sleepy') {
+        pb.rect(headX + 5, headY + 4, 2, 1, '#9e625a');
+      } else if (expr === 'happy') {
+        pb.rect(headX + 5, headY + 4, 2, 1, '#a64d44');
+        pb.set(headX + 4, headY + 3, '#a64d44');
+        pb.set(headX + 6, headY + 5, '#d97e75', 160);
+      } else if (expr === 'smug') {
+        pb.rect(headX + 5, headY + 4, 2, 1, '#9c4e46');
+        pb.set(headX + 4, headY + 3, '#a6544b');
+      } else if (expr === 'surprised') {
+        pb.rect(headX + 5, headY + 4, 2, 2, '#994740');
       } else {
-        pb.rect(headX + 3, headY - 3, 3, 1, app.hairStyle === 'bald' ? p.skin.deep : p.hair.deep);
-        pb.rect(headX + 3, headY - 2, 3, 1, INK);
-        pb.rect(headX + 4, headY - 1, 3, 3, '#f8fafc');
-        pb.rect(headX + 5, headY - 1, 2, 3, '#2563eb');
-        pb.rect(headX + 5, headY, 2, 2, '#0f172a');
-        pb.set(headX + 5, headY - 1, '#ffffff');
+        // Gentle small side-profile smile
+        pb.rect(headX + 5, headY + 4, 2, 1, '#a6544b');
+        pb.set(headX + 4, headY + 3, '#b8685c', 110);
       }
+
+      // Identical Ghibli eye helper & vertical anchor as front view so rotating the hero never changes the eyes!
+      drawGhibliEye(headX + 2, headY - 1, 'side');
       if (app.hasBeard) {
         pb.roundRect(headX + 1, headY + 2, 8, 6, 2, p.hair, INK);
         pb.rect(headX + 3, headY + 3, 4, 1, p.hair.hi);
       }
       if (app.hasGlasses) {
-        pb.rect(headX - 4, headY - 2, 13, 1, glassesFrame); // clear side temple arm
-        pb.rect(headX + 3, headY + 2, 6, 1, glassesFrame);
-        pb.rect(headX + 3, headY - 1, 1, 3, glassesFrame);
-        pb.rect(headX + 8, headY - 1, 1, 3, glassesFrame);
-        pb.rect(headX + 4, headY - 1, 4, 3, '#bae6fd', 125);
-        pb.set(headX + 5, headY - 1, '#ffffff');
+        pb.rect(headX - 4, headY - 3, 12, 1, glassesFrame); // side temple arm matching front frame top
+        pb.rect(headX + 1, headY + 2, 6, 1, glassesFrame);
+        pb.rect(headX + 1, headY - 2, 1, 4, glassesFrame);
+        pb.rect(headX + 6, headY - 2, 1, 4, glassesFrame);
+        pb.rect(headX + 2, headY - 2, 4, 4, '#bae6fd', 120);
+        pb.set(headX + 3, headY - 1, '#ffffff');
       }
     }
   };
@@ -1316,7 +1464,9 @@ function renderHeroFrame(
     pb.roundRect(shX - 5, chestY - 2, 10, 4, 2, p.jacket, INK);
     drawHoodBackdrop(headX, headY, 'side');
     pb.ellipse(headX, headY, 8.0, 7.6, p.skin, INK);
-    pb.ellipse(headX + 7, headY + 1, 1.9, 1.7, p.skin, INK);
+    // Soft, rounded Ghibli profile nose seamlessly matching the shaded cheek (no ball, no spike!)
+    pb.rect(headX + 7, headY + 1, 2, 2, p.skin.sh);
+    pb.set(headX + 7, headY + 3, p.skin.deep, 130);
     if (app.hatStyle !== 'hood') {
       pb.ellipse(headX - 4, headY + 1, 2.2, 2.6, p.skin, INK);
     }
@@ -1529,7 +1679,8 @@ function getAppearanceKey(app: PlayerAppearance): string {
     app.bagStyle || 'classic',
     app.bagColor || '#3b82f6',
     app.hasGlasses ? 1 : 0,
-    app.hasBeard ? 1 : 0
+    app.hasBeard ? 1 : 0,
+    app.expression || 'gentle'
   ].join('|');
 }
 
@@ -1606,7 +1757,7 @@ function getGradedHero128(
   frameIdx: number,
   isMoving: boolean
 ): HTMLCanvasElement | null {
-  const key = `${app.skinTone}|${app.hairColor}|${app.hairStyle}|${app.hatStyle}|${app.jacketColor}|${app.pantsColor}|${app.bagStyle || 'classic'}|${app.bagColor || '#3b82f6'}|${app.hasBeard ? 1 : 0}|${app.hasGlasses ? 1 : 0}|${dir4}|${isMoving ? 'w' : 'i'}|${frameIdx}`;
+  const key = `${app.skinTone}|${app.hairColor}|${app.hairStyle}|${app.hatStyle}|${app.jacketColor}|${app.pantsColor}|${app.bagStyle || 'classic'}|${app.bagColor || '#3b82f6'}|${app.hasBeard ? 1 : 0}|${app.hasGlasses ? 1 : 0}|${app.expression || 'gentle'}|${dir4}|${isMoving ? 'w' : 'i'}|${frameIdx}`;
   const hit = heroAtmoCache.get(key);
   if (hit) return hit;
 
@@ -1634,7 +1785,8 @@ export function draw16BitHeroFrame(
   app: PlayerAppearance,
   dir: HeroDir8,
   t: number,
-  isMoving: boolean
+  isMoving: boolean,
+  hideGroundShadow = false
 ): boolean {
   const dir4 = toDir4(dir);
   const frameIdx = computeHeroAnimFrame(t, isMoving);
@@ -1644,21 +1796,23 @@ export function draw16BitHeroFrame(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, ATMO_SIZE, ATMO_SIZE);
 
-  let shadowRx = dir4 === 'east' || dir4 === 'west' ? 22 : 26;
-  if (isMoving) {
-    shadowRx =
-      (dir4 === 'east' || dir4 === 'west'
-        ? SIDE_WALK_KEYS[frameIdx % 8].shadowRx
-        : FB_WALK_KEYS[frameIdx % 8].shadowRx) * 2;
-  }
+  if (!hideGroundShadow) {
+    let shadowRx = dir4 === 'east' || dir4 === 'west' ? 22 : 26;
+    if (isMoving) {
+      shadowRx =
+        (dir4 === 'east' || dir4 === 'west'
+          ? SIDE_WALK_KEYS[frameIdx % 8].shadowRx
+          : FB_WALK_KEYS[frameIdx % 8].shadowRx) * 2;
+    }
 
-  // Soft atmospheric contact shadow matching terrazzo floor
-  const sg = ctx.createRadialGradient(64, 119, 3, 64, 119, shadowRx);
-  sg.addColorStop(0, 'rgba(12, 14, 16, 0.50)');
-  sg.addColorStop(0.7, 'rgba(14, 16, 18, 0.25)');
-  sg.addColorStop(1, 'rgba(14, 16, 18, 0)');
-  ctx.fillStyle = sg;
-  ctx.fillRect(64 - shadowRx, 112, shadowRx * 2, 14);
+    // Soft atmospheric contact shadow matching terrazzo floor
+    const sg = ctx.createRadialGradient(64, 119, 3, 64, 119, shadowRx);
+    sg.addColorStop(0, 'rgba(12, 14, 16, 0.50)');
+    sg.addColorStop(0.7, 'rgba(14, 16, 18, 0.25)');
+    sg.addColorStop(1, 'rgba(14, 16, 18, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(64 - shadowRx, 112, shadowRx * 2, 14);
+  }
 
   ctx.drawImage(frame, 0, 0);
   return true;

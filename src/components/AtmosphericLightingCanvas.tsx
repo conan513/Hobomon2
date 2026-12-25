@@ -1309,7 +1309,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               ? [{ xPct: 0.062, yPct: 0.628, radius: 135, color: '255, 196, 108', intensity: 0.34 }]
               : curZoneId === 'bathroom'
               ? [{ xPct: 0.242, yPct: 0.305, radius: 145, color: '255, 206, 128', intensity: 0.32 }]
-              : curZoneId === 'panel'
+              : curZoneId === 'panel' || curZoneId === 'panel_f3' || curZoneId === 'panel_lift'
               ? [
                   { xPct: 0.1664, yPct: 0.264, radius: 160, color: '255, 196, 108', intensity: 0.36 },
                   { xPct: 0.5701, yPct: 0.264, radius: 160, color: '255, 196, 108', intensity: 0.36 },
@@ -1330,7 +1330,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               const lamp = activeLamps[i];
               const flicker = prefersReduced
                 ? 1
-                : theme === 'panel' && curZoneId !== 'room' && curZoneId !== 'bathroom' && curZoneId !== 'panel' && i === 2
+                : theme === 'panel' && curZoneId !== 'room' && curZoneId !== 'bathroom' && curZoneId !== 'panel' && curZoneId !== 'panel_f3' && i === 2
                 ? Math.sin(t * 17.5) > 0.88 ? 0.62 : 0.92 + Math.sin(t * 3.1) * 0.08
                 : 0.93 + Math.sin(t * (2.2 + i * 0.7) + i * 2.1) * 0.07;
               drawLight(lamp.xPct, lamp.yPct, lamp.radius * (0.96 + flicker * 0.04), lamp.color, lamp.intensity * flicker * lampScale, 2.15, 2.15);
@@ -1463,7 +1463,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               const skew = shiftX / Math.max(24, dropH + wh * 0.35);
               const glassLead = wh * 0.14;
               const winCx = wx + ww * 0.5;
-              const perspFan = curZoneId === 'room' || curZoneId === 'panel' ? 0.58 : 0.36;
+              const perspFan = curZoneId === 'room' || curZoneId === 'panel' || curZoneId === 'panel_f3' ? 0.58 : 0.36;
               dirX = shiftX; dirY = dropH + wh * 0.35; originX = winCx; originY = sillY - glassLead;
 
               const pCount = win.kind === 'window' ? win.panes ?? 1 : 1;
@@ -1485,7 +1485,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
 
               const baseA = Math.min(0.76, tod.beamAlpha * 0.72 * sScale * lOp * shimmer);
               const spread = renderBeamsFront ? 1.14 : 1;
-              const floorTopY = Math.max(sillY + dropH * 0.25, bh * (curZoneId === 'panel' ? 0.75 : curZoneId === 'room' ? 0.67 : 0.66));
+              const floorTopY = Math.max(sillY + dropH * 0.25, bh * (curZoneId === 'panel' || curZoneId === 'panel_f3' ? 0.75 : curZoneId === 'room' ? 0.67 : 0.66));
               const floorH = Math.max(18, Math.min(bh * 0.99, endY) - floorTopY);
               const floorDrop = floorTopY - sillY;
               const floorA = Math.min(0.42, tod.beamAlpha * 0.34 * sScale * shimmer);

@@ -123,8 +123,12 @@ function isPanelFloorZone(z: ZoneId): boolean {
   return z === 'panel' || z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
 }
 
+function isWidePanelFloor(z: ZoneId): boolean {
+  return z === 'panel' || z === 'panel_f3' || z === 'panel_lift';
+}
+
 function isZoomedPanelCam(z: ZoneId): boolean {
-  return z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
+  return z === 'panel_lobby';
 }
 
 function findNearestExitPortal(
@@ -157,12 +161,64 @@ function findNearestExitPortal(
   return { x: bestX, y: bestY };
 }
 
+const INTERIOR_FEET_OFFSET_Y = 0.96;
+const INTERIOR_FOOT_HALF_W = 0.18;
+
+// Pixel-aligned walkable feet polygons (16x11 grid coords) for perspective rooms
+const ROOM_FLOOR_POLY: [number, number][] = [
+  [7.18, 8.05], // Bed footboard back-right edge at baseboard
+  [14.52, 8.05], // Back-right baseboard / left edge of right door
+  [15.52, 9.65], // Bottom edge of right doorway threshold
+  [15.92, 10.68], // Foreground right floor edge
+  [0.82, 10.68], // Foreground left floor edge
+  [1.98, 9.65], // Front-right corner clearing nightstand
+  [7.18, 9.65] // Front-right corner clearing bed footboard
+];
+
+const BATHROOM_FLOOR_POLY: [number, number][] = [
+  [3.1, 9.0], // Back-left baseboard corner
+  [12.02, 9.0], // Right doorway corner just left of toilet
+  [11.95, 9.55], // Left side of toilet rim
+  [11.95, 10.3], // Front-left corner clearing toilet base
+  [14.72, 10.52], // Front edge clearing WC brush holder
+  [15.32, 10.82], // Foreground right angled wall
+  [0.68, 10.82] // Foreground left angled wall
+];
+
+function pointInPolygon(px: number, py: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    const intersects = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function getInteriorFloorPoly(zoneId: ZoneId): [number, number][] | null {
+  if (zoneId === 'room') return ROOM_FLOOR_POLY;
+  if (zoneId === 'bathroom') return BATHROOM_FLOOR_POLY;
+  return null;
+}
+
+function isInsideInteriorFeetPoly(zoneId: ZoneId, fx: number, fy: number): boolean {
+  const poly = getInteriorFloorPoly(zoneId);
+  if (!poly) return true;
+  const cx = fx + 0.5;
+  const cy = fy + INTERIOR_FEET_OFFSET_Y;
+  return (
+    pointInPolygon(cx - INTERIOR_FOOT_HALF_W, cy, poly) &&
+    pointInPolygon(cx + INTERIOR_FOOT_HALF_W, cy, poly)
+  );
+}
+
 export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
-  room: { x: 7, y: 8 },
+  room: { x: 8, y: 8 },
   bathroom: { x: 4, y: 9 },
   panel: { x: 2, y: 8 },
-  panel_f3: { x: 13, y: 5 },
-  panel_lift: { x: 2, y: 5 },
+  panel_f3: { x: 2, y: 8 },
+  panel_lift: { x: 2, y: 8 },
   panel_lobby: { x: 2, y: 4 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
@@ -224,7 +280,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 }) => {
   const zone = ZONES[zoneId];
   const gridW = zone.grid[0]?.length ?? GRID_W;
-  const isPanelF4 = zoneId === 'panel';
+  const isWidePanel = isWidePanelFloor(zoneId);
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [dir8, setDir8] = useState<HeroDir8>('south-east');
   const [isMoving, setIsMoving] = useState<boolean>(false);
@@ -451,7 +507,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       const gw = stateRef.current.zoneId === zId ? stateRef.current.zone.grid[0]?.length ?? GRID_W : ZONES[zId].grid[0]?.length ?? GRID_W;
       const stage = cameraStageRef.current;
       let sxPct = ((fx + 0.5) / gw) * 100;
-      let syPct = ((fy - (isZoomedPanelCam(zId) ? 1.15 : zId === 'panel' ? 1.85 : 0.35)) / GRID_H) * 100;
+      let syPct = ((fy - (isZoomedPanelCam(zId) ? 1.15 : isWidePanelFloor(zId) ? 1.85 : 0.35)) / GRID_H) * 100;
       if (stage) {
         if (isZoomedPanelCam(zId)) {
           const camScale = 1.48;
@@ -464,7 +520,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           stage.style.transform = `scale(${camScale}) translate3d(${tx}%, ${ty}%, 0)`;
           sxPct = camScale * (pxPct + tx);
           syPct = camScale * (((fy - 1.15) / GRID_H) * 100 + ty);
-        } else if (zId === 'panel') {
+        } else if (isWidePanelFloor(zId)) {
           const ratio = PANEL_F4_WORLD_RATIO;
           const viewWInStage = 100 / ratio;
           const minShiftPct = viewWInStage - 100;
@@ -522,11 +578,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     if (!pendingPistaExit || zoneId !== 'panel_lift') return;
 
     // Ensure player is never overlapping Pista during the cutscene
-    if (posRef.current.y < 4.95) {
-      const safeX = Math.max(3.6, Math.min(5.2, posRef.current.x));
-      posRef.current = { x: safeX, y: 5.05 };
-      camPosRef.current = { x: safeX, y: 5.05 };
-      applyVisualTransforms(safeX, 5.05, 'panel_lift', safeX, 5.05);
+    if (posRef.current.y < 8.85 && Math.abs(posRef.current.x - 17.35) < 1.3) {
+      const safeX = Math.max(15.6, Math.min(18.8, posRef.current.x));
+      posRef.current = { x: safeX, y: 9.0 };
+      camPosRef.current = { x: safeX, y: 9.0 };
+      applyVisualTransforms(safeX, 9.0, 'panel_lift', safeX, 9.0);
     }
     heldStackRef.current = [];
     clickTargetRef.current = null;
@@ -549,7 +605,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
     const t4 = window.setTimeout(() => {
       setPistaPhase('walking_up');
-    }, 2600);
+    }, 3450);
 
     const t5 = window.setTimeout(() => {
       setPistaPhase('done');
@@ -557,7 +613,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       stateRef.current.onStatusMessage?.(
         'A lift megnyílt! Lépj be a vezérlőpanelhez, vagy hívd le bármelyik emeletről!'
       );
-    }, 3150);
+    }, 4000);
 
     return () => {
       window.clearTimeout(t1);
@@ -571,7 +627,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   // Post-battle beggar resolution: flee straight to nearest map exit & despawn,
   // OR share a bro fist / dap animation with the player on capture before leaving the empty mat behind!
   useEffect(() => {
-    if (!pendingBeggarResolution || zoneId !== 'panel') {
+    if (!pendingBeggarResolution || !isWidePanelFloor(zoneId)) {
       setBeggarAnim(null);
       return;
     }
@@ -886,8 +942,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   // If an older save left the player standing on a newly blocked wall/fence/water tile or out-of-band panel row, nudge to nearest safe spot
   useEffect(() => {
+    if (
+      getInteriorFloorPoly(zoneId) &&
+      isInsideInteriorFeetPoly(zoneId, posRef.current.x, posRef.current.y)
+    ) {
+      return;
+    }
     const ch = zone.grid[playerY]?.[playerX];
-    const outOfPanelBand = zoneId === 'panel' && (playerY < 8 || playerY > 10);
+    const outOfPanelBand = isWidePanelFloor(zoneId) && (playerY < 8 || playerY > 10);
     if (!outOfPanelBand && ch && isTileWalkable(charToTile(ch))) return;
     let best: { x: number; y: number } = SAFE_SPAWN[zoneId];
     let bestDist = Infinity;
@@ -1046,27 +1108,40 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       curX?: number,
       curY?: number
     ): { ok: boolean; hitNpc?: MapNpc } => {
-      const cx = fx + 0.5;
-      const cy = fy + FOOT_OFFSET_Y;
-      const corners: [number, number][] = [
-        [cx - HALF_W, cy - HALF_H],
-        [cx + HALF_W, cy - HALF_H],
-        [cx - HALF_W, cy + HALF_H],
-        [cx + HALF_W, cy + HALF_H]
-      ];
-      for (const [px, py] of corners) {
-        const tx = Math.floor(px);
-        const ty = Math.floor(py);
-        if (ty < 0 || ty >= targetZone.grid.length || tx < 0 || tx >= targetZone.grid[0].length) {
+      if (getInteriorFloorPoly(targetZone.id)) {
+        if (!isInsideInteriorFeetPoly(targetZone.id, fx, fy)) {
+          // Never trap the player if an edge/legacy position starts outside the floor polygon
+          if (curX !== undefined && curY !== undefined && !isInsideInteriorFeetPoly(targetZone.id, curX, curY)) {
+            const safe = SAFE_SPAWN[targetZone.id];
+            const curD = Math.hypot(curX - safe.x, curY - safe.y);
+            const nextD = Math.hypot(fx - safe.x, fy - safe.y);
+            if (nextD < curD) return { ok: true };
+          }
           return { ok: false };
         }
-        const ch = targetZone.grid[ty][tx];
-        if (!isTileWalkable(charToTile(ch))) {
-          return { ok: false };
+      } else {
+        const cx = fx + 0.5;
+        const cy = fy + FOOT_OFFSET_Y;
+        const corners: [number, number][] = [
+          [cx - HALF_W, cy - HALF_H],
+          [cx + HALF_W, cy - HALF_H],
+          [cx - HALF_W, cy + HALF_H],
+          [cx + HALF_W, cy + HALF_H]
+        ];
+        for (const [px, py] of corners) {
+          const tx = Math.floor(px);
+          const ty = Math.floor(py);
+          if (ty < 0 || ty >= targetZone.grid.length || tx < 0 || tx >= targetZone.grid[0].length) {
+            return { ok: false };
+          }
+          const ch = targetZone.grid[ty][tx];
+          if (!isTileWalkable(charToTile(ch))) {
+            return { ok: false };
+          }
         }
       }
 
-      if (targetZone.id === 'panel') {
+      if (isWidePanelFloor(targetZone.id)) {
         if (fy < 8.0 && (curY === undefined || fy < curY)) return { ok: false };
         if (fy > 9.96 && (curY === undefined || fy > curY)) return { ok: false };
       }
@@ -1075,7 +1150,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
       // Unbypassable guard zone across the entire 2nd-floor elevator doorway until Pista is defeated
       if (targetZone.id === 'panel_lift' && !unlocked) {
-        if (fx >= 3.35 && fx <= 5.65 && fy <= 4.38) {
+        if (fx >= 16.05 && fx <= 18.65 && fy <= 8.42) {
           const pista = targetZone.npcs.find((n) => n.id === 'panel_pista');
           return { ok: false, hitNpc: pista };
         }
@@ -1085,10 +1160,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         // Pista leaves after defeat
         if (npc.id === 'panel_pista' && unlocked) continue;
 
-        const npcX = npc.id === 'panel_pista' ? 4.5 : npc.x;
-        const npcY = npc.id === 'panel_pista' ? 4.2 : npc.y;
-        const hitX = npc.id === 'panel_pista' ? 0.9 : 0.56;
-        const hitY = npc.id === 'panel_pista' ? 0.56 : 0.42;
+        const npcX = npc.id === 'panel_pista' ? 17.35 : npc.x;
+        const npcY = npc.id === 'panel_pista' ? 8.05 : npc.y;
+        const hitX = npc.id === 'panel_pista' ? 0.95 : 0.56;
+        const hitY = npc.id === 'panel_pista' ? 0.58 : 0.42;
 
         if (Math.abs(fx - npcX) < hitX && Math.abs(fy - npcY) < hitY) {
           // NEVER trap the player inside an NPC: allow moving away if already overlapping!
@@ -1140,8 +1215,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     let bestDist = 1.45;
     for (const npc of s.zone.npcs) {
       if (npc.id === 'panel_pista' && s.isElevatorUnlocked) continue;
-      const nx = npc.id === 'panel_pista' ? 4.5 : npc.x;
-      const ny = npc.id === 'panel_pista' ? 4.2 : npc.y;
+      const nx = npc.id === 'panel_pista' ? 17.35 : npc.x;
+      const ny = npc.id === 'panel_pista' ? 8.05 : npc.y;
       const d = Math.hypot(nx - fx, ny - fy);
       if (d < bestDist) {
         bestDist = d;
@@ -1163,11 +1238,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     }
 
     const gw = s.zone.grid[0]?.length ?? GRID_W;
+    const footYOffset = getInteriorFloorPoly(s.zoneId) ? INTERIOR_FEET_OFFSET_Y : FOOT_OFFSET_Y;
     const tx = Math.max(0, Math.min(gw - 1, Math.floor(fx + 0.5)));
-    const ty = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy + FOOT_OFFSET_Y)));
+    const ty = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy + footYOffset)));
     const currentTile = charToTile(s.zone.grid[ty]?.[tx] || '.');
-    if (currentTile === 'heal_stand') {
-      s.onTriggerHealStand(s.zoneId, tx, ty, HEAL_CHECKPOINT_LABELS[s.zoneId]);
+    if (
+      currentTile === 'heal_stand' ||
+      (s.zoneId === 'room' && fx <= 8.1 && fy >= 6.8 && fy <= 9.2)
+    ) {
+      s.onTriggerHealStand(
+        s.zoneId,
+        s.zoneId === 'room' ? 7 : tx,
+        s.zoneId === 'room' ? 8 : ty,
+        HEAL_CHECKPOINT_LABELS[s.zoneId]
+      );
     } else if (currentTile === 'shop_door') s.onOpenShop();
     else if (currentTile === 'repont') s.onUseRepont();
     else if (
@@ -1270,8 +1354,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }
 
           const gw = s.zone.grid[0]?.length ?? GRID_W;
+          const footYOffset = getInteriorFloorPoly(s.zoneId) ? INTERIOR_FEET_OFFSET_Y : FOOT_OFFSET_Y;
           const tileX = Math.max(0, Math.min(gw - 1, Math.floor(nx + 0.5)));
-          const tileY = Math.max(0, Math.min(GRID_H - 1, Math.floor(ny + FOOT_OFFSET_Y)));
+          const tileY = Math.max(0, Math.min(GRID_H - 1, Math.floor(ny + footYOffset)));
           if (
             tileX !== lastReportedTileRef.current.x ||
             tileY !== lastReportedTileRef.current.y
@@ -1527,8 +1612,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           ref={cameraStageRef}
           className="absolute inset-y-0 left-0 origin-top-left transition-none isolate"
           style={{
-            width: isPanelF4 ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
-            willChange: useClosePanelCam || isPanelF4 ? 'transform' : 'auto'
+            width: isWidePanel ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
+            willChange: useClosePanelCam || isWidePanel ? 'transform' : 'auto'
           }}
         >
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
@@ -1546,23 +1631,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             }
             className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06] transition-[filter] duration-500"
           />
-        )}
-
-        {/* Backdrop-only soft neutralizer for static baked window streaks in F3 stairwell (sits BEHIND characters!) */}
-        {!imgFailed && zoneId === 'panel_f3' && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none z-[2]"
-            style={{ filter: 'blur(16px)' }}
-          >
-            <div
-              className="absolute inset-0"
-              style={{
-                clipPath: 'polygon(57% 11%, 69% 11%, 79% 74%, 47% 74%)',
-                background: 'rgba(14, 22, 38, 0.56)'
-              }}
-            />
-          </div>
         )}
 
         {/* Window exterior sky & glass overlays rendered strictly BEHIND characters & props */}
@@ -1824,14 +1892,21 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       return;
                     }
                     if (npcHere && !(npcHere.id === 'panel_pista' && isElevatorUnlocked)) {
-                      const nx = npcHere.id === 'panel_pista' ? 4.5 : npcHere.x;
-                      const ny = npcHere.id === 'panel_pista' ? 4.2 : npcHere.y;
+                      const nx = npcHere.id === 'panel_pista' ? 17.35 : npcHere.x;
+                      const ny = npcHere.id === 'panel_pista' ? 8.05 : npcHere.y;
                       const d = Math.hypot(nx - posRef.current.x, ny - posRef.current.y);
                       if (d <= 1.8) {
                         soundFx.playSelect();
                         onInteractNpc(npcHere);
                       } else {
                         clickTargetRef.current = { x: nx, y: Math.min(ny + 0.85, GRID_H - 1) };
+                      }
+                    } else if (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8) {
+                      if (posRef.current.x <= 8.2) {
+                        soundFx.playSelect();
+                        onTriggerHealStand('room', 7, 8, HEAL_CHECKPOINT_LABELS.room);
+                      } else {
+                        clickTargetRef.current = { x: 7, y: 8 };
                       }
                     } else if (walkable) {
                       clickTargetRef.current = { x, y };
@@ -1845,18 +1920,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   }}
                   aria-label={`Mező ${x},${y}`}
                   className={`relative flex items-center justify-center p-0 transition-colors duration-150 ${
-                    walkable || getPanelPropThought(zoneId, x, y)
+                    walkable ||
+                    getPanelPropThought(zoneId, x, y) ||
+                    (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8)
                       ? 'cursor-pointer'
                       : 'cursor-default'
                   } ${isAdjacent && walkable ? 'hover:bg-amber-200/12' : ''}`}
                 >
-                  {/* Glowing Landmarks */}
-                  {tile === 'heal_stand' && (() => {
+                  {/* Glowing Landmarks (bedroom bed stays clean with no floating sign) */}
+                  {tile === 'heal_stand' && zoneId !== 'room' && (() => {
                     const isActiveCp =
                       activeCheckpoint.zoneId === zoneId &&
                       activeCheckpoint.x === x &&
                       activeCheckpoint.y === y;
-                    const baseLabel = zoneId === 'room' ? 'ÁGY' : 'GYÓGY';
+                    const baseLabel = 'GYÓGY';
                     return (
                       <div className="flex flex-col items-center pointer-events-none">
                         {isActiveCp && (
@@ -1954,9 +2031,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       )}
                       <div className="w-7 h-7 bg-amber-500/35 border border-amber-300/90 shadow-[0_0_14px_rgba(251,191,36,0.7)] flex items-center justify-center">
                         <span className="font-pixel text-xs text-amber-100 leading-none">
-                          {useClosePanelCam && tile === 'portal_west'
+                          {(useClosePanelCam || zoneId === 'panel_f3' || zoneId === 'panel_lift') && tile === 'portal_west'
                             ? '▲'
-                            : (useClosePanelCam || zoneId === 'panel') && zoneId !== 'panel_lobby' && tile === 'portal_east'
+                            : (useClosePanelCam || isWidePanel) && zoneId !== 'panel_lobby' && tile === 'portal_east'
                             ? '▼'
                             : tile === 'portal_north'
                             ? '▲'
@@ -1976,7 +2053,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         </div>
 
         {/* Y-Sorted Encounter Props Layer */}
-        {isPanelF4 &&
+        {isWidePanel &&
           getDailyPanelBeggars(gameDay, zone, knockedOutBeggars).map((b) => {
             const isAmbushingHere = Boolean(
               pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
@@ -2226,7 +2303,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           })}
         {zone.grid.map((row, y) =>
           row.split('').map((ch, x) => {
-            if (isPanelF4 || charToTile(ch) !== 'ambush') return null;
+            if (isWidePanel || charToTile(ch) !== 'ambush') return null;
             return (
               <div
                 key={`prop-${x}-${y}`}
@@ -2284,20 +2361,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
           if (isPista) {
             widthPct = (1 / gridW) * 100;
-            // Stand squarely centered over the 2nd-floor elevator doorway opening (x=4.5, y=4.05)
-            leftPct = (4.5 / gridW) * 100;
-            topPct = (4.05 / GRID_H) * 100;
+            // Stand squarely centered over the 2nd-floor elevator doorway opening (x=17.35 -> center 17.85, y=8.05)
+            leftPct = (17.35 / gridW) * 100;
+            topPct = (8.05 / GRID_H) * 100;
             if (pistaPhase === 'walking_down') {
-              topPct = (4.95 / GRID_H) * 100;
+              topPct = (8.9 / GRID_H) * 100;
               transMs = 380;
             } else if (pistaPhase === 'walking_left') {
               leftPct = (1.5 / gridW) * 100;
-              topPct = (4.95 / GRID_H) * 100;
+              topPct = (8.9 / GRID_H) * 100;
               npcFacing = 'left';
-              transMs = 950;
+              transMs = 1750;
             } else if (pistaPhase === 'walking_up') {
               leftPct = (1.5 / gridW) * 100;
-              topPct = (3.95 / GRID_H) * 100;
+              topPct = (7.45 / GRID_H) * 100;
               npcFacing = 'left';
               opacity = 0;
               transMs = 520;
@@ -2322,7 +2399,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   ? `left ${transMs}ms linear, top ${transMs}ms linear, opacity ${transMs}ms ease-out`
                   : undefined,
                 zIndex: isPista
-                  ? rowFootZ(pistaPhase === 'walking_down' || pistaPhase === 'walking_left' ? 5 : 4.2)
+                  ? rowFootZ(pistaPhase === 'walking_down' || pistaPhase === 'walking_left' ? 9 : 8.2)
                   : rowFootZ(npc.y)
               }}
             >
@@ -2346,14 +2423,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   !
                 </span>
               )}
-              {useClosePanelCam || zoneId === 'panel' ? (
+              {useClosePanelCam || isWidePanel ? (
                 <div
                   className="pointer-events-none flex items-end justify-center shrink-0"
                   style={{
                     height:
                       npc.spriteVariant === 'clue_note'
                         ? '135%'
-                        : zoneId === 'panel'
+                        : isWidePanel
                         ? '440%'
                         : '215%'
                   }}
@@ -2388,7 +2465,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }}
         >
           <div className="w-full h-full flex items-end justify-center relative pb-0.5">
-            {zoneId === 'room' || zoneId === 'bathroom' || zoneId === 'panel' || useClosePanelCam ? (
+            {zoneId === 'room' || zoneId === 'bathroom' || isWidePanel || useClosePanelCam ? (
               <div
                 className="pointer-events-none flex items-end justify-center shrink-0"
                 style={{
@@ -2397,7 +2474,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       ? '545%'
                       : zoneId === 'room'
                       ? '540%'
-                      : zoneId === 'panel'
+                      : isWidePanel
                       ? '450%'
                       : '215%',
                   transform:

@@ -55,10 +55,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     subtitle: 'Éjszakai menedék, utcai lámpafény és a puha ágy — alapértelmezett checkpoint',
     recommendedLevels: 'Biztonságos Zóna',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_bedroom_night_hd2d_1798141533295.jpg (1376x768, 16x11):
-    // Rows 0-7: back wall, window, wardrobe & upper bed
-    // Row 8: Bed edge heal checkpoint H at (6,8), cozy rug/parquet floor (7..13,8), right door E at (14,8)
-    // Row 9: South portal D at (10,9) into bathroom aligned with the middle window pane, open lower floor
+    // Pixel-aligned with panel_bedroom_clean_1798152240670.jpg (1376x768, 16x11):
+    // Exact angled walls, bed footboard, and nightstand bounds are enforced by ROOM_FLOOR_POLY in OverworldMap.tsx
+    // Row 8: Bed-side heal checkpoint H at (7,8), open floor (8..13,8), right door E at (14,8)
+    // Row 9: Rug in front of bed (2..9,9) and open parquet (10..15,9)
+    // Row 10: Foreground rug & parquet (1..15,10), bathroom portal D at (12,10) centered under the right window pane
     grid: [
       '################',
       '################',
@@ -68,9 +69,9 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '################',
-      '######H.......E#',
-      '######....D....#',
-      '################'
+      '#######H......E#',
+      '#...............',
+      '#...........D...'
     ],
     portals: [
       {
@@ -98,9 +99,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     subtitle: 'Nézz a tükörbe és változtasd meg a nevedet vagy a megjelenésedet bármikor',
     recommendedLevels: 'Biztonságos Zóna',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_bathroom_final_1798190034429.jpg (1376x768, 16x11):
-    // Rows 0-8: wall, mirror (left), sink, bathtub & shower rod, right-center wooden doorway
-    // Row 9: tiled floor & bathmat (cols 2..10), doorway E back to room at (11,9)
+    // Pixel-aligned with panel_bathroom_wc_1798197375439.jpg (1376x768, 16x11):
+    // Exact angled side walls, tub/back baseboard, and right-wall toilet/brush are enforced by BATHROOM_FLOOR_POLY in OverworldMap.tsx
+    // Row 9: green tiled floor & bathmat (2..10,9), doorway E back to room at (11,9), right floor (12..13,9)
+    // Row 10: foreground diamond-tiled floor (1..14,10)
     grid: [
       '################',
       '################',
@@ -111,15 +113,15 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '################',
-      '##.........E####',
-      '################'
+      '#..........E...#',
+      '................'
     ],
     portals: [
       {
         direction: 'east',
         targetZone: 'room',
-        targetX: 10,
-        targetY: 8,
+        targetX: 12,
+        targetY: 9,
         label: 'Vissza a szobába'
       }
     ],
@@ -160,8 +162,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'east',
         targetZone: 'panel_f3',
-        targetX: 13,
-        targetY: 5,
+        targetX: 2,
+        targetY: 8,
         label: 'Lépcsőn le a 3. emeletre'
       }
     ],
@@ -195,25 +197,25 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   panel_f3: {
     id: 'panel_f3',
     name: 'Panelház · 3. Emelet (Lépcsőház)',
-    subtitle: 'Fel a 4. emeletre jobbra, zárt lift és lefelé tartó lépcső a 2. emeletre balra',
+    subtitle: 'Lépcső fel a 4. emeletre balra, Csepel bicikli a tejüveg ablaknál, lift és lépcső le jobbra',
     recommendedLevels: 'Lv. 2–3 (1. Párbaj)',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_f3_corridor_narrow_1798147968048.jpg (1376x768, 16x11):
-    // Row 4: closed elevator (col 1-2 above row 5), left stairs DOWN E (5,4), right stairs UP A (13-14,4)
-    // Rows 5-6: narrow 2-row speckled terrazzo stairwell landing
-    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
+    // Seamless 27x11 side-scrolling corridor (2307x768, panel_f3_panorama_new.jpg):
+    // West: UP stairwell A (1,8), radiator & notice board (3-5), door #13 (6-8), frosted window & Csepel bike (9-13)
+    // Center: III.EM. pillar / Bódult Béla (14,8)
+    // East: elevator (16-19), electrical box, broom, radiator & fire hose (20-23), DOWN stairwell E to f2 (25,8)
     grid: [
-      '################',
-      '################',
-      '################',
-      '################',
-      '#####E#######AA#',
-      '#..........G...#',
-      '#...G...G......#',
-      '################',
-      '################',
-      '################',
-      '################'
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '#A.......................E#',
+      '#.........................#',
+      '#.........................#'
     ],
     portals: [
       {
@@ -227,7 +229,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         direction: 'east',
         targetZone: 'panel_lift',
         targetX: 2,
-        targetY: 5,
+        targetY: 8,
         label: 'Le a 2. emeleti lifttérbe'
       }
     ],
@@ -241,11 +243,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_bela',
         name: 'Bódult Béla',
         role: 'Betévedt · 1. Gyakorló Párbaj',
-        x: 9,
-        y: 5,
+        x: 14,
+        y: 8,
         spriteVariant: 'villager',
         dialogue: [
-          '„Hé, te vagy a negyedikről?! Itt a bal oldali lépcsőn tudsz lemenni a másodikra — de előbb játsszunk le egy párbajt a lámpa fényében!”',
+          '„Hé, te vagy a negyedikről?! Itt a jobb oldali lépcsőn tudsz lemenni a másodikra — de előbb játsszunk le egy párbajt a lámpa fényében!”',
           '„Itt megtanulod a támadást, a PP-t, a típus-előnyöket és a Forint zsákmányolást. Mutasd, mit tud az új társad!”'
         ],
         trainerTeam: [{ speciesId: 'repontos_robi', level: 2 }],
@@ -257,32 +259,32 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   panel_lift: {
     id: 'panel_lift',
     name: 'Panelház · 2. Emelet (Lifttér)',
-    subtitle: 'Balra a 3. emeleti lépcső, mellette félig nyitott lift lefelé — jobbra eltorlaszolt lépcső',
+    subtitle: 'Balra a 3. emeleti lépcső, középen őrzött lift — jobbra deszkával eltorlaszolt lépcsőház',
     recommendedLevels: 'Lv. 2–3 (2. Párbaj)',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_f2_corridor_narrow_1798147970097.jpg (1376x768, 16x11):
-    // Row 4: glowing left stairs UP A (1-2,4), half-open glowing elevator DOWN E (4-5,4), barricaded right stairs (blocked)
-    // Rows 5-6: narrow 2-row elevator corridor (crates/barricade blocked at cols 11-15 in row 5)
-    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
+    // Seamless 27x11 side-scrolling corridor (2307x768, panel_f2_panorama_new.jpg):
+    // West: UP stairwell A (1,8), radiator & notice board (3-5), door #9 (6-8), plant shelf + crates (11-13)
+    // Center: II.EM. pillar / Kíváncsi Jani (14,8)
+    // East: elevator / Őrmester Pista (17,8), warning electrical box & stacked crates (20-23), barricaded right stairs (24-26 blocked)
     grid: [
-      '################',
-      '################',
-      '################',
-      '################',
-      '#AA#EE##########',
-      '#..........#####',
-      '#...G...G...G..#',
-      '################',
-      '################',
-      '################',
-      '################'
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '#A......................###',
+      '#........................##',
+      '#.........................#'
     ],
     portals: [
       {
         direction: 'west',
         targetZone: 'panel_f3',
-        targetX: 5,
-        targetY: 5,
+        targetX: 24,
+        targetY: 8,
         label: 'Fel a 3. emeleti lépcsőházba'
       },
       {
@@ -303,11 +305,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_jani',
         name: 'Kíváncsi Jani',
         role: 'Lifttér · Befogási Tipp',
-        x: 7,
-        y: 5,
+        x: 14,
+        y: 8,
         spriteVariant: 'prof',
         dialogue: [
-          '„Szerencse, hogy itt a félig nyitott lift! A jobb oldali lépcsőt deszkákkal és ládákkal eltorlaszolták.”',
+          '„Szerencse, hogy itt a lift! A jobb oldali lépcsőt deszkákkal és ládákkal eltorlaszolták.”',
           '„Minél kevesebb a vad csöves HP-ja, annál nagyobb eséllyel áll melléd egy Aprópénzért vagy Töltött Cigiért. Ha ★ Csillogó (Shiny) egyedet látsz, ne engedd el!”',
           '„Tessék, itt van még 2 szál Töltött Cigi! Ha már lent jársz a földszinten, nézd meg a faliújság alatti furcsa cédulát is...”'
         ],
@@ -321,8 +323,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_pista',
         name: 'Őrmester Pista',
         role: 'Liftőr · 2. Gyakorló Párbaj',
-        x: 4,
-        y: 4,
+        x: 17,
+        y: 8,
         spriteVariant: 'inspector',
         dialogue: [
           '„Állj meg! A lépcsőt eltorlaszoltuk, a lift kulcsát pedig nálam zártam le — amíg nem győzöl le, senki nem megy sehova!”',
@@ -366,8 +368,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'west',
         targetZone: 'panel_lift',
-        targetX: 4,
-        targetY: 5,
+        targetX: 17,
+        targetY: 8,
         label: 'Lifttel fel a 2. emeletre'
       },
       {

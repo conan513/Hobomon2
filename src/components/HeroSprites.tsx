@@ -320,19 +320,17 @@ export const HeroBedSilhouetteSprite: React.FC<{
         px(ctx, 8, 29 + br * 0.5, 13, 12, BODY);
         px(ctx, 6, 32 + br * 0.5, 16, 7, BODY);
         px(ctx, 9, 27 + br * 0.5, 10, 3, BODY);
-        // Tousled messy bedhead hair silhouettes
-        px(ctx, 5, 29 + br * 0.5, 5, 4, BODY);
-        px(ctx, 7, 25 + br * 0.5, 4, 3, BODY);
-        px(ctx, 12, 24 + br * 0.5, 4, 4, BODY);
-        px(ctx, 16, 26 + br * 0.5, 3, 3, BODY);
+        // Clean short-hair rounded silhouette (no accessories or spikes)
+        px(ctx, 7, 28 + br * 0.5, 11, 4, BODY);
+        px(ctx, 9, 26 + br * 0.5, 7, 3, BODY);
         // Profile brow, nose & chin tilted up toward ceiling
         px(ctx, 21, 31 + br * 0.5, 2, 2, BODY);
         px(ctx, 22, 33 + br * 0.5, 2, 2, BODY);
         px(ctx, 10, 32 + br * 0.5, 7, 3, MID);
 
         // Warm amber sodium window rim-light tracing the entire sleeping contour!
-        px(ctx, 12, 24 + br * 0.5, 4, 1, RIM_BRIGHT);
-        px(ctx, 17, 26 + br * 0.5, 2, 2, RIM);
+        px(ctx, 10, 26 + br * 0.5, 6, 1, RIM_BRIGHT);
+        px(ctx, 16, 27 + br * 0.5, 2, 1, RIM);
         px(ctx, 20, 29 + br * 0.5, 1, 2, RIM);
         px(ctx, 22, 32 + br * 0.5, 2, 1, RIM);
         px(ctx, 29, 30 + br, 9, 1, RIM_BRIGHT);
@@ -397,12 +395,10 @@ export const HeroBedSilhouetteSprite: React.FC<{
         px(ctx, 14, 7 + jolt, 15, 8, BODY);
         px(ctx, 28, 8 + jolt, 3, 2, BODY); // nose
         px(ctx, 27, 12 + jolt, 2, 2, BODY); // chin
-        // Tousled spiky bedhead hair silhouette
-        px(ctx, 13, 3 + jolt, 14, 5, BODY);
-        px(ctx, 11, 5 + jolt, 4, 5, BODY);
-        px(ctx, 15, 0 + jolt, 4, 4, BODY);
-        px(ctx, 20, 1 + jolt, 4, 3, BODY);
-        px(ctx, 25, 2 + jolt, 3, 3, BODY);
+        // Clean short-hair rounded silhouette (no accessories or spikes)
+        px(ctx, 15, 3 + jolt, 12, 4, BODY);
+        px(ctx, 17, 2 + jolt, 8, 2, BODY);
+        px(ctx, 13, 5 + jolt, 3, 6, BODY);
         // Silhouette amber glint eye
         px(ctx, 25, 8 + jolt, 2, 1, 'rgba(255, 228, 160, 0.85)');
         // Internal cloth fold mid-tones
@@ -410,7 +406,8 @@ export const HeroBedSilhouetteSprite: React.FC<{
         px(ctx, 17, 7 + jolt, 6, 5, MID);
 
         // Crisp warm sodium rim light along right (window-facing) silhouette edges!
-        px(ctx, 26, 2 + jolt, 2, 2, RIM_BRIGHT);
+        px(ctx, 24, 2 + jolt, 2, 1, RIM_BRIGHT);
+        px(ctx, 26, 3 + jolt, 2, 2, RIM);
         px(ctx, 29, 6 + jolt, 1, 2, RIM);
         px(ctx, 31, 8 + jolt, 1, 2, RIM_BRIGHT);
         px(ctx, 33, 10 + jolt, 1, 4, RIM);
@@ -680,6 +677,7 @@ export const HeroCustomSprite: React.FC<{
   isMoving?: boolean;
   fullHeight?: boolean;
   disableDropShadow?: boolean;
+  hideGroundShadow?: boolean;
   silhouette?: boolean;
 }> = ({
   appearance,
@@ -689,6 +687,7 @@ export const HeroCustomSprite: React.FC<{
   isMoving = false,
   fullHeight = false,
   disableDropShadow = false,
+  hideGroundShadow = false,
   silhouette = false
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -711,10 +710,17 @@ export const HeroCustomSprite: React.FC<{
 
     const drawFrame = (t: number) => {
       const frame = computeHeroAnimFrame(t, prefersReduced ? false : isMoving);
-      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}`;
-      const poseKey = `h16|${resolvedDir4}|${isMoving ? 'w' : 'i'}|${frame}|${appKey}`;
+      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.expression || 'gentle'}`;
+      const poseKey = `h16|${resolvedDir4}|${isMoving ? 'w' : 'i'}|${hideGroundShadow ? 'ns' : 's'}|${frame}|${appKey}`;
       if (!setSpritePoseKey(c, poseKey)) return;
-      draw16BitHeroFrame(ctx, appearance, resolvedDir8, t, prefersReduced ? false : isMoving);
+      draw16BitHeroFrame(
+        ctx,
+        appearance,
+        resolvedDir8,
+        t,
+        prefersReduced ? false : isMoving,
+        hideGroundShadow
+      );
     };
 
     if (prefersReduced) {
@@ -732,7 +738,7 @@ export const HeroCustomSprite: React.FC<{
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [appearance, resolvedDir8, resolvedDir4, isMoving]);
+  }, [appearance, resolvedDir8, resolvedDir4, isMoving, hideGroundShadow]);
 
   const silhouetteStyle: React.CSSProperties | undefined = silhouette
     ? {
@@ -772,7 +778,7 @@ export const HeroMirrorPortrait: React.FC<{
     let rafId = 0;
     const drawFrame = (t: number) => {
       const frame = computeHeroAnimFrame(t, false);
-      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}`;
+      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.expression || 'gentle'}`;
       if (!setSpritePoseKey(c, `h16_bust|${frame}|${appKey}`)) return;
       draw16BitHeroMirrorBust(ctx, appearance, t);
     };

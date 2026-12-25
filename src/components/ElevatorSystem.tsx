@@ -49,13 +49,13 @@ export const ELEVATOR_CONFIGS: Record<PanelFloorId, ElevatorFloorConfig> = {
     shortCode: '3',
     label: '3. emelet',
     subtitle: 'Lépcsőházi forduló',
-    spawnX: 2,
-    spawnY: 5,
-    door: { left: 9.2, top: 24.3, width: 8.3, height: 19.6 },
-    indicator: { left: 11.2, top: 19.3, width: 4.3, height: 2.8 },
-    button: { left: 20.6, top: 32.5 },
-    interactX: 1.7,
-    interactY: 5.0
+    spawnX: 17,
+    spawnY: 8,
+    door: { left: 62.6, top: 32.0, width: 7.05, height: 44.1 },
+    indicator: { left: 64.7, top: 22.8, width: 2.86, height: 3.6 },
+    button: { left: 71.97, top: 51.8 },
+    interactX: 17.85,
+    interactY: 8.2
   },
   panel_lift: {
     zoneId: 'panel_lift',
@@ -63,13 +63,13 @@ export const ELEVATOR_CONFIGS: Record<PanelFloorId, ElevatorFloorConfig> = {
     shortCode: '2',
     label: '2. emelet',
     subtitle: 'Lifttér (eltorlaszolt lépcső)',
-    spawnX: 4,
-    spawnY: 5,
-    door: { left: 27.6, top: 21.8, width: 7.2, height: 21.8 },
-    indicator: { left: 28.6, top: 16.3, width: 5.2, height: 2.9 },
-    button: { left: 38.2, top: 30.8 },
-    interactX: 4.5,
-    interactY: 5.0
+    spawnX: 17,
+    spawnY: 8,
+    door: { left: 62.6, top: 32.0, width: 7.05, height: 44.1 },
+    indicator: { left: 64.7, top: 22.8, width: 2.86, height: 3.6 },
+    button: { left: 71.97, top: 51.8 },
+    interactX: 17.85,
+    interactY: 8.2
   },
   panel_lobby: {
     zoneId: 'panel_lobby',

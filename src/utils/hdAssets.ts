@@ -3,15 +3,19 @@ import kobanyaBattle from '../assets/images/kobanya_arena_hd2d_1798122501338.jpg
 import hortobagyBattle from '../assets/images/hortobagy_hd2d_battle_1798120738998.jpg';
 import matraBalatonBattle from '../assets/images/matra_balaton_hd2d_battle_1798120737494.jpg';
 import panelBattle from '../assets/images/panel_battle_hd2d_1798141535564.jpg';
-import panelBathroom from '../assets/images/panel_bathroom_final_1798190034429.jpg';
+import panelBathroom from '../assets/images/panel_bathroom_wc_1798197375439.jpg';
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
 // 4th floor panorama (2307x768) unified to a single central vanishing point (VP_x=1153.5, VP_y=270)
 // with numbered doors (17/18), IV. EM. pillar sign, plant shelf, framed print, no mailboxes, and zero baked lamp halos.
 import panelF4Panorama from '../assets/images/panel_f4_panorama_new.jpg';
-import topdownPanelF3 from '../assets/images/panel_f3_nolight_1798194171880.jpg';
-import topdownPanelLift from '../assets/images/panel_f2_nolight_1798194170085.jpg';
+// 3rd floor panorama (2307x768) matching the 4th floor perspective & lighting pipeline:
+// UP stairs left, door 13, frosted stairwell window + Csepel bicycle, III.EM. pillar, elevator, fire hose + broom, DOWN stairs right.
+import panelF3Panorama from '../assets/images/panel_f3_panorama_new.jpg';
+// 2nd floor panorama (2307x768) matching the 4th & 3rd floor perspective & lighting pipeline:
+// UP stairs left, door 9, plant shelf + crates, II.EM. pillar, elevator, warning box, stacked crates, barricaded right stairs.
+import panelF2Panorama from '../assets/images/panel_f2_panorama_new.jpg';
 import topdownPanelLobby from '../assets/images/panel_lobby_nolight_1798194173142.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
@@ -45,8 +49,8 @@ export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   room: panelBedroomNight,
   bathroom: panelBathroom,
   panel: panelF4Panorama,
-  panel_f3: topdownPanelF3,
-  panel_lift: topdownPanelLift,
+  panel_f3: panelF3Panorama,
+  panel_lift: panelF2Panorama,
   panel_lobby: topdownPanelLobby,
   blaha: topdownBlaha,
   kobanya: topdownKobanya,

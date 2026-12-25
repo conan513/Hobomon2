@@ -8,7 +8,6 @@ import { MirrorCustomizerModal } from './AppearanceCustomizerPanel';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { DetailedStarterSprite } from './DetailedStarters';
 import {
-  HeroBedSilhouetteSprite,
   HeroCustomSprite,
   HeroMirrorPortrait
 } from './HeroSprites';
@@ -65,6 +64,15 @@ const STARTER_REACTIONS: Record<string, { bubble: string; line: string }> = {
   }
 };
 
+const SILHOUETTE_APPEARANCE: PlayerAppearance = {
+  ...DEFAULT_PLAYER_APPEARANCE,
+  hairStyle: 'short',
+  hatStyle: 'none',
+  bagStyle: 'none',
+  hasGlasses: false,
+  hasBeard: false
+};
+
 export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   initialAppearance,
   onComplete,
@@ -81,6 +89,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const [noiseStep, setNoiseStep] = useState<number>(0);
   const [tossActive, setTossActive] = useState<boolean>(false);
   const [isHeroWalking, setIsHeroWalking] = useState<boolean>(false);
+  const [gearWalkStep, setGearWalkStep] = useState<number>(0);
+  const [bathDoorWalkStep, setBathDoorWalkStep] = useState<number>(0);
   const [bathWalkStep, setBathWalkStep] = useState<number>(0);
   const [bathFadeIn, setBathFadeIn] = useState<boolean>(false);
   const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
@@ -105,6 +115,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     beat === 'bathroom_recruit';
   const curtainOpen = beat === 'bathroom_reveal' || beat === 'bathroom_recruit';
   const isHeroSilhouette = !hasRevealedSelf;
+  const heroSpriteAppearance = isHeroSilhouette ? SILHOUETTE_APPEARANCE : appearance;
   const chosenSpecies = CREATURES[selectedStarter];
 
   const clearTimers = () => {
@@ -139,17 +150,63 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }, 1400)
       );
     } else if (beat === 'bedroom_gear') {
+      // Awkwardly climb off the bed (steps 0..3), shuffle to the nightstand (step 4), and pick up coins & cigarettes (step 5)
       setThoughtBubble(null);
+      setGearWalkStep(0);
+      setBathDoorWalkStep(0);
       setIsHeroWalking(false);
-      soundFx.playCoin();
-      triggerBurst(0.4, 0.56, '#fde047');
-    } else if (beat === 'bedroom_to_bath') {
-      setThoughtBubble(null);
-      soundFx.playStep();
-      setIsHeroWalking(true);
       timersRef.current.push(
-        window.setTimeout(() => soundFx.playStep(), 320),
-        window.setTimeout(() => setIsHeroWalking(false), 740)
+        // Step 1: swing legs off the side of the bed while leaning forward
+        window.setTimeout(() => {
+          setGearWalkStep(1);
+          soundFx.playStep();
+        }, 420),
+        // Step 2: drop clumsily onto the rug beside the bed
+        window.setTimeout(() => {
+          setGearWalkStep(2);
+          soundFx.playWobble();
+        }, 980),
+        // Step 3: slowly straighten back up and turn left toward the nightstand
+        window.setTimeout(() => {
+          setGearWalkStep(3);
+          soundFx.playStep();
+        }, 1480),
+        // Step 4: shuffle left to the nightstand
+        window.setTimeout(() => {
+          setGearWalkStep(4);
+          setIsHeroWalking(true);
+          soundFx.playStep();
+        }, 1900),
+        window.setTimeout(() => soundFx.playStep(), 2280),
+        window.setTimeout(() => soundFx.playStep(), 2660),
+        // Step 5: arrive at the nightstand and pick up apró & cigi
+        window.setTimeout(() => {
+          setGearWalkStep(5);
+          setIsHeroWalking(false);
+          soundFx.playCoin();
+          triggerBurst(0.085, 0.72, '#fde047');
+        }, 3060)
+      );
+    } else if (beat === 'bedroom_to_bath') {
+      // Walk from the nightstand (16%) across the room to the new bathroom entrance under the right window (78.1%)
+      setThoughtBubble(null);
+      setBathDoorWalkStep(0);
+      setIsHeroWalking(false);
+      timersRef.current.push(
+        window.setTimeout(() => {
+          setBathDoorWalkStep(1);
+          setIsHeroWalking(true);
+          soundFx.playStep();
+        }, 80),
+        window.setTimeout(() => soundFx.playStep(), 440),
+        window.setTimeout(() => soundFx.playStep(), 800),
+        window.setTimeout(() => soundFx.playStep(), 1160),
+        window.setTimeout(() => soundFx.playStep(), 1520),
+        window.setTimeout(() => soundFx.playStep(), 1880),
+        window.setTimeout(() => {
+          setBathDoorWalkStep(2);
+          setIsHeroWalking(false);
+        }, 2280)
       );
     } else if (beat === 'bathroom_enter') {
       // Smooth room entry: fade in, walk across bathroom tiles toward the mirror, dropping thoughts
@@ -349,9 +406,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const dynamicLights = useMemo(() => {
     if (!isBathroom) {
       return [
-        // Subtle boost on top of the built-in bedroom bedside lamp during gear beat
+        // Warm highlight at the nightstand while picking up coins & cigi
         ...(beat === 'bedroom_gear'
-          ? [{ xPct: 0.062, yPct: 0.628, radius: 170, color: '255, 196, 108', intensity: 0.24 }]
+          ? [{ xPct: 0.08, yPct: 0.69, radius: 190, color: '255, 204, 118', intensity: gearWalkStep >= 5 ? 0.36 : 0.24 }]
           : []),
         // Red alarm clock pulse
         {
@@ -361,9 +418,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           color: '239, 68, 68',
           intensity: beat === 'bedroom_shout' ? 0.42 : 0.2
         },
-        // Warm glow from the right door when heading to the bathroom
+        // Warm glow at the new bathroom entrance under the right window pane (tile 12,10)
         ...(beat === 'bedroom_to_bath'
-          ? [{ xPct: 0.94, yPct: 0.54, radius: 150, color: '255, 210, 120', intensity: 0.42 }]
+          ? [{ xPct: 0.781, yPct: 0.9, radius: 145, color: '255, 210, 120', intensity: 0.38 }]
           : [])
       ];
     }
@@ -402,16 +459,148 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           ]
         : [])
     ];
-  }, [isBathroom, beat, curtainOpen, selectedStarter]);
+  }, [isBathroom, beat, gearWalkStep, curtainOpen, selectedStarter]);
 
-  // Bedroom hero placement matching OverworldMap scale
-  const bedroomHeroPlacement = (() => {
-    switch (beat) {
-      case 'bedroom_gear':
-        return { left: '43%', bottom: '3%', walking: false };
-      default:
-        return { left: '67%', bottom: '3%', walking: isHeroWalking };
+  // Bedroom hero placement matching OverworldMap scale:
+  // articulated bed exit ends at (30%, bottom 6%) -> nightstand pickup (16%, 6%) -> new bathroom entrance (78.1%, 4.5%)
+  const isArticulatedBedPose =
+    beat === 'bedroom_sleep' ||
+    beat === 'bedroom_shout' ||
+    (beat === 'bedroom_gear' && gearWalkStep < 4);
+
+  const articulatedPose = (() => {
+    if (beat === 'bedroom_sleep') {
+      return {
+        left: '27.5%',
+        top: '66.5%',
+        legsDeg: -86,
+        torsoDeg: -86,
+        facing: 'right' as const,
+        transition: 'left 340ms ease-out, top 340ms ease-out',
+        limbTransition: 'transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1)'
+      };
     }
+    if (beat === 'bedroom_shout') {
+      return {
+        left: '27.5%',
+        top: '66.5%',
+        legsDeg: -86,
+        torsoDeg: -4,
+        facing: 'right' as const,
+        transition: 'left 340ms ease-out, top 340ms ease-out',
+        limbTransition: 'transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1)'
+      };
+    }
+    // beat === 'bedroom_gear' && gearWalkStep < 4: struggling off the bed
+    if (gearWalkStep === 0) {
+      return {
+        left: '27.5%',
+        top: '66.5%',
+        legsDeg: -86,
+        torsoDeg: 14,
+        facing: 'right' as const,
+        transition: 'left 380ms ease-in-out, top 380ms ease-in-out',
+        limbTransition: 'transform 380ms ease-in-out'
+      };
+    }
+    if (gearWalkStep === 1) {
+      // Swings legs awkwardly off the side of the mattress while leaning forward
+      return {
+        left: '28.5%',
+        top: '69.8%',
+        legsDeg: -22,
+        torsoDeg: 22,
+        facing: 'right' as const,
+        transition: 'left 500ms cubic-bezier(0.42, 0, 0.58, 1), top 500ms cubic-bezier(0.42, 0, 0.58, 1)',
+        limbTransition: 'transform 500ms cubic-bezier(0.42, 0, 0.58, 1)'
+      };
+    }
+    if (gearWalkStep === 2) {
+      // Heavy clumsy drop onto the rug beside the bed, knees crouched slightly
+      return {
+        left: '30%',
+        top: '76.8%',
+        legsDeg: 6,
+        torsoDeg: 18,
+        facing: 'right' as const,
+        transition: 'left 420ms cubic-bezier(0.32, 0, 0.67, 1.15), top 420ms cubic-bezier(0.32, 0, 0.67, 1.25)',
+        limbTransition: 'transform 420ms cubic-bezier(0.32, 0, 0.67, 1.2)'
+      };
+    }
+    // gearWalkStep === 3: straightens up at exact standing hip line (75.6% = bottom 6%) and turns left
+    return {
+      left: '30%',
+      top: '75.6%',
+      legsDeg: 0,
+      torsoDeg: 0,
+      facing: 'left' as const,
+      transition: 'left 360ms ease-out, top 360ms ease-out',
+      limbTransition: 'transform 360ms ease-out'
+    };
+  })();
+
+  const bedroomHeroPlacement = (() => {
+    if (beat === 'bedroom_gear') {
+      if (gearWalkStep === 4) {
+        return {
+          left: '16%',
+          bottom: '6%',
+          facing: 'left' as const,
+          walking: true,
+          transition: 'left 1150ms linear, bottom 1150ms linear'
+        };
+      }
+      if (gearWalkStep >= 5) {
+        return {
+          left: '16%',
+          bottom: '6%',
+          facing: 'left' as const,
+          walking: false,
+          transition: 'none'
+        };
+      }
+      return {
+        left: '30%',
+        bottom: '6%',
+        facing: 'left' as const,
+        walking: false,
+        transition: 'none'
+      };
+    }
+    if (beat === 'bedroom_to_bath') {
+      if (bathDoorWalkStep === 0) {
+        return {
+          left: '16%',
+          bottom: '6%',
+          facing: 'right' as const,
+          walking: false,
+          transition: 'none'
+        };
+      }
+      if (bathDoorWalkStep === 1) {
+        return {
+          left: '78.1%',
+          bottom: '4.5%',
+          facing: 'right' as const,
+          walking: true,
+          transition: 'left 2200ms linear, bottom 2200ms linear'
+        };
+      }
+      return {
+        left: '78.1%',
+        bottom: '4.5%',
+        facing: 'right' as const,
+        walking: false,
+        transition: 'none'
+      };
+    }
+    return {
+      left: '30%',
+      bottom: '6%',
+      facing: 'left' as const,
+      walking: isHeroWalking,
+      transition: 'none'
+    };
   })();
 
   // Bathroom hero placement: enters from doorway (72%) -> center past tub (47%) -> mirror (23.5%)
@@ -453,8 +642,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     },
     bedroom_gear: {
       speaker: speakerLabel,
-      role: 'Elhatározás',
-      text: 'Magadhoz veszel némi aprópénzt és pár szál töltött cigit. Egyedül nem bírsz minddel: előbb magad mellé kell állítanod néhányat, hogy legyőzhesd a többit!'
+      role: 'Éjjeliszekrény',
+      text: 'Odabotorkálsz az éjjeliszekrényhez, és felkapod az aprópénzt meg pár szál töltött cigit. Egyedül nem bírsz minddel: előbb magad mellé kell állítanod valakit!'
     },
     bedroom_to_bath: {
       speaker: 'Narrátor',
@@ -535,7 +724,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           zoneId={isBathroom ? 'bathroom' : 'room'}
           gameMinutes={START_GAME_MINUTES}
           season={DEFAULT_SEASON}
-          playerTargetRef={heroRef}
+          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
           layer="beams_back"
           className="absolute inset-0 w-full h-full"
         />
@@ -553,7 +742,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           zoneId={isBathroom ? 'bathroom' : 'room'}
           gameMinutes={START_GAME_MINUTES}
           season={DEFAULT_SEASON}
-          playerTargetRef={heroRef}
+          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
           dynamicLights={dynamicLights}
           burstTrigger={burstTrigger}
           layer="foreground"
@@ -566,7 +755,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           zoneId={isBathroom ? 'bathroom' : 'room'}
           gameMinutes={START_GAME_MINUTES}
           season={DEFAULT_SEASON}
-          playerTargetRef={heroRef}
+          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
           layer="beams"
           className="absolute inset-0 w-full h-full"
         />
@@ -613,7 +802,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 {shoutStep >= 2 && (
                   <div
                     className="absolute z-[1350] px-2 py-0.5 bg-red-600 text-white border border-amber-200 font-pixel text-base shadow-lg animate-intro-pop"
-                    style={{ left: '16%', top: '24%' }}
+                    style={{ left: '26.5%', top: '34%' }}
                   >
                     !
                   </div>
@@ -629,10 +818,21 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </>
             )}
 
-            {beat === 'bedroom_gear' && (
+            {/* Coins & cigarettes resting on the nightstand before pickup */}
+            {beat === 'bedroom_gear' && gearWalkStep < 5 && (
               <div
-                className="absolute z-[1350] flex items-center gap-3 px-3 py-2 bg-slate-950/82 border border-amber-400/80 shadow-xl animate-intro-float"
-                style={{ left: '35%', bottom: '56%' }}
+                className="absolute z-[1340] flex items-center gap-0.5 pointer-events-none animate-pulse"
+                style={{ left: '5.5%', top: '70.5%' }}
+              >
+                <BaitItemSprite itemId="apropenz" size={20} />
+                <BaitItemSprite itemId="toltott_cigi" size={18} />
+              </div>
+            )}
+
+            {beat === 'bedroom_gear' && gearWalkStep >= 5 && (
+              <div
+                className="absolute z-[1350] flex items-center gap-3 px-3 py-2 bg-slate-950/85 border border-amber-400/80 shadow-xl animate-intro-float pointer-events-none"
+                style={{ left: '7.5%', bottom: '35%' }}
               >
                 <div className="flex items-center gap-1.5 text-xs font-pixel text-amber-200">
                   <BaitItemSprite itemId="apropenz" size={26} />
@@ -648,7 +848,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             {beat === 'bedroom_to_bath' && (
               <div
                 className="absolute z-[1350] pointer-events-none"
-                style={{ left: '67%', top: '76%', transform: 'translateX(-50%)' }}
+                style={{ left: '78.1%', top: '78%', transform: 'translateX(-50%)' }}
               >
                 <div className="font-pixel text-sm px-2 py-1 bg-slate-950/85 border border-amber-400/80 text-amber-300 shadow-lg whitespace-nowrap animate-intro-float">
                   Fürdőszoba ▼
@@ -656,32 +856,105 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </div>
             )}
 
-            {/* Hero: bed silhouette while sleeping/waking, black silhouette of 128x128 hero when standing */}
-            {beat === 'bedroom_sleep' || beat === 'bedroom_shout' ? (
-              <div
-                ref={heroRef}
-                className="absolute pointer-events-none"
-                style={{
-                  left: '9.5%',
-                  width: '35%',
-                  top: beat === 'bedroom_sleep' ? '41%' : '32%',
-                  height: beat === 'bedroom_sleep' ? '36%' : '44%',
-                  zIndex: 30
-                }}
-              >
-                <HeroBedSilhouetteSprite
-                  pose={beat === 'bedroom_sleep' ? 'sleeping' : 'waking'}
-                />
-              </div>
+            {/* Hero: unified hip-hinged 128x128 short-hair silhouette in bed (sleep -> sit up -> struggle off bed!) */}
+            {isArticulatedBedPose ? (
+              <>
+                {beat === 'bedroom_sleep' && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute pointer-events-none font-pixel text-amber-200/85 text-sm sm:text-base tracking-widest animate-intro-float"
+                    style={{ left: '17%', top: '44%', zIndex: 35 }}
+                  >
+                    Z <span className="text-xs opacity-75">z</span>
+                  </div>
+                )}
+                {beat === 'bedroom_gear' && gearWalkStep <= 2 && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute pointer-events-none font-pixel text-[11px] sm:text-xs px-2 py-1 bg-[#fffdf4] text-slate-900 border-2 border-slate-950 rounded-full shadow-md animate-intro-pop whitespace-nowrap"
+                    style={{ left: '22%', top: gearWalkStep === 2 ? '48%' : '37%', zIndex: 35 }}
+                  >
+                    {gearWalkStep === 2 ? '„Hopp… majdnem!”' : '„Áhh, minek is kell…”'}
+                  </div>
+                )}
+                {/* Unified silhouette filter on parent so torso & legs merge seamlessly with zero hip seam */}
+                <div
+                  ref={heroRef}
+                  className="absolute pointer-events-none"
+                  style={{
+                    left: articulatedPose.left,
+                    top: articulatedPose.top,
+                    height: '49%',
+                    aspectRatio: '1 / 1',
+                    transform: 'translate(-50%, -62.5%)',
+                    transition: articulatedPose.transition,
+                    filter:
+                      'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.68)) drop-shadow(-1px 0 0 rgba(148,197,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.32))',
+                    zIndex: 30
+                  }}
+                >
+                  {/* Smooth rounded hip bridge so bending never creates a sharp step or notch */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute rounded-full bg-black"
+                    style={{
+                      left: '48%',
+                      top: '62.5%',
+                      width: '12.5%',
+                      height: '12.5%',
+                      transform: 'translate(-50%, -50%)'
+                    }}
+                  />
+                  {/* Legs swing from lying flat (-86deg) down onto the rug (0deg) */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      clipPath: 'inset(62.5% 0% 0% 0%)',
+                      transformOrigin: '48% 62.5%',
+                      transform: `rotate(${articulatedPose.legsDeg}deg)`,
+                      transition: articulatedPose.limbTransition
+                    }}
+                  >
+                    <HeroCustomSprite
+                      appearance={heroSpriteAppearance}
+                      facing={articulatedPose.facing}
+                      isMoving={false}
+                      fullHeight
+                      disableDropShadow
+                      hideGroundShadow
+                    />
+                  </div>
+                  {/* Upper body pivots cleanly around the exact hip joint (48%, 62.5%) */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      clipPath: 'inset(0% 0% 37.5% 0%)',
+                      transformOrigin: '48% 62.5%',
+                      transform: `rotate(${articulatedPose.torsoDeg}deg)`,
+                      transition: articulatedPose.limbTransition
+                    }}
+                  >
+                    <HeroCustomSprite
+                      appearance={heroSpriteAppearance}
+                      facing={articulatedPose.facing}
+                      isMoving={false}
+                      fullHeight
+                      disableDropShadow
+                      hideGroundShadow
+                    />
+                  </div>
+                </div>
+              </>
             ) : (
               <div
                 ref={heroRef}
-                className="absolute transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
+                className="absolute pointer-events-none flex items-end justify-center"
                 style={{
                   left: bedroomHeroPlacement.left,
                   bottom: bedroomHeroPlacement.bottom,
                   height: '49%',
                   transform: 'translateX(-50%)',
+                  transition: bedroomHeroPlacement.transition,
                   zIndex: 30
                 }}
               >
@@ -690,8 +963,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/50 blur-[2px]"
                 />
                 <HeroCustomSprite
-                  appearance={appearance}
-                  facing="right"
+                  appearance={heroSpriteAppearance}
+                  facing={bedroomHeroPlacement.facing}
                   isMoving={bedroomHeroPlacement.walking}
                   fullHeight
                   disableDropShadow
@@ -734,7 +1007,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             >
               <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
                 <HeroMirrorPortrait
-                  appearance={appearance}
+                  appearance={heroSpriteAppearance}
                   size={120}
                   silhouette={isHeroSilhouette}
                 />
@@ -984,7 +1257,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/45 blur-[2px]"
               />
               <HeroCustomSprite
-                appearance={appearance}
+                appearance={heroSpriteAppearance}
                 facing={
                   beat === 'bathroom_enter' || beat === 'bathroom_mirror'
                     ? 'left'

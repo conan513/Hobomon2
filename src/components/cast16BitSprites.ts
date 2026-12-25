@@ -960,28 +960,40 @@ function renderNpcCore64(
   pb.ellipse(headX + 9, headY + 1, 2.1, 2.5, skin, INK);
   pb.ellipse(headX, headY, 8.8, 7.8, skin, INK);
 
-  // Subtle indoor skin blush
-  pb.rect(headX - 6, headY + 1, 2, 2, '#cf947e', 36);
-  pb.rect(headX + 4, headY + 1, 2, 2, '#cf947e', 36);
-  pb.rect(headX - 1, headY + 1, 2, 1, skin.sh);
-  pb.rect(headX - 2, headY + 4, 4, 1, '#9c4e3d');
+  // Soft rosy Ghibli cheek blush
+  pb.rect(headX - 7, headY + 2, 3, 2, '#e58e86', 78);
+  pb.rect(headX + 4, headY + 2, 3, 2, '#e58e86', 78);
+  // Minimal delicate nose dot
+  pb.set(headX, headY + 2, skin.sh);
+  pb.set(headX - 1, headY + 2, skin.sh, 140);
+  // Gentle curved expression
+  pb.rect(headX - 1, headY + 4, 2, 1, '#a6544b');
+  pb.set(headX - 2, headY + 3, '#b8685c', 110);
+  pb.set(headX + 1, headY + 3, '#b8685c', 110);
 
-  // Compact grounded eyes with directional pupils
+  // Expressive Studio Ghibli-inspired eyes with soft arched brows, catchlights & curved blink
   const ey = headY - 2;
-  const drawEye = (ex: number) => {
-    pb.rect(ex, ey - 2, 3, 1, hair.deep);
+  const drawEye = (ex: number, isLeft: boolean) => {
+    pb.rect(ex, ey - 3, 2, 1, hair.sh);
+    pb.set(isLeft ? ex + 2 : ex - 1, ey - 3, hair.sh);
     if (blink) {
-      pb.rect(ex, ey + 1, 3, 1, INK);
+      pb.set(ex, ey + 1, '#2b2024');
+      pb.rect(ex + 1, ey + 2, 2, 1, '#2b2024');
+      pb.set(ex + 3, ey + 1, '#2b2024');
       return;
     }
-    pb.rect(ex, ey - 1, 3, 1, INK);
-    pb.rect(ex, ey, 3, 3, '#f8fafc');
-    const px = ex + (pupilShift > 0 ? 1 : 0);
-    pb.rect(px, ey, 2, 3, '#1e293b');
+    pb.set(ex, ey - 1, '#3b2b2c');
+    pb.rect(ex + 1, ey - 1, 2, 1, '#1e171c');
+    pb.set(ex + 3, ey - 1, '#3b2b2c');
+    pb.rect(ex, ey, 4, 3, '#fffdf7');
+    const px = ex + 1 + (pupilShift > 0 ? 1 : 0);
+    pb.rect(px, ey, 2, 3, '#1f2336');
+    pb.set(px, ey + 2, '#475569');
     pb.set(px, ey, '#ffffff');
+    pb.set(px, ey + 3, skin.sh, 110);
   };
-  drawEye(headX - 5);
-  drawEye(headX + 2);
+  drawEye(headX - 6, true);
+  drawEye(headX + 2, false);
 
   // Glasses
   if (look.glasses) {
