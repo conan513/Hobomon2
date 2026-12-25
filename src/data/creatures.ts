@@ -1,6 +1,7 @@
 import { CreatureInstance, CreatureSpecies } from '../types/game';
-import { normalizeCatalogBst } from './bstBalance';
 import { EXTENDED_CREATURES_LIST } from './extendedCreatures';
+import { KANTO_ROSTER_META } from './kantoRosterMeta.generated';
+import { KANTO_SPECIES_DATA } from './kantoSpeciesData.generated';
 import { getStarterOrWildMovesAtLevel } from './learnsets';
 import { MOVES } from './moves';
 import {
@@ -1043,14 +1044,79 @@ export const CREATURES: Record<string, CreatureSpecies> = {
   ...Object.fromEntries(EXTENDED_CREATURES_LIST.map((c) => [c.id, c]))
 };
 
-// Apply balanced BST (Base Stat Total) tiers across all 150 species while keeping max EV fixed at 252/510.
-normalizeCatalogBst(CREATURES);
+// Apply exact PokeAPI Kanto #1–#150 data AND cohesive Hungarian Csövimon identity/palettes
+// matching each Pokémon's exact type(s) and evolution line!
+for (const [id, override] of Object.entries(KANTO_SPECIES_DATA)) {
+  const sp = CREATURES[id];
+  if (!sp) continue;
+  const meta = KANTO_ROSTER_META[id];
+  if (meta) {
+    sp.dexNumber = meta.dexNumber;
+    sp.name = meta.name;
+    sp.title = meta.title;
+    sp.lore = meta.lore;
+    sp.favoriteDrink = meta.favoriteDrink;
+    sp.normalPalette = meta.normalPalette;
+    sp.shinyPalette = meta.shinyPalette;
+  } else {
+    sp.dexNumber = override.dexNumber;
+  }
+  sp.pokemonId = override.pokemonId;
+  sp.type = override.type;
+  sp.secondaryType = override.secondaryType;
+  sp.baseHp = override.baseHp;
+  sp.baseAtk = override.baseAtk;
+  sp.baseDef = override.baseDef;
+  sp.baseSpAtk = override.baseSpAtk;
+  sp.baseSpDef = override.baseSpDef;
+  sp.baseSpd = override.baseSpd;
+  sp.baseExperience = override.baseExperience;
+  sp.catchRate = override.catchRate;
+  sp.evYield = override.evYield;
+  sp.abilities = override.abilities;
+  sp.isLegendary = override.isLegendary;
+  sp.evolvesFrom = override.evolvesFrom;
+  sp.evolvesTo = override.evolvesTo;
+  sp.evolveLevel = override.evolveLevel;
+  sp.evolutionStage = override.evolutionStage as 1 | 2 | 3;
+  sp.branchEvolutions = override.branchEvolutions;
+  sp.moves = override.moves;
+  sp.bstTier = undefined;
+  sp.bstTargetRange = undefined;
+  if (override.pokemonId === 1 || override.pokemonId === 4 || override.pokemonId === 7) {
+    sp.rarity = 'Kezdő';
+  } else if (override.isLegendary) {
+    sp.rarity = 'Legendás Kriptid';
+  } else if (override.evolutionStage >= 2 || override.baseHp + override.baseAtk + override.baseDef + override.baseSpAtk + override.baseSpDef + override.baseSpd >= 490) {
+    sp.rarity = 'Ritka';
+  } else {
+    sp.rarity = 'Gyakori';
+  }
+}
 
 export const CREATURE_LIST: CreatureSpecies[] = Object.values(CREATURES).sort(
   (a, b) => a.dexNumber - b.dexNumber
 );
 
 export const STARTER_IDS = ['flakonos_feri', 'szotyis_sanyi', 'aluljaro_arpi'] as const;
+
+export function rollSpeciesAbility(
+  species: CreatureSpecies,
+  options?: { isShiny?: boolean }
+): { abilityId?: string; isHiddenAbility?: boolean } {
+  const slots = species.abilities;
+  if (!slots || slots.length === 0) return {};
+  const regular = slots.filter((a) => !a.isHidden);
+  const hidden = slots.filter((a) => a.isHidden);
+  const hiddenChance = options?.isShiny || species.isLegendary ? 0.25 : 0.08;
+  if (hidden.length > 0 && Math.random() < hiddenChance) {
+    const pick = hidden[Math.floor(Math.random() * hidden.length)];
+    return { abilityId: pick.id, isHiddenAbility: true };
+  }
+  const pool = regular.length > 0 ? regular : slots;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  return { abilityId: pick.id, isHiddenAbility: pick.isHidden };
+}
 
 export function calculateStat(
   base: number,
@@ -1093,6 +1159,8 @@ export function createCreatureInstance(
     currentPp: MOVES[mId]?.maxPp ?? 15
   }));
 
+  const { abilityId, isHiddenAbility } = rollSpeciesAbility(species, { isShiny });
+
   return {
     uid: `${speciesId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     speciesId: species.id,
@@ -1111,6 +1179,8 @@ export function createCreatureInstance(
     evs,
     nature,
     isShiny,
+    abilityId,
+    isHiddenAbility,
     caughtWithItemId: options?.caughtWithItemId || 'apropenz',
     caughtZone: options?.caughtZone || 'Blaha Aluljáró',
     moves,

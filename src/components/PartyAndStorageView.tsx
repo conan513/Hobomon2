@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getAbility } from '../data/abilities';
 import { CREATURES } from '../data/creatures';
 import { ITEMS } from '../data/items';
 import { getRemindableMoves } from '../data/learnsets';
@@ -56,7 +57,7 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
             Aktív Csapat ({party.length}/6)
           </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Az első helyen álló Csövimon lép pályára a harcok kezdetekor. Lv. 8 elérésekor a kezdő lények átalakulnak!
+            Az első helyen álló Csövimon lép pályára a harcok kezdetekor. Lv. 16 elérésekor a kezdő lények átalakulnak!
           </p>
         </div>
 
@@ -126,6 +127,22 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-num text-sky-300">EV {evTotal}/510</span>
                     </div>
+                    {(() => {
+                      const ab = getAbility(mon.abilityId);
+                      if (!ab) return null;
+                      return (
+                        <div
+                          title={ab.description}
+                          className="text-[11px] text-slate-400 mt-0.5 truncate cursor-help"
+                        >
+                          Képesség:{' '}
+                          <span className={mon.isHiddenAbility ? 'text-purple-300 font-semibold' : 'text-emerald-300 font-semibold'}>
+                            {ab.name}
+                          </span>
+                          {mon.isHiddenAbility ? ' (Rejtett)' : ''}
+                        </div>
+                      );
+                    })()}
 
                     {/* HP Bar */}
                     <div className="mt-2">

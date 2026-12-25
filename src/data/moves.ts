@@ -1,8 +1,10 @@
 import { Move } from '../types/game';
+import { KANTO_MOVES } from './kantoMoves.generated';
 export { ALL_TYPES, TYPE_CHART, TYPE_META, getTypeEffectiveness } from './types';
 
 export const MOVES: Record<string, Move> = {
-  // === TIER 1: Starter & Stage 1 Reliable Basics (Power 35–55, Acc 95–100%) ===
+  ...KANTO_MOVES,
+  // === LEGACY MOVES (preserved for existing saves) ===
   buszjegy_tarha: {
     id: 'buszjegy_tarha',
     name: 'Buszjegy Tarha',
@@ -791,14 +793,39 @@ const STAGE_LABELS: Record<string, string> = {
   spe: 'Spe'
 };
 
+const AILMENT_TAG: Record<string, string> = {
+  burn: 'Égés',
+  poison: 'Méreg',
+  bad_poison: 'Súlyos méreg',
+  paralysis: 'Bénulás',
+  sleep: 'Alvás',
+  freeze: 'Fagyás',
+  confusion: 'Zavar'
+};
+
 export function getMoveEffectTags(move: Move): string[] {
   const tags: string[] = [];
-  if (move.priority) tags.push(`Prio +${move.priority}`);
+  if (move.priority) tags.push(`Prio ${move.priority > 0 ? '+' : ''}${move.priority}`);
   if (move.armorBreak) tags.push('Páncéltörő');
+  if (move.oneHitKo) tags.push('OHKO');
+  if (move.fixedDamageLevel) tags.push('Fix = Szint');
+  if (move.halfCurrentHp) tags.push('Felezi a HP-t');
+  if (move.selfKo) tags.push('Önáldozat');
+  if (move.minHits && move.maxHits) {
+    tags.push(move.minHits === move.maxHits ? `${move.minHits}× ütés` : `${move.minHits}–${move.maxHits}× ütés`);
+  }
+  if (move.critRate) tags.push('Növelt crit');
+  if (move.drainPercent) tags.push(`Elszív ${Math.round(move.drainPercent * 100)}%`);
   if (move.healPercent) tags.push(`Gyógyít ${Math.round(move.healPercent * 100)}%`);
   if (move.recoilPercent) tags.push(`Recoil ${Math.round(move.recoilPercent * 100)}%`);
   if (move.flinchChance) tags.push(`Flinch ${Math.round(move.flinchChance * 100)}%`);
+  if (move.statusAilment && move.statusAilment !== 'none') {
+    const label = AILMENT_TAG[move.statusAilment] || move.statusAilment;
+    const pct = Math.round((move.statusChance ?? 1) * 100);
+    tags.push(pct < 100 ? `${label} ${pct}%` : label);
+  }
   if (move.cooldownTurns) tags.push(`${move.cooldownTurns} kör töltés`);
+  if (move.setsWeather) tags.push(`Időjárás: ${move.setsWeather}`);
   if (move.fieldEffect) tags.push(move.fieldEffect);
   if (move.statStages) {
     const parts = Object.entries(move.statStages)

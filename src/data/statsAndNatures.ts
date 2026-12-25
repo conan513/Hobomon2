@@ -472,6 +472,22 @@ export function ensureCreatureStats(
       ? 0
       : Math.max(1, Math.min(computed.hp, Math.round(computed.hp * hpRatio)));
 
+  // Hydrate authentic PokeAPI ability deterministically if missing or invalid for this species
+  let abilityId = mon.abilityId;
+  let isHiddenAbility = mon.isHiddenAbility;
+  if (species.abilities && species.abilities.length > 0) {
+    const matching = abilityId ? species.abilities.find((a) => a.id === abilityId) : undefined;
+    if (matching) {
+      isHiddenAbility = matching.isHidden;
+    } else {
+      const regular = species.abilities.filter((a) => !a.isHidden);
+      const pool = regular.length > 0 ? regular : species.abilities;
+      const picked = pool[seed % pool.length];
+      abilityId = picked.id;
+      isHiddenAbility = picked.isHidden;
+    }
+  }
+
   return {
     ...mon,
     maxHp: computed.hp,
@@ -484,7 +500,9 @@ export function ensureCreatureStats(
     ivs,
     hyperTrained,
     evs,
-    nature
+    nature,
+    abilityId,
+    isHiddenAbility
   };
 }
 
@@ -496,6 +514,9 @@ export function ensureCreatureStats(
  * Note: Max EV cap NEVER depends on evolution stage (always 252/stat, 510 total).
  */
 export function getEvYield(species: CreatureSpecies): Partial<StatBlock> {
+  if (species.evYield && Object.keys(species.evYield).length > 0) {
+    return species.evYield;
+  }
   const base = getSpeciesBaseStats(species);
   const bst = getTotalStats(base);
 

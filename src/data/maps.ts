@@ -447,7 +447,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'south',
         targetZone: 'panel_playground',
-        targetX: 12,
+        targetX: 13,
         targetY: 6,
         label: 'Lefele: Panel előtti játszótér'
       }
@@ -720,7 +720,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     ambientTheme: 'urban',
     // Seamless 27x11 side-scrolling playground (2307x768, panel_playground_wide.jpg):
     // Row 5: central fence gap NN (12-13,5) -> panel_courtyard (tucked deeper into gate to prevent accidental exits)
-    // Rows 6-9: walkable yard & concrete sidewalk across full width
+    // Rows 6-9: yard & concrete sidewalk (sub-tile solid collision for wall/fence, bushes, seesaw, climber, sandpit+ball, swing, bucket, bench, bin & lamp base in OverworldMap)
     // Row 10: south exit D (2-24,10) -> blaha
     grid: [
       '###########################',

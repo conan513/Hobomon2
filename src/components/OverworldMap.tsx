@@ -15,7 +15,7 @@ import {
   MAP_REF_W,
   MAP_REF_H,
   WORLD_OCCLUDERS,
-  polygonToClipPath
+  getCroppedOccluderStyle
 } from '../utils/worldOccluders';
 import { getDepthScale } from '../utils/depthPerspective';
 import {
@@ -257,6 +257,84 @@ function isInsideInteriorFeetPoly(zoneId: ZoneId, fx: number, fy: number): boole
   );
 }
 
+interface SolidRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+// Pixel-aligned solid footprints (27x11 grid coords, 2307x768 panel_playground_wide.jpg)
+// matching fence/wall, bushes, seesaw, climbing frame, sandpit+ball, swing, bucket, bench, bin & lamp base.
+const PLAYGROUND_SOLID_RECTS: SolidRect[] = [
+  // Back concrete base wall & iron fence (central gate open at x=12.15..13.95)
+  { x0: 0, y0: 0, x1: 12.15, y1: 6.26 },
+  { x0: 13.95, y0: 0, x1: 27, y1: 6.26 },
+  // Perimeter & fence-line bushes
+  { x0: 0, y0: 6.0, x1: 0.95, y1: 7.45 },
+  { x0: 5.25, y0: 6.0, x1: 7.65, y1: 7.12 },
+  { x0: 19.1, y0: 6.0, x1: 21.3, y1: 7.42 },
+  { x0: 24.65, y0: 6.0, x1: 27, y1: 7.55 },
+  // Rusted climbing frame (mászóka: 660..898, footY 500)
+  { x0: 7.72, y0: 6.0, x1: 10.5, y1: 7.18 },
+  // Wooden sandpit (homokozó: 832..1096, y 504..574) + beach ball on right corner
+  { x0: 9.72, y0: 7.18, x1: 12.83, y1: 8.22 },
+  { x0: 12.8, y0: 7.82, x1: 13.2, y1: 8.2 },
+  // Steel A-frame swing set (hinta: 1256..1542, footY 516)
+  { x0: 14.68, y0: 6.0, x1: 18.08, y1: 7.42 },
+  // White bucket in front-left of bench
+  { x0: 15.52, y0: 7.66, x1: 16.22, y1: 8.32 },
+  // Weathered wooden park bench (pad: 1394..1652, footY 586)
+  { x0: 16.31, y0: 7.4, x1: 19.33, y1: 8.36 },
+  // Green municipal trash bin (kuka: 1654..1750, footY 590)
+  { x0: 19.36, y0: 7.4, x1: 20.48, y1: 8.42 },
+  // Far-right lamp post base
+  { x0: 24.22, y0: 6.2, x1: 24.72, y1: 6.85 }
+];
+
+// Angled seesaw (libikóka) beam + central fulcrum base footprint
+const PLAYGROUND_SOLID_POLYS: [number, number][][] = [
+  [
+    [5.82, 6.98],
+    [6.18, 6.82],
+    [9.15, 7.98],
+    [9.1, 8.24],
+    [7.02, 8.02],
+    [5.82, 7.22]
+  ]
+];
+
+function hitsZoneSolidObstacle(
+  zoneId: ZoneId,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number
+): boolean {
+  if (zoneId !== 'panel_playground') return false;
+  for (let i = 0; i < PLAYGROUND_SOLID_RECTS.length; i++) {
+    const r = PLAYGROUND_SOLID_RECTS[i];
+    if (maxX > r.x0 && minX < r.x1 && maxY > r.y0 && minY < r.y1) return true;
+  }
+  const corners: [number, number][] = [
+    [minX, minY],
+    [maxX, minY],
+    [maxX, maxY],
+    [minX, maxY]
+  ];
+  for (let p = 0; p < PLAYGROUND_SOLID_POLYS.length; p++) {
+    const poly = PLAYGROUND_SOLID_POLYS[p];
+    for (let c = 0; c < 4; c++) {
+      if (pointInPolygon(corners[c][0], corners[c][1], poly)) return true;
+    }
+    for (let v = 0; v < poly.length; v++) {
+      const [vx, vy] = poly[v];
+      if (vx >= minX && vx <= maxX && vy >= minY && vy <= maxY) return true;
+    }
+  }
+  return false;
+}
+
 export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   room: { x: 8, y: 8 },
   bathroom: { x: 4, y: 9 },
@@ -268,7 +346,7 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel_storage: { x: 24, y: 9 },
   panel_parking: { x: 2, y: 9 },
   panel_trafik: { x: 2, y: 9 },
-  panel_playground: { x: 12, y: 6 },
+  panel_playground: { x: 13, y: 6 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
   hortobagy: { x: 7, y: 4 },
@@ -1272,6 +1350,36 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             return { ok: false };
           }
         }
+        if (
+          hitsZoneSolidObstacle(
+            targetZone.id,
+            cx - HALF_W,
+            cy - HALF_H,
+            cx + HALF_W,
+            cy + HALF_H
+          )
+        ) {
+          // Never trap the player if a legacy save starts overlapping a solid prop
+          if (curX !== undefined && curY !== undefined) {
+            const curCx = curX + 0.5;
+            const curCy = curY + FOOT_OFFSET_Y;
+            if (
+              hitsZoneSolidObstacle(
+                targetZone.id,
+                curCx - HALF_W,
+                curCy - HALF_H,
+                curCx + HALF_W,
+                curCy + HALF_H
+              )
+            ) {
+              const safe = SAFE_SPAWN[targetZone.id];
+              const curD = Math.hypot(curX - safe.x, curY - safe.y);
+              const nextD = Math.hypot(fx - safe.x, fy - safe.y);
+              if (nextD < curD) return { ok: true };
+            }
+          }
+          return { ok: false };
+        }
       }
 
       if (isWidePanelFloor(targetZone.id)) {
@@ -1863,17 +1971,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           />
         )}
 
-        {/* 3D Back Volumetric Light Shafts, Perspective Floor Patches & Carved Cast Shadows (strictly BEHIND hero!) */}
-        <AtmosphericLightingCanvas
-          theme={zone.ambientTheme}
-          zoneId={zoneId}
-          gameMinutes={gameMinutes}
-          season={season}
-          playerTargetRef={playerAvatarRef}
-          npcTargetsRef={npcTargetsRef}
-          layer="beams_back"
-          className="absolute inset-0 w-full h-full"
-        />
+        {/* 3D Back Volumetric Light Shafts, Perspective Floor Patches & Carved Cast Shadows (indoor zones only!) */}
+        {(isPanelFloorZone(zoneId) || isInteriorZone(zoneId)) && (
+          <AtmosphericLightingCanvas
+            theme={zone.ambientTheme}
+            zoneId={zoneId}
+            gameMinutes={gameMinutes}
+            season={season}
+            playerTargetRef={playerAvatarRef}
+            npcTargetsRef={npcTargetsRef}
+            layer="beams_back"
+            className="absolute inset-0 w-full h-full"
+          />
+        )}
 
         {/* Live Digital Nightstand Alarm Clock: visual face sits INSIDE world lighting (z-5) so GI, shadows & shafts affect it naturally! */}
         {zoneId === 'room' && (() => {
@@ -2836,37 +2946,49 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         </div>
 
-        {/* 2.5D Foreground Occluder Cutouts (reuses exact background image clipped tightly to each tall object) */}
+        {/* 2.5D Foreground Occluder Cutouts (cropped tightly to each object's bounding box so GPU filters cover minimal area) */}
         {!imgFailed &&
-          WORLD_OCCLUDERS[zoneId].map((occ) => {
+          (() => {
             const isOutdoor = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
-            const occZ = Math.round(occ.footY);
-            return (
-              <React.Fragment key={occ.id}>
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none pixelated brightness-[0.94] contrast-[1.06] transition-[filter] duration-500"
-                  style={{
-                    backgroundImage: `url(${OVERWORLD_BACKDROPS[zoneId]})`,
-                    backgroundSize: '100% 100%',
-                    clipPath: polygonToClipPath(occ.points, isPanelExteriorZone(zoneId) ? 2307 : MAP_REF_W),
-                    opacity: occ.opacity ?? 1,
-                    filter: isOutdoor ? SEASONS[season].outdoorCssFilter : undefined,
-                    zIndex: occZ
-                  }}
-                />
-                {isOutdoor && (
-                  <OccluderSeasonLayer
-                    zoneId={zoneId}
-                    occluderId={occ.id}
-                    season={season}
-                    gameMinutes={gameMinutes}
-                    zIndex={occZ}
+            const refW = isPanelExteriorZone(zoneId) ? 2307 : MAP_REF_W;
+            const occFilter = isOutdoor ? SEASONS[season].outdoorCssFilter : undefined;
+            const bgUrl = `url(${OVERWORLD_BACKDROPS[zoneId]})`;
+            return WORLD_OCCLUDERS[zoneId].map((occ) => {
+              const occZ = Math.round(occ.footY);
+              const crop = getCroppedOccluderStyle(occ.points, refW);
+              return (
+                <React.Fragment key={occ.id}>
+                  <div
+                    aria-hidden="true"
+                    className="absolute pointer-events-none pixelated brightness-[0.94] contrast-[1.06]"
+                    style={{
+                      left: crop.left,
+                      top: crop.top,
+                      width: crop.width,
+                      height: crop.height,
+                      backgroundImage: bgUrl,
+                      backgroundSize: crop.backgroundSize,
+                      backgroundPosition: crop.backgroundPosition,
+                      backgroundRepeat: 'no-repeat',
+                      clipPath: crop.clipPath,
+                      opacity: occ.opacity ?? 1,
+                      filter: occFilter,
+                      zIndex: occZ
+                    }}
                   />
-                )}
-              </React.Fragment>
-            );
-          })}
+                  {isOutdoor && (
+                    <OccluderSeasonLayer
+                      zoneId={zoneId}
+                      occluderId={occ.id}
+                      season={season}
+                      gameMinutes={gameMinutes}
+                      zIndex={occZ}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            });
+          })()}
 
         {/* Active Time-of-Day + Season Prop Encounters */}
         {activeWorldEncounters.map((enc) => {
@@ -2983,17 +3105,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           className="absolute inset-0 w-full h-full z-[1200]"
         />
 
-        {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts (0.5x res, zero blur filters) */}
-        <AtmosphericLightingCanvas
-          theme={zone.ambientTheme}
-          zoneId={zoneId}
-          gameMinutes={gameMinutes}
-          season={season}
-          playerTargetRef={playerAvatarRef}
-          npcTargetsRef={npcTargetsRef}
-          layer="beams"
-          className="absolute inset-0 w-full h-full"
-        />
+        {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts (indoor zones only!) */}
+        {(isPanelFloorZone(zoneId) || isInteriorZone(zoneId)) && (
+          <AtmosphericLightingCanvas
+            theme={zone.ambientTheme}
+            zoneId={zoneId}
+            gameMinutes={gameMinutes}
+            season={season}
+            playerTargetRef={playerAvatarRef}
+            npcTargetsRef={npcTargetsRef}
+            layer="beams"
+            className="absolute inset-0 w-full h-full"
+          />
+        )}
 
         {/* Full-Scene Global Illumination: chromatic color grade + sky/window bounce across walls, exterior street, clock, props, NPCs & player! */}
         <AtmosphericLightingCanvas

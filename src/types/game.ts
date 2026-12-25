@@ -22,6 +22,16 @@ export type RarityTier = 'Kezdő' | 'Gyakori' | 'Ritka' | 'Legendás Kriptid';
 
 export type MoveCategory = 'physical' | 'special' | 'status';
 
+export type StatusAilmentId =
+  | 'none'
+  | 'burn'
+  | 'poison'
+  | 'bad_poison'
+  | 'paralysis'
+  | 'sleep'
+  | 'freeze'
+  | 'confusion';
+
 export interface Move {
   id: string;
   name: string;
@@ -33,15 +43,38 @@ export interface Move {
   priority?: number;
   healPercent?: number;
   recoilPercent?: number;
+  drainPercent?: number;
   atkBoost?: number;
   statStages?: Partial<Record<Gen6BattleStageKey, number>>;
   enemyStatStages?: Partial<Record<Gen6BattleStageKey, number>>;
+  statChance?: number;
   armorBreak?: boolean;
   fieldEffect?: string;
   flinchChance?: number;
   cooldownTurns?: number;
+  critRate?: number;
+  minHits?: number;
+  maxHits?: number;
+  statusAilment?: StatusAilmentId;
+  statusChance?: number;
+  oneHitKo?: boolean;
+  fixedDamageLevel?: boolean;
+  halfCurrentHp?: boolean;
+  selfKo?: boolean;
+  setsWeather?: 'sun' | 'rain' | 'sand' | 'snow';
   description: string;
   battleFlavor: string;
+}
+
+export interface CreatureAbilitySlot {
+  id: string;
+  isHidden: boolean;
+}
+
+export interface BranchEvolutionOption {
+  speciesId: string;
+  level: number;
+  label: string;
 }
 
 export type LearnsetSource = 'level' | 'evolution' | 'tm';
@@ -135,6 +168,7 @@ export type BstTierId =
 export interface CreatureSpecies {
   id: string;
   dexNumber: number;
+  pokemonId?: number;
   name: string;
   title: string;
   type: CreatureType;
@@ -147,14 +181,18 @@ export interface CreatureSpecies {
   baseSpAtk?: number;
   baseSpDef?: number;
   baseSpd: number;
+  baseExperience?: number;
+  evYield?: Partial<StatBlock>;
+  abilities?: CreatureAbilitySlot[];
   fixedOneHp?: boolean;
   bstTier?: BstTierId;
   bstTargetRange?: [number, number];
-  catchRate: number; // 15 (hard legendary) to 230 (easy common)
+  catchRate: number; // 3 (legendary) to 255 (very easy)
   evolvesTo?: string;
   evolvesFrom?: string;
   evolveLevel?: number;
   evolutionStage?: 1 | 2 | 3;
+  branchEvolutions?: BranchEvolutionOption[];
   visual?: CreatureVisualConfig;
   moves: string[];
   lore: string;
@@ -189,6 +227,8 @@ export interface CreatureInstance {
   nature?: NatureId;
   mintNature?: NatureId;
   isShiny: boolean;
+  abilityId?: string;
+  isHiddenAbility?: boolean;
   caughtWithItemId: string;
   caughtZone: string;
   moves: MoveInstance[];

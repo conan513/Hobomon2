@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getAbility } from '../data/abilities';
 import { getBstTierMeta } from '../data/bstBalance';
 import {
   EV_MAX_PER_STAT,
@@ -49,14 +50,19 @@ export const BaseStatsTable: React.FC<BaseStatsTableProps> = ({
       </div>
 
       <div className="flex justify-center py-1">
-        <StatHexChart stats={base} maxStat={130} size={204} />
+        <StatHexChart
+          stats={base}
+          maxStat={Math.max(130, ...STAT_KEYS.map((k) => base[k]))}
+          size={204}
+        />
       </div>
 
       <div className="border-t border-slate-800 divide-y divide-slate-800/80 text-xs">
         {STAT_KEYS.map((key) => {
           const val = base[key];
           const { min, max } = getStatMinMaxAt100(val, key === 'hp', species.fixedOneHp);
-          const barPct = Math.min(100, Math.max(8, Math.round((val / 160) * 100)));
+          const maxBarRef = Math.max(160, ...STAT_KEYS.map((k) => base[k]));
+          const barPct = Math.min(100, Math.max(8, Math.round((val / maxBarRef) * 100)));
           const barColor = getStatBarColor(val, 160);
 
           return (
@@ -105,6 +111,30 @@ export const BaseStatsTable: React.FC<BaseStatsTableProps> = ({
           Max EV fixen {EV_MAX_PER_STAT}/stat · {EV_MAX_TOTAL} összesen
         </span>
       </div>
+
+      {species.abilities && species.abilities.length > 0 && (
+        <div className="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+          <div className="text-slate-400 font-semibold">Lehetséges képességek:</div>
+          <div className="space-y-1">
+            {species.abilities.map((slot) => {
+              const ab = getAbility(slot.id);
+              return (
+                <div key={`${slot.id}-${slot.isHidden ? 'h' : 'n'}`} className="leading-snug">
+                  <span className={slot.isHidden ? 'text-purple-300 font-semibold' : 'text-amber-200 font-semibold'}>
+                    {ab?.name ?? slot.id}
+                  </span>
+                  {slot.isHidden && (
+                    <span className="text-purple-400/90 text-[10px] ml-1">(Rejtett)</span>
+                  )}
+                  {ab?.description && (
+                    <span className="text-slate-400"> — {ab.description}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {species.fixedOneHp && (
         <p className="text-[11px] text-amber-300/90">
@@ -191,6 +221,24 @@ export const CreatureDetailedStats: React.FC<CreatureDetailedStatsProps> = ({
           {getIvRating(ivTotal)}
         </span>
       </div>
+
+      {/* Active Ability */}
+      {(() => {
+        const activeAb = getAbility(creature.abilityId);
+        if (!activeAb) return null;
+        return (
+          <div className="bg-[#12171f] border border-slate-800 px-2.5 py-1.5 text-[11px] leading-snug">
+            <span className="text-slate-400">Képesség: </span>
+            <span className={creature.isHiddenAbility ? 'text-purple-300 font-semibold' : 'text-amber-300 font-semibold'}>
+              {activeAb.name}
+            </span>
+            {creature.isHiddenAbility && (
+              <span className="text-purple-400/90 text-[10px] ml-1">(Rejtett)</span>
+            )}
+            <span className="text-slate-400"> — {activeAb.description}</span>
+          </div>
+        );
+      })()}
 
       <div className="flex justify-center py-1 bg-slate-950/40 border border-slate-800/80">
         <StatHexChart

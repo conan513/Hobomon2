@@ -37,6 +37,7 @@ interface IntroStorySceneProps {
     backstory: PlayerBackstory
   ) => void;
   onBackToTitle: () => void;
+  onMusicPhaseChange?: (phase: 'bus' | 'silent') => void;
 }
 
 type IntroBeat =
@@ -178,7 +179,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   initialAppearance,
   initialBackstory,
   onComplete,
-  onBackToTitle
+  onBackToTitle,
+  onMusicPhaseChange
 }) => {
   const [beatIndex, setBeatIndex] = useState<number>(0);
   const [appearance, setAppearance] = useState<PlayerAppearance>(
@@ -281,6 +283,13 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     thoughtIdRef.current += 1;
     setThoughtBubble({ id: thoughtIdRef.current, text });
   };
+
+  // Fade out bus intro music completely as soon as the key-jingle cue begins,
+  // and keep it silent until the player chooses a starter Csövimon.
+  const shouldKeepIntroMusic = isBus || (isDoorway && doorStep === 0);
+  useEffect(() => {
+    onMusicPhaseChange?.(shouldKeepIntroMusic ? 'bus' : 'silent');
+  }, [shouldKeepIntroMusic, onMusicPhaseChange]);
 
   useEffect(() => {
     clearTimers();

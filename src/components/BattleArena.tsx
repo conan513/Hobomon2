@@ -1,26 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getAbility } from '../data/abilities';
 import { CREATURES } from '../data/creatures';
 import { ITEMS } from '../data/items';
 import { getNewlyLearnedMoves } from '../data/learnsets';
-import { MOVES, TYPE_META, getMoveEffectTags, getTypeEffectiveness } from '../data/moves';
+import { MOVES, getMoveEffectTags, getTypeEffectiveness } from '../data/moves';
 import {
   addEvs,
   computeAllStats,
-  computeEffectiveBattleStat,
   ensureCreatureStats,
   getEffectiveNatureId,
-  getEmptyBattleStages,
-  getEvYield,
-  isSpecialMoveType,
-  shiftBattleStage
+  getEvYield
 } from '../data/statsAndNatures';
 import { formatMultiplier } from '../data/types';
+import {
+  BattleStepEvent,
+  CsovimonShowdownBattle,
+  ShowdownSnapshot,
+  STATUS_LABELS,
+  TurnExecutionResult
+} from '../game/showdownEngine';
 import {
   BattleContext,
   BattleStatStages,
   CreatureInstance,
-  CsovidexRecord,
-  Gen6BattleStageKey
+  CsovidexRecord
 } from '../types/game';
 import { BATTLE_BACKDROPS } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
@@ -69,12 +72,24 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [enemyTeam, setEnemyTeam] = useState<CreatureInstance[]>(battle.enemyTeam);
   const [enemyIdx, setEnemyIdx] = useState<number>(battle.enemyIndex);
 
-  const [playerStages, setPlayerStages] = useState<BattleStatStages>(getEmptyBattleStages());
-  const [enemyStages, setEnemyStages] = useState<BattleStatStages>(getEmptyBattleStages());
-  const [activeFieldEffect, setActiveFieldEffect] = useState<string | null>(null);
+  const simRef = useRef<CsovimonShowdownBattle | null>(null);
+  if (!simRef.current) {
+    simRef.current = new CsovimonShowdownBattle(
+      party,
+      battle.enemyTeam,
+      firstAliveIdx,
+      battle.enemyIndex
+    );
+  }
+  const [simSnap, setSimSnap] = useState<ShowdownSnapshot>(() => simRef.current!.getSnapshot());
+  const partyRef = useRef<CreatureInstance[]>(party);
+  partyRef.current = party;
+  const enemyTeamRef = useRef<CreatureInstance[]>(enemyTeam);
+  enemyTeamRef.current = enemyTeam;
 
   const [menuMode, setMenuMode] = useState<MenuMode>('root');
   const [forcedSwitch, setForcedSwitch] = useState<boolean>(false);
+  const [forceSwitchReason, setForceSwitchReason] = useState<'faint' | 'pivot' | null>(null);
   const [logText, setLogText] = useState<string>('');
   const [bgFailed, setBgFailed] = useState<boolean>(false);
   const [showTypeChart, setShowTypeChart] = useState<boolean>(false);
@@ -142,88 +157,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const computeDamage = (
-    attacker: CreatureInstance,
-    attackerStages: BattleStatStages,
-    defender: CreatureInstance,
-    defenderStages: BattleStatStages,
-    moveId: string
+  const renderActiveStages = (
+    boosts: BattleStatStages & { accuracy?: number; evasion?: number }
   ) => {
-    const move = MOVES[moveId];
-    if (!move || move.power <= 0) {
-      return { damage: 0, effectiveness: 1, isCrit: false };
-    }
-    const atkSpecies = CREATURES[attacker.speciesId];
-    const defSpecies = CREATURES[defender.speciesId];
-    const effectiveness = getTypeEffectiveness(
-      move.type,
-      defSpecies.type,
-      defSpecies.secondaryType
-    );
-    if (effectiveness === 0) {
-      return { damage: 0, effectiveness: 0, isCrit: false };
-    }
-    const stab =
-      atkSpecies.type === move.type || atkSpecies.secondaryType === move.type ? 1.5 : 1.0;
-    const isSpecial = move.category ? move.category === 'special' : isSpecialMoveType(move.type);
-    const atkHydrated = ensureCreatureStats(attacker, atkSpecies);
-    const defHydrated = ensureCreatureStats(defender, defSpecies);
-
-    // Strictly separated battle modifier layer: Base+IV+EV+Nature -> Battle Stages (-6..+6)
-    const offensiveBase = isSpecial ? atkHydrated.spAtk : atkHydrated.atk;
-    const defensiveBase = isSpecial ? defHydrated.spDef : defHydrated.def;
-    const rawDefStage = isSpecial ? defenderStages.spd : defenderStages.def;
-    const effDefStage = move.armorBreak ? Math.min(0, rawDefStage) : rawDefStage;
-    const effectiveAtk = computeEffectiveBattleStat(
-      offensiveBase,
-      isSpecial ? attackerStages.spa : attackerStages.atk
-    );
-    let effectiveDef = computeEffectiveBattleStat(defensiveBase, effDefStage);
-    if (move.armorBreak) {
-      effectiveDef = Math.max(1, Math.floor(effectiveDef * 0.75));
-    }
-
-    const isCrit = Math.random() < 0.08;
-    const critMult = isCrit ? 1.5 : 1.0;
-    const variance = 0.85 + Math.random() * 0.15;
-
-    const raw =
-      (((2 * attacker.level) / 5 + 2) *
-        move.power *
-        (effectiveAtk / Math.max(1, effectiveDef))) /
-        50 +
-      2;
-
-    const damage = Math.max(1, Math.round(raw * stab * effectiveness * critMult * variance));
-    return { damage, effectiveness, isCrit };
-  };
-
-  const applyStageShifts = (
-    setter: React.Dispatch<React.SetStateAction<BattleStatStages>>,
-    shifts: Partial<Record<Gen6BattleStageKey, number>> | undefined
-  ) => {
-    if (!shifts) return;
-    setter((prev) => {
-      let next = prev;
-      (Object.entries(shifts) as Array<[Gen6BattleStageKey, number]>).forEach(([k, delta]) => {
-        if (delta) next = shiftBattleStage(next, k, delta).nextStages;
-      });
-      return next;
-    });
-  };
-
-  const renderActiveStages = (stages: BattleStatStages) => {
-    const entries: Array<{ key: Gen6BattleStageKey; label: string }> = [
+    const entries: Array<{ key: keyof typeof boosts; label: string }> = [
       { key: 'atk', label: 'Atk' },
       { key: 'def', label: 'Def' },
       { key: 'spa', label: 'SpA' },
       { key: 'spd', label: 'SpD' },
-      { key: 'spe', label: 'Spe' }
+      { key: 'spe', label: 'Spe' },
+      { key: 'accuracy', label: 'Pont' },
+      { key: 'evasion', label: 'Kit' }
     ];
-    const nonZero = entries.filter((e) => stages[e.key] !== 0);
+    const nonZero = entries.filter((e) => (boosts[e.key] || 0) !== 0);
     if (nonZero.length === 0) return null;
     return nonZero.map(({ key, label }) => {
-      const val = stages[key];
+      const val = boosts[key] || 0;
       return (
         <span
           key={key}
@@ -235,15 +184,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     });
   };
 
-  const getEffectivenessText = (eff: number): string => {
-    if (eff === 0) return ' Hatástalan (0×)!';
-    if (eff >= 4) return ' Brutálisan szuperhatásos (4×)!';
-    if (eff >= 2) return ' Szuperhatásos (2×)!';
-    if (eff <= 0.25) return ' Alig hatásos (¼×)...';
-    if (eff < 1) return ' Nem túl hatásos (½×)...';
-    return '';
-  };
-
   const grantXpAndEvolve = (
     currentParty: CreatureInstance[],
     winnerIdx: number,
@@ -252,10 +192,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const defeatedSpecies = CREATURES[defeatedEnemy.speciesId];
     const hydratedBase = ensureCreatureStats(currentParty[winnerIdx], CREATURES[currentParty[winnerIdx].speciesId]);
     const mon = { ...hydratedBase };
-    const baseGain = defeatedSpecies.isLegendary ? 95 : 28;
-    const gainedXp = Math.round(baseGain + defeatedEnemy.level * 12);
+    const baseExp = defeatedSpecies.baseExperience || (defeatedSpecies.isLegendary ? 270 : 75);
+    const gainedXp = Math.max(18, Math.round((baseExp * defeatedEnemy.level) / 5));
 
-    // Award Pokémon-style EVs (0–252 per stat, max 510 total)
+    // Award exact PokeAPI EV yield (0–252 per stat, max 510 total)
     const evYield = getEvYield(defeatedSpecies);
     const { nextEvs, appliedSummary } = addEvs(mon.evs, evYield);
     mon.evs = nextEvs;
@@ -289,7 +229,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const evolvedSpecies = CREATURES[activeSpecies.evolvesTo];
         if (!evolvedSpecies) break;
         const oldName = activeSpecies.name;
+        const prevSlot = activeSpecies.abilities?.find((a) => a.id === mon.abilityId);
+        const prevIsHidden = Boolean(prevSlot?.isHidden ?? mon.isHiddenAbility);
+        const prevIndex = prevSlot
+          ? (activeSpecies.abilities || []).filter((a) => !a.isHidden).findIndex((a) => a.id === prevSlot.id)
+          : 0;
         mon.speciesId = evolvedSpecies.id;
+        if (evolvedSpecies.abilities && evolvedSpecies.abilities.length > 0) {
+          const evoHidden = evolvedSpecies.abilities.find((a) => a.isHidden);
+          const evoRegular = evolvedSpecies.abilities.filter((a) => !a.isHidden);
+          const nextAb = prevIsHidden && evoHidden
+            ? evoHidden
+            : evoRegular[Math.min(Math.max(0, prevIndex), evoRegular.length - 1)] || evolvedSpecies.abilities[0];
+          mon.abilityId = nextAb.id;
+          mon.isHiddenAbility = nextAb.isHidden;
+        }
         activeSpecies = evolvedSpecies;
         didEvolve = true;
         onMarkSeen(evolvedSpecies.id, mon.isShiny);
@@ -344,260 +298,184 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     return { updatedParty, levelUpNote: note };
   };
 
-  const executeEnemyTurn = (
-    latestParty: CreatureInstance[],
-    currentActiveIdx: number,
-    latestEnemy: CreatureInstance,
-    currentEnemyIdx: number
-  ) => {
-    if (latestEnemy.currentHp <= 0) return;
+  const syncSnapshotToReact = (snap: ShowdownSnapshot) => {
+    setSimSnap(snap);
+    setActiveIdx(snap.player.activePartyIndex);
+    setEnemyIdx(snap.enemy.activePartyIndex);
 
-    const availableMoves = latestEnemy.moves.filter((m) => m.currentPp > 0);
-    const chosenMoveInst =
-      availableMoves.length > 0
-        ? availableMoves[Math.floor(Math.random() * availableMoves.length)]
-        : { moveId: 'buszjegy_tarha', currentPp: 1 };
-    const move = MOVES[chosenMoveInst.moveId] || MOVES.buszjegy_tarha;
-    const targetPlayer = latestParty[currentActiveIdx];
-
-    setEnemyAnim('lunge');
-    setLogText(`Az ellenfél ${CREATURES[latestEnemy.speciesId].name} ${move.battleFlavor}`);
-
-    schedule(() => {
-      setEnemyAnim('idle');
-
-      const hitRoll = Math.random() * 100 <= move.accuracy;
-      if (!hitRoll) {
-        setLogText(`${CREATURES[latestEnemy.speciesId].name} támadása mellément a ködben!`);
-        setMenuMode('root');
-        return;
-      }
-
-      const { damage, effectiveness, isCrit } = computeDamage(
-        latestEnemy,
-        enemyStages,
-        targetPlayer,
-        playerStages,
-        move.id
-      );
-
-      let nextEnemyHp = latestEnemy.currentHp;
-      if (move.healPercent) {
-        const healVal = Math.max(5, Math.round(latestEnemy.maxHp * move.healPercent));
-        nextEnemyHp = Math.min(latestEnemy.maxHp, nextEnemyHp + healVal);
-        triggerBurst(0.75, 0.44, '#34d399');
-      }
-      if (move.recoilPercent && damage > 0) {
-        nextEnemyHp = Math.max(0, nextEnemyHp - Math.max(1, Math.round(damage * move.recoilPercent)));
-      }
-      if (move.atkBoost) {
-        const boost = move.atkBoost || 0;
-        applyStageShifts(setEnemyStages, { atk: boost, spa: boost });
-      }
-      applyStageShifts(setEnemyStages, move.statStages);
-      applyStageShifts(setPlayerStages, move.enemyStatStages);
-      if (move.fieldEffect) setActiveFieldEffect(move.fieldEffect);
-
-      const updatedEnemies = enemyTeam.map((e, idx) =>
-        idx === currentEnemyIdx ? { ...latestEnemy, currentHp: nextEnemyHp } : e
-      );
-      setEnemyTeam(updatedEnemies);
-
-      let nextPlayerHp = targetPlayer.currentHp;
-      let extraMsg = '';
-
-      if (effectiveness === 0) {
-        soundFx.playEscape();
-        extraMsg += getEffectivenessText(0);
-      } else if (damage > 0) {
-        soundFx.playHit(effectiveness);
-        setPlayerAnim('hit');
-        triggerBurst(0.24, 0.65, TYPE_META[move.type]?.accentHex || '#f87171');
-        schedule(() => setPlayerAnim('idle'), 360);
-        nextPlayerHp = Math.max(0, targetPlayer.currentHp - damage);
-        if (isCrit) extraMsg += ' Kritikus találat!';
-        extraMsg += getEffectivenessText(effectiveness);
-      } else {
-        soundFx.playHeal();
-        extraMsg += ' Erőt gyűjtött!';
-      }
-
-      const nextParty = latestParty.map((p, idx) =>
-        idx === currentActiveIdx ? { ...p, currentHp: nextPlayerHp } : p
-      );
-      onUpdateParty(nextParty);
-
-      setLogText(
-        effectiveness === 0
-          ? `${move.name} nem hatott ${CREATURES[targetPlayer.speciesId].name}-re!${extraMsg}`
-          : damage > 0
-          ? `${move.name} ${damage} sebzést okozott!${extraMsg}`
-          : `${CREATURES[latestEnemy.speciesId].name}: ${move.name}!${extraMsg}`
-      );
-
-      schedule(() => {
-        if (nextPlayerHp <= 0) {
-          const aliveTeammate = nextParty.findIndex((c) => c.currentHp > 0);
-          if (aliveTeammate === -1) {
-            setLogText(
-              'Az összes csapattársad kidőlt! Visszatámolyogtál a Blaha Lángos-Gyógyközpontba...'
-            );
-            schedule(() => onBattleEnd('lose', 0), 1400);
-          } else {
-            setLogText(
-              `${CREATURES[targetPlayer.speciesId].name} kidőlt! Válassz másik harcost a csapatból!`
-            );
-            setForcedSwitch(true);
-            setMenuMode('party');
-          }
-        } else {
-          setMenuMode('root');
-        }
-      }, 900);
-    }, 520);
-  };
-
-  const handleUseMove = (moveSlotIndex: number) => {
-    if (menuMode === 'busy') return;
-    const moveInst = playerMon.moves[moveSlotIndex];
-    if (!moveInst || moveInst.currentPp <= 0) return;
-
-    const move = MOVES[moveInst.moveId];
-    soundFx.playSelect();
-    setMenuMode('busy');
-
-    const partyAfterPp = party.map((c, idx) => {
-      if (idx !== activeIdx) return c;
+    const nextParty = partyRef.current.map((c, idx) => {
+      const hpRow = snap.player.teamHp.find((r) => r.origIndex === idx);
+      const ppRows = snap.player.teamPps[idx];
+      if (!hpRow && !ppRows) return c;
       return {
         ...c,
-        moves: c.moves.map((m, mIdx) =>
-          mIdx === moveSlotIndex ? { ...m, currentPp: Math.max(0, m.currentPp - 1) } : m
-        )
+        currentHp: hpRow ? Math.max(0, Math.min(c.maxHp, hpRow.hp)) : c.currentHp,
+        moves: ppRows
+          ? c.moves.map((m, mIdx) =>
+              ppRows[mIdx] ? { ...m, currentPp: Math.max(0, ppRows[mIdx].currentPp) } : m
+            )
+          : c.moves
       };
     });
+    partyRef.current = nextParty;
+    onUpdateParty(nextParty);
 
-    setPlayerAnim('lunge');
-    setLogText(`${playerSpecies.name} ${move.battleFlavor}`);
+    const nextEnemies = enemyTeamRef.current.map((e, idx) => {
+      const hpRow = snap.enemy.teamHp.find((r) => r.origIndex === idx);
+      return hpRow
+        ? { ...e, currentHp: Math.max(0, Math.min(e.maxHp, hpRow.hp)) }
+        : e;
+    });
+    enemyTeamRef.current = nextEnemies;
+    setEnemyTeam(nextEnemies);
 
-    schedule(() => {
-      setPlayerAnim('idle');
+    return { nextParty, nextEnemies };
+  };
 
-      const hitRoll = Math.random() * 100 <= move.accuracy;
-      if (!hitRoll) {
-        onUpdateParty(partyAfterPp);
-        setLogText(`${playerSpecies.name} elvétette a mozdulatot!`);
-        schedule(() => executeEnemyTurn(partyAfterPp, activeIdx, enemyMon, enemyIdx), 800);
+  const playEventsSequentially = (events: BattleStepEvent[], onComplete: () => void) => {
+    if (events.length === 0) {
+      onComplete();
+      return;
+    }
+
+    let elapsed = 0;
+    events.forEach((ev) => {
+      schedule(() => {
+        setLogText(ev.text);
+
+        if (ev.anim === 'lunge_player') {
+          setPlayerAnim('lunge');
+          schedule(() => setPlayerAnim('idle'), 280);
+        } else if (ev.anim === 'lunge_enemy') {
+          setEnemyAnim('lunge');
+          schedule(() => setEnemyAnim('idle'), 280);
+        } else if (ev.anim === 'hit_player') {
+          setPlayerAnim('hit');
+          schedule(() => setPlayerAnim('idle'), 300);
+        } else if (ev.anim === 'hit_enemy') {
+          setEnemyAnim('hit');
+          schedule(() => setEnemyAnim('idle'), 300);
+        } else if (ev.anim === 'faint_enemy') {
+          setEnemyAnim('hidden');
+        } else if (ev.anim === 'switch_enemy') {
+          setEnemyAnim('idle');
+        }
+
+        if (ev.burst) {
+          triggerBurst(
+            ev.burst.side === 'player' ? 0.24 : 0.75,
+            ev.burst.side === 'player' ? 0.65 : 0.44,
+            ev.burst.color
+          );
+        }
+
+        if (ev.sound === 'hit_super') soundFx.playHit(2);
+        else if (ev.sound === 'hit_normal') soundFx.playHit(1);
+        else if (ev.sound === 'hit_weak') soundFx.playHit(0.5);
+        else if (ev.sound === 'heal') soundFx.playHeal();
+        else if (ev.sound === 'escape') soundFx.playEscape();
+        else if (ev.sound === 'select') soundFx.playSelect();
+        else if (ev.sound === 'faint') soundFx.playEscape();
+      }, elapsed);
+      elapsed += ev.delayMs;
+    });
+
+    schedule(onComplete, elapsed + 120);
+  };
+
+  const finishTurnResult = (result: TurnExecutionResult) => {
+    const prevEnemyIdx = enemyIdx;
+    const { nextParty, nextEnemies } = syncSnapshotToReact(result.snapshot);
+    const prevEnemyWasShiny = enemyTeamRef.current[result.snapshot.enemy.activePartyIndex]?.isShiny;
+
+    playEventsSequentially(result.events, () => {
+      let workingParty = nextParty;
+      const notes: string[] = [];
+
+      // Award XP / EVs / level-up / evolution for each defeated enemy
+      for (const defIdx of result.defeatedEnemies) {
+        const defeatedMon = nextEnemies[defIdx];
+        if (!defeatedMon) continue;
+        const winnerIdx = result.snapshot.player.activePartyIndex;
+        const winnerMon = workingParty[winnerIdx];
+        if (!winnerMon) continue;
+        const { updatedParty, levelUpNote } = grantXpAndEvolve(
+          workingParty,
+          winnerIdx,
+          defeatedMon
+        );
+        workingParty = updatedParty;
+        notes.push(levelUpNote);
+        simRef.current?.syncPlayerAfterLevelUp(winnerIdx, updatedParty[winnerIdx]);
+      }
+
+      if (notes.length > 0) {
+        partyRef.current = workingParty;
+        onUpdateParty(workingParty);
+      }
+
+      // Mark newly switched-in trainer enemy as seen
+      if (result.snapshot.enemy.activePartyIndex !== prevEnemyIdx) {
+        const incoming = nextEnemies[result.snapshot.enemy.activePartyIndex];
+        if (incoming) {
+          onMarkSeen(incoming.speciesId, incoming.isShiny);
+          if (prevEnemyWasShiny) {
+            soundFx.playShinySparkle();
+            triggerBurst(0.75, 0.44, '#fde047');
+          }
+        }
+      }
+
+      if (result.snapshot.ended) {
+        if (result.snapshot.winner === 'player') {
+          const lastDefeated =
+            nextEnemies[result.defeatedEnemies[result.defeatedEnemies.length - 1]] || enemyMon;
+          const lastSp = CREATURES[lastDefeated.speciesId];
+          const baseForint =
+            battle.rewardForint ||
+            (lastSp.isLegendary ? 1500 : 120 + lastDefeated.level * 45);
+          soundFx.playCoin();
+          setLogText(
+            `${lastSp.name} legyőzve! ${notes.join(' ')} Zsákmány: +${baseForint} Ft!`
+          );
+          schedule(() => onBattleEnd('win', baseForint), 1400);
+        } else {
+          setLogText(
+            'Az összes csapattársad kidőlt! Visszatámolyogtál a Blaha Lángos-Gyógyközpontba...'
+          );
+          schedule(() => onBattleEnd('lose', 0), 1400);
+        }
         return;
       }
 
-      const { damage, effectiveness, isCrit } = computeDamage(
-        playerMon,
-        playerStages,
-        enemyMon,
-        enemyStages,
-        move.id
-      );
-
-      let healedParty = partyAfterPp;
-      if (move.healPercent) {
-        const healAmt = Math.max(6, Math.round(playerMon.maxHp * move.healPercent));
-        healedParty = healedParty.map((c, idx) =>
-          idx === activeIdx
-            ? { ...c, currentHp: Math.min(c.maxHp, c.currentHp + healAmt) }
-            : c
+      if (result.snapshot.forceSwitch) {
+        const reason = result.snapshot.forceSwitchReason || 'faint';
+        setForcedSwitch(true);
+        setForceSwitchReason(reason);
+        setLogText(
+          reason === 'faint'
+            ? `${CREATURES[workingParty[result.snapshot.player.activePartyIndex].speciesId].name} kidőlt! Válassz másik harcost a csapatból!`
+            : `Válassz új csereharcost a csapatból!${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`
         );
-        triggerBurst(0.24, 0.65, '#34d399');
+        setMenuMode('party');
+        return;
       }
-      if (move.recoilPercent && damage > 0) {
-        const recoil = Math.max(1, Math.round(damage * move.recoilPercent));
-        healedParty = healedParty.map((c, idx) =>
-          idx === activeIdx ? { ...c, currentHp: Math.max(1, c.currentHp - recoil) } : c
-        );
-      }
-      if (move.atkBoost) {
-        const boost = move.atkBoost || 0;
-        applyStageShifts(setPlayerStages, { atk: boost, spa: boost });
-      }
-      applyStageShifts(setPlayerStages, move.statStages);
-      applyStageShifts(setEnemyStages, move.enemyStatStages);
-      if (move.fieldEffect) setActiveFieldEffect(move.fieldEffect);
-      onUpdateParty(healedParty);
 
-      const nextEnemyHp = Math.max(0, enemyMon.currentHp - damage);
-      const updatedEnemy = { ...enemyMon, currentHp: nextEnemyHp };
-      const updatedEnemyTeam = enemyTeam.map((e, idx) =>
-        idx === enemyIdx ? updatedEnemy : e
-      );
-      setEnemyTeam(updatedEnemyTeam);
-
-      let effText = '';
-      if (effectiveness === 0) {
-        soundFx.playEscape();
-        effText += getEffectivenessText(0);
-      } else if (damage > 0) {
-        soundFx.playHit(effectiveness);
-        setEnemyAnim('hit');
-        triggerBurst(
-          0.75,
-          0.44,
-          TYPE_META[move.type]?.accentHex || (effectiveness > 1.1 ? '#fde047' : '#fb923c')
-        );
-        schedule(() => setEnemyAnim('idle'), 360);
-        if (isCrit) effText += ' Kritikus találat!';
-        effText += getEffectivenessText(effectiveness);
+      if (notes.length > 0) {
+        setLogText(notes.join(' '));
+        schedule(() => setMenuMode('root'), 900);
       } else {
-        soundFx.playHeal();
-        effText += ' Frissítő korty!';
+        setMenuMode('root');
       }
+    });
+  };
 
-      setLogText(
-        effectiveness === 0
-          ? `${move.name} nem hatott ${enemySpecies.name}-re!${effText}`
-          : damage > 0
-          ? `${move.name} eltalálta! (-${damage} HP)${effText}`
-          : `${playerSpecies.name}: ${move.name}!${effText}`
-      );
-
-      schedule(() => {
-        if (nextEnemyHp <= 0) {
-          const { updatedParty, levelUpNote } = grantXpAndEvolve(
-            healedParty,
-            activeIdx,
-            updatedEnemy
-          );
-          onUpdateParty(updatedParty);
-
-          const nextTrainerEnemyIdx = updatedEnemyTeam.findIndex((e) => e.currentHp > 0);
-          if (nextTrainerEnemyIdx !== -1) {
-            const incoming = updatedEnemyTeam[nextTrainerEnemyIdx];
-            onMarkSeen(incoming.speciesId, incoming.isShiny);
-            setEnemyIdx(nextTrainerEnemyIdx);
-            setEnemyStages(getEmptyBattleStages());
-            setLogText(
-              `${enemySpecies.name} kidőlt! ${levelUpNote} ${battle.trainerName} beküldi: ${
-                CREATURES[incoming.speciesId].name
-              }!`
-            );
-            if (incoming.isShiny) {
-              soundFx.playShinySparkle();
-              triggerBurst(0.75, 0.44, '#fde047');
-            }
-            schedule(() => setMenuMode('root'), 1200);
-          } else {
-            const baseForint =
-              battle.rewardForint ||
-              (enemySpecies.isLegendary ? 1500 : 120 + enemyMon.level * 45);
-            soundFx.playCoin();
-            setLogText(
-              `${enemySpecies.name} legyőzve! ${levelUpNote} Zsákmány: +${baseForint} Ft!`
-            );
-            schedule(() => onBattleEnd('win', baseForint), 1500);
-          }
-        } else {
-          executeEnemyTurn(healedParty, activeIdx, updatedEnemy, enemyIdx);
-        }
-      }, 950);
-    }, 500);
+  const handleUseMove = (choiceIndex: number) => {
+    if (menuMode === 'busy' || !simRef.current) return;
+    soundFx.playSelect();
+    setMenuMode('busy');
+    const result = simRef.current.submitPlayerMove(choiceIndex);
+    finishTurnResult(result);
   };
 
   const calculateCatchProbability = (itemId: string): number => {
@@ -679,7 +557,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             `Majdnem megvolt, de ${enemySpecies.name} még egy felest követel!`
           ];
           setLogText(rejectLines[Math.floor(Math.random() * rejectLines.length)]);
-          schedule(() => executeEnemyTurn(party, activeIdx, enemyMon, enemyIdx), 950);
+          schedule(() => {
+            if (simRef.current) {
+              finishTurnResult(simRef.current.executeEnemyFreeTurn());
+            } else {
+              setMenuMode('root');
+            }
+          }, 950);
         }
       }, resolveDelay);
     }, 450);
@@ -720,35 +604,40 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       return { ...c, currentHp: healedHp, moves: nextMoves };
     });
 
+    partyRef.current = nextParty;
     onUpdateParty(nextParty);
+    simRef.current?.syncPlayerFromItem(targetPartyIdx, nextParty[targetPartyIdx]);
+    if (simRef.current) setSimSnap(simRef.current.getSnapshot());
     setLogText(
       `${CREATURES[target.speciesId].name} elfogyasztotta: ${item.name}! Életerő feltöltve!`
     );
 
     schedule(() => {
-      executeEnemyTurn(nextParty, activeIdx, enemyMon, enemyIdx);
+      if (simRef.current) {
+        finishTurnResult(simRef.current.executeEnemyFreeTurn());
+      } else {
+        setMenuMode('root');
+      }
     }, 850);
   };
 
   const handleSwitchPartyMember = (newIdx: number) => {
     const candidate = party[newIdx];
-    if (!candidate || candidate.currentHp <= 0 || newIdx === activeIdx) return;
+    if (!candidate || candidate.currentHp <= 0 || newIdx === activeIdx || !simRef.current) return;
+
+    const wasForced = forcedSwitch;
+    if (!wasForced && simSnap.player.trapped) {
+      soundFx.playEscape();
+      setLogText('Csapdában vagy — nem tudsz most cserélni!');
+      return;
+    }
 
     soundFx.playSelect();
-    const wasForced = forcedSwitch;
     setForcedSwitch(false);
-    setActiveIdx(newIdx);
-    setPlayerStages(getEmptyBattleStages());
+    setForceSwitchReason(null);
     setMenuMode('busy');
-    setLogText(`Hajrá, ${CREATURES[candidate.speciesId].name}! Te jössz!`);
-
-    schedule(() => {
-      if (wasForced) {
-        setMenuMode('root');
-      } else {
-        executeEnemyTurn(party, newIdx, enemyMon, enemyIdx);
-      }
-    }, 700);
+    const result = simRef.current.submitPlayerSwitch(newIdx, wasForced);
+    finishTurnResult(result);
   };
 
   const handleRun = () => {
@@ -810,19 +699,57 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           className="absolute inset-0 w-full h-full z-20"
         />
 
-        {/* Active Field Effect (Rule-Breaker Moves) */}
-        {activeFieldEffect && (
-          <div className="absolute right-3 sm:right-5 top-3 sm:top-5 z-30 bg-slate-950/85 border border-purple-400/70 px-2.5 py-1 text-[11px] font-semibold text-purple-200 shadow-lg">
-            Pálya hatás: {activeFieldEffect}
+        {/* Active Field Effects (Weather, Terrain, Trick Room, Side Conditions) */}
+        {(simSnap.weatherLabel ||
+          simSnap.terrainLabel ||
+          simSnap.trickRoom ||
+          simSnap.enemy.sideConditions.length > 0 ||
+          simSnap.player.sideConditions.length > 0) && (
+          <div className="absolute right-3 sm:right-5 top-3 sm:top-5 z-30 flex flex-col items-end gap-1">
+            {simSnap.weatherLabel && (
+              <div className="bg-slate-950/85 border border-amber-400/70 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-lg">
+                Időjárás: {simSnap.weatherLabel}
+                {simSnap.weatherTurns > 0 ? ` (${simSnap.weatherTurns} kör)` : ''}
+              </div>
+            )}
+            {simSnap.terrainLabel && (
+              <div className="bg-slate-950/85 border border-emerald-400/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 shadow-lg">
+                Terep: {simSnap.terrainLabel}
+              </div>
+            )}
+            {simSnap.trickRoom && (
+              <div className="bg-slate-950/85 border border-purple-400/70 px-2.5 py-1 text-[11px] font-semibold text-purple-200 shadow-lg">
+                Csavaros Tér aktív
+              </div>
+            )}
+            {simSnap.enemy.sideConditions.length > 0 && (
+              <div className="bg-slate-950/85 border border-rose-400/60 px-2 py-0.5 text-[10px] font-medium text-rose-200 shadow">
+                Ellenfél oldal: {simSnap.enemy.sideConditions.join(' · ')}
+              </div>
+            )}
+            {simSnap.player.sideConditions.length > 0 && (
+              <div className="bg-slate-950/85 border border-sky-400/60 px-2 py-0.5 text-[10px] font-medium text-sky-200 shadow">
+                Csapat oldal: {simSnap.player.sideConditions.join(' · ')}
+              </div>
+            )}
           </div>
         )}
 
         {/* ENEMY HUD (Top-Left, HD-2D Frosted Dark-Gold Card) */}
         <div className="relative z-30 m-3 sm:m-5 w-[258px] sm:w-[308px] bg-slate-950/82 backdrop-blur-md text-slate-100 border border-amber-300/45 p-3 shadow-xl">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
-              {enemySpecies.name}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
+                {enemySpecies.name}
+              </span>
+              {simSnap.enemy.status && STATUS_LABELS[simSnap.enemy.status] && (
+                <span
+                  className={`px-1.5 py-0.5 text-[9px] font-bold border shrink-0 ${STATUS_LABELS[simSnap.enemy.status].colorClass}`}
+                >
+                  {STATUS_LABELS[simSnap.enemy.status].short}
+                </span>
+              )}
+            </div>
             <span className="font-mono-num text-xs font-bold text-slate-300 shrink-0">
               Lv.{enemyMon.level}
             </span>
@@ -842,8 +769,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {csovidex[enemyMon.speciesId]?.caught && (
               <span className="font-semibold text-emerald-300">· [Befogva]</span>
             )}
-            {renderActiveStages(enemyStages)}
+            {renderActiveStages(simSnap.enemy.boosts)}
           </div>
+          {simSnap.enemy.volatiles.length > 0 && (
+            <div className="text-[10px] text-fuchsia-300/90 mt-0.5 truncate">
+              {simSnap.enemy.volatiles.join(' · ')}
+            </div>
+          )}
+          {getAbility(enemyMon.abilityId) && (
+            <div className="text-[10px] text-amber-200/80 mt-0.5 truncate" title={getAbility(enemyMon.abilityId)?.description}>
+              Képesség: <span className="font-semibold">{getAbility(enemyMon.abilityId)?.name}</span>
+              {enemyMon.isHiddenAbility ? ' (Rejtett)' : ''}
+            </div>
+          )}
           <div className="mt-2">
             <div className="h-2.5 w-full bg-slate-800 border border-slate-600 overflow-hidden">
               <div
@@ -946,9 +884,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {/* PLAYER HUD (Bottom-Right, HD-2D Frosted Dark-Gold Card) */}
         <div className="absolute right-3 sm:right-5 bottom-3 sm:bottom-4 z-30 w-[252px] sm:w-[292px] bg-slate-950/84 backdrop-blur-md text-slate-100 border border-amber-300/45 p-2.5 sm:p-3 shadow-xl">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
-              {playerSpecies.name}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
+                {playerSpecies.name}
+              </span>
+              {simSnap.player.status && STATUS_LABELS[simSnap.player.status] && (
+                <span
+                  className={`px-1.5 py-0.5 text-[9px] font-bold border shrink-0 ${STATUS_LABELS[simSnap.player.status].colorClass}`}
+                >
+                  {STATUS_LABELS[simSnap.player.status].short}
+                </span>
+              )}
+            </div>
             <span className="font-mono-num text-xs font-bold text-slate-300 shrink-0">
               Lv.{playerMon.level}
             </span>
@@ -962,8 +909,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {playerMon.isShiny && (
               <span className="font-bold text-amber-300">· ★ Shiny</span>
             )}
-            {renderActiveStages(playerStages)}
+            {renderActiveStages(simSnap.player.boosts)}
           </div>
+          {simSnap.player.volatiles.length > 0 && (
+            <div className="text-[10px] text-fuchsia-300/90 mt-0.5 truncate">
+              {simSnap.player.volatiles.join(' · ')}
+            </div>
+          )}
+          {getAbility(playerMon.abilityId) && (
+            <div className="text-[10px] text-amber-200/80 mt-0.5 truncate" title={getAbility(playerMon.abilityId)?.description}>
+              Képesség: <span className="font-semibold">{getAbility(playerMon.abilityId)?.name}</span>
+              {playerMon.isHiddenAbility ? ' (Rejtett)' : ''}
+            </div>
+          )}
 
           <div className="mt-2">
             <div className="h-2.5 w-full bg-slate-800 border border-slate-600 overflow-hidden">
@@ -1103,64 +1061,74 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           {menuMode === 'fight' && (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {playerMon.moves.map((mInst, idx) => {
-                  const move = MOVES[mInst.moveId];
-                  if (!move) return null;
-                  const eff = getTypeEffectiveness(
-                    move.type,
-                    enemySpecies.type,
-                    enemySpecies.secondaryType
-                  );
-                  const effectTags = getMoveEffectTags(move);
+                {simSnap.moveOptions.map((opt) => {
+                  const move = MOVES[opt.moveId];
+                  const eff =
+                    move && move.power > 0
+                      ? getTypeEffectiveness(
+                          move.type,
+                          enemySpecies.type,
+                          enemySpecies.secondaryType
+                        )
+                      : 1;
+                  const effectTags = move ? getMoveEffectTags(move) : [];
                   return (
                     <button
-                      key={`${mInst.moveId}-${idx}`}
+                      key={`${opt.sdMoveId}-${opt.choiceIndex}`}
                       type="button"
-                      disabled={mInst.currentPp <= 0}
-                      onClick={() => handleUseMove(idx)}
+                      disabled={opt.disabled}
+                      onClick={() => handleUseMove(opt.choiceIndex)}
                       className="px-3 py-2 bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 border border-slate-600 text-left transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-pixel text-xs sm:text-sm text-amber-300 truncate">
-                          {move.name}
+                          {opt.name}
                         </span>
                         <span className="font-mono-num text-[11px] text-slate-300 shrink-0">
-                          {mInst.currentPp}/{move.maxPp}
+                          {opt.isRecharge || opt.isStruggle ? '—' : `${opt.pp}/${opt.maxPp}`}
                         </span>
                       </div>
                       <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-400 mt-1">
-                        <TypeBadge type={move.type} size="xs" />
-                        <span className="text-slate-300">
-                          {move.category === 'status'
-                            ? 'Státusz'
-                            : move.category === 'special'
-                            ? `Spec ${move.power}`
-                            : move.power > 0
-                            ? `Fiz ${move.power}`
-                            : 'Gyógyít'}
-                        </span>
-                        <span className="font-mono-num text-[10px] text-slate-400">
-                          {move.accuracy}%
-                        </span>
-                        {move.power > 0 && eff !== 1 && (
-                          <span
-                            className={`font-mono-num font-bold ${
-                              eff === 0
-                                ? 'text-rose-400'
-                                : eff > 1
-                                ? 'text-emerald-400'
-                                : 'text-amber-300'
-                            }`}
-                          >
-                            {eff === 0
-                              ? '0× (Hatástalan)'
-                              : `${formatMultiplier(eff)}`}
-                          </span>
-                        )}
+                        <TypeBadge type={opt.type} size="xs" />
+                        {opt.isRecharge ? (
+                          <span className="text-amber-300">1 kör újratöltés</span>
+                        ) : opt.isStruggle ? (
+                          <span className="text-rose-300">Nincs PP — kényszercsapás</span>
+                        ) : move ? (
+                          <>
+                            <span className="text-slate-300">
+                              {move.category === 'status'
+                                ? 'Státusz'
+                                : move.category === 'special'
+                                ? `Spec ${move.power}`
+                                : move.power > 0
+                                ? `Fiz ${move.power}`
+                                : 'Gyógyít'}
+                            </span>
+                            <span className="font-mono-num text-[10px] text-slate-400">
+                              {move.accuracy}%
+                            </span>
+                            {move.power > 0 && eff !== 1 && (
+                              <span
+                                className={`font-mono-num font-bold ${
+                                  eff === 0
+                                    ? 'text-rose-400'
+                                    : eff > 1
+                                    ? 'text-emerald-400'
+                                    : 'text-amber-300'
+                                }`}
+                              >
+                                {eff === 0 ? '0× (Hatástalan)' : `${formatMultiplier(eff)}`}
+                              </span>
+                            )}
+                          </>
+                        ) : null}
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-300/90 line-clamp-2">
-                        {move.description}
-                      </p>
+                      {move && (
+                        <p className="mt-1 text-[11px] leading-snug text-slate-300/90 line-clamp-2">
+                          {move.description}
+                        </p>
+                      )}
                       {effectTags.length > 0 && (
                         <div className="mt-1 text-[10px] font-medium text-sky-300/90">
                           {effectTags.join(' · ')}
@@ -1295,7 +1263,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between border-b border-slate-700 pb-1">
                 <span className="text-xs font-semibold text-slate-200">
-                  {forcedSwitch ? 'Válassz új harcost!' : 'Csapattag becserélése'}
+                  {forcedSwitch
+                    ? forceSwitchReason === 'pivot'
+                      ? 'Válassz új csereharcost!'
+                      : 'Válassz új harcost!'
+                    : simSnap.player.trapped
+                    ? 'Csapdában — csere letiltva'
+                    : 'Csapattag becserélése'}
                 </span>
                 {!forcedSwitch && (
                   <button
@@ -1312,11 +1286,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   const sp = CREATURES[member.speciesId];
                   const isCurrent = idx === activeIdx;
                   const fainted = member.currentHp <= 0;
+                  const rowStatus = simSnap.player.teamHp.find((r) => r.origIndex === idx)?.status;
                   return (
                     <button
                       key={member.uid}
                       type="button"
-                      disabled={isCurrent || fainted}
+                      disabled={isCurrent || fainted || (!forcedSwitch && simSnap.player.trapped)}
                       onClick={() => handleSwitchPartyMember(idx)}
                       className="flex items-center gap-2 p-1.5 bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 border border-slate-600 text-left transition-colors"
                     >
@@ -1328,18 +1303,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         rimTheme={ambientTheme}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between text-xs gap-1">
                           <span className="font-semibold text-white truncate">
                             {member.isShiny ? '★ ' : ''}
                             {sp.name}
                           </span>
-                          <span className="font-mono-num text-[11px] text-slate-300">
+                          <span className="font-mono-num text-[11px] text-slate-300 shrink-0">
                             Lv.{member.level}
                           </span>
                         </div>
                         <div className="text-[10px] font-mono-num text-slate-400">
                           HP {member.currentHp}/{member.maxHp}{' '}
                           {isCurrent ? '· Pályán' : fainted ? '· Kidőlt' : ''}
+                          {!fainted && rowStatus && STATUS_LABELS[rowStatus]
+                            ? ` · ${STATUS_LABELS[rowStatus].short}`
+                            : ''}
                         </div>
                       </div>
                     </button>

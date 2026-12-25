@@ -56,6 +56,7 @@ import {
 } from './data/worldEncounters';
 import { getDailyPanelBeggars } from './utils/panelBeggars';
 import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from './utils/hdAssets';
+import { MusicTrackId, getZoneMusicTrack, musicPlayer } from './utils/music';
 import { soundFx } from './utils/sound';
 import {
   getZoneTransitionMeta,
@@ -100,9 +101,19 @@ interface SavedGameData {
   knockedOutBeggars?: Record<string, number>;
   season?: SeasonId;
   pigeonEventDone?: boolean;
+  demoEndNoticeSeen?: boolean;
   clearedEncounters?: Record<string, boolean>;
   encounterStreak?: number;
 }
+
+const PANEL_INDOOR_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
+  'room',
+  'bathroom',
+  'panel',
+  'panel_f3',
+  'panel_lift',
+  'panel_lobby'
+]);
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
   zoneId: 'room',
@@ -143,6 +154,7 @@ export function App() {
   const bootTransitionTokenRef = useRef<number>(0);
   const bootTimersRef = useRef<number[]>([]);
   const [introSessionKey, setIntroSessionKey] = useState<number>(0);
+  const [introMusicPhase, setIntroMusicPhase] = useState<'bus' | 'silent'>('bus');
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [muted, setMuted] = useState<boolean>(false);
   const [bagOpen, setBagOpen] = useState<boolean>(false);
@@ -235,6 +247,9 @@ export function App() {
   const [pigeonEventDone, setPigeonEventDone] = useState<boolean>(
     Boolean(existingSave?.pigeonEventDone)
   );
+  const [demoEndNoticeSeen, setDemoEndNoticeSeen] = useState<boolean>(
+    Boolean(existingSave?.demoEndNoticeSeen)
+  );
   const [pigeonIntroPending, setPigeonIntroPending] = useState<boolean>(false);
 
   const [statusBanner, setStatusBanner] = useState<string>(
@@ -316,6 +331,7 @@ export function App() {
     options?: {
       statusText?: string;
       pigeonIntro?: boolean;
+      demoEndNotice?: boolean;
       skipIfSame?: boolean;
     }
   ) => {
@@ -353,6 +369,17 @@ export function App() {
       setPlayerY(ny);
       if (options?.pigeonIntro) {
         setPigeonIntroPending(true);
+      }
+      if (options?.demoEndNotice) {
+        setDemoEndNoticeSeen(true);
+        setActiveDialogue({
+          speaker: 'Demo & Tutorial Vége',
+          role: 'Csövimon: Blaha Krónikák',
+          lines: [
+            'Kijutottál a panelházból! Ez nagyjából a demo és a tutorial vége — köszi, hogy playtest-elted! A környéken még szabadon körülnézhetsz, de a Blaha Lujza tér egyelőre zárva van.'
+          ],
+          lineIdx: 0
+        });
       }
       if (options?.statusText) {
         setStatusBanner(options.statusText);
@@ -544,6 +571,7 @@ export function App() {
       if (mode === 'new') {
         resetAllGameState();
         setIntroSessionKey((k) => k + 1);
+        setIntroMusicPhase('bus');
         setScreenMode('intro');
       } else {
         setScreenMode('game');
@@ -704,6 +732,7 @@ export function App() {
       knockedOutBeggars,
       season,
       pigeonEventDone,
+      demoEndNoticeSeen,
       clearedEncounters,
       encounterStreak
     };
@@ -734,6 +763,7 @@ export function App() {
     knockedOutBeggars,
     season,
     pigeonEventDone,
+    demoEndNoticeSeen,
     clearedEncounters,
     encounterStreak
   ]);
@@ -829,6 +859,7 @@ export function App() {
     setElevatorFloor('panel_lift');
     setPendingPistaExit(false);
     setPigeonEventDone(false);
+    setDemoEndNoticeSeen(false);
     setPigeonIntroPending(false);
     setActiveDialogue(null);
     setActiveBattle(null);
@@ -1113,10 +1144,15 @@ export function App() {
         return;
       }
       const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
+      const exitingPanelFirstTime =
+        PANEL_INDOOR_ZONES.has(zoneId) && !PANEL_INDOOR_ZONES.has(newZone) && !demoEndNoticeSeen;
       transitionToZone(newZone, nx, ny, {
         pigeonIntro: enteringRoomFromBath,
+        demoEndNotice: exitingPanelFirstTime,
         statusText: enteringRoomFromBath
           ? 'Visszaértél a szobádba...'
+          : exitingPanelFirstTime
+          ? 'Ez nagyjából a demo és a tutorial vége — köszi, hogy playtest-elted!'
           : `Megérkeztél ide: ${ZONES[newZone].name}!`
       });
       return;
@@ -1612,9 +1648,41 @@ export function App() {
   const toggleMute = () => {
     const next = !muted;
     soundFx.muted = next;
+    musicPlayer.setMuted(next);
     setMuted(next);
     if (!next) soundFx.playSelect();
   };
+
+  const isShowingIntro = screenMode === 'intro';
+  const isShowingTitle = screenMode === 'title' || (!isShowingIntro && party.length === 0);
+  const activeMusicTrack: MusicTrackId = isShowingTitle
+    ? 'title'
+    : isShowingIntro
+    ? introMusicPhase === 'bus'
+      ? 'intro'
+      : 'none'
+    : getZoneMusicTrack(zoneId);
+
+  useEffect(() => {
+    if (activeMusicTrack === 'intro') {
+      musicPlayer.setTrack('intro', { fadeInMs: 850, fadeOutMs: 650, restart: true });
+      return;
+    }
+    if (activeMusicTrack === 'none' && isShowingIntro) {
+      // Fade out completely when the key-jingle starts and stay silent until starter selection
+      musicPlayer.setTrack('none', { fadeOutMs: 750 });
+      return;
+    }
+    musicPlayer.setTrack(activeMusicTrack, { fadeInMs: 900, fadeOutMs: 800 });
+  }, [activeMusicTrack, isShowingIntro]);
+
+  useEffect(() => {
+    musicPlayer.setMuted(muted);
+  }, [muted]);
+
+  useEffect(() => {
+    musicPlayer.setDucked(Boolean(activeBattle));
+  }, [activeBattle]);
 
   const bootOverlay = bootTransition ? (
     <GameBootTransitionOverlay state={bootTransition} />
@@ -1628,6 +1696,7 @@ export function App() {
           initialAppearance={DEFAULT_PLAYER_APPEARANCE}
           initialBackstory={DEFAULT_PLAYER_BACKSTORY}
           onComplete={handleStartNewGame}
+          onMusicPhaseChange={setIntroMusicPhase}
           onBackToTitle={() => {
             setHasSeenMenuSplash(true);
             setScreenMode('title');

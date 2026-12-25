@@ -23,6 +23,75 @@ export function polygonToClipPath(points: [number, number][], refW: number = MAP
   return `polygon(${coords.join(', ')})`;
 }
 
+export interface CroppedOccluderStyle {
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+  backgroundSize: string;
+  backgroundPosition: string;
+  clipPath: string;
+}
+
+/** Computes a tight percentage-based CSS bounding box + matching background offset
+ *  and normalized clipPath so occluder layers only rasterize/filter their object area. */
+export function getCroppedOccluderStyle(
+  points: [number, number][],
+  refW: number = MAP_REF_W,
+  padPx: number = 2
+): CroppedOccluderStyle {
+  if (points.length === 0) {
+    return {
+      left: '0%',
+      top: '0%',
+      width: '0%',
+      height: '0%',
+      backgroundSize: '100% 100%',
+      backgroundPosition: '0% 0%',
+      clipPath: 'none'
+    };
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  minX = Math.max(0, minX - padPx);
+  minY = Math.max(0, minY - padPx);
+  maxX = Math.min(refW, maxX + padPx);
+  maxY = Math.min(MAP_REF_H, maxY + padPx);
+
+  const boxW = Math.max(1, maxX - minX);
+  const boxH = Math.max(1, maxY - minY);
+  const availW = refW - boxW;
+  const availH = MAP_REF_H - boxH;
+
+  const posX = availW > 0.001 ? (minX / availW) * 100 : 0;
+  const posY = availH > 0.001 ? (minY / availH) * 100 : 0;
+
+  const coords = points.map(([x, y]) => {
+    const xp = (((x - minX) / boxW) * 100).toFixed(3);
+    const yp = (((y - minY) / boxH) * 100).toFixed(3);
+    return `${xp}% ${yp}%`;
+  });
+
+  return {
+    left: `${((minX / refW) * 100).toFixed(3)}%`,
+    top: `${((minY / MAP_REF_H) * 100).toFixed(3)}%`,
+    width: `${((boxW / refW) * 100).toFixed(3)}%`,
+    height: `${((boxH / MAP_REF_H) * 100).toFixed(3)}%`,
+    backgroundSize: `${((refW / boxW) * 100).toFixed(3)}% ${((MAP_REF_H / boxH) * 100).toFixed(3)}%`,
+    backgroundPosition: `${posX.toFixed(4)}% ${posY.toFixed(4)}%`,
+    clipPath: `polygon(${coords.join(', ')})`
+  };
+}
+
 /** Pixel-tight symmetrical ornate Budapest street lamp (finial -> dome -> tapered glass -> ±3px shaft -> pedestal). */
 function streetLampPoly(cx: number, headTop: number, footY: number): [number, number][] {
   const shaftStart = Math.min(headTop + 50, footY - 38);

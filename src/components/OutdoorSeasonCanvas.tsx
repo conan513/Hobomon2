@@ -1062,6 +1062,7 @@ function getStaticSeasonCanvas(zoneId: ZoneId, season: SeasonId): HTMLCanvasElem
  * Y-sorted seasonal overlay rendered AT each foreground occluder's exact zIndex
  * so cars, benches, bins, swings, and the sandpit hold crisp snow caps (or resting petals/leaves)
  * that correctly occlude the player walking behind them!
+ * Cropped tightly to the geometry bounding box with zero CSS filter passes.
  */
 export const OccluderSeasonLayer: React.FC<{
   zoneId: ZoneId;
@@ -1071,33 +1072,52 @@ export const OccluderSeasonLayer: React.FC<{
   zIndex: number;
 }> = ({ zoneId, occluderId, season, gameMinutes, zIndex }) => {
   const geo = ZONE_SEASON_GEOMETRY[zoneId];
-  if (!geo) return null;
-  if (season === 'summer') return null;
+  if (!geo || season === 'summer') return null;
 
   const tod = getTimeOfDayLighting(gameMinutes, season);
-  const ambientFilter =
-    season === 'winter'
-      ? `brightness(${(0.76 + tod.exteriorDayMix * 0.24).toFixed(2)})`
-      : undefined;
   const ambientOpacity =
     season === 'winter'
-      ? 1
+      ? Math.max(0.76, Math.min(1, 0.78 + tod.exteriorDayMix * 0.22))
       : Math.max(0.6, Math.min(1, 0.66 + tod.exteriorDayMix * 0.34));
+  const refW = geo.refW ?? REF_W;
 
   if (season === 'winter') {
     const caps = geo.occluderCaps[occluderId] || [];
     const polys = geo.occluderPolys?.[occluderId] || [];
     if (caps.length === 0 && polys.length === 0) return null;
 
-    const refW = geo.refW ?? REF_W;
+    // Compute tight bounding box so browser composites only the tiny snow cap area instead of 2307x768!
+    let minX = refW, minY = REF_H, maxX = 0, maxY = 0;
+    const expand = (x: number, y: number, pad = 0) => {
+      if (x - pad < minX) minX = x - pad;
+      if (y - pad < minY) minY = y - pad;
+      if (x + pad > maxX) maxX = x + pad;
+      if (y + pad > maxY) maxY = y + pad;
+    };
+    polys.forEach((poly) => poly.pts.forEach(([x, y]) => expand(x, y, 6)));
+    caps.forEach((cap) => cap.pts.forEach(([x, y]) => expand(x, y, cap.thick + (cap.lip ?? 2) + 8)));
+    minX = Math.max(0, Math.floor(minX));
+    minY = Math.max(0, Math.floor(minY));
+    maxX = Math.min(refW, Math.ceil(maxX));
+    maxY = Math.min(REF_H, Math.ceil(maxY));
+    const boxW = Math.max(1, maxX - minX);
+    const boxH = Math.max(1, maxY - minY);
+
     const gradId = `snow-cap-${zoneId}-${occluderId}`;
     return (
       <svg
-        viewBox={`0 0 ${refW} ${REF_H}`}
+        viewBox={`${minX} ${minY} ${boxW} ${boxH}`}
         preserveAspectRatio="none"
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full pointer-events-none"
-        style={{ zIndex, opacity: ambientOpacity, filter: ambientFilter }}
+        className="absolute pointer-events-none"
+        style={{
+          left: `${(minX / refW) * 100}%`,
+          top: `${(minY / REF_H) * 100}%`,
+          width: `${(boxW / refW) * 100}%`,
+          height: `${(boxH / REF_H) * 100}%`,
+          zIndex,
+          opacity: ambientOpacity
+        }}
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -1156,20 +1176,40 @@ export const OccluderSeasonLayer: React.FC<{
   // Tiny scattered autumn leaves / spring petals resting on car roofs & hoods
   const dust = geo.occluderDust?.[occluderId];
   if (!dust || dust.length === 0) return null;
+  let minX = refW, minY = REF_H, maxX = 0, maxY = 0;
+  for (const [cx, cy, rx, ry] of dust) {
+    if (cx - rx - 12 < minX) minX = cx - rx - 12;
+    if (cy - ry - 12 < minY) minY = cy - ry - 12;
+    if (cx + rx + 12 > maxX) maxX = cx + rx + 12;
+    if (cy + ry + 12 > maxY) maxY = cy + ry + 12;
+  }
+  minX = Math.max(0, Math.floor(minX));
+  minY = Math.max(0, Math.floor(minY));
+  maxX = Math.min(refW, Math.ceil(maxX));
+  maxY = Math.min(REF_H, Math.ceil(maxY));
+  const boxW = Math.max(1, maxX - minX);
+  const boxH = Math.max(1, maxY - minY);
+
   const cols =
     season === 'autumn'
       ? ['#cf8b2c', '#b95c24', '#8e3924', '#d9a446']
       : ['#f6c1d5', '#fff1f5', '#ef9dbb', '#e8b0cc'];
   const rand = mulberry32(hashKey(`${zoneId}|${occluderId}|${season}`));
 
-  const refW = geo.refW ?? REF_W;
   return (
     <svg
-      viewBox={`0 0 ${refW} ${REF_H}`}
+      viewBox={`${minX} ${minY} ${boxW} ${boxH}`}
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="absolute inset-0 w-full h-full pointer-events-none"
-      style={{ zIndex, opacity: ambientOpacity }}
+      className="absolute pointer-events-none"
+      style={{
+        left: `${(minX / refW) * 100}%`,
+        top: `${(minY / REF_H) * 100}%`,
+        width: `${(boxW / refW) * 100}%`,
+        height: `${(boxH / REF_H) * 100}%`,
+        zIndex,
+        opacity: ambientOpacity
+      }}
     >
       {dust.map(([cx, cy, rx, ry], gi) => {
         const items: React.ReactNode[] = [];
@@ -1200,53 +1240,100 @@ export const OccluderSeasonLayer: React.FC<{
   );
 };
 
+// Cached radial glow sprite for summer heat haze (avoids creating 10-14 radial gradients per frame!)
+let cachedHeatGlowSprite: HTMLCanvasElement | null = null;
+function getHeatGlowSprite(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedHeatGlowSprite) return cachedHeatGlowSprite;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const gctx = c.getContext('2d');
+  if (!gctx) return null;
+  gctx.save();
+  gctx.scale(2, 1);
+  const rg = gctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255, 234, 176, 1)');
+  rg.addColorStop(0.55, 'rgba(255, 198, 112, 0.42)');
+  rg.addColorStop(1, 'rgba(255, 180, 90, 0)');
+  gctx.fillStyle = rg;
+  gctx.fillRect(0, 0, 64, 64);
+  gctx.restore();
+  cachedHeatGlowSprite = c;
+  return c;
+}
+
+const SEASON_ANIM_INTERVAL_MS = 42; // ~24fps for smooth ambient heat haze & snow glints at 4x lower CPU cost
+
 export const OutdoorSeasonCanvas: React.FC<OutdoorSeasonCanvasProps> = ({
   zoneId,
   season,
   gameMinutes,
   className = ''
 }) => {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  const seasonRef = useRef<SeasonId>(season);
+  const staticRef = useRef<HTMLCanvasElement | null>(null);
+  const animRef = useRef<HTMLCanvasElement | null>(null);
   const minutesRef = useRef<number>(gameMinutes);
-  seasonRef.current = season;
   minutesRef.current = gameMinutes;
 
+  const geo = ZONE_SEASON_GEOMETRY[zoneId];
+  const refW = geo?.refW ?? REF_W;
+  const tod = getTimeOfDayLighting(gameMinutes, season);
+  const dayMixBucket = Math.round(tod.exteriorDayMix * 20) / 20;
+
+  // 1. Static season canvas: painted ONCE per zone/season change (zero rAF loop, zero per-frame ctx.filter!)
   useEffect(() => {
-    const c = ref.current;
+    const c = staticRef.current;
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const geo = ZONE_SEASON_GEOMETRY[zoneId];
-    if (!geo) {
-      ctx.clearRect(0, 0, c.width, c.height);
-      return;
+    ctx.clearRect(0, 0, refW, REF_H);
+    if (!geo || season === 'summer') return;
+
+    const layerCanvas = getStaticSeasonCanvas(zoneId, season);
+    if (layerCanvas) {
+      ctx.drawImage(layerCanvas, 0, 0);
+    }
+  }, [zoneId, season, geo, refW]);
+
+  // 2. Lightweight half-res animated overlay (~24fps, ONLY mounted for summer heat haze & winter glints!)
+  useEffect(() => {
+    const c = animRef.current;
+    if (!c || !geo || (season !== 'summer' && season !== 'winter')) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    const scale = 0.5;
+    const aw = Math.max(1, Math.round(refW * scale));
+    const ah = Math.max(1, Math.round(REF_H * scale));
+    if (c.width !== aw || c.height !== ah) {
+      c.width = aw;
+      c.height = ah;
     }
 
-    const refW = geo.refW ?? REF_W;
     const wideScale = refW / REF_W;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const heatSprite = season === 'summer' ? getHeatGlowSprite() : null;
 
     let rafId = 0;
-    const render = (now: number) => {
-      const curSeason = seasonRef.current;
-      const curMinutes = minutesRef.current;
-      const tod = getTimeOfDayLighting(curMinutes, curSeason);
-      const t = now * 0.001;
+    let lastDraw = 0;
 
+    const drawFrame = (now: number) => {
+      const curTod = getTimeOfDayLighting(minutesRef.current, season);
+      const t = now * 0.001;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, refW, REF_H);
 
-      if (curSeason === 'summer') {
-        // Blazing summer heat haze shimmering upward off hot concrete & asphalt
-        const heatStrength = 0.25 + tod.exteriorDayMix * 0.75;
+      if (season === 'summer') {
+        const heatStrength = 0.25 + curTod.exteriorDayMix * 0.75;
         const gy0 = geo.groundTopY;
         const gh = REF_H - gy0;
 
-        // Warm radiant bake glow hovering above the concrete/asphalt
+        // Radiant concrete heat bake
         const bake = ctx.createLinearGradient(0, gy0 - 125, 0, REF_H);
         bake.addColorStop(0, 'rgba(255, 204, 122, 0)');
         bake.addColorStop(0.32, `rgba(255, 212, 134, ${(0.12 * heatStrength).toFixed(3)})`);
@@ -1258,91 +1345,56 @@ export const OutdoorSeasonCanvas: React.FC<OutdoorSeasonCanvasProps> = ({
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
 
-        // Undulating convective heat waves dancing upward across the horizon
-        const ribbonCount = Math.round((geo.frontFacing ? 10 : 8) * wideScale);
-        for (let i = 0; i < ribbonCount; i++) {
-          const frac = i / ribbonCount;
-          const phase = t * (1.35 + (i % 3) * 0.28) + i * 1.53;
-          const riseY = prefersReduced ? 0 : Math.sin(phase * 0.85) * 10;
-          const ry = gy0 - 52 + frac * (gh * 0.85 + 48) + riseY;
-          const rx = refW * (0.08 + ((i * 0.21) % 0.84)) + (prefersReduced ? 0 : Math.sin(phase) * 32);
-          const rw = 148 + (i % 4) * 52;
-          const rh = 11 + (i % 3) * 5;
-          const alpha =
-            (0.026 + (prefersReduced ? 0.012 : (0.5 + 0.5 * Math.sin(phase * 1.2)) * 0.044)) *
-            heatStrength;
-
-          const rg = ctx.createRadialGradient(rx, ry, 2, rx, ry, rw);
-          rg.addColorStop(0, `rgba(255, 234, 176, ${alpha.toFixed(3)})`);
-          rg.addColorStop(0.55, `rgba(255, 198, 112, ${(alpha * 0.42).toFixed(3)})`);
-          rg.addColorStop(1, 'rgba(255, 180, 90, 0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.ellipse(rx, ry, rw, rh, prefersReduced ? 0 : Math.sin(phase * 0.65) * 0.035, 0, Math.PI * 2);
-          ctx.fill();
+        // Cached glow sprite blits instead of allocating radial gradients every frame
+        if (heatSprite) {
+          const ribbonCount = Math.round((geo.frontFacing ? 9 : 7) * wideScale);
+          for (let i = 0; i < ribbonCount; i++) {
+            const frac = i / ribbonCount;
+            const phase = t * (1.35 + (i % 3) * 0.28) + i * 1.53;
+            const riseY = prefersReduced ? 0 : Math.sin(phase * 0.85) * 10;
+            const ry = gy0 - 52 + frac * (gh * 0.85 + 48) + riseY;
+            const rx = refW * (0.08 + ((i * 0.21) % 0.84)) + (prefersReduced ? 0 : Math.sin(phase) * 32);
+            const rw = 148 + (i % 4) * 52;
+            const rh = 11 + (i % 3) * 5;
+            const alpha =
+              (0.026 + (prefersReduced ? 0.012 : (0.5 + 0.5 * Math.sin(phase * 1.2)) * 0.044)) *
+              heatStrength;
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            ctx.drawImage(heatSprite, rx - rw, ry - rh, rw * 2, rh * 2);
+          }
+          ctx.globalAlpha = 1;
         }
 
-        // Crisp wavy mirage streaks rising off hot pavement
         if (!prefersReduced) {
-          const streakCount = Math.round(16 * wideScale);
+          const streakCount = Math.round(12 * wideScale);
+          ctx.lineWidth = 2;
           for (let i = 0; i < streakCount; i++) {
-            const ly = gy0 - 58 + (i % 8) * 20 + Math.sin(t * 2.2 + i * 1.1) * 4;
+            const ly = gy0 - 58 + (i % 6) * 24 + Math.sin(t * 2.2 + i * 1.1) * 4;
             const lx = ((i * 211 + t * 52) % (refW + 260)) - 130;
             const lw = 95 + (i % 3) * 48;
-            const la = 0.046 * heatStrength * (1 - (i % 8) / 10);
+            const la = 0.046 * heatStrength * (1 - (i % 6) / 8);
             ctx.strokeStyle = `rgba(255, 240, 196, ${Math.max(0, la).toFixed(3)})`;
-            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(lx, ly);
-            ctx.quadraticCurveTo(
-              lx + lw * 0.5,
-              ly + Math.sin(t * 3.1 + i) * 3.5,
-              lx + lw,
-              ly
-            );
+            ctx.quadraticCurveTo(lx + lw * 0.5, ly + Math.sin(t * 3.1 + i) * 3.5, lx + lw, ly);
             ctx.stroke();
           }
 
-          // Lazy glowing summer dust motes drifting up in the warm air
           ctx.fillStyle = 'rgba(255, 238, 186, 0.85)';
-          const moteCount = Math.round(18 * wideScale);
+          const moteCount = Math.round(14 * wideScale);
           for (let i = 0; i < moteCount; i++) {
             const driftT = (t * (0.04 + (i % 4) * 0.015) + i * 0.13) % 1;
             const mx = ((i * 197 + 44) % (refW - 60)) + 30 + Math.sin(t * 0.9 + i) * 14;
             const my = REF_H - 12 - driftT * (gh + 90);
             ctx.globalAlpha = Math.sin(driftT * Math.PI) * 0.48 * heatStrength;
-            ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+            ctx.fillRect(Math.round(mx), Math.round(my), 3, 3);
           }
           ctx.globalAlpha = 1;
         }
         ctx.restore();
-
-        rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      // Spring petals, autumn leaves & winter snow use cached offscreen canvas (~0ms/frame!)
-      const layerCanvas = getStaticSeasonCanvas(zoneId, curSeason);
-      if (layerCanvas) {
-        if (curSeason === 'winter') {
-          // Keep snow 100% OPAQUE at night (never see-through puddles!) — dim luminance instead!
-          ctx.save();
-          ctx.filter = `brightness(${(0.76 + tod.exteriorDayMix * 0.24).toFixed(2)})`;
-          ctx.globalAlpha = 1;
-          ctx.drawImage(layerCanvas, 0, 0);
-          ctx.restore();
-        } else {
-          const dayBoost = 0.62 + tod.exteriorDayMix * 0.38;
-          ctx.globalAlpha = Math.max(0.55, Math.min(1, dayBoost));
-          ctx.drawImage(layerCanvas, 0, 0);
-          ctx.globalAlpha = 1;
-        }
-      }
-
-      // Subtle sparkling glints on winter snow
-      if (curSeason === 'winter' && !prefersReduced) {
+      } else if (season === 'winter' && !prefersReduced) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        const glintCount = Math.round(14 * wideScale);
+        const glintCount = Math.round(12 * wideScale);
         for (let i = 0; i < glintCount; i++) {
           const twinkle = Math.sin(t * (1.8 + (i % 4) * 0.5) + i * 2.13);
           if (twinkle < 0.78) continue;
@@ -1352,33 +1404,55 @@ export const OutdoorSeasonCanvas: React.FC<OutdoorSeasonCanvasProps> = ({
             geo.groundTopY + 12 + ((i * 89 + 29) % Math.max(20, REF_H - geo.groundTopY - 28))
           );
           ctx.globalAlpha = (twinkle - 0.78) * 3.8;
-          ctx.fillRect(sx, sy, 2.5, 2.5);
+          ctx.fillRect(sx, sy, 3, 3);
         }
         ctx.globalAlpha = 1;
       }
-
-      rafId = requestAnimationFrame(render);
     };
 
-    if (prefersReduced && season !== 'summer') {
-      render(0);
-      return;
-    }
+    const tick = (now: number) => {
+      if (now - lastDraw >= SEASON_ANIM_INTERVAL_MS) {
+        lastDraw = now;
+        drawFrame(now);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
 
-    rafId = requestAnimationFrame(render);
+    drawFrame(0);
+    if (prefersReduced && season !== 'summer') return;
+    rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [zoneId, season]);
+  }, [zoneId, season, geo, refW]);
 
-  const geo = ZONE_SEASON_GEOMETRY[zoneId];
   if (!geo) return null;
 
+  // Dim static snow smoothly at night without any per-frame ctx.filter!
+  const staticStyle: React.CSSProperties | undefined =
+    season === 'winter'
+      ? { opacity: Math.max(0.76, Math.min(1, 0.78 + dayMixBucket * 0.22)) }
+      : season === 'spring' || season === 'autumn'
+      ? { opacity: Math.max(0.55, Math.min(1, 0.62 + dayMixBucket * 0.38)) }
+      : undefined;
+
   return (
-    <canvas
-      ref={ref}
-      width={geo.refW ?? REF_W}
-      height={REF_H}
-      className={`pointer-events-none ${className}`}
-      aria-hidden="true"
-    />
+    <>
+      {season !== 'summer' && (
+        <canvas
+          ref={staticRef}
+          width={refW}
+          height={REF_H}
+          style={staticStyle}
+          className={`pointer-events-none ${className}`}
+          aria-hidden="true"
+        />
+      )}
+      {(season === 'summer' || season === 'winter') && (
+        <canvas
+          ref={animRef}
+          className={`pointer-events-none ${className}`}
+          aria-hidden="true"
+        />
+      )}
+    </>
   );
 };

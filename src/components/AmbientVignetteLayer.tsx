@@ -61,6 +61,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   const timerRef = useRef<number | null>(null);
   const runRef = useRef<ActiveRun | null>(null);
   const pausedRef = useRef<boolean>(paused);
+  const actorDomRefs = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
 
   runRef.current = run;
   pausedRef.current = paused;
@@ -212,13 +213,18 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         return;
       }
 
-      setRun({
-        ...cur,
-        x0: nextX0,
-        x1: nextX1,
-        facing0: destX0 >= cur.x0 ? 'right' : 'left',
-        facing1: destX1 >= cur.x1 ? 'right' : 'left'
-      });
+      cur.x0 = nextX0;
+      cur.x1 = nextX1;
+      cur.facing0 = destX0 >= cur.x0 ? 'right' : 'left';
+      cur.facing1 = destX1 >= cur.x1 ? 'right' : 'left';
+
+      // Move walking NPC DOM nodes directly (zero React re-renders per frame!)
+      const el0 = actorDomRefs.current[0];
+      if (el0) el0.style.left = `${(nextX0 / gridW) * 100}%`;
+      if (isDuo) {
+        const el1 = actorDomRefs.current[1];
+        if (el1) el1.style.left = `${(nextX1 / gridW) * 100}%`;
+      }
 
       rafRef.current = window.requestAnimationFrame(tick);
     };
@@ -291,6 +297,9 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         return (
           <div
             key={`${run.runKey}_${actor.id}`}
+            ref={(el) => {
+              if (idx === 0 || idx === 1) actorDomRefs.current[idx] = el;
+            }}
             className="absolute pointer-events-none flex items-end justify-center"
             style={{
               left: `${leftPct}%`,

@@ -1,4 +1,5 @@
 import { CreatureInstance, CreatureSpecies, CreatureType, LearnsetEntry, LearnsetSource } from '../types/game';
+import { KANTO_SPECIES_DATA } from './kantoSpeciesData.generated';
 import { MOVES } from './moves';
 
 /**
@@ -201,8 +202,35 @@ const TYPE_MOVE_POOLS: Record<CreatureType, TypeMovePool> = {
   Hungarikum: { basic: 'fokhagyma_pajzs', tactic: 'korty_nyugalom', mid: 'kurtos_spiral', peak: 'tokaji_csoda', support: 'fust_pajzs', coverageType: 'Paprika' }
 };
 
-/** Generates a disciplined paced learnset table for any species without a custom table */
+/** Returns exact PokeAPI Kanto #1–#150 learnset (level-up + evolution + TM) when available */
 export function getSpeciesLearnset(species: CreatureSpecies): LearnsetEntry[] {
+  const kanto = KANTO_SPECIES_DATA[species.id];
+  if (kanto) {
+    const seen = new Set<string>();
+    const entries: LearnsetEntry[] = [];
+    for (const e of kanto.levelUpLearnset) {
+      if (!MOVES[e.moveId]) continue;
+      if (seen.has(e.moveId)) continue;
+      seen.add(e.moveId);
+      entries.push({
+        level: e.level,
+        moveId: e.moveId,
+        source: e.source
+      });
+    }
+    for (const tmId of kanto.tmMoves) {
+      if (!MOVES[tmId] || seen.has(tmId)) continue;
+      seen.add(tmId);
+      entries.push({
+        level: 0,
+        moveId: tmId,
+        source: 'tm',
+        note: 'TM'
+      });
+    }
+    if (entries.length > 0) return entries;
+  }
+
   const custom = CUSTOM_LEARNSETS[species.id];
   if (custom) {
     return rowsToEntries(custom);
@@ -261,7 +289,7 @@ export function getStarterOrWildMovesAtLevel(species: CreatureSpecies, level: nu
     }
   }
   if (ids.length === 0) {
-    return ['buszjegy_tarha', 'szanalmas_pillantas'];
+    return ['pk_tackle'];
   }
   // Keep up to 4 most recent moves while ALWAYS guaranteeing the strongest unlocked primary STAB attack
   if (ids.length <= 4) {

@@ -51,23 +51,23 @@ export const GuideView: React.FC<GuideViewProps> = ({ onResetGame }) => {
 
         <section className="bg-[#18202c] border-2 border-slate-700 p-5 space-y-2.5">
           <h3 className="font-pixel text-base text-amber-300">
-            02. Magyar Kriptid Legendások (14 db) &amp; 150 Faj
+            02. Legendás Kriptidek &amp; 150 Kanto-Csövimon
           </h3>
           <p className="text-xs text-slate-300 leading-relaxed">
-            A négy ősi és városi magyar kriptid saját lila-arany oltárral rendelkezik a térképen, továbbá <strong>10 további ritka népi kriptid</strong> (pl. Hanyistók, Markoláb, Ludvérc, Csodaszarvas) kóborol a vadonban az összesen <strong>150 faj</strong> (1, 2 és 3 lépcsős evolúciós láncok) között:
+            Mind a <strong>150 Csövimon</strong> 1:1 arányban a Kanto #001–#150 fajokra, típusokra és evolúciós láncokra épül. A négy ősi szentélyen a következő erős lények várnak:
           </p>
           <ul className="text-xs text-slate-300 space-y-1.5 pt-1">
             <li>
-              <strong>Kőbányai Szopófantom (Lv. 15)</strong> · Kőbánya-Alsó északkeleti sikátorában
+              <strong>Kőbányai Szopófantom (Lv. 15 · Fantom/Dohány)</strong> · Kőbánya-Alsó északkeleti sikátorában
             </li>
             <li>
-              <strong>Rézfaszú Bagoly (Lv. 16)</strong> · Hortobágy északnyugati Odvas Rézfájánál
+              <strong>Rézfaszú Kő-Bagoly (Lv. 16 · Beton/Szárnyas)</strong> · Hortobágy északnyugati Odvas Rézfájánál
             </li>
             <li>
-              <strong>Mátrai Farkasember (Lv. 17)</strong> · Mátrai Kékes-Gerinc északi sziklájánál
+              <strong>Mátrai Bika-Farkasember (Lv. 17 · Átlagos)</strong> · Mátrai Kékes-Gerinc északi sziklájánál
             </li>
             <li>
-              <strong>Balatoni Harcsaszörny (Lv. 18)</strong> · Tihanyi-Öböl nádas stégjénél
+              <strong>Balatoni Harcsaszörny (Lv. 18 · Fröccsös/Szárnyas)</strong> · Tihanyi-Öböl nádas stégjénél
             </li>
           </ul>
         </section>

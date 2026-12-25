@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getAbility } from '../data/abilities';
 import { CREATURE_LIST, CREATURES } from '../data/creatures';
 import { getSpeciesLearnset } from '../data/learnsets';
 import { MOVES, getMoveEffectTags } from '../data/moves';
@@ -7,6 +8,7 @@ import { CreatureSpecies, CreatureType, CsovidexRecord } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { CreatureSprite } from './PixelSprites';
 import { BaseStatsTable } from './StatsBreakdownPanel';
+import { TmAndMoveLibrary } from './TmAndMoveLibrary';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
 
 interface CsovidexViewProps {
@@ -39,6 +41,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [typeFilter, setTypeFilter] = useState<CreatureType | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showTmMoves, setShowTmMoves] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<'dex' | 'library'>('dex');
 
   const totalSpecies = CREATURE_LIST.length;
   const totalCaught = useMemo(
@@ -119,13 +123,54 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
           </p>
         </div>
 
-        <div className="text-xs sm:text-sm font-mono-num text-slate-300">
-          Befogva: <span className="text-amber-300 font-bold">{totalCaught}/{totalSpecies}</span>
-          <span aria-hidden="true"> · </span>
-          ★ Shiny: <span className="text-emerald-400 font-bold">{totalShinyCaught}/{totalSpecies}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-1 p-1 bg-[#18202c] border border-slate-700">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playSelect();
+                setViewMode('dex');
+              }}
+              className={`px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                viewMode === 'dex'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Csövidex ({totalSpecies})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playSelect();
+                setViewMode('library');
+              }}
+              className={`px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                viewMode === 'library'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              TM-ek &amp; Mozdulatok (920)
+            </button>
+          </div>
+          <div className="text-xs sm:text-sm font-mono-num text-slate-300">
+            Befogva: <span className="text-amber-300 font-bold">{totalCaught}/{totalSpecies}</span>
+            <span aria-hidden="true"> · </span>
+            ★ Shiny: <span className="text-emerald-400 font-bold">{totalShinyCaught}/{totalSpecies}</span>
+          </div>
         </div>
       </div>
 
+      {viewMode === 'library' ? (
+        <TmAndMoveLibrary
+          onSelectSpecies={(speciesId) => {
+            setSelectedId(speciesId);
+            setViewMode('dex');
+          }}
+        />
+      ) : (
+        <>
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-2.5">
         <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#18202c] border border-slate-700">
@@ -341,36 +386,33 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
             {activeSpecies.lore}
           </p>
 
-          {/* Clickable Evolution Chain */}
+          {/* Clickable Evolution Chain (supports branching evolutions like Eevee) */}
           <div className="pt-3 border-t border-slate-800 space-y-2">
             <div className="text-xs font-semibold text-slate-300">
-              Evolúciós lánc ({activeChain.length === 1 ? 'Egyedülálló forma' : `${activeChain.length} lépcsős`}):
+              {activeChain[0]?.branchEvolutions && activeChain[0].branchEvolutions.length > 1
+                ? `Evolúciós lánc (Elágazó — ${activeChain[0].branchEvolutions.length} irány):`
+                : `Evolúciós lánc (${activeChain.length === 1 ? 'Egyedülálló forma' : `${activeChain.length} lépcsős`}):`}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeChain.map((stageSp, idx) => {
-                const isCurr = stageSp.id === activeSpecies.id;
-                const prevSp = idx > 0 ? activeChain[idx - 1] : null;
-                return (
-                  <React.Fragment key={stageSp.id}>
-                    {prevSp && (
-                      <span className="text-[10px] font-mono-num text-emerald-300 px-1 shrink-0">
-                        Lv.{prevSp.evolveLevel ?? '?'} →
-                      </span>
-                    )}
+            {activeChain[0]?.branchEvolutions && activeChain[0].branchEvolutions.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {(() => {
+                  const baseSp = activeChain[0];
+                  const isBaseCurr = baseSp.id === activeSpecies.id;
+                  return (
                     <button
                       type="button"
                       onClick={() => {
                         soundFx.playSelect();
-                        setSelectedId(stageSp.id);
+                        setSelectedId(baseSp.id);
                       }}
                       className={`inline-flex items-center gap-1.5 px-2 py-1 border text-left transition-colors ${
-                        isCurr
+                        isBaseCurr
                           ? 'bg-[#253147] border-amber-400 text-amber-200'
                           : 'bg-[#12171f] hover:bg-[#1a2230] border-slate-700 text-slate-300'
                       }`}
                     >
                       <CreatureSprite
-                        speciesId={stageSp.id}
+                        speciesId={baseSp.id}
                         isShiny={previewShiny}
                         size={28}
                         showSparkles={false}
@@ -378,17 +420,102 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                       />
                       <div className="leading-tight">
                         <div className="text-[10px] font-mono-num text-slate-400">
-                          #{String(stageSp.dexNumber).padStart(3, '0')}
+                          #{String(baseSp.dexNumber).padStart(3, '0')}
                         </div>
                         <div className="text-[11px] font-semibold whitespace-nowrap">
-                          {stageSp.name}
+                          {baseSp.name}
                         </div>
                       </div>
                     </button>
-                  </React.Fragment>
-                );
-              })}
-            </div>
+                  );
+                })()}
+                <span className="text-[10px] font-mono-num text-emerald-300 shrink-0">
+                  Lv.{activeChain[0].evolveLevel ?? 22} →
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeChain[0].branchEvolutions.map((opt) => {
+                    const targetSp = CREATURES[opt.speciesId];
+                    if (!targetSp) return null;
+                    const isCurr = targetSp.id === activeSpecies.id;
+                    return (
+                      <button
+                        key={opt.speciesId}
+                        type="button"
+                        onClick={() => {
+                          soundFx.playSelect();
+                          setSelectedId(targetSp.id);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 border text-left transition-colors ${
+                          isCurr
+                            ? 'bg-[#253147] border-amber-400 text-amber-200'
+                            : 'bg-[#12171f] hover:bg-[#1a2230] border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        <CreatureSprite
+                          speciesId={targetSp.id}
+                          isShiny={previewShiny}
+                          size={28}
+                          showSparkles={false}
+                          staticFrame={true}
+                        />
+                        <div className="leading-tight">
+                          <div className="text-[10px] font-mono-num text-slate-400">
+                            #{String(targetSp.dexNumber).padStart(3, '0')}
+                          </div>
+                          <div className="text-[11px] font-semibold whitespace-nowrap">
+                            {targetSp.name}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeChain.map((stageSp, idx) => {
+                  const isCurr = stageSp.id === activeSpecies.id;
+                  const prevSp = idx > 0 ? activeChain[idx - 1] : null;
+                  return (
+                    <React.Fragment key={stageSp.id}>
+                      {prevSp && (
+                        <span className="text-[10px] font-mono-num text-emerald-300 px-1 shrink-0">
+                          Lv.{prevSp.evolveLevel ?? '?'} →
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.playSelect();
+                          setSelectedId(stageSp.id);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 border text-left transition-colors ${
+                          isCurr
+                            ? 'bg-[#253147] border-amber-400 text-amber-200'
+                            : 'bg-[#12171f] hover:bg-[#1a2230] border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        <CreatureSprite
+                          speciesId={stageSp.id}
+                          isShiny={previewShiny}
+                          size={28}
+                          showSparkles={false}
+                          staticFrame={true}
+                        />
+                        <div className="leading-tight">
+                          <div className="text-[10px] font-mono-num text-slate-400">
+                            #{String(stageSp.dexNumber).padStart(3, '0')}
+                          </div>
+                          <div className="text-[11px] font-semibold whitespace-nowrap">
+                            {stageSp.name}
+                          </div>
+                        </div>
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="text-xs text-slate-300 space-y-1.5 pt-2 border-t border-slate-800">
@@ -416,6 +543,29 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                   : 'Még felfedezésre vár'}
               </span>
             </div>
+
+            {activeSpecies.abilities && activeSpecies.abilities.length > 0 && (
+              <div className="pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="text-slate-400">Képességek:</span>
+                {activeSpecies.abilities.map((slot) => {
+                  const ab = getAbility(slot.id);
+                  return (
+                    <span
+                      key={`${slot.id}-${slot.isHidden ? 'h' : 'n'}`}
+                      title={ab?.description}
+                      className={
+                        slot.isHidden
+                          ? 'text-purple-300 font-semibold cursor-help'
+                          : 'text-amber-200 font-semibold cursor-help'
+                      }
+                    >
+                      {ab?.name ?? slot.id}
+                      {slot.isHidden ? ' (Rejtett)' : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* PokémonDB-Style 6-Stat Base Stats Table with Bars & Lv.100 Min/Max */}
@@ -464,71 +614,89 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
             )}
           </div>
 
-          {/* Paced Learnset Table (Level / Evolution / TM) */}
-          <div className="pt-3 border-t border-slate-800 space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="text-xs font-semibold text-amber-300">
-                Mozdulattábla (Learnset)
-              </div>
-              <span className="text-[10px] text-slate-400">
-                Lv. 1–15: 2–3 sz. · 16–35: 4–6 sz. · 36+: 6–10 sz.
-              </span>
-            </div>
-            <div className="border-t border-slate-800 divide-y divide-slate-800/80 text-[11px]">
-              {getSpeciesLearnset(activeSpecies).map((entry) => {
-                const mv = MOVES[entry.moveId];
-                if (!mv) return null;
-                const src =
-                  entry.source === 'evolution'
-                    ? 'Evo'
-                    : entry.source === 'tm'
-                    ? 'TM'
-                    : `Lv.${entry.level}`;
-                const cat =
-                  mv.category === 'status'
-                    ? 'Státusz'
-                    : mv.category === 'special'
-                    ? 'Spec.'
-                    : 'Fiz.';
-                const tags = getMoveEffectTags(mv);
-                return (
-                  <div
-                    key={`${entry.source}-${entry.level}-${entry.moveId}`}
-                    className="py-1.5 space-y-0.5"
-                  >
-                    <div className="grid grid-cols-[44px_1fr_auto] items-center gap-2">
-                      <span
-                        className={`font-mono-num text-[10px] ${
-                          entry.source === 'evolution'
-                            ? 'text-emerald-300 font-semibold'
-                            : entry.source === 'tm'
-                            ? 'text-sky-300 font-semibold'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        {src}
-                      </span>
-                      <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                        <TypeBadge type={mv.type} size="xs" short />
-                        <span className="text-slate-200 font-medium truncate">{mv.name}</span>
-                        {tags.length > 0 && (
-                          <span className="text-[10px] text-purple-300">· {tags.join(', ')}</span>
-                        )}
-                      </div>
-                      <span className="font-mono-num text-[10px] text-slate-400 whitespace-nowrap">
-                        {cat} · {mv.power > 0 ? mv.power : '—'} / {mv.accuracy}% · PP {mv.maxPp}
-                      </span>
+          {/* Learnset Table (Level / Evolution + collapsible TM section) */}
+          {(() => {
+            const allEntries = getSpeciesLearnset(activeSpecies);
+            const levelEntries = allEntries.filter((e) => e.source !== 'tm');
+            const tmEntries = allEntries.filter((e) => e.source === 'tm');
+            const renderMoveRow = (entry: (typeof allEntries)[number]) => {
+              const mv = MOVES[entry.moveId];
+              if (!mv) return null;
+              const src =
+                entry.source === 'evolution'
+                  ? 'Evo'
+                  : entry.source === 'tm'
+                  ? 'TM'
+                  : `Lv.${entry.level}`;
+              const cat =
+                mv.category === 'status'
+                  ? 'Státusz'
+                  : mv.category === 'special'
+                  ? 'Spec.'
+                  : 'Fiz.';
+              const tags = getMoveEffectTags(mv);
+              return (
+                <div
+                  key={`${entry.source}-${entry.level}-${entry.moveId}`}
+                  className="py-1.5 space-y-0.5"
+                >
+                  <div className="grid grid-cols-[44px_1fr_auto] items-center gap-2">
+                    <span
+                      className={`font-mono-num text-[10px] ${
+                        entry.source === 'evolution'
+                          ? 'text-emerald-300 font-semibold'
+                          : entry.source === 'tm'
+                          ? 'text-sky-300 font-semibold'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {src}
+                    </span>
+                    <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                      <TypeBadge type={mv.type} size="xs" short />
+                      <span className="text-slate-200 font-medium truncate">{mv.name}</span>
+                      {tags.length > 0 && (
+                        <span className="text-[10px] text-purple-300">· {tags.join(', ')}</span>
+                      )}
                     </div>
-                    <p className="pl-[52px] text-[10.5px] leading-snug text-slate-400">
-                      {mv.description}
-                    </p>
+                    <span className="font-mono-num text-[10px] text-slate-400 whitespace-nowrap">
+                      {cat} · {mv.power > 0 ? mv.power : '—'} / {mv.accuracy}% · PP {mv.maxPp}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                  <p className="pl-[52px] text-[10.5px] leading-snug text-slate-400">
+                    {mv.description}
+                  </p>
+                </div>
+              );
+            };
+
+            return (
+              <div className="pt-3 border-t border-slate-800 space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="text-xs font-semibold text-amber-300">
+                    Mozdulattábla ({levelEntries.length} szint + {tmEntries.length} TM)
+                  </div>
+                  {tmEntries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTmMoves((v) => !v)}
+                      className="text-[10px] font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2"
+                    >
+                      {showTmMoves ? 'TM lista elrejtése' : `TM lista mutatása (${tmEntries.length})`}
+                    </button>
+                  )}
+                </div>
+                <div className="border-t border-slate-800 divide-y divide-slate-800/80 text-[11px] max-h-96 overflow-y-auto pr-1">
+                  {levelEntries.map(renderMoveRow)}
+                  {showTmMoves && tmEntries.map(renderMoveRow)}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

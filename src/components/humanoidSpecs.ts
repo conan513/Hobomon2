@@ -1,4 +1,5 @@
 import { HumanoidSpec } from './humanoidRenderer';
+import { HUMANOID_SPEC_OVERRIDES } from './humanoidSpecsOverrides.generated';
 
 // =========================================================================
 // ALL 118 REGULAR NEW CSÖVIMONS (#023 – #140)
@@ -187,5 +188,6 @@ export const HUMANOID_SPECS: Record<string, HumanoidSpec> = {
   husves_huba: { build: 'stocky', hat: 'chef', hair: 'sidepart', eyes: 'normal', beard: 'mustache', outfit: 'apron', prop: 'chimney_cake', stage: 1 },
   siofok_szilvi: { build: 'slim', hat: 'straw_hat', hair: 'ponytail', eyes: 'shades', outfit: 'bathrobe', prop: 'umbrella', stage: 1 },
   kekes_ko: { build: 'armored', hat: 'ushanka', hair: 'bald', eyes: 'visor', beard: 'full', outfit: 'fur_coat', prop: 'tv_tower_stick', stage: 1 },
-  ho_bagoly: { build: 'tall', hat: 'ushanka', hair: 'long_grey', eyes: 'glasses', beard: 'wizard', outfit: 'puffer', prop: 'snow_owl', stage: 1 }
+  ho_bagoly: { build: 'tall', hat: 'ushanka', hair: 'long_grey', eyes: 'glasses', beard: 'wizard', outfit: 'puffer', prop: 'snow_owl', stage: 1 },
+  ...HUMANOID_SPEC_OVERRIDES
 };
