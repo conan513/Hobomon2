@@ -38,6 +38,8 @@ export type PanelThoughtTopic =
   | 'courtyardDumpster'
   | 'courtyardLockedCabinet'
   | 'courtyardPoster'
+  | 'courtyardLeftCorner'
+  | 'courtyardRightFence'
   | 'courtyardCone'
   // Szemetes- és értéktároló (panel_storage)
   | 'storageTiresAndBike'
@@ -391,6 +393,14 @@ export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
     '„Ezt a sárga-fekete bóját három éve rakták ki ‚ideiglenesen’ a kátyúra.”',
     '„Már saját neve van: Béla. Télen még hósapkát is kapott a környékbeli gyerekektől.”'
   ],
+  courtyardLeftCorner: [
+    '„A panelház bal sarka mögött nyílik az átjáró a szemetes- és értéktároló felé.”',
+    '„Itt be lehet menni a ház oldala mellé — csak óvatosan a galambokkal.”'
+  ],
+  courtyardRightFence: [
+    '„Vastag rozsdás rácsos kerítés zárja le az épület mögötti utat.”',
+    '„Jobbra csak a járda mentén, a parkoló és a trafik felé lehet továbbmenni.”'
+  ],
 
   // === SZEMETES- ÉS ÉRTÉKTÁROLÓ (panel_storage) ===
   storageTiresAndBike: [
@@ -594,9 +604,8 @@ export function getPanelPropThought(
     if (x >= 20 && x <= 21 && y >= 3 && y <= 5) return 'f2Utility';
     if (x >= 22 && x <= 24 && y >= 5 && y <= 7) return 'trashLobby';
   } else if (zoneId === 'panel_courtyard') {
-    if (x >= 0 && x <= 2 && y >= 6 && y <= 7) return 'courtyardBikeRack';
-    if (x >= 3 && x <= 4 && y >= 4 && y <= 6) return 'courtyardMailboxes';
-    if (x >= 5 && x <= 7 && y >= 5 && y <= 7) return 'courtyardCartBike';
+    if (x >= 0 && x <= 3 && y >= 4 && y <= 7) return 'courtyardLeftCorner';
+    if (x >= 4 && x <= 7 && y >= 5 && y <= 7) return 'courtyardCartBike';
     if (x === 8 && y >= 6 && y <= 7) return 'courtyardBlueBin';
     if (x >= 9 && x <= 11 && y >= 4 && y <= 5) return 'courtyardNoticeBoard';
     if (x >= 9 && x <= 11 && y >= 6 && y <= 7) return 'courtyardBench';
@@ -604,8 +613,7 @@ export function getPanelPropThought(
     if (x >= 15 && x <= 16 && y >= 4 && y <= 5) return 'courtyardElectricBox';
     if (x >= 16 && x <= 18 && y >= 6 && y <= 7) return 'courtyardPlanter';
     if (x >= 18 && x <= 20 && y >= 5 && y <= 7) return 'courtyardDumpster';
-    if (x >= 21 && x <= 23 && y >= 5 && y <= 7) return 'courtyardLockedCabinet';
-    if (x >= 24 && x <= 25 && y >= 3 && y <= 5) return 'courtyardPoster';
+    if (x >= 22 && x <= 26 && y >= 4 && y <= 7) return 'courtyardRightFence';
   } else if (zoneId === 'panel_storage') {
     if (x >= 0 && x <= 4 && y >= 4 && y <= 7) return 'storageGraffiti';
     if (x >= 5 && x <= 10 && y >= 5 && y <= 7) return 'storageTiresAndBike';

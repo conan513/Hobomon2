@@ -20,6 +20,7 @@ const INK = '#0a0d16';
 // ---- Color ramp builder (16-bit cool-shadow / warm-highlight hue shift) ----
 
 function hexToRgb(hex: string): [number, number, number] {
+  if (!hex || typeof hex !== 'string') return [128, 128, 128];
   const clean = hex.replace('#', '').trim();
   const full =
     clean.length === 3

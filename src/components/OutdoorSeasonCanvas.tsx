@@ -93,16 +93,13 @@ const ZONE_SEASON_GEOMETRY: Partial<Record<ZoneId, ZoneSeasonGeometry>> = {
     frontFacing: true,
     openSky: false,
     seamBands: [
-      { y: 552, x0: 0, x1: 420, thick: 12 },
-      { y: 552, x0: 430, x1: 710, thick: 12 },
+      { y: 552, x0: 386, x1: 710, thick: 12 },
       { y: 554, x0: 798, x1: 1012, thick: 10 },
       { y: 554, x0: 1230, x1: 1600, thick: 11 },
-      { y: 556, x0: 1600, x1: 1806, thick: 14 },
-      { y: 554, x0: 1995, x1: 2307, thick: 12 }
+      { y: 556, x0: 1600, x1: 1898, thick: 13 },
+      { y: 552, x0: 1916, x1: 2307, thick: 12 }
     ],
     snowCaps: [
-      // Left wing green mailboxes top (approx x=268..410)
-      { pts: [[272, 326], [340, 324], [408, 326]], thick: 6.5, lip: 2, taper: 0.72 },
       // Entrance concrete canopy awning (shifted +430px)
       { pts: [[948, 232], [1116, 231], [1284, 232]], thick: 9, lip: 3, taper: 0.7 },
       // Blue bin slightly open lid rim (shifted +430px)
@@ -115,8 +112,8 @@ const ZONE_SEASON_GEOMETRY: Partial<Record<ZoneId, ZoneSeasonGeometry>> = {
       { pts: [[1350, 310], [1428, 309]], thick: 6, lip: 2, taper: 0.75 },
       // Green dumpster open slanted lid (shifted +430px)
       { pts: [[1652, 384], [1722, 391], [1786, 398]], thick: 8.5, lip: 2.5, taper: 0.7 },
-      // Right wing rusted locked cabinet top
-      { pts: [[1824, 420], [1898, 419], [1974, 420]], thick: 7, lip: 2.2, taper: 0.72 }
+      // Right corner barred iron fence top rail
+      { pts: [[1918, 383], [2112, 382], [2305, 383]], thick: 5.5, lip: 2, taper: 0.8 }
     ],
     snowPolys: [
       // Organic blown snow sitting inside/atop planter bushes (shifted +430px)

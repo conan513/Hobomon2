@@ -1,13 +1,24 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { MapNpc } from '../types/game';
+import { getNpcAppearance } from '../utils/npcAppearances';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { computeNpcAnimState, draw16BitNpcFrame } from './cast16BitSprites';
+import { HeroDir8, computeHeroAnimFrame, draw16BitHeroFrame } from './hero16BitSprite';
 import { computePigeonAnimState, drawPigeonNpc128 } from './PigeonSprite';
+
+const DEDICATED_16BIT_NPC_IDS = new Set([
+  'panel_laci',
+  'panel_bela',
+  'panel_jani',
+  'panel_pista'
+]);
 
 export const HdNpcSprite: React.FC<{
   variant: MapNpc['spriteVariant'];
   npcId?: string;
   facing?: 'left' | 'right';
+  dir?: HeroDir8;
+  isMoving?: boolean;
   fullHeight?: boolean;
   size?: number;
   disableDropShadow?: boolean;
@@ -15,11 +26,27 @@ export const HdNpcSprite: React.FC<{
   variant,
   npcId,
   facing = 'left',
+  dir,
+  isMoving = false,
   fullHeight = false,
   size = 128,
   disableDropShadow = false
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const isDedicatedNpc = Boolean(npcId && DEDICATED_16BIT_NPC_IDS.has(npcId));
+  const isHumanoid =
+    !isDedicatedNpc &&
+    (variant === 'prof' ||
+      variant === 'inspector' ||
+      variant === 'shopkeeper' ||
+      variant === 'villager');
+
+  const appearance = useMemo(
+    () => (isHumanoid ? getNpcAppearance(variant, npcId) : null),
+    [isHumanoid, variant, npcId]
+  );
+
+  const resolvedDir: HeroDir8 = dir ?? (facing === 'right' ? 'east' : 'west');
 
   useEffect(() => {
     const c = ref.current;
@@ -48,8 +75,16 @@ export const HdNpcSprite: React.FC<{
         draw16BitNpcFrame(ctx, variant, npcId, facing, t);
         return;
       }
-      const { frame, propTick } = computeNpcAnimState(t);
-      const key = `hd16|${variant}|${npcId ?? ''}|${facing}|${frame}|${propTick}`;
+      if (isHumanoid && appearance) {
+        const moveActive = prefersReduced ? false : isMoving;
+        const frame = computeHeroAnimFrame(t, moveActive);
+        const key = `npc16|${variant}|${npcId ?? ''}|${resolvedDir}|${moveActive ? 1 : 0}|${frame}`;
+        if (!setSpritePoseKey(c, key)) return;
+        draw16BitHeroFrame(ctx, appearance, resolvedDir, t, moveActive, disableDropShadow);
+        return;
+      }
+      const anim = computeNpcAnimState(t);
+      const key = `hd16|${variant}|${npcId ?? ''}|${facing}|${anim.frame}|${anim.propTick}`;
       if (!setSpritePoseKey(c, key)) return;
       draw16BitNpcFrame(ctx, variant, npcId, facing, t);
     };
@@ -66,9 +101,8 @@ export const HdNpcSprite: React.FC<{
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
-
     return () => cancelAnimationFrame(rafId);
-  }, [variant, npcId, facing]);
+  }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, appearance, disableDropShadow]);
 
   return (
     <canvas

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { ZONE_ORDER, ZONES } from '../data/maps';
 import { ActiveTab, Checkpoint, CreatureInstance, PlayerBackstory, ZoneId } from '../types/game';
+import { DailyDistrictEvent } from '../data/worldEncounters';
 import {
   DEFAULT_SEASON,
   SEASONS,
@@ -70,6 +71,8 @@ interface GamePhoneDrawerProps {
   gameMinutes: number;
   season?: SeasonId;
   timePaused: boolean;
+  dailyEvent?: DailyDistrictEvent;
+  encounterStreak?: number;
   leadCreature: CreatureInstance;
   leadSpeciesName: string;
   forint: number;
@@ -169,6 +172,8 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   gameMinutes,
   season = DEFAULT_SEASON,
   timePaused,
+  dailyEvent,
+  encounterStreak = 0,
   leadCreature,
   leadSpeciesName,
   forint,
@@ -448,6 +453,28 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 </div>
               </button>
 
+              {/* Daily District Event Widget */}
+              {dailyEvent && (
+                <div className="mx-3 mt-2 px-2.5 py-2 rounded-xl bg-slate-950/50 border border-white/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="font-pixel text-[10px] leading-none truncate"
+                      style={{ color: dailyEvent.accentHex }}
+                    >
+                      {dailyEvent.title}
+                    </span>
+                    {encounterStreak > 0 && (
+                      <span className="font-mono-num text-[10px] font-bold text-amber-300 shrink-0">
+                        ×{encounterStreak} széria
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5">
+                    {dailyEvent.description}
+                  </div>
+                </div>
+              )}
+
               {/* Lead Creature + Wallet Widget */}
               <div className="mx-3 mt-2 p-2.5 rounded-2xl bg-slate-950/48 border border-white/10 flex items-center gap-2.5">
                 <div className="shrink-0 rounded-xl bg-slate-950/80 border border-white/10 p-1">
@@ -556,6 +583,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 {ZONE_ORDER.map((zId) => {
                   const active = zId === zoneId && activeTab === 'map';
                   const hasCp = activeCheckpoint.zoneId === zId;
+                  const demoLocked = zId === 'blaha';
                   return (
                     <button
                       key={zId}
@@ -567,6 +595,8 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                       className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
                         active
                           ? 'bg-amber-400 text-slate-950 border-amber-100 font-bold'
+                          : demoLocked
+                          ? 'bg-slate-950/40 text-slate-400 border-red-500/35 hover:bg-slate-900/60'
                           : 'bg-slate-950/55 hover:bg-slate-800/80 text-slate-100 border-white/10'
                       }`}
                     >
@@ -580,7 +610,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                       )}
                       <div className="min-w-0 leading-tight">
                         <div className="text-[11px] font-semibold truncate">
-                          {SHORT_ZONE_LABELS[zId]}
+                          {SHORT_ZONE_LABELS[zId]}{demoLocked ? ' · Zárva' : ''}
                         </div>
                         <div
                           className={`text-[9px] truncate ${

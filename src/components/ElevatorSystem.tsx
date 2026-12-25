@@ -107,7 +107,7 @@ interface ElevatorDoorOverlayProps {
   isUnlocked: boolean;
   isMoving: boolean;
   isPlayerNear: boolean;
-  onClickDoor: () => void;
+  onClickDoor?: () => void;
   onClickCallButton: () => void;
 }
 
@@ -131,15 +131,18 @@ export const ElevatorDoorOverlay: React.FC<ElevatorDoorOverlayProps> = ({
       {/* Animated Elevator Cabin Interior + Sliding Metallic Double Doors */}
       <button
         type="button"
-        onClick={openHere ? onClickDoor : onClickCallButton}
+        disabled={openHere}
+        onClick={openHere ? undefined : onClickCallButton}
         aria-label={
           openHere
-            ? 'Belépés a liftbe (Vezérlőpanel)'
+            ? 'Nyitott liftajtó — sétálj be!'
             : isUnlocked
             ? 'Lift hívása erre az emeletre'
             : 'Lezárt lift'
         }
-        className="absolute overflow-hidden cursor-pointer p-0 border-0 bg-transparent focus:outline-none group"
+        className={`absolute overflow-hidden p-0 border-0 bg-transparent focus:outline-none group ${
+          openHere ? 'pointer-events-none cursor-default' : 'cursor-pointer'
+        }`}
         style={{
           left: `${cfg.door.left}%`,
           top: `${cfg.door.top}%`,
@@ -249,44 +252,48 @@ export const ElevatorDoorOverlay: React.FC<ElevatorDoorOverlayProps> = ({
         </span>
       </div>
 
-      {/* Interactive Wall Call Button / Door Prompt */}
-      <button
-        type="button"
-        onClick={openHere ? onClickDoor : onClickCallButton}
-        title={
-          openHere
-            ? 'Lift vezérlőpanel megnyitása'
-            : !isUnlocked
-            ? 'A lift zárva van (győzd le Őrmester Pistát!)'
-            : `Lift hívása (jelenleg: ${displayCfg.label})`
-        }
-        className={`absolute -translate-x-1/2 -translate-y-1/2 font-pixel text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 border transition-all cursor-pointer whitespace-nowrap ${
-          !isUnlocked
-            ? 'bg-red-950/92 text-red-200 border-red-400/90 shadow-[0_0_10px_rgba(248,113,113,0.65)]'
-            : isMoving
-            ? 'bg-amber-950/92 text-amber-200 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.85)] animate-pulse'
-            : openHere
-            ? `bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_14px_rgba(52,211,153,0.95)] ${
-                isPlayerNear ? 'scale-110' : ''
-              }`
-            : `bg-amber-400 text-slate-950 border-amber-100 hover:bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.85)] ${
-                isPlayerNear ? 'scale-110' : ''
-              }`
-        }`}
-        style={{
-          left: `${cfg.button.left}%`,
-          top: `${cfg.button.top}%`,
-          zIndex: 35
-        }}
-      >
-        {!isUnlocked
-          ? 'ZÁRVA'
-          : isMoving
-          ? '...'
-          : openHere
-          ? 'LIFT'
-          : 'HÍVÁS'}
-      </button>
+      {/* Interactive Wall Call Button (when closed/away) or non-clickable Open indicator */}
+      {openHere ? (
+        <span
+          title="Sétálj be a nyitott liftbe a vezérlőpanelhez!"
+          className={`absolute -translate-x-1/2 -translate-y-1/2 font-pixel text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 border transition-all whitespace-nowrap pointer-events-none select-none bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_14px_rgba(52,211,153,0.95)] ${
+            isPlayerNear ? 'scale-110' : ''
+          }`}
+          style={{
+            left: `${cfg.button.left}%`,
+            top: `${cfg.button.top}%`,
+            zIndex: 35
+          }}
+        >
+          LIFT
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={onClickCallButton}
+          title={
+            !isUnlocked
+              ? 'A lift zárva van (győzd le Őrmester Pistát!)'
+              : `Lift hívása (jelenleg: ${displayCfg.label})`
+          }
+          className={`absolute -translate-x-1/2 -translate-y-1/2 font-pixel text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 border transition-all cursor-pointer whitespace-nowrap ${
+            !isUnlocked
+              ? 'bg-red-950/92 text-red-200 border-red-400/90 shadow-[0_0_10px_rgba(248,113,113,0.65)]'
+              : isMoving
+              ? 'bg-amber-950/92 text-amber-200 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.85)] animate-pulse'
+              : `bg-amber-400 text-slate-950 border-amber-100 hover:bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.85)] ${
+                  isPlayerNear ? 'scale-110' : ''
+                }`
+          }`}
+          style={{
+            left: `${cfg.button.left}%`,
+            top: `${cfg.button.top}%`,
+            zIndex: 35
+          }}
+        >
+          {!isUnlocked ? 'ZÁRVA' : isMoving ? '...' : 'HÍVÁS'}
+        </button>
+      )}
     </>
   );
 };

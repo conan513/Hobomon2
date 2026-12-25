@@ -473,6 +473,18 @@
   animation: sleep-amber-pulse 1.15s ease-out forwards;
 }
 
+@keyframes prop-shake {
+  0%, 72%, 100% { transform: translate(-50%, -100%) rotate(0deg); }
+  76% { transform: translate(calc(-50% - 2px), -100%) rotate(-4deg); }
+  82% { transform: translate(calc(-50% + 2px), calc(-100% - 2px)) rotate(4deg); }
+  88% { transform: translate(calc(-50% - 1.5px), -100%) rotate(-3deg); }
+  94% { transform: translate(calc(-50% + 1.5px), -100%) rotate(2deg); }
+}
+
+.animate-prop-shake {
+  animation: prop-shake 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -484,6 +496,7 @@
   .animate-intro-ripple,
   .animate-intro-pop,
   .animate-intro-float,
+  .animate-prop-shake,
   .animate-thought-pop,
   .animate-ambush-flash,
   .animate-ambush-bang,

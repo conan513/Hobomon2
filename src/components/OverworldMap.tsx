@@ -18,7 +18,16 @@ import {
   polygonToClipPath
 } from '../utils/worldOccluders';
 import { getDepthScale } from '../utils/depthPerspective';
+import {
+  ActiveWorldEncounter,
+  DailyDistrictEvent,
+  getActiveWorldEncounters,
+  getDailyDistrictEvent,
+  getTimeBucket
+} from '../data/worldEncounters';
 import { getDailyPanelBeggars } from '../utils/panelBeggars';
+import { AmbientVignetteLayer } from './AmbientVignetteLayer';
+import { CourtyardSouthFence } from './CourtyardSouthFence';
 import { soundFx } from '../utils/sound';
 import {
   DEFAULT_SEASON,
@@ -102,6 +111,15 @@ interface OverworldMapProps {
   gameMinutes?: number;
   gameDay?: number;
   knockedOutBeggars?: Record<string, number>;
+  clearedEncounters?: Record<string, boolean>;
+  encounterStreak?: number;
+  dailyEvent?: DailyDistrictEvent;
+  onStartWorldEncounterBattle?: (enc: ActiveWorldEncounter) => void;
+  onClaimWorldEncounterReward?: (
+    enc: ActiveWorldEncounter,
+    payCost?: number,
+    customMessage?: string
+  ) => boolean;
   pendingBeggarResolution?: PendingBeggarResolution | null;
   onBeggarResolutionComplete?: (beggarId: string) => void;
   onSetGameMinutes?: (next: number) => void;
@@ -250,7 +268,7 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel_storage: { x: 24, y: 9 },
   panel_parking: { x: 2, y: 9 },
   panel_trafik: { x: 2, y: 9 },
-  panel_playground: { x: 12, y: 8 },
+  panel_playground: { x: 12, y: 6 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
   hortobagy: { x: 7, y: 4 },
@@ -295,6 +313,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   gameMinutes = 213,
   gameDay = 1,
   knockedOutBeggars = {},
+  clearedEncounters = {},
+  encounterStreak = 0,
+  dailyEvent,
+  onStartWorldEncounterBattle,
+  onClaimWorldEncounterReward,
   pendingBeggarResolution = null,
   onBeggarResolutionComplete,
   onSetGameMinutes,
@@ -332,6 +355,42 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [imgFailed, setImgFailed] = useState<boolean>(false);
   const [internalMirrorEditor, setInternalMirrorEditor] = useState<boolean>(false);
   const [showPigeonPc, setShowPigeonPc] = useState<boolean>(false);
+  const [activeMicroEvent, setActiveMicroEvent] = useState<ActiveWorldEncounter | null>(null);
+  const timeBucket = getTimeBucket(gameMinutes);
+  const effectiveDailyEvent = dailyEvent ?? getDailyDistrictEvent(gameDay);
+  const activeWorldEncounters = useMemo(
+    () =>
+      getActiveWorldEncounters(
+        zoneId,
+        gameDay,
+        timeBucket,
+        season,
+        clearedEncounters,
+        encounterStreak
+      ),
+    [zoneId, gameDay, timeBucket, season, clearedEncounters, encounterStreak]
+  );
+  const worldEncRef = React.useRef<{
+    list: ActiveWorldEncounter[];
+    trigger: (enc: ActiveWorldEncounter) => void;
+  }>({ list: [], trigger: () => {} });
+  const handleTriggerWorldEncounter = useCallback(
+    (enc: ActiveWorldEncounter) => {
+      soundFx.playSelect();
+      if (enc.kind === 'battle') {
+        onStartWorldEncounterBattle?.(enc);
+      } else if (enc.kind === 'beggar_tip') {
+        setActiveMicroEvent(enc);
+      } else {
+        onClaimWorldEncounterReward?.(enc, 0);
+      }
+    },
+    [onStartWorldEncounterBattle, onClaimWorldEncounterReward]
+  );
+  worldEncRef.current = {
+    list: activeWorldEncounters,
+    trigger: handleTriggerWorldEncounter
+  };
   const [pigeonPhase, setPigeonPhase] = useState<
     'idle' | 'flying_in' | 'shatter' | 'landed' | 'dialogue'
   >('idle');
@@ -1111,8 +1170,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         soundFx.playElevatorDoors();
         setElevatorDoorsOpen(true);
       } else {
-        soundFx.playElevatorBeep();
-        setShowElevatorPanel(true);
+        s.onStatusMessage?.('Sétálj be a nyitott liftbe a vezérlőpanelhez!');
       }
       return;
     }
@@ -1128,30 +1186,28 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       soundFx.playElevatorDoors();
       setElevatorDoorsOpen(true);
       s.onStatusMessage?.(
-        `A lift megérkezett: ${ELEVATOR_CONFIGS[targetZone].label}! Lépj be a vezérlőpanelhez!`
+        `A lift megérkezett: ${ELEVATOR_CONFIGS[targetZone].label}! Sétálj be a nyitott ajtón!`
       );
     });
   }, [animateElevatorSteps, showThought]);
 
-  const handleOpenElevatorPanel = useCallback(() => {
+  const handleCloseElevatorPanel = useCallback(() => {
+    setShowElevatorPanel(false);
     const s = stateRef.current;
-    if (!isPanelFloorId(s.zoneId) || s.elevatorMoving) return;
-    if (!s.isElevatorUnlocked || s.elevatorFloor !== s.zoneId) {
-      handleCallElevator();
-      return;
+    if (isPanelFloorId(s.zoneId) && posRef.current.y < 8.0) {
+      const safeX = posRef.current.x;
+      posRef.current = { x: safeX, y: 8.0 };
+      camPosRef.current = { x: safeX, y: 8.0 };
+      applyVisualTransforms(safeX, 8.0, s.zoneId, safeX, 8.0);
     }
-    heldStackRef.current = [];
-    clickTargetRef.current = null;
-    soundFx.playElevatorBeep();
-    setShowElevatorPanel(true);
-  }, [handleCallElevator]);
+  }, [applyVisualTransforms]);
 
   const handleSelectElevatorFloor = useCallback(
     (target: PanelFloorId) => {
       const s = stateRef.current;
       if (s.elevatorMoving) return;
       if (target === s.zoneId) {
-        setShowElevatorPanel(false);
+        handleCloseElevatorPanel();
         return;
       }
       soundFx.playElevatorBeep();
@@ -1164,7 +1220,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         s.onMovePlayer(cfg.spawnX, cfg.spawnY, target);
       });
     },
-    [animateElevatorSteps]
+    [animateElevatorSteps, handleCloseElevatorPanel]
   );
 
   const canOccupy = useCallback(
@@ -1175,6 +1231,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       curX?: number,
       curY?: number
     ): { ok: boolean; hitNpc?: MapNpc } => {
+      const s = stateRef.current;
+      const isElevatorOpenHere =
+        isPanelFloorId(targetZone.id) &&
+        s.isElevatorUnlocked &&
+        s.elevatorFloor === targetZone.id &&
+        s.elevatorDoorsOpen &&
+        !s.elevatorMoving;
+      const inOpenElevatorDoorway =
+        isElevatorOpenHere && fx >= 16.55 && fx <= 18.15 && fy >= 7.25 && fy <= 8.15;
+
       if (getInteriorFloorPoly(targetZone.id)) {
         if (!isInsideInteriorFeetPoly(targetZone.id, fx, fy)) {
           // Never trap the player if an edge/legacy position starts outside the floor polygon
@@ -1186,7 +1252,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }
           return { ok: false };
         }
-      } else {
+      } else if (!inOpenElevatorDoorway) {
         const cx = fx + 0.5;
         const cy = fy + FOOT_OFFSET_Y;
         const corners: [number, number][] = [
@@ -1209,7 +1275,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       }
 
       if (isWidePanelFloor(targetZone.id)) {
-        if (fy < 8.0 && (curY === undefined || fy < curY)) return { ok: false };
+        const minY = inOpenElevatorDoorway ? 7.25 : 8.0;
+        if (fy < minY && (curY === undefined || fy < curY)) return { ok: false };
         if (fy > 9.96 && (curY === undefined || fy > curY)) return { ok: false };
       }
 
@@ -1313,9 +1380,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     if (isPanelFloorId(s.zoneId)) {
       const cfg = ELEVATOR_CONFIGS[s.zoneId];
       if (Math.hypot(fx - cfg.interactX, fy - cfg.interactY) < 1.55) {
-        handleOpenElevatorPanel();
+        handleCallElevator();
         return;
       }
+    }
+    let nearestEnc: ActiveWorldEncounter | null = null;
+    let bestEncDist = 1.65;
+    for (const enc of worldEncRef.current.list) {
+      const d = Math.hypot(enc.x - fx, enc.y - fy);
+      if (d < bestEncDist) {
+        bestEncDist = d;
+        nearestEnc = enc;
+      }
+    }
+    if (nearestEnc) {
+      worldEncRef.current.trigger(nearestEnc);
+      return;
     }
 
     const gw = s.zone.grid[0]?.length ?? GRID_W;
@@ -1389,7 +1469,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         else if (fx >= 18.9 && fx <= 21.0 && fy <= 8.6) triggerTopicInteraction('playgroundBin');
       }
     }
-  }, [handleOpenElevatorPanel, triggerTopicInteraction]);
+  }, [handleCallElevator, triggerTopicInteraction]);
 
   // Continuous 60fps free-movement rAF loop with smooth diagonal normalization & wall sliding
   useEffect(() => {
@@ -1473,6 +1553,25 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             soundFx.playStep();
           }
 
+          // Walk directly into an open elevator cabin on any panel floor to activate the control panel
+          const isElevatorOpenHere =
+            isPanelFloorId(s.zoneId) &&
+            s.isElevatorUnlocked &&
+            s.elevatorFloor === s.zoneId &&
+            s.elevatorDoorsOpen &&
+            !s.elevatorMoving;
+          if (isElevatorOpenHere && nx >= 16.55 && nx <= 18.15 && ny <= 7.55) {
+            clickTargetRef.current = null;
+            heldStackRef.current = [];
+            isMovingRef.current = false;
+            setIsMoving(false);
+            applyVisualTransforms(nx, ny, s.zoneId, camPosRef.current.x, camPosRef.current.y, now);
+            soundFx.playElevatorBeep();
+            setShowElevatorPanel(true);
+            rafId = window.requestAnimationFrame(tick);
+            return;
+          }
+
           const gw = s.zone.grid[0]?.length ?? GRID_W;
           const footYOffset = getInteriorFloorPoly(s.zoneId) ? INTERIOR_FEET_OFFSET_Y : FOOT_OFFSET_Y;
           const tileX = Math.max(0, Math.min(gw - 1, Math.floor(nx + 0.5)));
@@ -1484,18 +1583,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             lastReportedTileRef.current = { x: tileX, y: tileY };
             const ch = s.zone.grid[tileY]?.[tileX] || '.';
             const tile: TileKind = charToTile(ch);
-
-            // Elevator doors on panel_lift (E) open the interactive Lift Control Panel
-            const isElevatorTile =
-              s.zoneId === 'panel_lift' && tile === 'portal_east';
-
-            if (isElevatorTile) {
-              clickTargetRef.current = null;
-              heldStackRef.current = [];
-              handleOpenElevatorPanel();
-              rafId = window.requestAnimationFrame(tick);
-              return;
-            }
 
             if (
               tile === 'portal_north' ||
@@ -1511,6 +1598,17 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               };
               const portal = s.zone.portals.find((p) => p.direction === dirMap[tile]);
               if (portal) {
+                if (portal.targetZone === 'blaha') {
+                  posRef.current.y = Math.min(posRef.current.y, 9.15);
+                  clickTargetRef.current = null;
+                  lastReportedTileRef.current = {
+                    x: Math.round(posRef.current.x),
+                    y: Math.round(posRef.current.y)
+                  };
+                  s.onMovePlayer(portal.targetX, portal.targetY, 'blaha');
+                  rafId = window.requestAnimationFrame(tick);
+                  return;
+                }
                 portalLockRef.current = true;
                 clickTargetRef.current = null;
                 heldStackRef.current = [];
@@ -1581,7 +1679,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [canOccupy, applyVisualTransforms, handleOpenElevatorPanel, pendingPistaExit]);
+  }, [canOccupy, applyVisualTransforms, pendingPistaExit]);
 
   useEffect(() => {
     const mapKeyToDir = (key: string): 'up' | 'down' | 'left' | 'right' | null => {
@@ -1611,7 +1709,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
       if (e.key === 'Escape' && stateRef.current.showElevatorPanel && !stateRef.current.elevatorMoving) {
         e.preventDefault();
-        setShowElevatorPanel(false);
+        handleCloseElevatorPanel();
         return;
       }
 
@@ -1641,7 +1739,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [interactAdjacent, pushHeldDir, releaseHeldDir]);
+  }, [interactAdjacent, pushHeldDir, releaseHeldDir, handleCloseElevatorPanel]);
 
   const dynamicLights = useMemo(() => {
     const lights: {
@@ -1744,14 +1842,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           />
         )}
 
-        {/* Window exterior sky & glass overlays rendered strictly BEHIND characters & props */}
+        {/* Window exterior sky & glass overlays behind characters indoors; full-scene tint/daylight lift above occluders outdoors */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
           zoneId={zoneId}
           gameMinutes={gameMinutes}
           season={season}
           layer="backdrop"
-          className="absolute inset-0 w-full h-full z-[3]"
+          className={`absolute inset-0 w-full h-full ${
+            isPanelFloorZone(zoneId) || isInteriorZone(zoneId) ? 'z-[3]' : 'z-[1095]'
+          }`}
         />
         {/* Outdoor procedural seasons: spring petals, summer heat haze, autumn leaves, winter snow (strictly BEHIND characters!) */}
         {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (
@@ -2115,7 +2215,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     tile === 'portal_south' ||
                     tile === 'portal_east' ||
                     tile === 'portal_west') &&
-                    !(zoneId === 'panel_lift' && tile === 'portal_east') && (
+                    !(zoneId === 'panel_lift' && tile === 'portal_east') &&
+                    !(zoneId === 'panel_courtyard' && y === 7 && tile === 'portal_west' && x !== 2) && (
                     <div className="flex flex-col items-center pointer-events-none">
                       {zoneId === 'panel' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
@@ -2152,7 +2253,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           KAPUALJ
                         </span>
                       )}
-                      {zoneId === 'panel_courtyard' && tile === 'portal_west' && y === 9 && (
+                      {zoneId === 'panel_courtyard' && tile === 'portal_west' && (y === 9 || (y === 7 && x === 2)) && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           TÁROLÓ
                         </span>
@@ -2193,8 +2294,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                         </span>
                       )}
                       {zoneId === 'panel_playground' && tile === 'portal_south' && x === 12 && (
-                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
-                          BLAHA
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1.5 py-0.5 mb-0.5 bg-red-600/95 border border-red-200 text-white font-bold shadow-[0_0_10px_rgba(220,38,38,0.75)] whitespace-nowrap">
+                          BLAHA · DEMO: ZÁRVA
                         </span>
                       )}
                       {zoneId === 'blaha' && tile === 'portal_west' && (
@@ -2219,7 +2320,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       )}
                       <div className="w-7 h-7 bg-amber-500/35 border border-amber-300/90 shadow-[0_0_14px_rgba(251,191,36,0.7)] flex items-center justify-center">
                         <span className="font-pixel text-xs text-amber-100 leading-none">
-                          {(useClosePanelCam || zoneId === 'panel_f3' || zoneId === 'panel_lift') && tile === 'portal_west'
+                          {(useClosePanelCam || zoneId === 'panel_f3' || zoneId === 'panel_lift' || (zoneId === 'panel_courtyard' && y === 7)) && tile === 'portal_west'
                             ? '▲'
                             : (useClosePanelCam || isWidePanel) && zoneId !== 'panel_lobby' && tile === 'portal_east'
                             ? '▼'
@@ -2530,7 +2631,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 playerY - ELEVATOR_CONFIGS[zoneId].interactY
               ) < 1.55
             }
-            onClickDoor={handleOpenElevatorPanel}
             onClickCallButton={handleCallElevator}
           />
         )}
@@ -2754,6 +2854,66 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             );
           })}
 
+        {/* Active Time-of-Day + Season Prop Encounters */}
+        {activeWorldEncounters.map((enc) => {
+          const leftPct = ((enc.x + 0.5) / gridW) * 100;
+          const topPct = ((enc.y + 0.35) / GRID_H) * 100;
+          const colorCls =
+            enc.accent === 'violet'
+              ? 'bg-violet-600/92 border-violet-200 text-violet-50 shadow-[0_0_14px_rgba(167,139,250,0.85)]'
+              : enc.accent === 'sky'
+              ? 'bg-sky-600/92 border-sky-200 text-sky-50 shadow-[0_0_12px_rgba(56,189,248,0.75)]'
+              : enc.accent === 'emerald'
+              ? 'bg-emerald-600/92 border-emerald-200 text-emerald-50 shadow-[0_0_12px_rgba(52,211,153,0.75)]'
+              : 'bg-amber-500/92 border-amber-100 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.8)]';
+          const dotCls =
+            enc.accent === 'violet'
+              ? 'bg-violet-300'
+              : enc.accent === 'sky'
+              ? 'bg-sky-300'
+              : enc.accent === 'emerald'
+              ? 'bg-emerald-300'
+              : 'bg-amber-300';
+          return (
+            <button
+              key={enc.key}
+              type="button"
+              title={`${enc.propTitle} — ${enc.propHint}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleTriggerWorldEncounter(enc);
+              }}
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                zIndex: Math.round((enc.y + 0.9) * CELL_REF_H) + 5
+              }}
+              className="group absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer animate-prop-shake focus-visible:outline-2 focus-visible:outline-amber-300"
+            >
+              <span
+                className={`font-pixel text-[9px] sm:text-[10px] leading-none px-1.5 py-0.5 border font-bold whitespace-nowrap transition-transform group-hover:scale-110 ${colorCls}`}
+              >
+                {enc.cueLabel}
+              </span>
+              <span className={`w-2 h-2 rotate-45 -mt-1 border-r border-b border-slate-950/50 ${dotCls}`} />
+              <span className="mt-0.5 w-3 h-1 rounded-full bg-black/45 blur-[1px]" />
+            </button>
+          );
+        })}
+
+        {/* Foreground pointed-picket iron fence tops framing bottom of panel_courtyard (central gate open to playground) */}
+        {zoneId === 'panel_courtyard' && <CourtyardSouthFence season={season} />}
+
+        {/* Non-interactive Walking Everyday NPC Vignettes (phone callers & 2-person street chats) */}
+        <AmbientVignetteLayer
+          zoneId={zoneId}
+          gridW={gridW}
+          timeBucket={timeBucket}
+          season={season}
+          eventId={effectiveDailyEvent.id}
+          paused={Boolean(activeDialogue || pendingAmbush || activeMicroEvent || showClockModal || isBagOpen || showPigeonPc)}
+        />
+
         {/* Subtle twinkling golden pixel glints hinting at unclaimed hidden outdoor/interior secrets */}
         {SECRET_SPOT_COORDS.filter((sp) => {
           if (sp.zoneId !== zoneId) return false;
@@ -2937,6 +3097,46 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           );
         })()}
 
+        {/* Quick Non-Combat Passerby Micro-Event Modal */}
+        {activeMicroEvent && (
+          <div className="fixed inset-0 z-[1700] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+            <div className="w-full max-w-sm bg-slate-950/96 border-2 border-emerald-400/80 shadow-2xl p-4 text-left animate-thought-pop">
+              <div className="font-pixel text-xs text-emerald-300 mb-1">
+                {activeMicroEvent.propTitle}
+              </div>
+              <p className="text-sm text-slate-100 leading-relaxed mb-4">
+                {activeMicroEvent.passerbyQuote}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = onClaimWorldEncounterReward?.(
+                      activeMicroEvent,
+                      activeMicroEvent.costForint ?? 100,
+                      `${activeMicroEvent.giftTip || 'Köszi!'} (+1 tárgy)`
+                    );
+                    if (ok !== false) setActiveMicroEvent(null);
+                  }}
+                  className="flex-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border border-emerald-300 cursor-pointer"
+                >
+                  Adok {activeMicroEvent.costForint ?? 100} Ft-ot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setActiveMicroEvent(null);
+                  }}
+                  className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600 cursor-pointer"
+                >
+                  Továbbmegyek
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Transient Auto-Hiding Status Toast (no permanent bar!) */}
         {toastText && !pendingAmbush && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
@@ -3101,7 +3301,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             activeFloor={displayedElevatorFloor}
             isTravelling={elevatorMoving}
             onSelectFloor={handleSelectElevatorFloor}
-            onClose={() => setShowElevatorPanel(false)}
+            onClose={handleCloseElevatorPanel}
           />
         )}
 

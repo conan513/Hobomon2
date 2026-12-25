@@ -1235,7 +1235,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       targetCtx.globalCompositeOperation = 'destination-out';
       for (let i = 0; i < list.length; i++) {
         const wocc = list[i];
-        if (Math.round(wocc.footY) <= selfZ || wocc.points.length < 3) continue;
+        if (Math.round(wocc.footY) < selfZ || wocc.points.length < 3) continue;
         targetCtx.globalAlpha = wocc.opacity ?? 1;
         targetCtx.beginPath();
         for (let p = 0; p < wocc.points.length; p++) {
@@ -1360,7 +1360,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                 ]
               : curZoneId === 'panel_courtyard'
               ? [
-                  { xPct: 0.1370, yPct: 0.3047, radius: 170, color: '255, 198, 108', intensity: 0.38 },
                   { xPct: 0.2849, yPct: 0.3047, radius: 175, color: '255, 198, 108', intensity: 0.42 },
                   { xPct: 0.4868, yPct: 0.3400, radius: 145, color: '255, 206, 122', intensity: 0.30 },
                   { xPct: 0.6883, yPct: 0.3050, radius: 175, color: '255, 198, 108', intensity: 0.42 }

@@ -405,10 +405,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     recommendedLevels: 'Lv. 2–4',
     ambientTheme: 'urban',
     // Seamless 27x11 side-scrolling courtyard (2307x768, panel_courtyard_wide.jpg):
-    // Rows 0-6: overhanging balcony soffit, panelház facade, mailboxes, bike rack, bench, door "12." (cols 12-13), dumpster, locked cabinet
-    // Row 7: doorway threshold / doormat NN (12-13,7) -> panel_lobby
+    // Rows 0-6: compact panelház #12 facade framed by open left corner passage (cols 0-3) & right barred iron fence (cols 22-26)
+    // Row 7: open left corner alley AAAA (0-3,7) -> panel_storage, doorway NN (12-13,7) -> panel_lobby, barred fence # (22-26,7)
     // Rows 8-9: open cracked square concrete slab plaza with west exit A (0) -> panel_storage & east exit E (26) -> panel_parking
-    // Row 10: wide open south exit D (2-24) -> panel_playground
+    // Row 10: foreground pointed iron fence blocking left (0-11) & right (14-26), central open gate DD (12-13) -> panel_playground
     grid: [
       '###########################',
       '###########################',
@@ -417,10 +417,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '###########################',
       '###########################',
-      '############NN#############',
+      'AAAA########NN#############',
       'A.........................E',
       'A.........................E',
-      '##DDDDDDDDDDDDDDDDDDDDDDD##'
+      '############DD#############'
     ],
     portals: [
       {
@@ -448,7 +448,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         direction: 'south',
         targetZone: 'panel_playground',
         targetX: 12,
-        targetY: 8,
+        targetY: 6,
         label: 'Lefele: Panel előtti játszótér'
       }
     ],
@@ -719,8 +719,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     recommendedLevels: 'Lv. 2–4',
     ambientTheme: 'urban',
     // Seamless 27x11 side-scrolling playground (2307x768, panel_playground_wide.jpg):
-    // Row 6: central fence gap NN (12-13,6) -> panel_courtyard + yard depth behind props
-    // Rows 7-9: walkable yard & concrete sidewalk across full width
+    // Row 5: central fence gap NN (12-13,5) -> panel_courtyard (tucked deeper into gate to prevent accidental exits)
+    // Rows 6-9: walkable yard & concrete sidewalk across full width
     // Row 10: south exit D (2-24,10) -> blaha
     grid: [
       '###########################',
@@ -728,8 +728,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '###########################',
       '###########################',
-      '###########################',
-      '##..........NN...........##',
+      '############NN#############',
+      '##.......................##',
       '##.......................##',
       '##.......................##',
       '...........................',
@@ -748,7 +748,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         targetZone: 'blaha',
         targetX: 1,
         targetY: 6,
-        label: 'Tovább a Blaha Lujza Térre'
+        label: 'Blaha Lujza Tér (a demo még nem tartalmazza)'
       }
     ],
     wildTable: [

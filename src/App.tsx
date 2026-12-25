@@ -43,6 +43,10 @@ import {
   ZoneTransitionOverlay,
   ZoneTransitionPhase
 } from './components/ZoneTransitionOverlay';
+import {
+  ActiveWorldEncounter,
+  getDailyDistrictEvent
+} from './data/worldEncounters';
 import { getDailyPanelBeggars } from './utils/panelBeggars';
 import { soundFx } from './utils/sound';
 import {
@@ -86,6 +90,8 @@ interface SavedGameData {
   knockedOutBeggars?: Record<string, number>;
   season?: SeasonId;
   pigeonEventDone?: boolean;
+  clearedEncounters?: Record<string, boolean>;
+  encounterStreak?: number;
 }
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
@@ -140,6 +146,12 @@ export function App() {
   );
   const [knockedOutBeggars, setKnockedOutBeggars] = useState<Record<string, number>>(
     existingSave?.knockedOutBeggars || {}
+  );
+  const [clearedEncounters, setClearedEncounters] = useState<Record<string, boolean>>(
+    existingSave?.clearedEncounters || {}
+  );
+  const [encounterStreak, setEncounterStreak] = useState<number>(
+    existingSave?.encounterStreak || 0
   );
   const [season, setSeason] = useState<SeasonId>(() =>
     existingSave?.season && SEASON_ORDER.includes(existingSave.season)
@@ -231,6 +243,9 @@ export function App() {
     beggarY?: number;
   } | null>(null);
   const activeBeggarRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const activeEncounterKeyRef = useRef<string | null>(null);
+  const blahaLockToastAtRef = useRef<number>(0);
+  const dailyEvent = getDailyDistrictEvent(gameDay);
   const [pendingBeggarResolution, setPendingBeggarResolution] =
     useState<PendingBeggarResolution | null>(null);
   const ambushCooldownRef = useRef<{
@@ -532,7 +547,9 @@ export function App() {
       gameDay,
       knockedOutBeggars,
       season,
-      pigeonEventDone
+      pigeonEventDone,
+      clearedEncounters,
+      encounterStreak
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -560,7 +577,9 @@ export function App() {
     gameDay,
     knockedOutBeggars,
     season,
-    pigeonEventDone
+    pigeonEventDone,
+    clearedEncounters,
+    encounterStreak
   ]);
 
   const markDexSeen = (speciesId: string, isShiny: boolean) => {
@@ -928,6 +947,15 @@ export function App() {
   const handleMovePlayer = (nx: number, ny: number, newZone?: ZoneId) => {
     if (pendingAmbush || battleTransition || zoneTransitionRef.current) return;
     if (newZone) {
+      if (newZone === 'blaha') {
+        const now = Date.now();
+        if (now - blahaLockToastAtRef.current > 1500) {
+          blahaLockToastAtRef.current = now;
+          soundFx.playSelect();
+          setStatusBanner('A Blaha Lujza tér felé vezető út egyelőre le van zárva — a demo még nem tartalmazza.');
+        }
+        return;
+      }
       const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
       transitionToZone(newZone, nx, ny, {
         pigeonIntro: enteringRoomFromBath,
@@ -1012,6 +1040,63 @@ export function App() {
         ? `Jót pihentél a saját ágyadban! Csapatod 100% HP-ra és PP-re épült fel. Aktív checkpoint: ${cpLabel}.`
         : `Csapatod 100% HP-ra és PP-re gyógyult! Új aktív checkpoint: ${cpLabel}.`
     );
+  };
+
+  const handleStartWorldEncounterBattle = (enc: ActiveWorldEncounter) => {
+    if (!enc.speciesId || !CREATURES[enc.speciesId]) return;
+    const z = ZONES[enc.zoneId];
+    const lv = enc.level ?? 3;
+    const streakBoost = encounterStreak >= 3;
+    const wildMon = createCreatureInstance(enc.speciesId, lv, {
+      hasShinyCharm: hasShinyCharm || streakBoost,
+      caughtZone: z.name
+    });
+    const sp = CREATURES[wildMon.speciesId];
+    activeEncounterKeyRef.current = enc.key;
+    startBattleWithTransition(
+      {
+        kind: sp.isLegendary ? 'cryptid' : 'wild',
+        enemyTeam: [wildMon],
+        enemyIndex: 0,
+        canCatch: true,
+        canRun: true
+      },
+      Boolean(sp.isLegendary || enc.isRare)
+    );
+  };
+
+  const handleClaimWorldEncounterReward = (
+    enc: ActiveWorldEncounter,
+    payCost = 0,
+    customMessage?: string
+  ) => {
+    if (payCost > 0) {
+      if (forint < payCost) {
+        soundFx.playSelect();
+        setStatusBanner(`Nincs elég forintod (${payCost} Ft kellene)!`);
+        return false;
+      }
+      setForint((f) => f - payCost);
+    }
+    if (enc.forintReward && enc.forintReward > 0 && payCost === 0) {
+      setForint((f) => f + enc.forintReward!);
+    }
+    const rewardItemId = payCost > 0 ? enc.giftItemId : enc.itemId;
+    const rewardItemCount = payCost > 0 ? enc.giftItemCount ?? 1 : enc.itemCount ?? 1;
+    if (rewardItemId && ITEMS[rewardItemId]) {
+      setInventory((prev) => ({
+        ...prev,
+        [rewardItemId]: (prev[rewardItemId] || 0) + rewardItemCount
+      }));
+    }
+    setClearedEncounters((prev) => ({ ...prev, [enc.key]: true }));
+    soundFx.playCoin();
+    if (customMessage) {
+      setStatusBanner(customMessage);
+    } else if (enc.flavorText) {
+      setStatusBanner(enc.flavorText);
+    }
+    return true;
   };
 
   const handleUseRepont = () => {
@@ -1193,6 +1278,22 @@ export function App() {
       }
     }
 
+    const encounterKey = activeEncounterKeyRef.current;
+    activeEncounterKeyRef.current = null;
+    let streakBonusFt = 0;
+    if (encounterKey) {
+      if (result === 'win' || result === 'caught') {
+        setClearedEncounters((prev) => ({ ...prev, [encounterKey]: true }));
+        const nextStreak = encounterStreak + 1;
+        setEncounterStreak(nextStreak);
+        if (nextStreak >= 2 || dailyEvent.id === 'nyugdij_akcio') {
+          streakBonusFt = (nextStreak >= 2 ? nextStreak * 25 : 0) + (dailyEvent.id === 'nyugdij_akcio' ? 75 : 0);
+          setForint((f) => f + streakBonusFt);
+        }
+      } else if (result === 'lose' || result === 'run') {
+        setEncounterStreak(0);
+      }
+    }
     const beggarInfo = activeBeggarRef.current;
     activeBeggarRef.current = null;
     const koId = beggarInfo?.id ?? null;
@@ -1243,7 +1344,7 @@ export function App() {
           ? `Győzelem (+${forintEarned} Ft)! Őrmester Pista kinyitja a liftet és elindul felfelé a lépcsőn...`
           : koId
           ? `Győzelem (+${forintEarned} Ft)! A csöves elrohant a kijárat felé — holnapig csak a szőnyege marad ott!`
-          : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`
+          : streakBonusFt > 0 ? `Győzelem (+${forintEarned + streakBonusFt} Ft, széria bónusz!)` : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`
       );
     }
 
@@ -1482,6 +1583,11 @@ export function App() {
                 gameMinutes={gameMinutes}
                 gameDay={gameDay}
                 knockedOutBeggars={knockedOutBeggars}
+                clearedEncounters={clearedEncounters}
+                encounterStreak={encounterStreak}
+                dailyEvent={dailyEvent}
+                onStartWorldEncounterBattle={handleStartWorldEncounterBattle}
+                onClaimWorldEncounterReward={handleClaimWorldEncounterReward}
                 pendingBeggarResolution={pendingBeggarResolution}
                 onBeggarResolutionComplete={(id) => {
                   setPendingBeggarResolution((cur) => (cur && cur.beggarId === id ? null : cur));
@@ -1500,7 +1606,7 @@ export function App() {
                   setPendingBeggarResolution(null);
                   setGameDay((d) => d + 1);
                   setStatusBanner(
-                    `Új nap virradt (Nap ${gameDay + 1})! A folyosói csövesek új helyre ültek a szőnyegükkel.`
+                    `Új nap (Nap ${gameDay + 1}) · ${getDailyDistrictEvent(gameDay + 1).title}! A környék új találkozásokkal frissült.`
                   );
                 }}
                 season={season}
@@ -1631,6 +1737,8 @@ export function App() {
             zoneId={zoneId}
             gameMinutes={gameMinutes}
             season={season}
+            dailyEvent={dailyEvent}
+            encounterStreak={encounterStreak}
             timePaused={timePaused}
             leadCreature={leadCreature}
             leadSpeciesName={leadSpecies.name}
