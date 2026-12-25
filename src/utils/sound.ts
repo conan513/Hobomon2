@@ -161,6 +161,25 @@ class ChiptuneAudio {
     this.tone(880, 0.18, 0, 'sine', 0.065);
     this.tone(1174.66, 0.42, 0.13, 'triangle', 0.065);
   }
+
+  public playFleeStart() {
+    // Comic startled zip-away sound
+    this.tone(520, 0.055, 0, 'square', 0.055);
+    this.tone(740, 0.055, 0.05, 'square', 0.055);
+    this.tone(980, 0.09, 0.1, 'triangle', 0.05);
+    this.tone(620, 0.06, 0.19, 'triangle', 0.04);
+    this.tone(840, 0.08, 0.25, 'triangle', 0.04);
+  }
+
+  public playBroFist() {
+    // Punchy low bump + bright respectful chord chime
+    this.tone(135, 0.085, 0, 'triangle', 0.11);
+    this.tone(92, 0.11, 0.02, 'sine', 0.12);
+    this.tone(523.25, 0.14, 0.04, 'square', 0.055);
+    this.tone(659.25, 0.18, 0.09, 'triangle', 0.07);
+    this.tone(783.99, 0.22, 0.14, 'triangle', 0.07);
+    this.tone(1046.5, 0.28, 0.19, 'sine', 0.065);
+  }
 }
 
 export const soundFx = new ChiptuneAudio();

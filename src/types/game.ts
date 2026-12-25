@@ -398,6 +398,14 @@ export interface PendingAmbush {
   startedAt: number;
 }
 
+export interface PendingBeggarResolution {
+  beggarId: string;
+  outcome: 'flee' | 'befriend';
+  tileX: number;
+  tileY: number;
+  startedAt: number;
+}
+
 export interface PlayerAppearance {
   name: string;
   skinTone: string;

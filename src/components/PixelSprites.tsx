@@ -1744,23 +1744,103 @@ export const EncounterPropSprite: React.FC<{
 // Full NPC-scale seated & squatting hooded beggar silhouettes (exact 1:1 pixel density
 // and #111622 outlines matching HdNpcSprite/HeroCustomSprite) leaning against the back wall
 // with faces hidden in deep hood shadow, across 4 distinct postures over flattened cardboard.
+export type BeggarSpriteAction =
+  | 'idle'
+  | 'ambush'
+  | 'knockedOut'
+  | 'empty_mat'
+  | 'startled'
+  | 'flee'
+  | 'walk_happy'
+  | 'befriend_raise'
+  | 'befriend_dap'
+  | 'befriend_wave';
+
+export function getBeggarPalette(seed: number) {
+  const s = Math.abs(seed) % 4;
+  if (s === 1) {
+    return {
+      coatMain: '#465240',
+      coatDark: '#2a3327',
+      coatRim: '#708066',
+      hoodMain: '#322d28',
+      hoodDark: '#1d1916',
+      hoodRim: '#6b6259',
+      blanketMain: '#445042',
+      blanketHi: '#5e6d5a'
+    };
+  }
+  if (s === 2) {
+    return {
+      coatMain: '#233142',
+      coatDark: '#141d28',
+      coatRim: '#526985',
+      hoodMain: '#1b2633',
+      hoodDark: '#101720',
+      hoodRim: '#4d6580',
+      blanketMain: '#243a4d',
+      blanketHi: '#385770'
+    };
+  }
+  if (s === 3) {
+    return {
+      coatMain: '#3b372f',
+      coatDark: '#211f1a',
+      coatRim: '#696254',
+      hoodMain: '#2e2b24',
+      hoodDark: '#1a1814',
+      hoodRim: '#635c4e',
+      blanketMain: '#3d3b32',
+      blanketHi: '#575346'
+    };
+  }
+  return {
+    coatMain: '#2f363d',
+    coatDark: '#1c2026',
+    coatRim: '#646e78',
+    hoodMain: '#252b31',
+    hoodDark: '#161a1f',
+    hoodRim: '#5c6670',
+    blanketMain: '#5e2930',
+    blanketHi: '#7d3b43'
+  };
+}
+
 export const PanelHangoutZoneSprite: React.FC<{
   variantSeed: number;
   pose?: number;
   ambushActive?: boolean;
   ambushDir?: 'left' | 'right';
   knockedOut?: boolean;
-}> = ({ variantSeed, pose, ambushActive = false, ambushDir = 'right', knockedOut = false }) => {
+  action?: BeggarSpriteAction;
+  actionDir?: 'left' | 'right';
+  hideCardboard?: boolean;
+}> = ({
+  variantSeed,
+  pose,
+  ambushActive = false,
+  ambushDir = 'right',
+  knockedOut = false,
+  action,
+  actionDir = 'right',
+  hideCardboard = false
+}) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const ambushStartRef = useRef<number>(0);
+  const actionStartRef = useRef<number>(0);
+
+  const resolvedAction: BeggarSpriteAction = action
+    ? action
+    : ambushActive
+    ? 'ambush'
+    : knockedOut
+    ? 'empty_mat'
+    : 'idle';
+
+  const resolvedDir: 'left' | 'right' = action ? actionDir : ambushDir;
 
   useEffect(() => {
-    if (ambushActive) {
-      ambushStartRef.current = performance.now();
-    } else {
-      ambushStartRef.current = 0;
-    }
-  }, [ambushActive]);
+    actionStartRef.current = performance.now();
+  }, [resolvedAction]);
 
   useEffect(() => {
     const c = ref.current;
@@ -1778,6 +1858,7 @@ export const PanelHangoutZoneSprite: React.FC<{
     const H = 64;
     const OUT = '#111622';
     const seed = pose !== undefined ? Math.abs(pose) % 4 : Math.abs(variantSeed) % 4;
+    const pal = getBeggarPalette(seed);
     const phase = variantSeed * 1.37;
 
     const drawTrap = (
@@ -1854,81 +1935,308 @@ export const PanelHangoutZoneSprite: React.FC<{
       drawTrap(33, 37, 46, 60, 32, 36, '#9d7c54');
     };
 
+    const drawEmptyMatProps = () => {
+      // Crumpled personal mat/blanket left behind for the rest of the day
+      drawTrap(13, 50, 47, 60, 9, 54, pal.blanketMain);
+      drawTrap(14, 49, 47, 49, 13, 49, pal.blanketHi);
+      if (seed === 0) {
+        ctx.fillStyle = 'rgba(28, 12, 16, 0.36)';
+        ctx.fillRect(19, 49, 2, 10);
+        ctx.fillRect(30, 49, 2, 10);
+        ctx.fillRect(12, 54, 34, 1);
+      } else {
+        // Subtle rumpled fold shadow where they jumped up from
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(20, 52, 18, 2);
+        ctx.fillRect(24, 55, 14, 1);
+      }
+      // Leftover tipped empty bottle & stub
+      px(ctx, 51, 56, 7, 3, '#1e5b34');
+      px(ctx, 58, 57, 3, 1, '#3a8c56');
+      px(ctx, 53, 56, 3, 1, '#86efac');
+      px(ctx, 43, 59, 6, 2, '#5c3318');
+      px(ctx, 49, 59, 2, 1, '#b45309');
+      // Cold extinguished cig stub
+      px(ctx, 24, 60, 3, 1, '#94a3b8');
+      px(ctx, 27, 60, 2, 1, '#475569');
+      // Tiny scattered szotyi / crumbs
+      const crumbs: [number, number][] = [
+        [27, 58],
+        [31, 59],
+        [36, 57],
+        [21, 59]
+      ];
+      for (const [cx, cy] of crumbs) px(ctx, cx, cy, 1, 1, '#d6ccb8');
+    };
+
     let rafId = 0;
     const render = (now: number) => {
       const t = prefersReduced ? 0.5 : now / 1000;
+      const elapsed = prefersReduced ? 0.45 : Math.max(0, (now - actionStartRef.current) / 1000);
       ctx.clearRect(0, 0, W, H);
 
-      drawCardboardBase();
+      if (!hideCardboard) {
+        drawCardboardBase();
+      }
 
-      if (knockedOut) {
-        // Knocked out flat for the rest of the in-game day — sprawled across the cardboard with drifting Zzz!
-        const coatMain = seed === 1 ? '#3c4537' : seed === 2 ? '#1f2b38' : '#2a3036';
-        const coatDark = seed === 1 ? '#242b21' : seed === 2 ? '#121922' : '#181c21';
-        const coatRim = seed === 1 ? '#5e6a56' : seed === 2 ? '#3e5063' : '#4a525a';
-        const hoodMain = seed === 1 ? '#2b2723' : seed === 2 ? '#18212c' : '#20252b';
+      if (resolvedAction === 'empty_mat') {
+        drawEmptyMatProps();
+        return;
+      }
+
+      if (resolvedAction === 'knockedOut') {
+        // Legacy knocked-out pose (kept unused for fallback compatibility)
         const breathY = prefersReduced ? 0 : Math.sin(t * 1.1 + phase) > 0.45 ? -1 : 0;
-
-        // Blanket underneath
-        drawTrap(12, 58, 47, 61, 8, 63, seed === 1 ? '#3b4438' : seed === 2 ? '#1e3040' : '#4d2329');
-        // Wide soft shadow under sprawled body
+        drawTrap(12, 58, 47, 61, 8, 63, pal.blanketMain);
         px(ctx, 10, 54, 52, 6, 'rgba(0,0,0,0.48)');
-
-        // Sprawled outstretched legs & boots tipped sideways to the right
         outlineRect(ctx, 41, 49, 17, 7, '#1f2937', OUT, '#374151', '#0f172a');
         outlineRect(ctx, 44, 52, 16, 6, '#18202c', OUT, '#2d3748', '#0c1118');
         outlineRect(ctx, 56, 47, 6, 8, '#18181b', OUT, '#52525b');
         outlineRect(ctx, 58, 52, 6, 7, '#18181b', OUT, '#52525b');
-
-        // Flopped flat heavy coat torso lying horizontally
-        outlineRect(ctx, 21, 46 + breathY, 23, 12, coatMain, OUT, coatRim, coatDark);
-        px(ctx, 25, 48 + breathY, 15, 2, coatDark);
-        // Limp arm flopped forward off the edge of the cardboard
-        outlineRect(ctx, 28, 55, 11, 5, coatDark, OUT, coatRim);
+        outlineRect(ctx, 21, 46 + breathY, 23, 12, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        outlineRect(ctx, 28, 55, 11, 5, pal.coatDark, OUT, pal.coatRim);
         px(ctx, 37, 57, 4, 3, '#8f7561');
-
-        // Knocked-askew hood resting sideways on left edge of cardboard
-        outlineRect(ctx, 10, 44 + breathY, 14, 13, hoodMain, OUT, coatRim, coatDark);
+        outlineRect(ctx, 10, 44 + breathY, 14, 13, pal.hoodMain, OUT, pal.coatRim, pal.coatDark);
         px(ctx, 11, 47 + breathY, 8, 7, '#05070b');
-        // Extinguished cold cigarette stub & tiny ash pile (no orange ember!)
-        px(ctx, 24, 60, 4, 1, '#94a3b8');
-        px(ctx, 28, 60, 2, 1, '#475569');
-
-        // Subtle lazy drifting Zzz snoring pixels above hood
-        for (let i = 0; i < 3; i++) {
-          const life = (t * 0.34 + i * 0.33 + phase * 0.1) % 1;
-          const zy = Math.round(40 - life * 22);
-          const zx = Math.round(14 + life * 10 + Math.sin(t * 1.5 + i * 2) * 1.5);
-          const alpha = Math.sin(life * Math.PI) * 0.72;
-          if (alpha > 0.08) {
-            ctx.fillStyle = `rgba(196, 181, 253, ${alpha.toFixed(2)})`;
-            const sz = i === 0 ? 4 : 3;
-            ctx.fillRect(zx, zy, sz, 1);
-            ctx.fillRect(zx + sz - 2, zy + 1, 2, 1);
-            ctx.fillRect(zx, zy + 2, sz, 1);
-          }
-        }
-
-        if (!prefersReduced) {
-          rafId = requestAnimationFrame(render);
-        }
+        if (!prefersReduced) rafId = requestAnimationFrame(render);
         return;
       }
 
-      if (ambushActive) {
+      if (resolvedAction === 'startled') {
+        // Comic startled leap off the mat after losing the fight!
+        const dir = resolvedDir === 'left' ? -1 : 1;
+        const hopP = Math.min(1, elapsed / 0.28);
+        const hopY = Math.sin(hopP * Math.PI) * (prefersReduced ? 0 : 9);
+        const shiver = prefersReduced ? 0 : Math.sin(t * 58) > 0 ? 1 : -1;
+        const bx = 26 + shiver;
+        const by = Math.round(52 - hopY);
+
+        // Ground shadow + dust puff burst
+        px(ctx, 20, 53, 32, 5, 'rgba(0,0,0,0.44)');
+        if (elapsed < 0.6) {
+          const da = Math.max(0, 1 - elapsed / 0.6) * 0.72;
+          ctx.fillStyle = `rgba(226, 232, 240, ${da.toFixed(2)})`;
+          const sp = Math.round(elapsed * 22);
+          ctx.fillRect(19 - sp, 51, 5, 4);
+          ctx.fillRect(48 + sp, 51, 5, 4);
+        }
+
+        // Shaking bent legs
+        outlineRect(ctx, bx - 2, by - 13, 8, 12, '#1f2937', OUT, '#374151', '#0f172a');
+        outlineRect(ctx, bx + 14, by - 13, 8, 12, '#1f2937', OUT, '#374151', '#0f172a');
+        outlineRect(ctx, bx - 4, by - 3, 9, 5, '#18181b', OUT, '#52525b');
+        outlineRect(ctx, bx + 14, by - 3, 9, 5, '#18181b', OUT, '#52525b');
+
+        // Arms thrown up in panic!
+        outlineRect(ctx, bx - 8, by - 40, 7, 15, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx - 8, by - 44, 5, 4, '#c7a48a');
+        outlineRect(ctx, bx + 21, by - 40, 7, 15, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 22, by - 44, 5, 4, '#c7a48a');
+
+        // Torso
+        outlineRect(ctx, bx, by - 34, 20, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 8, by - 33, 4, 20, pal.coatDark);
+        px(ctx, bx + 3, by - 34, 14, 3, '#3b2f2a');
+
+        // Hood snapped up with HUGE startled white eyes & flying sweat drops!
+        drawHoodHead(bx + 2, by - 49, pal.hoodMain, pal.hoodDark, '#e2e8f0', dir, false);
+        px(ctx, bx + 5 + dir, by - 42, 4, 4, '#f8fafc');
+        px(ctx, bx + 11 + dir, by - 42, 4, 4, '#f8fafc');
+        px(ctx, bx + 7 + dir, by - 41, 1, 2, '#0f172a');
+        px(ctx, bx + 12 + dir, by - 41, 1, 2, '#0f172a');
+
+        // Flying cartoon sweat drops
+        px(ctx, bx + 20, by - 50, 2, 4, '#38bdf8');
+        px(ctx, bx - 2, by - 49, 2, 4, '#38bdf8');
+        if (!prefersReduced) rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (resolvedAction === 'flee' || resolvedAction === 'walk_happy') {
+        const isHappyWalk = resolvedAction === 'walk_happy';
+        // Frantic cartoon sprint when defeated, calm happy jog after bro-fist capture!
+        const dir = resolvedDir === 'left' ? -1 : 1;
+        const cycle = prefersReduced ? 0.25 : t * (isHappyWalk ? 9.5 : 18);
+        const stride = Math.sin(cycle);
+        const bounce = Math.abs(Math.cos(cycle)) * (prefersReduced ? 0 : isHappyWalk ? 2 : 4);
+        const by = Math.round(52 - bounce);
+
+        ctx.save();
+        if (dir < 0) {
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+        }
+
+        const bx = 26;
+        // Ground oval shadow
+        px(ctx, 18, 53, 34, 4, 'rgba(0,0,0,0.40)');
+
+        // Trailing dust puffs behind running boots (only on frantic flee)
+        if (!isHappyWalk) {
+          for (let i = 0; i < 3; i++) {
+            const p = (t * 4.5 + i * 0.33) % 1;
+            const dx = Math.round(20 - p * 18);
+            const dy = Math.round(50 - p * 7 + Math.sin(t * 14 + i) * 1.5);
+            const sz = Math.max(2, Math.round((1 - p) * 6));
+            ctx.fillStyle = `rgba(226, 232, 240, ${((1 - p) * 0.72).toFixed(2)})`;
+            ctx.fillRect(dx, dy, sz, Math.max(2, sz - 1));
+          }
+        }
+
+        // Back leg swinging out
+        const legA = Math.round(stride * (isHappyWalk ? 5 : 9));
+        const legB = -legA;
+        outlineRect(ctx, bx + 4 + legB, by - 14, 7, 13, '#17202c', OUT, '#334155', '#0b1017');
+        outlineRect(ctx, bx + 3 + legB, by - 3, 10, 5, '#18181b', OUT, '#52525b');
+
+        // Back arm swinging
+        const armSwing = Math.round(stride * (isHappyWalk ? 4 : 8));
+        outlineRect(ctx, bx + 1 - armSwing, by - 30, 8, 6, pal.coatDark, OUT, pal.coatRim);
+        px(ctx, bx + (armSwing < 0 ? 8 : -2) - armSwing, by - 29, 4, 4, '#b8987e');
+
+        // Front leg driving forward
+        outlineRect(ctx, bx + 10 + legA, by - 14, 7, 13, '#1f2937', OUT, '#475569', '#0f172a');
+        outlineRect(ctx, bx + 10 + legA, by - 3, 10, 5, '#18181b', OUT, '#52525b');
+
+        // Forward-leaning torso + flapping coat tail behind on flee
+        if (!isHappyWalk) {
+          outlineRect(ctx, bx - 4, by - 22, 9, 10, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
+        }
+        outlineRect(ctx, bx + 2, by - 34, 19, 21, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 11, by - 33, 3, 19, pal.coatDark);
+        px(ctx, bx + 5, by - 34, 14, 3, '#3b2f2a');
+
+        // Front arm swinging forward
+        outlineRect(ctx, bx + 13 + armSwing, by - 29, 10, 6, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 22 + armSwing, by - 29, 4, 5, '#c7a48a');
+
+        // Hooded head: panicked white eyes on flee, warm squinting eyes on walk_happy!
+        drawHoodHead(
+          bx + (isHappyWalk ? 4 : 7),
+          by - 49,
+          pal.hoodMain,
+          pal.hoodDark,
+          isHappyWalk ? '#fde68a' : pal.hoodRim,
+          1,
+          false
+        );
+        if (isHappyWalk) {
+          px(ctx, bx + 9, by - 40, 1, 1, '#fef08a');
+          px(ctx, bx + 10, by - 41, 2, 1, '#fef08a');
+          px(ctx, bx + 12, by - 40, 1, 1, '#fef08a');
+          px(ctx, bx + 14, by - 40, 1, 1, '#fef08a');
+          px(ctx, bx + 15, by - 41, 2, 1, '#fef08a');
+          px(ctx, bx + 17, by - 40, 1, 1, '#fef08a');
+        } else {
+          px(ctx, bx + 12, by - 41, 3, 3, '#f8fafc');
+          px(ctx, bx + 17, by - 41, 3, 3, '#f8fafc');
+          px(ctx, bx + 14, by - 40, 1, 2, '#0f172a');
+          px(ctx, bx + 19, by - 40, 1, 2, '#0f172a');
+
+          // Motion speed lines & flying sweat drops behind hood
+          const lineY = Math.round(by - 44 + (Math.sin(t * 28) > 0 ? 1 : -1));
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+          ctx.fillRect(bx - 12, lineY, 10, 1);
+          ctx.fillRect(bx - 16, lineY + 12, 12, 1);
+          ctx.fillRect(bx - 10, lineY + 24, 8, 1);
+          px(ctx, bx + 2, by - 47, 3, 2, '#38bdf8');
+          px(ctx, bx - 3, by - 43, 2, 2, '#7dd3fc');
+        }
+
+        ctx.restore();
+        if (!prefersReduced) rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (
+        resolvedAction === 'befriend_raise' ||
+        resolvedAction === 'befriend_dap' ||
+        resolvedAction === 'befriend_wave'
+      ) {
+        // Upright friendly beggar for the post-capture bro fist / handshake / goodbye wave!
+        const dir = resolvedDir === 'left' ? -1 : 1;
+        const bobHappy = prefersReduced
+          ? 0
+          : resolvedAction === 'befriend_dap'
+          ? Math.round(Math.abs(Math.sin(t * 14)) * -3)
+          : Math.round(Math.sin(t * 6.5) * 1.5);
+        const by = 52 + bobHappy;
+
+        ctx.save();
+        if (dir < 0) {
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+        }
+
+        const bx = 26;
+        // Shadow
+        px(ctx, 18, 53, 32, 5, 'rgba(0,0,0,0.42)');
+
+        // Relaxed friendly standing legs
+        outlineRect(ctx, bx + 1, by - 14, 8, 13, '#1f2937', OUT, '#374151', '#0f172a');
+        outlineRect(ctx, bx + 12, by - 14, 8, 13, '#1f2937', OUT, '#374151', '#0f172a');
+        outlineRect(ctx, bx, by - 3, 10, 5, '#18181b', OUT, '#52525b');
+        outlineRect(ctx, bx + 12, by - 3, 10, 5, '#18181b', OUT, '#52525b');
+
+        // Back arm relaxed
+        outlineRect(ctx, bx - 5, by - 31, 6, 14, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx - 4, by - 18, 4, 3, '#b8987e');
+
+        // Torso
+        outlineRect(ctx, bx, by - 35, 21, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 9, by - 34, 3, 20, pal.coatDark);
+        px(ctx, bx + 4, by - 35, 13, 3, '#3b2f2a');
+
+        // Right arm gesture depending on sub-phase
+        if (resolvedAction === 'befriend_raise') {
+          // Raising hand / fist cheerfully to meet player!
+          const lift = Math.round(Math.min(1, elapsed / 0.25) * 4);
+          outlineRect(ctx, bx + 18, by - 32 - lift, 11, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+          px(ctx, bx + 28, by - 33 - lift, 5, 6, '#c7a48a');
+        } else if (resolvedAction === 'befriend_dap') {
+          // Extended bro-fist right at chest height!
+          outlineRect(ctx, bx + 18, by - 31, 18, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+          outlineRect(ctx, bx + 34, by - 32, 6, 8, '#c7a48a', OUT, '#e5c8b3', '#9a7a62');
+          // Subtle golden respect aura
+          ctx.fillStyle = `rgba(251, 191, 36, ${(0.22 + 0.14 * Math.sin(t * 16)).toFixed(2)})`;
+          ctx.fillRect(bx - 4, by - 51, 30, 46);
+        } else {
+          // Friendly high goodbye wave!
+          const wave = Math.sin(t * 16) > 0 ? 1 : -1;
+          outlineRect(ctx, bx + 18, by - 43, 7, 15, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+          px(ctx, bx + 19 + wave, by - 48, 6, 6, '#c7a48a');
+          px(ctx, bx + 18 + wave, by - 50, 2, 2, '#c7a48a');
+          px(ctx, bx + 21 + wave, by - 50, 2, 2, '#c7a48a');
+          px(ctx, bx + 24 + wave, by - 50, 2, 2, '#c7a48a');
+        }
+
+        // Upright hood with warm happy squinting eyes (^ ^)!
+        drawHoodHead(bx + 3, by - 50, pal.hoodMain, pal.hoodDark, '#fde68a', 1, false);
+        // Happy inverted-V eyes
+        px(ctx, bx + 7, by - 41, 1, 1, '#fef08a');
+        px(ctx, bx + 8, by - 42, 2, 1, '#fef08a');
+        px(ctx, bx + 10, by - 41, 1, 1, '#fef08a');
+
+        px(ctx, bx + 13, by - 41, 1, 1, '#fef08a');
+        px(ctx, bx + 14, by - 42, 2, 1, '#fef08a');
+        px(ctx, bx + 16, by - 41, 1, 1, '#fef08a');
+
+        // Little warm grin pixel under hood shadow
+        px(ctx, bx + 9, by - 37, 5, 1, '#fcd34d');
+
+        ctx.restore();
+        if (!prefersReduced) rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (resolvedAction === 'ambush') {
         // Explosive leap-up & lunge animation right off the cardboard!
-        const elapsed = prefersReduced ? 0.6 : Math.max(0, (now - ambushStartRef.current) / 1000);
-        const dir = ambushDir === 'left' ? -1 : 1;
+        const dir = resolvedDir === 'left' ? -1 : 1;
         const jumpP = Math.min(1, elapsed / 0.34);
         // Parabolic upward spring arc (jumps up sharply off cardboard then slams forward)
         const jumpArc = Math.sin(jumpP * Math.PI) * (prefersReduced ? 0 : 8);
         const lungeX = dir * Math.round(Math.min(1, elapsed / 0.28) * 5);
         const shake = elapsed > 0.28 && !prefersReduced ? (Math.sin(t * 48) > 0 ? 1 : -1) : 0;
-        const coatMain = seed === 1 ? '#465240' : seed === 2 ? '#233142' : '#2f363d';
-        const coatDark = seed === 1 ? '#2a3327' : seed === 2 ? '#141d28' : '#1c2026';
-        const coatRim = seed === 1 ? '#708066' : seed === 2 ? '#526985' : '#646e78';
-        const hoodMain = seed === 1 ? '#322d28' : seed === 2 ? '#1b2633' : '#252b31';
-        const hoodDark = seed === 1 ? '#1d1916' : seed === 2 ? '#101720' : '#161a1f';
         const bx = 26 + lungeX + shake;
         const by = Math.round(52 - jumpArc);
 
@@ -1956,24 +2264,24 @@ export const PanelHangoutZoneSprite: React.FC<{
         outlineRect(ctx, bx + 16, by - 3, 10, 5, '#18181b', OUT, '#52525b');
 
         // Back arm swinging fiercely
-        outlineRect(ctx, dir > 0 ? bx - 8 : bx + 20, by - 31, 8, 14, coatDark, OUT, coatRim, coatDark);
+        outlineRect(ctx, dir > 0 ? bx - 8 : bx + 20, by - 31, 8, 14, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
         px(ctx, dir > 0 ? bx - 7 : bx + 22, by - 19, 5, 4, '#b8987e');
 
         // Menacing broad standing/leaning coat torso
-        outlineRect(ctx, bx - 1, by - 35, 22, 22, coatMain, OUT, coatRim, coatDark);
-        px(ctx, bx + 8, by - 34, 4, 20, coatDark);
+        outlineRect(ctx, bx - 1, by - 35, 22, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
+        px(ctx, bx + 8, by - 34, 4, 20, pal.coatDark);
         px(ctx, bx + 3, by - 35, 14, 3, '#3b2f2a');
 
         // Forward lunging grabbing arm reaching straight at the player!
         const armX = dir > 0 ? bx + 18 : bx - 17;
-        outlineRect(ctx, armX, by - 33, 18, 7, coatMain, OUT, coatRim, coatDark);
+        outlineRect(ctx, armX, by - 33, 18, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
         px(ctx, dir > 0 ? armX + 16 : armX - 3, by - 33, 5, 6, '#c7a48a');
         // Clenched claw-like fingers
         px(ctx, dir > 0 ? armX + 20 : armX - 4, by - 34, 2, 2, '#9a806b');
         px(ctx, dir > 0 ? armX + 20 : armX - 4, by - 28, 2, 2, '#9a806b');
 
         // Upright oversized hood snapped up toward player with blazing crimson-amber eyes!
-        drawHoodHead(bx + 2, by - 50, hoodMain, hoodDark, '#f87171', dir, false);
+        drawHoodHead(bx + 2, by - 50, pal.hoodMain, pal.hoodDark, '#f87171', dir, false);
         const eyeOff = dir * 1;
         px(ctx, bx + 5 + eyeOff, by - 42, 4, 3, '#dc2626');
         px(ctx, bx + 12 + eyeOff, by - 42, 4, 3, '#dc2626');
@@ -2191,7 +2499,7 @@ export const PanelHangoutZoneSprite: React.FC<{
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [variantSeed, pose, ambushActive, ambushDir, knockedOut]);
+  }, [variantSeed, pose, resolvedAction, resolvedDir, hideCardboard]);
 
   return (
     <canvas
@@ -2199,6 +2507,147 @@ export const PanelHangoutZoneSprite: React.FC<{
       width={72}
       height={64}
       className="h-full w-auto pixelated pointer-events-none select-none"
+      aria-hidden="true"
+    />
+  );
+};
+
+// Crisp pixel-art dual-arm Bro Fist / Pacsi burst animation rendered right between the hero and beggar on capture!
+export const BroFistBurstCanvas: React.FC<{
+  heroJacketColor: string;
+  heroSkinTone: string;
+  beggarPose: number;
+  heroOnLeft: boolean;
+}> = ({ heroJacketColor, heroSkinTone, beggarPose, heroOnLeft }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const W = 96;
+    const H = 64;
+    const OUT = '#111622';
+    const pal = getBeggarPalette(beggarPose);
+    const start = performance.now();
+
+    const drawFistArm = (
+      side: 'left' | 'right',
+      fistX: number,
+      fistY: number,
+      sleeve: string,
+      skin: string
+    ) => {
+      if (side === 'left') {
+        outlineRect(ctx, 0, fistY + 2, fistX - 7, 10, sleeve, OUT, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.32)');
+        outlineRect(ctx, fistX - 8, fistY - 1, 10, 15, skin, OUT, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.22)');
+        // Knuckle ridge pixels
+        px(ctx, fistX + 1, fistY + 1, 2, 3, 'rgba(0,0,0,0.26)');
+        px(ctx, fistX + 1, fistY + 5, 2, 3, 'rgba(0,0,0,0.26)');
+        px(ctx, fistX + 1, fistY + 9, 2, 3, 'rgba(0,0,0,0.26)');
+      } else {
+        outlineRect(ctx, fistX + 7, fistY + 2, W - (fistX + 7), 10, sleeve, OUT, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.32)');
+        outlineRect(ctx, fistX - 2, fistY - 1, 10, 15, skin, OUT, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.22)');
+        px(ctx, fistX - 3, fistY + 1, 2, 3, 'rgba(0,0,0,0.26)');
+        px(ctx, fistX - 3, fistY + 5, 2, 3, 'rgba(0,0,0,0.26)');
+        px(ctx, fistX - 3, fistY + 9, 2, 3, 'rgba(0,0,0,0.26)');
+      }
+    };
+
+    let rafId = 0;
+    const render = (now: number) => {
+      const elapsed = prefersReduced ? 0.35 : Math.max(0, (now - start) / 1000);
+      ctx.clearRect(0, 0, W, H);
+
+      // Phase 0..0.16s: fast punch-in approach
+      // Phase 0.16s..: impact ring, starburst sparks, respectful double-bounce shake!
+      const approach = Math.min(1, elapsed / 0.16);
+      const easeIn = 1 - Math.pow(1 - approach, 3);
+      const bounce =
+        elapsed > 0.16 && !prefersReduced
+          ? Math.sin((elapsed - 0.16) * 26) * Math.max(0, 1 - (elapsed - 0.16) / 0.48) * 3.5
+          : 0;
+      const offset = Math.round((1 - easeIn) * 28 + Math.max(0, bounce));
+      const fy = 26;
+
+      // Golden radial impact glow behind contact point
+      if (elapsed >= 0.15) {
+        const ie = elapsed - 0.15;
+        const ringR = Math.round(6 + ie * 58);
+        const alpha = Math.max(0, 1 - ie / 0.62);
+        if (alpha > 0.04) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(W / 2, fy + 6, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(254, 249, 195, ${(alpha * 0.65).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(W / 2, fy + 6, Math.max(4, Math.round(14 * alpha)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      const leftSleeve = heroOnLeft ? heroJacketColor : pal.coatMain;
+      const leftSkin = heroOnLeft ? heroSkinTone : '#c7a48a';
+      const rightSleeve = heroOnLeft ? pal.coatMain : heroJacketColor;
+      const rightSkin = heroOnLeft ? '#c7a48a' : heroSkinTone;
+
+      drawFistArm('left', 44 - offset, fy, leftSleeve, leftSkin);
+      drawFistArm('right', 52 + offset, fy, rightSleeve, rightSkin);
+
+      // Explosive pixel star sparks radiating outward after contact
+      if (elapsed >= 0.15) {
+        const ie = elapsed - 0.15;
+        const spAlpha = Math.max(0, 1 - ie / 0.72);
+        if (spAlpha > 0.05) {
+          const angles = [0, 0.78, 1.57, 2.35, 3.14, 3.92, 4.71, 5.5];
+          for (let i = 0; i < angles.length; i++) {
+            const ang = angles[i] + 0.2;
+            const dist = 8 + ie * (i % 2 === 0 ? 52 : 38);
+            const sx = Math.round(W / 2 + Math.cos(ang) * dist);
+            const sy = Math.round(fy + 6 + Math.sin(ang) * dist);
+            ctx.fillStyle =
+              i % 2 === 0
+                ? `rgba(253, 224, 71, ${spAlpha.toFixed(2)})`
+                : `rgba(255, 255, 255, ${spAlpha.toFixed(2)})`;
+            const sz = i % 2 === 0 ? 4 : 3;
+            ctx.fillRect(sx - 1, sy - 1, sz, sz);
+          }
+          // Vertical impact flash streak right along knuckle seam
+          if (ie < 0.16) {
+            px(ctx, 47, fy - 12, 2, 36, '#fef9c3');
+            px(ctx, 45, fy + 5, 6, 2, '#fef9c3');
+          }
+        }
+      }
+
+      if (!prefersReduced && elapsed < 1.1) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [heroJacketColor, heroSkinTone, beggarPose, heroOnLeft]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={96}
+      height={64}
+      className="w-24 sm:w-28 h-auto pixelated pointer-events-none select-none drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]"
       aria-hidden="true"
     />
   );

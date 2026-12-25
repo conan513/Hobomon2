@@ -261,10 +261,11 @@ function drawHdNpc(
     px(ctx, 18, 14 + bob, 4, 1, OUT);
     px(ctx, 26, 14 + bob, 4, 1, OUT);
   } else {
+    const pupilShift = facingRight ? 1 : -1;
     px(ctx, 18, 13 + bob, 4, 3, '#ffffff');
-    px(ctx, 19 + (facingRight ? 1 : 0), 13 + bob, 2, 3, '#1e293b');
+    px(ctx, 19 + pupilShift, 13 + bob, 2, 3, '#1e293b');
     px(ctx, 26, 13 + bob, 4, 3, '#ffffff');
-    px(ctx, 27 + (facingRight ? 1 : 0), 13 + bob, 2, 3, '#1e293b');
+    px(ctx, 27 + pupilShift, 13 + bob, 2, 3, '#1e293b');
   }
 
   if (look.glasses) {

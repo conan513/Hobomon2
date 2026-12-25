@@ -44,6 +44,8 @@ export interface OccluderBox {
   h: number;
   opacity: number;
   spriteCanvas?: HTMLCanvasElement;
+  zOrder?: number;
+  domIndex?: number;
 }
 
 interface AtmosphericLightingCanvasProps {
@@ -160,6 +162,26 @@ const SEASONAL_WINDOW_CACHE = new Map<SeasonId, HTMLCanvasElement>();
 const activeRenderers = new Set<RegisteredRenderer>();
 
 let lastLightingFlushNow = -9999;
+let sharedRafId = 0;
+const IDLE_FRAME_INTERVAL_MS = 33; // ~30fps shared ambient update when idle (60fps on movement via flushCharacterLighting)
+
+function tickSharedLighting(now: number): void {
+  if (activeRenderers.size === 0) {
+    sharedRafId = 0;
+    return;
+  }
+  if (now - lastLightingFlushNow >= IDLE_FRAME_INTERVAL_MS) {
+    flushCharacterLighting(now);
+  }
+  sharedRafId = requestAnimationFrame(tickSharedLighting);
+}
+
+function ensureSharedLightingLoop(): void {
+  if (sharedRafId === 0 && activeRenderers.size > 0) {
+    sharedRafId = requestAnimationFrame(tickSharedLighting);
+  }
+}
+
 let cachedDayImg: HTMLImageElement | null = null;
 let cachedShaftAlpha: HTMLCanvasElement | null = null;
 let cachedPatchAlpha: HTMLCanvasElement | null = null;
@@ -304,18 +326,25 @@ function measureEntityOccluders(
   const invY = logicalH / rect.height;
   const out: OccluderBox[] = [];
 
+  let domIdx = 0;
   const push = (el: HTMLElement, opacity: number) => {
+    const parsedZ = Number.parseFloat(el.style.zIndex);
+    const curDomIdx = domIdx++;
     const ic = getCachedInnerCanvas(el);
     if (ic && ic.width > 0 && ic.height > 0) {
       const ir = ic.getBoundingClientRect();
       if (ir.width > 4 && ir.height > 4) {
+        const y = (ir.top - rect.top) * invY;
+        const h = ir.height * invY;
         out.push({
           x: (ir.left - rect.left) * invX,
-          y: (ir.top - rect.top) * invY,
+          y,
           w: ir.width * invX,
-          h: ir.height * invY,
+          h,
           opacity,
-          spriteCanvas: ic
+          spriteCanvas: ic,
+          zOrder: Number.isFinite(parsedZ) ? parsedZ : y + h,
+          domIndex: curDomIdx
         });
         return;
       }
@@ -323,12 +352,16 @@ function measureEntityOccluders(
     const cr = el.getBoundingClientRect();
     if (cr.width <= 0 || cr.height <= 0) return;
     const bw = cr.width * invX;
+    const y = (cr.top - rect.top) * invY;
+    const h = cr.height * invY * 0.96;
     out.push({
       x: (cr.left - rect.left) * invX + bw * 0.2,
-      y: (cr.top - rect.top) * invY,
+      y,
       w: bw * 0.6,
-      h: cr.height * invY * 0.96,
-      opacity
+      h,
+      opacity,
+      zOrder: Number.isFinite(parsedZ) ? parsedZ : y + h,
+      domIndex: curDomIdx
     });
   };
 
@@ -660,13 +693,6 @@ function getSeasonalBedroomWindowCanvas(season: SeasonId): HTMLCanvasElement | n
   return c;
 }
 
-const WINDOW_STARS = Array.from({ length: 28 }, (_, i) => ({
-  u: 0.04 + hash2d(i * 13, 7) * 0.92,
-  v: 0.04 + hash2d(i * 29, 19) * 0.46,
-  r: 0.6 + hash2d(i * 7, 43) * 1.15,
-  tw: 0.55 + hash2d(i * 17, 53) * 0.45
-}));
-
 function drawWeatherParticles(
   ctx: CanvasRenderingContext2D,
   list: Particle[],
@@ -769,60 +795,6 @@ function drawBedroomExteriorView(ctx: CanvasRenderingContext2D, win: ZoneWindowS
     g.addColorStop(1, rgbCss(tod.cityGlowColor, tod.cityGlowAlpha * 0.35));
     ctx.fillStyle = g;
     ctx.fillRect(wx, wy, ww, wh);
-  }
-
-  if (mix < 0.25) {
-    const sv = Math.min(1, ((0.25 - mix) / 0.25) * tod.starStrength);
-    for (const st of WINDOW_STARS) {
-      ctx.fillStyle = `rgba(232,242,255,${(sv * st.tw * 0.65).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(wx + st.u * ww, wy + st.v * wh, Math.max(0.65, st.r * (ww / 260)), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Astronomical sun/moon disc & seasonal halo
-  const bx = wx + ww * tod.bodyAzimuthX;
-  const by = wy + wh * (0.5 - tod.bodyElevation * 0.41);
-  if (tod.skyProgress >= 0) {
-    const isWin = tod.season === 'winter';
-    const r = ww * (isWin ? 0.32 : tod.season === 'summer' ? 0.25 : 0.28);
-    const dr = Math.max(4, ww * (isWin ? 0.036 : tod.season === 'summer' ? 0.025 : 0.03));
-    const s = Math.max(0.28, Math.min(0.88, tod.beamAlpha * 1.12));
-    const g = ctx.createRadialGradient(bx, by, 2, bx, by, r);
-    g.addColorStop(0, rgbCss({ r: 255, g: 252, b: 230 }, s * 0.92));
-    g.addColorStop(0.18, rgbCss(tod.beamColor, s * 0.56));
-    g.addColorStop(0.55, rgbCss(tod.extHorizonGlow, s * 0.18));
-    g.addColorStop(1, rgbCss(tod.extHorizonGlow, 0));
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = rgbCss({ r: 255, g: 253, b: 238 }, Math.min(0.95, s * 1.05));
-    ctx.beginPath(); ctx.arc(bx, by, dr, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  } else if (tod.isNight) {
-    const isWin = tod.season === 'winter';
-    const r = ww * (isWin ? 0.24 : 0.18);
-    const dr = Math.max(3.5, ww * (isWin ? 0.028 : 0.022));
-    const g = ctx.createRadialGradient(bx, by, 2, bx, by, r);
-    g.addColorStop(0, isWin ? 'rgba(232,245,255,0.62)' : 'rgba(226,238,255,0.48)');
-    g.addColorStop(0.28, rgbCss(tod.beamColor, isWin ? 0.32 : 0.24));
-    g.addColorStop(1, rgbCss(tod.beamColor, 0));
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = isWin ? 'rgba(240,248,255,0.92)' : 'rgba(232,242,255,0.78)';
-    ctx.beginPath(); ctx.arc(bx, by, dr, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    if (tod.moonPhaseShadow > 0.06) {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(bx, by, dr, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = rgbCss(tod.extSkyTop, 0.86);
-      ctx.beginPath(); ctx.arc(bx + dr * (1.28 - tod.moonPhaseShadow * 1.15), by - dr * 0.14, dr * 0.96, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
   }
 
   // Winter corner frost crystals
@@ -1045,7 +1017,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
   const zoneIdRef = useRef(zoneId);
   const minutesRef = useRef(gameMinutes);
   const seasonRef = useRef<SeasonId>(season);
-  const sizeRef = useRef({ w: 0, h: 0, bw: 0, bh: 0 });
+  const sizeRef = useRef({ w: 0, h: 0, bw: 0, bh: 0, fgScale: 1 });
 
   playerRef.current = playerTargetRef;
   npcsRef.current = npcTargetsRef;
@@ -1170,11 +1142,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     const syncSizes = () => {
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
       if (cw <= 0 || ch <= 0) return;
-      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-      const scale = cw > 640 ? 0.5 : 0.75;
+      // Cap soft foreground/vignette/glow backing buffer at 960px wide so 1080p/1440p/4K screens stay silky fast
+      const fgScale = renderForeground ? Math.min(1, 960 / cw) : Math.min(1, 640 / cw);
+      const fw = Math.max(1, Math.round(cw * fgScale));
+      const fh = Math.max(1, Math.round(ch * fgScale));
+      if (canvas.width !== fw || canvas.height !== fh) { canvas.width = fw; canvas.height = fh; }
+      const scale = cw > 640 ? 0.35 : 0.6;
       const bw = Math.max(1, Math.round(cw * scale)), bh = Math.max(1, Math.round(ch * scale));
       if (beamCanvas.width !== bw || beamCanvas.height !== bh) { beamCanvas.width = bw; beamCanvas.height = bh; }
-      sizeRef.current = { w: cw, h: ch, bw, bh };
+      sizeRef.current = { w: cw, h: ch, bw, bh, fgScale };
       canvas.dataset.lw = String(cw);
       canvas.dataset.lh = String(ch);
     };
@@ -1183,20 +1159,71 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     const ro = new ResizeObserver(syncSizes);
     ro.observe(canvas);
 
-    let rafId = 0;
     let lastTime = performance.now();
+
+    const punchOutFrontCharacters = (
+      targetCtx: CanvasRenderingContext2D,
+      selfOcc: OccluderBox,
+      occluders: OccluderBox[],
+      destX: number,
+      destY: number,
+      boxW: number,
+      boxH: number,
+      now: number,
+      includeSelf: boolean = false
+    ) => {
+      const selfZ = selfOcc.zOrder ?? selfOcc.y + selfOcc.h;
+      const selfIdx = selfOcc.domIndex ?? -1;
+      for (let j = 0; j < occluders.length; j++) {
+        const other = occluders[j];
+        if (!other.spriteCanvas) continue;
+        const isSelf = other === selfOcc;
+        if (isSelf && !includeSelf) continue;
+        if (!isSelf) {
+          const otherZ = other.zOrder ?? other.y + other.h;
+          const otherIdx = other.domIndex ?? -1;
+          const isInFront =
+            otherZ > selfZ || (otherZ === selfZ && otherIdx > selfIdx);
+          if (!isInFront) continue;
+        }
+        if (
+          other.x >= destX + boxW ||
+          other.x + other.w <= destX ||
+          other.y >= destY + boxH ||
+          other.y + other.h <= destY
+        ) {
+          continue;
+        }
+        const frontSil = extractCleanSilhouette(other.spriteCanvas, now);
+        if (!frontSil) continue;
+        targetCtx.globalCompositeOperation = 'destination-out';
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.drawImage(
+          frontSil.upright,
+          other.x - destX,
+          other.y - destY,
+          other.w,
+          other.h
+        );
+      }
+      targetCtx.globalCompositeOperation = 'source-over';
+    };
 
     const drawFlippedShadow = (
       dest: CanvasRenderingContext2D, sil: CleanSilhouette, ox: number, oy: number, ow: number, oh: number,
-      skewX: number, shH: number, c0: string, c1: string, c2: string, mid: number
+      skewX: number, shH: number, c0: string, c1: string, c2: string, mid: number,
+      maskOpts?: { selfOcc: OccluderBox; occluders: OccluderBox[]; now: number }
     ) => {
       const footY = oy + (sil.footPxY / sil.sh) * oh;
       const minX = Math.floor(Math.min(ox, ox + skewX * shH) - 4);
       const minY = Math.floor(footY - 4);
       const rw = Math.max(2, Math.ceil(Math.max(ox + ow, ox + skewX * shH + ow) + 4) - minX);
       const rh = Math.max(2, Math.ceil(footY + shH + 4) - minY);
-      ensureSize(shadowScratch, rw, rh);
-      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      const sScale = Math.min(1, 140 / Math.max(rw, rh));
+      const srw = Math.max(2, Math.ceil(rw * sScale));
+      const srh = Math.max(2, Math.ceil(rh * sScale));
+      ensureSize(shadowScratch, srw, srh);
+      sctx.setTransform(sScale, 0, 0, sScale, 0, 0);
       sctx.globalCompositeOperation = 'source-over';
       sctx.globalAlpha = 1;
       sctx.clearRect(0, 0, rw, rh);
@@ -1212,8 +1239,11 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       sg.addColorStop(0, c0); sg.addColorStop(mid, c1); sg.addColorStop(1, c2);
       sctx.fillStyle = sg;
       sctx.fillRect(0, 0, rw, rh);
+      if (maskOpts) {
+        punchOutFrontCharacters(sctx, maskOpts.selfOcc, maskOpts.occluders, minX, minY, rw, rh, maskOpts.now, true);
+      }
       sctx.globalCompositeOperation = 'source-over';
-      dest.drawImage(shadowScratch, 0, 0, rw, rh, minX, minY, rw, rh);
+      dest.drawImage(shadowScratch, 0, 0, srw, srh, minX, minY, rw, rh);
     };
 
     const renderFrame = (now: number, shared: SharedFrameCtx | null) => {
@@ -1221,7 +1251,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
         lastTime = now;
         const t = now / 1000;
-        const { w, h, bw, bh } = sizeRef.current;
+        const { w, h, bw, bh, fgScale } = sizeRef.current;
         if (w <= 0 || h <= 0 || bw <= 0 || bh <= 0) return;
         const bxScale = bw / w, byScale = bh / h;
 
@@ -1232,7 +1262,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         const isPanelIndoor = theme === 'panel' && Boolean(curZoneId);
         const zoneWindows = curZoneId ? ZONE_WINDOWS[curZoneId] : undefined;
 
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
         ctx.clearRect(0, 0, w, h);
         if (layer === 'both') drawStaticLayer(ctx, w, h, 'backdrop', theme, curZoneId, tod);
 
@@ -1375,7 +1405,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             dx: number, dy: number, reach: number, maxAlpha: number, headKeep: number, chestKeep: number
           ) => {
             const { mw, mh } = buildDepthMaskedSil(sil, ow, oh, headKeep, chestKeep);
-            const steps = 10;
+            const steps = 5;
             bctx.save();
             bctx.imageSmoothingEnabled = true;
             for (let s = 1; s <= steps; s++) {
@@ -1383,7 +1413,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               const d = frac * reach;
               const dw = ow * (1 + frac * 0.14);
               const dh = oh * (1 + frac * 0.04);
-              bctx.globalAlpha = maxAlpha * Math.pow(1 - frac, 1.4) * 1.42;
+              bctx.globalAlpha = maxAlpha * Math.pow(1 - frac, 1.3) * 1.48;
               bctx.drawImage(shadowScratch, 0, 0, mw, mh, ox + dx * d - (dw - ow) * 0.5, oy + dy * d - (dh - oh) * 0.25, dw, dh);
             }
             bctx.restore();
@@ -1636,14 +1666,18 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             const pad = 6, sw = Math.ceil(ow + pad * 2), sh = Math.ceil(oh + pad * 2);
             const destX = Math.floor(ox - pad), destY = Math.floor(oy - pad);
             const locX = ox - destX, locY = oy - destY, locCx = locX + ow * 0.5, locCy = locY + oh * 0.48;
-            ensureSize(charScratch, sw, sh);
+            // Downscale offscreen character scratch buffer to <=140px (massive GPU win for giant room/bathroom hero!)
+            const cScale = Math.min(1, 140 / Math.max(sw, sh));
+            const bufW = Math.max(2, Math.ceil(sw * cScale));
+            const bufH = Math.max(2, Math.ceil(sh * cScale));
+            ensureSize(charScratch, bufW, bufH);
 
             const nLen = Math.hypot(netX, netY) || 1;
             const avgLx = netX / nLen, avgLy = netY / nLen;
             const backDark = Math.min(0.42, Math.max(0, backStr - frontFill * 0.55) * 0.54);
             const shA = Math.min(0.76, 0.28 + totalW * 0.52);
 
-            cctx.setTransform(1, 0, 0, 1, 0, 0);
+            cctx.setTransform(cScale, 0, 0, cScale, 0, 0);
             cctx.globalCompositeOperation = 'source-over';
             cctx.globalAlpha = 1;
             cctx.clearRect(0, 0, sw, sh);
@@ -1665,15 +1699,17 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             cctx.globalCompositeOperation = 'destination-in';
             cctx.imageSmoothingEnabled = false;
             cctx.drawImage(sil.upright, locX, locY, ow, oh);
+            punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
             cctx.globalCompositeOperation = 'source-over';
-            ctx.drawImage(charScratch, 0, 0, sw, sh, destX, destY, sw, sh);
+            ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
 
             hits.sort((a, b) => b.weight - a.weight);
-            const limit = Math.min(3, hits.length);
+            const limit = Math.min(2, hits.length);
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             for (let i = 0; i < limit; i++) {
               const hit = hits[i];
+              if (hit.weight < 0.08) continue;
               const wA = Math.min(0.22, hit.weight * 0.24), rA = Math.min(0.82, hit.weight * 0.9);
               cctx.globalCompositeOperation = 'source-over';
               cctx.clearRect(0, 0, sw, sh);
@@ -1685,8 +1721,9 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               wg.addColorStop(0.5, `rgba(${hit.r},${hit.g},${hit.b},${(wA * 0.22).toFixed(3)})`);
               wg.addColorStop(1, `rgba(${hit.r},${hit.g},${hit.b},0)`);
               cctx.fillStyle = wg; cctx.fillRect(0, 0, sw, sh);
+              punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(charScratch, 0, 0, sw, sh, destX, destY, sw, sh);
+              ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
 
               cctx.globalCompositeOperation = 'source-over';
               cctx.clearRect(0, 0, sw, sh);
@@ -1696,8 +1733,9 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               cctx.globalCompositeOperation = 'source-in';
               cctx.fillStyle = `rgba(${Math.min(255, Math.round(hit.r * 0.78 + 56))},${Math.min(255, Math.round(hit.g * 0.78 + 56))},${Math.min(255, Math.round(hit.b * 0.78 + 56))},${rA.toFixed(3)})`;
               cctx.fillRect(0, 0, sw, sh);
+              punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
               ctx.imageSmoothingEnabled = true;
-              ctx.drawImage(charScratch, 0, 0, sw, sh, destX, destY, sw, sh);
+              ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
             }
             ctx.restore();
           }
@@ -1718,7 +1756,11 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               const sil = occ.spriteCanvas ? extractCleanSilhouette(occ.spriteCanvas, now) : null;
               if (sil) {
                 const skew = Math.max(-1.2, Math.min(1.2, tod.beamSkewX * 0.88 + Math.max(-1, Math.min(1, (cx - winCx) / Math.max(winW * 0.65, 20))) * 0.22));
-                drawFlippedShadow(ctx, sil, occ.x, occ.y, occ.w, occ.h, skew, (sil.bodyPxH / sil.sh) * occ.h * scaleY, `rgba(6,10,20,${shA})`, `rgba(6,10,20,${shA * 0.45})`, 'rgba(6,10,20,0)', 0.55);
+                drawFlippedShadow(
+                  ctx, sil, occ.x, occ.y, occ.w, occ.h, skew, (sil.bodyPxH / sil.sh) * occ.h * scaleY,
+                  `rgba(6,10,20,${shA})`, `rgba(6,10,20,${shA * 0.45})`, 'rgba(6,10,20,0)', 0.55,
+                  { selfOcc: occ, occluders, now }
+                );
               } else {
                 const fy = occ.y + occ.h, sLen = Math.min(h * 0.22, occ.h * scaleY * 0.68);
                 const ex = cx + sLen * tod.beamSkewX * 0.65, ey = fy + sLen * 0.34;
@@ -1799,17 +1841,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       render: renderFrame
     };
     activeRenderers.add(entry);
-
-    const tick = (now: number) => {
-      if (now - lastLightingFlushNow > 150) renderFrame(now, null);
-      rafId = requestAnimationFrame(tick);
-    };
+    ensureSharedLightingLoop();
     renderFrame(performance.now(), null);
-    rafId = requestAnimationFrame(tick);
 
     return () => {
-      cancelAnimationFrame(rafId);
       activeRenderers.delete(entry);
+      if (activeRenderers.size === 0 && sharedRafId !== 0) {
+        cancelAnimationFrame(sharedRafId);
+        sharedRafId = 0;
+      }
       ro.disconnect();
     };
   }, [theme, layer, isStatic, season, needDust, needWeather]);

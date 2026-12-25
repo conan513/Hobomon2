@@ -443,9 +443,11 @@ function drawCustomHero(
   app: PlayerAppearance,
   t: number,
   mode: 'full' | 'bust',
-  facingRight: boolean,
+  facing: 'left' | 'right' | 'center',
   isMoving = false
 ) {
+  const pupilShift = facing === 'right' ? 1 : facing === 'left' ? -1 : 0;
+  const facingRight = facing !== 'left';
   const OUT = '#0f141e';
   const skin = app.skinTone;
   const skinHi = hexShade(skin, 1.14);
@@ -505,12 +507,12 @@ function drawCustomHero(
       px(ctx, 22, 16 + bob, 4, 1, OUT);
     } else {
       px(ctx, 14, 14 + bob, 4, 4, '#ffffff');
-      px(ctx, 15 + (facingRight ? 1 : 0), 15 + bob, 2, 3, '#1e293b');
-      px(ctx, 15 + (facingRight ? 1 : 0), 15 + bob, 1, 1, '#ffffff');
+      px(ctx, 15 + pupilShift, 15 + bob, 2, 3, '#1e293b');
+      px(ctx, 15 + pupilShift, 15 + bob, 1, 1, '#ffffff');
 
       px(ctx, 22, 14 + bob, 4, 4, '#ffffff');
-      px(ctx, 23 + (facingRight ? 1 : 0), 15 + bob, 2, 3, '#1e293b');
-      px(ctx, 23 + (facingRight ? 1 : 0), 15 + bob, 1, 1, '#ffffff');
+      px(ctx, 23 + pupilShift, 15 + bob, 2, 3, '#1e293b');
+      px(ctx, 23 + pupilShift, 15 + bob, 1, 1, '#ffffff');
     }
     // Eyebrows
     px(ctx, 14, 13 + bob, 4, 1, app.hairStyle === 'bald' ? '#64748b' : hairSh);
@@ -623,9 +625,9 @@ function drawCustomHero(
     px(ctx, 26, 14 + bob, 4, 1, OUT);
   } else {
     px(ctx, 18, 13 + bob, 4, 3, '#ffffff');
-    px(ctx, 19 + (facingRight ? 1 : 0), 13 + bob, 2, 3, '#1e293b');
+    px(ctx, 19 + pupilShift, 13 + bob, 2, 3, '#1e293b');
     px(ctx, 26, 13 + bob, 4, 3, '#ffffff');
-    px(ctx, 27 + (facingRight ? 1 : 0), 13 + bob, 2, 3, '#1e293b');
+    px(ctx, 27 + pupilShift, 13 + bob, 2, 3, '#1e293b');
   }
 
   if (app.hasBeard) {
@@ -702,7 +704,7 @@ export const HeroCustomSprite: React.FC<{
       const t = now / 1000;
       const key = computePoseKey(t);
       if (setSpritePoseKey(c, key)) {
-        drawCustomHero(ctx, appearance, t, 'full', facing === 'right', isMoving);
+        drawCustomHero(ctx, appearance, t, 'full', facing, isMoving);
       }
     };
 
@@ -743,11 +745,24 @@ export const HeroMirrorPortrait: React.FC<{
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
+    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}`;
+    const drawIfChanged = (now: number) => {
+      const t = now / 1000;
+      const bob = Math.round(Math.sin(t * 2.9) * 0.6);
+      const sway = Math.round(Math.sin(t * 2.9) * 0.6);
+      const blink = Math.sin(t * 1.35) > 0.96 ? 1 : 0;
+      const key = `bust|${appKey}|${bob}|${sway}|${blink}`;
+      if (setSpritePoseKey(c, key)) {
+        drawCustomHero(ctx, appearance, t, 'bust', 'center');
+      }
+    };
+
     let rafId = 0;
     const render = (now: number) => {
-      drawCustomHero(ctx, appearance, now / 1000, 'bust', true);
+      drawIfChanged(now);
       rafId = requestAnimationFrame(render);
     };
+    drawIfChanged(performance.now());
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
   }, [appearance]);

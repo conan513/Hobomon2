@@ -32,6 +32,7 @@ import {
   MapNpc,
   NatureId,
   PendingAmbush,
+  PendingBeggarResolution,
   PlayerAppearance,
   ZoneId
 } from './types/game';
@@ -196,8 +197,12 @@ export function App() {
     payload: BattleContext;
     isLegendary: boolean;
     beggarId?: string;
+    beggarX?: number;
+    beggarY?: number;
   } | null>(null);
-  const activeBeggarIdRef = useRef<string | null>(null);
+  const activeBeggarRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [pendingBeggarResolution, setPendingBeggarResolution] =
+    useState<PendingBeggarResolution | null>(null);
   const ambushCooldownRef = useRef<{
     zoneId: ZoneId;
     x: number;
@@ -606,7 +611,13 @@ export function App() {
       setPendingAmbush(null);
       return;
     }
-    activeBeggarIdRef.current = saved.beggarId ?? null;
+    activeBeggarRef.current = saved.beggarId
+      ? {
+          id: saved.beggarId,
+          x: saved.beggarX ?? pendingAmbush.tileX,
+          y: saved.beggarY ?? pendingAmbush.tileY
+        }
+      : null;
     startBattleWithTransition(saved.payload, saved.isLegendary, null);
   };
 
@@ -653,7 +664,9 @@ export function App() {
       pendingAmbushBattleRef.current = {
         payload: battlePayload,
         isLegendary: Boolean(sp.isLegendary),
-        beggarId: ambushTile.beggarId
+        beggarId: ambushTile.beggarId,
+        beggarX: ambushTile.x,
+        beggarY: ambushTile.y
       };
       setPendingAmbush({
         tileX: ambushTile.x,
@@ -680,6 +693,7 @@ export function App() {
     if (pendingAmbush || battleTransition) return;
     if (newZone) {
       clearPendingAmbush();
+      setPendingBeggarResolution(null);
       setZoneId(newZone);
       setPlayerX(nx);
       setPlayerY(ny);
@@ -920,13 +934,21 @@ export function App() {
       }
     }
 
-    const koId = activeBeggarIdRef.current;
-    activeBeggarIdRef.current = null;
-    if ((result === 'win' || result === 'caught') && koId) {
+    const beggarInfo = activeBeggarRef.current;
+    activeBeggarRef.current = null;
+    const koId = beggarInfo?.id ?? null;
+    if ((result === 'win' || result === 'caught') && beggarInfo) {
       setKnockedOutBeggars((prev) => ({
         ...prev,
-        [koId]: gameDay
+        [beggarInfo.id]: gameDay
       }));
+      setPendingBeggarResolution({
+        beggarId: beggarInfo.id,
+        outcome: result === 'caught' ? 'befriend' : 'flee',
+        tileX: beggarInfo.x,
+        tileY: beggarInfo.y,
+        startedAt: Date.now()
+      });
     }
 
     if (result === 'lose') {
@@ -952,7 +974,7 @@ export function App() {
     } else if (result === 'caught') {
       setStatusBanner(
         koId
-          ? 'Új Csövimon befogva! A kéregető kifeküdt a kartonra — holnapig békén hagy!'
+          ? 'Új Csövimon befogva! Pacsi a haverrel — a helyén holnapig csak a szőnyege marad!'
           : party.length >= 6
           ? 'Új Csövimon befogva! Mivel a 6 fős csapatod tele volt, a Kocsmapult Raktárba került.'
           : 'Új Csövimon csatlakozott az aktív csapatodhoz!'
@@ -962,7 +984,7 @@ export function App() {
         activeBattle?.trainerId === 'panel_pista'
           ? `Győzelem (+${forintEarned} Ft)! Őrmester Pista kinyitja a liftet és elindul felfelé a lépcsőn...`
           : koId
-          ? `Győzelem (+${forintEarned} Ft)! A kéregető kifeküdt a kartonra — holnapig inaktív!`
+          ? `Győzelem (+${forintEarned} Ft)! A csöves elrohant a kijárat felé — holnapig csak a szőnyege marad ott!`
           : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`
       );
     }
@@ -1188,6 +1210,10 @@ export function App() {
                 gameMinutes={gameMinutes}
                 gameDay={gameDay}
                 knockedOutBeggars={knockedOutBeggars}
+                pendingBeggarResolution={pendingBeggarResolution}
+                onBeggarResolutionComplete={(id) => {
+                  setPendingBeggarResolution((cur) => (cur && cur.beggarId === id ? null : cur));
+                }}
                 onSetGameMinutes={(next) => {
                   const norm = normalizeMinutes(next);
                   setGameMinutes((prev) => {
@@ -1199,9 +1225,10 @@ export function App() {
                 }}
                 onAdvanceDay={() => {
                   soundFx.playSelect();
+                  setPendingBeggarResolution(null);
                   setGameDay((d) => d + 1);
                   setStatusBanner(
-                    `Új nap virradt (Nap ${gameDay + 1})! A folyosói csövesek új helyre ültek és felébredtek.`
+                    `Új nap virradt (Nap ${gameDay + 1})! A folyosói csövesek új helyre ültek a szőnyegükkel.`
                   );
                 }}
                 season={season}

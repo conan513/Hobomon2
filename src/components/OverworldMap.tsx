@@ -6,7 +6,7 @@ import {
   PanelThoughtTopic,
   getPanelPropThought
 } from '../data/panelThoughts';
-import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PlayerAppearance, TileKind, ZoneId } from '../types/game';
+import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
 import {
   OVERWORLD_BACKDROPS,
   PANEL_F4_EAST_IMG,
@@ -43,6 +43,8 @@ import {
 import { HdNpcSprite } from './HdNpcSprites';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import {
+  BeggarSpriteAction,
+  BroFistBurstCanvas,
   EncounterPropSprite,
   NpcOverworldSprite,
   PanelHangoutZoneSprite,
@@ -89,6 +91,8 @@ interface OverworldMapProps {
   gameMinutes?: number;
   gameDay?: number;
   knockedOutBeggars?: Record<string, number>;
+  pendingBeggarResolution?: PendingBeggarResolution | null;
+  onBeggarResolutionComplete?: (beggarId: string) => void;
   onSetGameMinutes?: (next: number) => void;
   onAdvanceDay?: () => void;
   season?: SeasonId;
@@ -111,6 +115,36 @@ function isPanelFloorZone(z: ZoneId): boolean {
 
 function isZoomedPanelCam(z: ZoneId): boolean {
   return z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
+}
+
+function findNearestExitPortal(
+  zone: ZoneMap,
+  fromX: number,
+  fromY: number
+): { x: number; y: number } {
+  let bestX = 1;
+  let bestY = fromY;
+  let bestDist = Infinity;
+  for (let py = 0; py < zone.grid.length; py++) {
+    const row = zone.grid[py];
+    for (let px = 0; px < row.length; px++) {
+      const t = charToTile(row[px]);
+      if (
+        t === 'portal_west' ||
+        t === 'portal_east' ||
+        t === 'portal_north' ||
+        t === 'portal_south'
+      ) {
+        const d = Math.hypot(px - fromX, py - fromY);
+        if (d < bestDist) {
+          bestDist = d;
+          bestX = px;
+          bestY = py;
+        }
+      }
+    }
+  }
+  return { x: bestX, y: bestY };
 }
 
 export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
@@ -160,6 +194,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   gameMinutes = 213,
   gameDay = 1,
   knockedOutBeggars = {},
+  pendingBeggarResolution = null,
+  onBeggarResolutionComplete,
   onSetGameMinutes,
   onAdvanceDay,
   season = DEFAULT_SEASON,
@@ -214,6 +250,30 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [pistaPhase, setPistaPhase] = useState<
     'idle' | 'unlocking' | 'walking_down' | 'walking_left' | 'walking_up' | 'done'
   >(isElevatorUnlocked && !pendingPistaExit ? 'done' : 'idle');
+  const [beggarAnim, setBeggarAnim] = useState<{
+    beggarId: string;
+    phase:
+      | 'startled'
+      | 'running'
+      | 'vanish'
+      | 'befriend_raise'
+      | 'befriend_dap'
+      | 'befriend_wave'
+      | 'befriend_exit';
+    exitX: number;
+    exitY: number;
+    runDir: 'left' | 'right';
+    runDurationMs: number;
+    heroOnLeft: boolean;
+    heroX: number;
+    heroY: number;
+  } | null>(null);
+  const beggarLockMovement = Boolean(
+    beggarAnim &&
+      (beggarAnim.phase === 'befriend_raise' ||
+        beggarAnim.phase === 'befriend_dap' ||
+        beggarAnim.phase === 'befriend_wave')
+  );
   const elevatorTimersRef = React.useRef<number[]>([]);
 
   const clearElevatorTimers = useCallback(() => {
@@ -304,6 +364,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     showClockModal,
     isBagOpen,
     pendingAmbush,
+    beggarLockMovement,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
@@ -312,6 +373,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onUseRepont,
     onChangeElevatorFloor,
     onPistaExitComplete,
+    onBeggarResolutionComplete,
     onStatusMessage
   });
   stateRef.current = {
@@ -329,6 +391,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     showClockModal,
     isBagOpen,
     pendingAmbush,
+    beggarLockMovement,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
@@ -337,6 +400,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onUseRepont,
     onChangeElevatorFloor,
     onPistaExitComplete,
+    onBeggarResolutionComplete,
     onStatusMessage
   };
 
@@ -464,6 +528,124 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       window.clearTimeout(t5);
     };
   }, [pendingPistaExit, zoneId, applyVisualTransforms]);
+
+  // Post-battle beggar resolution: flee straight to nearest map exit & despawn,
+  // OR share a bro fist / dap animation with the player on capture before leaving the empty mat behind!
+  useEffect(() => {
+    if (!pendingBeggarResolution || zoneId !== 'panel') {
+      setBeggarAnim(null);
+      return;
+    }
+
+    const { beggarId, outcome, tileX, tileY } = pendingBeggarResolution;
+    const z = ZONES[zoneId];
+    const exit = findNearestExitPortal(z, tileX, tileY);
+    const dist = Math.hypot(exit.x - tileX, exit.y - tileY);
+    const runDir: 'left' | 'right' = exit.x < tileX ? 'left' : 'right';
+    const runDurationMs = Math.max(780, Math.min(2200, Math.round((dist / 8.2) * 1000)));
+    const heroOnLeft = posRef.current.x <= tileX;
+    const minX = 1.25;
+    const maxX = (z.grid[0]?.length ?? GRID_W) - 2.25;
+    const targetHeroX = Math.max(minX, Math.min(maxX, heroOnLeft ? tileX - 1.55 : tileX + 1.55));
+    const targetHeroY = tileY;
+
+    const timers: number[] = [];
+
+    if (outcome === 'flee') {
+      soundFx.playFleeStart();
+      setBeggarAnim({
+        beggarId,
+        phase: 'startled',
+        exitX: exit.x,
+        exitY: exit.y,
+        runDir,
+        runDurationMs,
+        heroOnLeft,
+        heroX: posRef.current.x,
+        heroY: posRef.current.y
+      });
+
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'running' } : null));
+          const stepCount = Math.max(3, Math.floor(runDurationMs / 170));
+          for (let i = 0; i < stepCount; i++) {
+            timers.push(
+              window.setTimeout(() => {
+                soundFx.playStep();
+              }, i * 170)
+            );
+          }
+        }, 420)
+      );
+
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'vanish' } : null));
+        }, 420 + runDurationMs)
+      );
+
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim(null);
+          stateRef.current.onBeggarResolutionComplete?.(beggarId);
+        }, 420 + runDurationMs + 300)
+      );
+    } else {
+      // Align hero nicely beside beggar facing them for the shared bro-fist!
+      heldStackRef.current = [];
+      clickTargetRef.current = null;
+      posRef.current = { x: targetHeroX, y: targetHeroY };
+      camPosRef.current = { x: targetHeroX, y: targetHeroY };
+      const faceToBeggar: 'left' | 'right' = heroOnLeft ? 'right' : 'left';
+      facingRef.current = faceToBeggar;
+      setFacing(faceToBeggar);
+      applyVisualTransforms(targetHeroX, targetHeroY, zoneId, targetHeroX, targetHeroY);
+
+      setBeggarAnim({
+        beggarId,
+        phase: 'befriend_raise',
+        exitX: exit.x,
+        exitY: exit.y,
+        runDir,
+        runDurationMs: Math.min(1850, runDurationMs + 320),
+        heroOnLeft,
+        heroX: targetHeroX,
+        heroY: targetHeroY
+      });
+
+      timers.push(
+        window.setTimeout(() => {
+          soundFx.playBroFist();
+          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_dap' } : null));
+        }, 420)
+      );
+
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_wave' } : null));
+        }, 1520)
+      );
+
+      const exitMs = Math.min(1850, runDurationMs + 320);
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_exit' } : null));
+        }, 2120)
+      );
+
+      timers.push(
+        window.setTimeout(() => {
+          setBeggarAnim(null);
+          stateRef.current.onBeggarResolutionComplete?.(beggarId);
+        }, 2120 + exitMs + 280)
+      );
+    }
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [pendingBeggarResolution, zoneId, applyVisualTransforms]);
 
   // Sync Pista idle/done state when entering or reloading panel_lift
   useEffect(() => {
@@ -830,7 +1012,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       let mx = 0;
       let my = 0;
 
-      if (!s.activeDialogue && !s.pendingAmbush && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
+      if (!s.activeDialogue && !s.pendingAmbush && !s.beggarLockMovement && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
         const held = heldStackRef.current;
         if (held.includes('left')) mx -= 1;
         if (held.includes('right')) mx += 1;
@@ -1543,38 +1725,231 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             const isAmbushingHere = Boolean(
               pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
             );
-            const lungeDir: 'left' | 'right' = playerX < b.x ? 'left' : 'right';
+            const activeAnim = beggarAnim && beggarAnim.beggarId === b.id ? beggarAnim : null;
+            const heroCenterX = posRef.current.x + 0.5;
+            const matCenterX = b.x + 0.5;
+            const ARM_REACH_TILES = 2.35;
+            const minAmbushX = 1.45;
+            const maxAmbushX = gridW - 1.45;
+            let ambushSide: -1 | 1 =
+              facing === 'right'
+                ? 1
+                : facing === 'left'
+                ? -1
+                : matCenterX < heroCenterX
+                ? -1
+                : 1;
+            if (ambushSide === 1 && heroCenterX + ARM_REACH_TILES > maxAmbushX) {
+              ambushSide = -1;
+            } else if (ambushSide === -1 && heroCenterX - ARM_REACH_TILES < minAmbushX) {
+              ambushSide = 1;
+            }
+            const ambushCenterX = Math.max(
+              minAmbushX,
+              Math.min(maxAmbushX, heroCenterX + ambushSide * ARM_REACH_TILES)
+            );
+            const lungeDir: 'left' | 'right' = ambushSide === 1 ? 'left' : 'right';
+
+            const matBoxStyle: React.CSSProperties = {
+              left: `${((b.x + 0.5 - 2.02) / gridW) * 100}%`,
+              top: `${((b.y - 3.65) / GRID_H) * 100}%`,
+              width: `${(4.04 / gridW) * 100}%`,
+              height: `${(4.4 / GRID_H) * 100}%`
+            };
+
+            if (activeAnim) {
+              const isMovingToExit =
+                activeAnim.phase === 'running' ||
+                activeAnim.phase === 'vanish' ||
+                activeAnim.phase === 'befriend_exit';
+              const isBefriendFacing =
+                activeAnim.phase === 'befriend_raise' ||
+                activeAnim.phase === 'befriend_dap' ||
+                activeAnim.phase === 'befriend_wave';
+              const targetX = isMovingToExit ? activeAnim.exitX : b.x;
+              const targetY = isMovingToExit ? activeAnim.exitY : b.y;
+              const spriteAction: BeggarSpriteAction =
+                activeAnim.phase === 'startled'
+                  ? 'startled'
+                  : activeAnim.phase === 'running' || activeAnim.phase === 'vanish'
+                  ? 'flee'
+                  : activeAnim.phase === 'befriend_exit'
+                  ? 'walk_happy'
+                  : activeAnim.phase;
+              const spriteDir: 'left' | 'right' = isBefriendFacing
+                ? activeAnim.heroOnLeft
+                  ? 'left'
+                  : 'right'
+                : activeAnim.runDir;
+              const transMs =
+                activeAnim.phase === 'running' || activeAnim.phase === 'befriend_exit'
+                  ? activeAnim.runDurationMs
+                  : activeAnim.phase === 'vanish'
+                  ? 260
+                  : 0;
+              const showBubble =
+                activeAnim.phase === 'startled'
+                  ? 'AJJAJ, LÉPEK!'
+                  : activeAnim.phase === 'running'
+                  ? 'FUTÁS!!'
+                  : activeAnim.phase === 'befriend_raise'
+                  ? 'Respekt, tesó!'
+                  : activeAnim.phase === 'befriend_wave'
+                  ? 'Vigye el, haver!'
+                  : null;
+              const midX = (activeAnim.heroX + 0.5 + b.x + 0.5) / 2;
+
+              return (
+                <React.Fragment key={`beggar-${b.id}-${gameDay}`}>
+                  {/* Permanent empty mat / cardboard left behind for the rest of the day */}
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={{
+                      ...matBoxStyle,
+                      zIndex: rowFootZ(8) - 26
+                    }}
+                  >
+                    <PanelHangoutZoneSprite
+                      variantSeed={b.variantSeed}
+                      pose={b.pose}
+                      action="empty_mat"
+                    />
+                  </div>
+
+                  {/* Animated moving beggar figure detached from the mat */}
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={{
+                      left: `${((targetX + 0.5 - 2.02) / gridW) * 100}%`,
+                      top: `${((targetY - 3.65) / GRID_H) * 100}%`,
+                      width: `${(4.04 / gridW) * 100}%`,
+                      height: `${(4.4 / GRID_H) * 100}%`,
+                      opacity:
+                        activeAnim.phase === 'vanish' || activeAnim.phase === 'befriend_exit'
+                          ? 0
+                          : 1,
+                      transform: activeAnim.phase === 'vanish' ? 'scale(0.68)' : undefined,
+                      transition:
+                        activeAnim.phase === 'vanish'
+                          ? `opacity 260ms ease-out, transform 260ms ease-out`
+                          : activeAnim.phase === 'befriend_exit'
+                          ? `left ${transMs}ms linear, top ${transMs}ms linear, opacity ${transMs}ms ease-in`
+                          : transMs
+                          ? `left ${transMs}ms linear, top ${transMs}ms linear`
+                          : undefined,
+                      zIndex: isBefriendFacing ? rowFootZ(b.y) + 2 : rowFootZ(10) + 18
+                    }}
+                  >
+                    {showBubble && (
+                      <div
+                        aria-hidden="true"
+                        className={`absolute -top-5 left-1/2 -translate-x-1/2 z-30 font-pixel text-[11px] sm:text-xs font-bold px-2 py-0.5 border whitespace-nowrap shadow-xl animate-thought-pop ${
+                          isBefriendFacing
+                            ? 'bg-emerald-950/95 text-emerald-100 border-emerald-300'
+                            : 'bg-amber-950/95 text-amber-100 border-amber-300'
+                        }`}
+                      >
+                        {showBubble}
+                      </div>
+                    )}
+                    <PanelHangoutZoneSprite
+                      variantSeed={b.variantSeed}
+                      pose={b.pose}
+                      action={spriteAction}
+                      actionDir={spriteDir}
+                      hideCardboard
+                    />
+                  </div>
+
+                  {/* Crisp pixel-art dual-arm Bro Fist / Pacsi burst between hero & beggar on capture */}
+                  {activeAnim.phase === 'befriend_dap' && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute pointer-events-none flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2"
+                      style={{
+                        left: `${(midX / gridW) * 100}%`,
+                        top: `${((b.y - 1.55) / GRID_H) * 100}%`,
+                        zIndex: rowFootZ(10) + 45
+                      }}
+                    >
+                      <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 bg-slate-950/92 border-2 border-amber-300 px-2.5 py-0.5 mb-0.5 shadow-[0_0_20px_rgba(251,191,36,0.85)] animate-ambush-bang whitespace-nowrap">
+                        PACSI! RESPECT!
+                      </span>
+                      <BroFistBurstCanvas
+                        heroJacketColor={
+                          (playerAppearance || DEFAULT_PLAYER_APPEARANCE).jacketColor
+                        }
+                        heroSkinTone={(playerAppearance || DEFAULT_PLAYER_APPEARANCE).skinTone}
+                        beggarPose={b.pose}
+                        heroOnLeft={activeAnim.heroOnLeft}
+                      />
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            }
+
+            if (isAmbushingHere) {
+              const ambushBoxStyle: React.CSSProperties = {
+                left: `${((ambushCenterX - 2.02) / gridW) * 100}%`,
+                top: `${((posRef.current.y - 3.65) / GRID_H) * 100}%`,
+                width: `${(4.04 / gridW) * 100}%`,
+                height: `${(4.4 / GRID_H) * 100}%`,
+                zIndex: rowFootZ(Math.max(b.y, posRef.current.y)) + 25,
+                transition:
+                  'left 260ms cubic-bezier(0.22, 1.35, 0.36, 1), top 220ms ease-out'
+              };
+              return (
+                <React.Fragment key={`beggar-ambush-${b.id}-${gameDay}`}>
+                  {/* Stationary empty cardboard mat stays behind where the beggar jumped off */}
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={{
+                      ...matBoxStyle,
+                      zIndex: rowFootZ(8) - 24
+                    }}
+                  >
+                    <PanelHangoutZoneSprite
+                      variantSeed={b.variantSeed}
+                      pose={b.pose}
+                      action="empty_mat"
+                    />
+                  </div>
+                  {/* Leaping beggar positioned right in front of the player at arm's reach */}
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={ambushBoxStyle}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute -top-6 left-1/2 -translate-x-1/2 z-30 font-pixel text-2xl sm:text-3xl font-bold text-amber-200 bg-red-600 border-2 border-amber-200 px-2.5 py-0.5 shadow-[0_0_24px_rgba(239,68,68,0.95)] animate-ambush-bang"
+                    >
+                      !
+                    </div>
+                    <PanelHangoutZoneSprite
+                      variantSeed={b.variantSeed}
+                      pose={b.pose}
+                      ambushActive
+                      ambushDir={lungeDir}
+                      hideCardboard
+                    />
+                  </div>
+                </React.Fragment>
+              );
+            }
+
             return (
               <div
                 key={`beggar-${b.id}-${gameDay}`}
                 className="absolute pointer-events-none flex items-end justify-center"
                 style={{
-                  left: `${((b.x + 0.5 - 2.02) / gridW) * 100}%`,
-                  top: `${((b.y - 3.65) / GRID_H) * 100}%`,
-                  width: `${(4.04 / gridW) * 100}%`,
-                  height: `${(4.4 / GRID_H) * 100}%`,
-                  zIndex: isAmbushingHere ? rowFootZ(10) + 25 : rowFootZ(8) - 24,
-                  transform: isAmbushingHere
-                    ? `translateX(${lungeDir === 'left' ? '-14%' : '14%'}) scale(1.06)`
-                    : undefined,
-                  transition: isAmbushingHere
-                    ? 'transform 340ms cubic-bezier(0.22, 1.4, 0.36, 1)'
-                    : undefined
+                  ...matBoxStyle,
+                  zIndex: rowFootZ(8) - 24
                 }}
               >
-                {isAmbushingHere && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute -top-6 left-1/2 z-30 font-pixel text-2xl sm:text-3xl font-bold text-amber-200 bg-red-600 border-2 border-amber-200 px-2.5 py-0.5 shadow-[0_0_24px_rgba(239,68,68,0.95)] animate-ambush-bang"
-                  >
-                    !
-                  </div>
-                )}
                 <PanelHangoutZoneSprite
                   variantSeed={b.variantSeed}
                   pose={b.pose}
-                  ambushActive={isAmbushingHere}
-                  ambushDir={lungeDir}
                   knockedOut={b.isKnockedOut}
                 />
               </div>
@@ -1750,7 +2125,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       ? '540%'
                       : zoneId === 'panel'
                       ? '450%'
-                      : '215%'
+                      : '215%',
+                  transform:
+                    beggarAnim?.phase === 'befriend_dap'
+                      ? `translateX(${beggarAnim.heroOnLeft ? '10%' : '-10%'}) translateY(-3%)`
+                      : undefined,
+                  transition:
+                    beggarAnim?.phase === 'befriend_dap'
+                      ? 'transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)'
+                      : 'transform 180ms ease-out'
                 }}
               >
                 <HeroCustomSprite
