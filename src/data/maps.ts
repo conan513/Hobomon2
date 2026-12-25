@@ -475,7 +475,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'courtyard_pigeon_2',
         name: 'Közös Képviselő Galamb',
         role: 'Főellenőr · Betonlapok',
-        x: 10,
+        x: 3,
         y: 9,
         spriteVariant: 'pigeon',
         dialogue: [
@@ -558,6 +558,18 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
           'A rácson egy kifakult cetli virít: „KULCS A KÖZÖS KÉPVISELŐNÉL! (Csak páratlan csütörtökön 14:00–14:15 között.)”',
           'Mögötte homályosan látszik néhány kukásedény, dobozkupac és egy ősi, poros bicikli — most ide biztosan nem jutsz be.'
         ]
+      },
+      {
+        id: 'storage_pigeon_1',
+        name: 'Bagós Pisti-Galamb',
+        role: 'Csikkfigyelő · Hamutartó mellett',
+        x: 19,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú! Szerintem a szelektív zsák aljában hagytak valami csillogót — nézz bele nyugodtan!”',
+          '„A lakatos rácsra ne is várj: a közös képviselő utoljára 2016-ban találta meg a saját kulcscsomóját.”'
+        ]
       }
     ]
   },
@@ -618,6 +630,36 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         dialogue: [
           '„Gúú! Látod azt a zöld kocsit a ‘Foglalt hely’ tábla mögött? Reggel óta ferdén áll.”',
           '„A fehér furgon meg már a múlt tél óta nem mozdult, de a rozsdája naponta növekszik!”'
+        ]
+      },
+      {
+        id: 'parking_mechanic_joci',
+        name: 'Bütykölős Joci bá',
+        role: 'Lada-suttogó · Garázssor',
+        x: 5,
+        y: 8,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Csáó fiatal! Ez a sárga-kék csoda ’82-es, az alváza már főként hitből és bitumenből áll!”',
+          '„Műszakin mindig átmegy — csak mondani kell neki, hogy kedvesen nézzen.”',
+          '„Nesze, fogadd el ezt a kis aprót, vegyél valami hideget a trafikban, ne nézegesd éhesen a rozsdát!”'
+        ],
+        givesGiftItem: {
+          itemId: 'apropenz',
+          count: 2,
+          flagId: 'gift_parking_joci'
+        }
+      },
+      {
+        id: 'parking_pigeon_2',
+        name: 'Furgonos Feri-Galamb',
+        role: 'Törzsvendég · Fehér furgon',
+        x: 19,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú… suttogva mondom: a fehér furgon lökhárítóján néha megjelenik egy meleg lángos!”',
+          '„Én nem nyúlnék hozzá csőrrel, de te úgyis mindent megkóstolsz…”'
         ]
       }
     ]
@@ -726,6 +768,36 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         dialogue: [
           '„Gúú! Ide lent még a hinta is úgy nyikorog, mint a hármas lépcsőház ajtaja.”',
           '„Menj nyugodtan tovább délre — ott már a Blaha Lujza Tér és a 4-6-os sínek várnak!”'
+        ]
+      },
+      {
+        id: 'playground_granny_marika',
+        name: 'Marika néni',
+        role: 'Ablakos Figyelő · Játszótéri pad',
+        x: 18,
+        y: 8,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Na végre valaki köszön is! A harmadikról pontosan látom ám, ki szemetel a bokor mellé.”',
+          '„Bezzeg az én időmben ez a mászóka még ragyogott — most meg jó, ha a galambok rá mernek szállni.”',
+          '„Olyan soványka vagy, aranyom! Tessék, egy sajtos-tejfölös lángos, edd meg, amíg el nem hűl!”'
+        ],
+        givesGiftItem: {
+          itemId: 'langos',
+          count: 1,
+          flagId: 'gift_playground_marika'
+        }
+      },
+      {
+        id: 'playground_pigeon_2',
+        name: 'Libikóka-mester Csőri',
+        role: 'Fizikus · Libikóka',
+        x: 6,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú! Három éve számolom a nyomatékot, de ez a libikóka még mindig ferde marad.”',
+          '„Viszont a homokozóban meg a pad alatt néha nagyon értékes apróságok csillognak!”'
         ]
       }
     ]

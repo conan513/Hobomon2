@@ -508,12 +508,45 @@ interface HeroPalettes {
   hatBand: Ramp4;
 }
 
+const BERET_RAMP_FALLBACK: Ramp4 = {
+  deep: '#4c0519',
+  sh: '#881337',
+  base: '#be123c',
+  hi: '#fb7185',
+  spec: '#fecdd3'
+};
+
+const STRAW_RAMP: Ramp4 = {
+  deep: '#78350f',
+  sh: '#b45309',
+  base: '#eab308',
+  hi: '#fde047',
+  spec: '#fef9c3'
+};
+
+const GOLD_JEWEL_RAMP: Ramp4 = {
+  deep: '#78350f',
+  sh: '#b45309',
+  base: '#facc15',
+  hi: '#fef08a',
+  spec: '#ffffff'
+};
+
+const SOCK_WHITE_RAMP: Ramp4 = {
+  deep: '#94a3b8',
+  sh: '#cbd5e1',
+  base: '#f1f5f9',
+  hi: '#ffffff',
+  spec: '#ffffff'
+};
+
 function buildPalettes(app: PlayerAppearance): HeroPalettes {
+  const isFemale = app.gender === 'lány';
   const skin = rampFromHex(app.skinTone, 1.0);
   const hair = rampFromHex(app.hairColor, 1.0);
   const jacket = rampFromHex(app.jacketColor, 1.04);
   const pants = rampFromHex(app.pantsColor, 0.96);
-  const bag = rampFromHex(app.bagColor || '#3b82f6', 1.06);
+  const bag = rampFromHex(app.bagColor || (isFemale ? '#e879a8' : '#3b82f6'), 1.06);
   const hatCrown =
     app.hatStyle === 'cap_black'
       ? CAP_BLACK_RAMP
@@ -521,6 +554,12 @@ function buildPalettes(app: PlayerAppearance): HeroPalettes {
       ? BEANIE_TEAL_RAMP
       : app.hatStyle === 'hood'
       ? jacket
+      : app.hatStyle === 'sunhat'
+      ? STRAW_RAMP
+      : app.hatStyle === 'beret'
+      ? (isFemale ? jacket : BERET_RAMP_FALLBACK)
+      : app.hatStyle === 'bow' || app.hatStyle === 'headband'
+      ? bag
       : CAP_RED_RAMP;
   const hatBand =
     app.hatStyle === 'cap_black'
@@ -529,8 +568,24 @@ function buildPalettes(app: PlayerAppearance): HeroPalettes {
       ? BEANIE_CUFF_RAMP
       : app.hatStyle === 'hood'
       ? { deep: jacket.deep, sh: jacket.deep, base: jacket.sh, hi: jacket.base }
+      : app.hatStyle === 'sunhat'
+      ? jacket
+      : app.hatStyle === 'beret'
+      ? { deep: hatCrown.deep, sh: hatCrown.deep, base: hatCrown.sh, hi: hatCrown.base }
+      : app.hatStyle === 'bow' || app.hatStyle === 'headband'
+      ? { deep: bag.deep, sh: bag.sh, base: bag.hi, hi: bag.spec ?? bag.hi }
       : CAP_BAND;
-  return { skin, hair, jacket, pants, bag, shoeUp: pants, shoeCuff: jacket, hatCrown, hatBand };
+  return {
+    skin,
+    hair,
+    jacket,
+    pants,
+    bag,
+    shoeUp: isFemale ? jacket : pants,
+    shoeCuff: isFemale ? SOCK_WHITE_RAMP : jacket,
+    hatCrown,
+    hatBand
+  };
 }
 
 // ---- PURE INTEGER SEGA 8-Frame Walk Cycle Tables (ZERO sub-pixel jitter!) ----
@@ -719,6 +774,25 @@ function drawSingleBag(
   const cy = Math.round(cyIn);
 
   if (mode === 'front') {
+    if (style === 'purse') {
+      drawStrapCapsule(pb, cx - 5, cy - 6, cx + 5, cy + 7, 1.0, GOLD_JEWEL_RAMP, INK);
+      pb.roundRect(cx + 5, cy + 6, 6, 5, 2, bagRamp, INK);
+      pb.set(cx + 7, cy + 8, '#fef08a');
+      return;
+    }
+    if (style === 'tote') {
+      pb.rect(cx + 4, cy - 5, 2, 10, bagRamp.sh);
+      pb.roundRect(cx + 5, cy + 4, 5, 8, 1, bagRamp, INK);
+      pb.rect(cx + 6, cy + 6, 3, 2, bagRamp.hi);
+      return;
+    }
+    if (style === 'mini_backpack') {
+      pb.rect(cx - 5, cy - 6, 2, 11, bagRamp.hi);
+      pb.rect(cx + 3, cy - 6, 2, 11, bagRamp.hi);
+      pb.roundRect(cx - 9, cy - 2, 2, 6, 1, farRamp(bagRamp), INK);
+      pb.roundRect(cx + 7, cy - 2, 2, 6, 1, farRamp(bagRamp), INK);
+      return;
+    }
     if (style === 'satchel') {
       drawStrapCapsule(pb, cx - 5, cy - 6, cx + 6, cy + 7, 1.2, STRAP_BROWN, INK);
       pb.roundRect(cx + 6, cy + 6, 5, 6, 1, bagRamp, INK);
@@ -744,6 +818,30 @@ function drawSingleBag(
   }
 
   if (mode === 'back') {
+    if (style === 'purse') {
+      drawStrapCapsule(pb, cx - 5, cy - 7, cx + 5, cy + 6, 1.0, GOLD_JEWEL_RAMP, INK);
+      pb.roundRect(cx - 1, cy + 3, 10, 7, 2, bagRamp, INK);
+      pb.roundRect(cx, cy + 3, 8, 3, 1, { ...bagRamp, base: bagRamp.hi }, INK);
+      pb.set(cx + 3, cy + 6, '#fef08a');
+      return;
+    }
+    if (style === 'tote') {
+      pb.rect(cx + 3, cy - 6, 2, 9, bagRamp.sh);
+      pb.roundRect(cx - 2, cy + 1, 11, 11, 2, bagRamp, INK);
+      pb.rect(cx, cy + 4, 7, 1, bagRamp.hi);
+      pb.rect(cx + 1, cy + 6, 5, 4, bagRamp.sh);
+      return;
+    }
+    if (style === 'mini_backpack') {
+      pb.rect(cx - 4, cy - 6, 2, 7, bagRamp.hi);
+      pb.rect(cx + 2, cy - 6, 2, 7, bagRamp.hi);
+      pb.roundRect(cx - 5, cy - 4, 11, 11, 4, bagRamp, INK);
+      pb.roundRect(cx - 4, cy + 1, 9, 5, 2, farRamp(bagRamp), INK);
+      pb.rect(cx - 2, cy - 2, 4, 1, '#fef08a');
+      pb.set(cx, cy + 3, '#fef08a');
+      pb.set(cx - 3, cy - 2, bagRamp.spec ?? '#ffffff');
+      return;
+    }
     if (style === 'satchel') {
       drawStrapCapsule(pb, cx - 6, cy - 7, cx + 5, cy + 6, 1.2, STRAP_BROWN, INK);
       pb.roundRect(cx - 4, cy + 2, 13, 9, 2, bagRamp, INK);
@@ -790,6 +888,24 @@ function drawSingleBag(
   }
 
   // Side view ('east' canonical)
+  if (style === 'purse') {
+    pb.roundRect(cx - 3, cy + 3, 7, 7, 2, bagRamp, INK);
+    pb.roundRect(cx - 3, cy + 3, 6, 3, 1, { ...bagRamp, base: bagRamp.hi }, INK);
+    pb.set(cx, cy + 6, '#fef08a');
+    return;
+  }
+  if (style === 'tote') {
+    pb.roundRect(cx - 4, cy + 1, 7, 10, 1, bagRamp, INK);
+    pb.rect(cx - 3, cy + 4, 5, 1, bagRamp.hi);
+    return;
+  }
+  if (style === 'mini_backpack') {
+    pb.roundRect(cx - 4, cy - 4, 7, 10, 3, bagRamp, INK);
+    pb.roundRect(cx - 6, cy + 1, 4, 5, 1, farRamp(bagRamp), INK);
+    pb.set(cx - 3, cy - 2, bagRamp.spec ?? '#ffffff');
+    pb.set(cx - 4, cy + 2, '#fef08a');
+    return;
+  }
   if (style === 'satchel') {
     pb.roundRect(cx - 4, cy + 2, 8, 9, 2, bagRamp, INK);
     pb.roundRect(cx - 4, cy + 2, 7, 4, 1, { ...bagRamp, base: bagRamp.hi }, INK);
@@ -829,9 +945,22 @@ function renderHeroFrame(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
 
+  const isFemale = app.gender === 'lány';
+  const bottomStyle = app.bottomStyle || (isFemale ? 'pleated_skirt' : 'pants');
+  const effectiveHair: PlayerAppearance['hairStyle'] = isFemale
+    ? app.hairStyle === 'bald' || app.hairStyle === 'messy'
+      ? 'wavy'
+      : app.hairStyle === 'short'
+      ? 'bob'
+      : app.hairStyle
+    : app.hairStyle;
+  const bagStyle = app.bagStyle || (isFemale ? 'mini_backpack' : 'classic');
+  const hasMakeup = isFemale && Boolean(app.hasMakeup);
+  const hasEarrings = isFemale && Boolean(app.hasEarrings);
+  const showBeard = !isFemale && app.hasBeard;
+
   const pb = new PixelBuffer64(ctx);
   const p = buildPalettes(app);
-  const bagStyle = app.bagStyle || 'classic';
   const farPants = farRamp(p.pants);
   const farJacket = farRamp(p.jacket);
   const farShoeUp = farRamp(p.shoeUp);
@@ -849,7 +978,16 @@ function renderHeroFrame(
     const isLeft = variant === 'left';
     const isSide = variant === 'side';
     const scleraBack = isLeft || isSide; // back/outer sclera on left edge for left & side-right views
-    const browCol = app.hairStyle === 'bald' ? p.skin.deep : p.hair.sh;
+    const browCol = effectiveHair === 'bald' ? p.skin.deep : p.hair.sh;
+    const drawLashes = (lidY = y - 1) => {
+      if (!isFemale) return;
+      const lashX = isLeft ? ex - 1 : ex + 4;
+      pb.set(lashX, lidY, '#140e14');
+      pb.set(lashX, lidY - 1, hasMakeup ? '#140e14' : '#2e1f2a', hasMakeup ? 255 : 170);
+      if (hasMakeup) {
+        pb.rect(ex, lidY, 4, 1, '#140e14');
+      }
+    };
 
     // Brows tuned per expression (side brow sits 1px lower on smug/surprised/gentle only where hair curves lower)
     if (expr === 'determined') {
@@ -882,6 +1020,7 @@ function renderHeroFrame(
       pb.set(ex + 3, y + 1, '#2b2024');
       pb.set(ex + 1, y + 1, '#3b2b2c', 110);
       pb.set(ex + 2, y + 1, '#3b2b2c', 110);
+      drawLashes(y);
       return;
     }
 
@@ -890,6 +1029,9 @@ function renderHeroFrame(
       pb.set(ex, y + 1, '#2b2024');
       pb.rect(ex + 1, y + 2, 2, 1, '#2b2024');
       pb.set(ex + 3, y + 1, '#2b2024');
+      if (isFemale) {
+        pb.set(isLeft ? ex - 1 : ex + 4, y + 1, '#140e14');
+      }
       return;
     }
 
@@ -900,6 +1042,7 @@ function renderHeroFrame(
       pb.rect(scleraBack ? ex + 1 : ex, y + 1, 3, 1, '#242940');
       pb.set(scleraBack ? ex + 1 : ex + 2, y + 1, '#cbd5e1');
       pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 95);
+      drawLashes(y);
       return;
     }
 
@@ -911,7 +1054,8 @@ function renderHeroFrame(
       pb.rect(ex, y, 4, 2, '#fffdf7');
       pb.rect(ex + 1, y, 2, 3, '#1f2336');
       pb.set(scleraBack ? ex + 1 : ex + 2, y, '#ffffff');
-      pb.set(scleraBack ? ex + 2 : ex + 1, y + 2, '#4a628c');
+      pb.set(scleraBack ? ex + 2 : ex + 1, y + 2, isFemale ? '#6d5ea8' : '#4a628c');
+      drawLashes(y - 1);
       return;
     }
 
@@ -923,6 +1067,7 @@ function renderHeroFrame(
       pb.rect(ex + 1, y + 1, 3, 1, '#1f2336');
       pb.set(ex + 1, y + 1, '#e2e8f0');
       pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 100);
+      drawLashes(y);
       return;
     }
 
@@ -933,8 +1078,9 @@ function renderHeroFrame(
       pb.set(scleraBack ? ex : ex + 3, y + 1, '#f5efe6');
       pb.rect(scleraBack ? ex + 1 : ex, y, 3, 2, '#171c2e');
       pb.set(scleraBack ? ex + 1 : ex + 2, y, '#dbeafe');
-      pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, '#4a628c');
+      pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, isFemale ? '#6d5ea8' : '#4a628c');
       pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 110);
+      drawLashes(y - 1);
       return;
     }
 
@@ -944,9 +1090,18 @@ function renderHeroFrame(
     pb.set(ex + 3, y - 1, '#3b2b2c');
     pb.rect(scleraBack ? ex : ex + 3, y, 1, 2, '#f5efe6');
     pb.rect(scleraBack ? ex + 1 : ex, y, 3, 2, '#1f2336');
-    pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, '#4a628c'); // warm lower iris bounce
+    pb.set(scleraBack ? ex + 2 : ex + 1, y + 1, isFemale ? '#6d5ea8' : '#4a628c'); // warm lower iris bounce
     pb.set(scleraBack ? ex + 1 : ex + 2, y, '#ffffff'); // crisp Ghibli catchlight
     pb.rect(ex + 1, y + 2, 2, 1, p.skin.sh, 95); // soft bottom roundness
+    // Delicate winged Ghibli eyelashes for female character
+    if (isFemale) {
+      const lashX = isLeft ? ex - 1 : ex + 4;
+      pb.set(lashX, y - 1, '#140e14');
+      pb.set(lashX, y - 2, hasMakeup ? '#140e14' : '#2e1f2a', hasMakeup ? 255 : 170);
+      if (hasMakeup) {
+        pb.rect(ex, y - 1, 4, 1, '#140e14');
+      }
+    }
   };
 
   const drawCompactEyes = (headX: number, headY: number) => {
@@ -1097,8 +1252,83 @@ function renderHeroFrame(
       return;
     }
 
-    // ---- Hair styles (dramatically distinct silhouettes!) ----
-    if (app.hairStyle === 'long') {
+    // ---- Hair styles (dramatically distinct male & female silhouettes!) ----
+    if (effectiveHair === 'wavy') {
+      if (isBack) {
+        pb.roundRect(headX - 11 + hairDx, headY + 1 + hairDy, 22, 17, 5, hair, INK);
+        pb.ellipse(headX - 10 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair, INK);
+        pb.ellipse(headX + 10 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair, INK);
+        pb.rect(headX - 7 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
+        pb.rect(headX + 5 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
+        pb.rect(headX - 3 + hairDx, headY + 6 + hairDy, 6, 1, hair.spec ?? hair.hi);
+        pb.rect(headX - 8 + hairDx, headY + 12 + hairDy, 16, 1, hair.sh);
+      } else if (mode === 'front') {
+        pb.roundRect(headX - 13, headY - 1, 5, 16 + hairDy, 3, hair, INK);
+        pb.roundRect(headX + 8, headY - 1, 5, 16 + hairDy, 3, hair, INK);
+        pb.ellipse(headX - 11, headY + 11 + hairDy, 3.2, 4.0, hair, INK);
+        pb.ellipse(headX + 11, headY + 11 + hairDy, 3.2, 4.0, hair, INK);
+        pb.rect(headX - 11, headY + 2, 1, 10, hair.hi);
+        pb.rect(headX + 10, headY + 2, 1, 10, hair.hi);
+      } else {
+        pb.roundRect(headX - 12 + hairDx, headY - 1 + hairDy, 8, 16, 4, hair, INK);
+        pb.ellipse(headX - 10 + hairDx, headY + 11 + hairDy, 3.6, 4.5, hair, INK);
+        pb.rect(headX - 9 + hairDx, headY + 2 + hairDy, 2, 9, hair.hi);
+      }
+    } else if (effectiveHair === 'bob') {
+      if (isBack) {
+        pb.roundRect(headX - 10 + hairDx, headY + 1 + hairDy, 20, 10, 4, hair, INK);
+        pb.rect(headX - 7 + hairDx, headY + 3 + hairDy, 14, 1, hair.hi);
+        pb.rect(headX - 8 + hairDx, headY + 9 + hairDy, 16, 1, hair.deep);
+      } else if (mode === 'front') {
+        pb.roundRect(headX - 12, headY - 2, 4, 10 + hairDy, 2, hair, INK);
+        pb.roundRect(headX + 8, headY - 2, 4, 10 + hairDy, 2, hair, INK);
+        pb.rect(headX - 11, headY + 1, 1, 6, hair.hi);
+        pb.rect(headX + 9, headY + 1, 1, 6, hair.hi);
+      } else {
+        pb.roundRect(headX - 10 + hairDx, headY - 1 + hairDy, 7, 10, 3, hair, INK);
+        pb.rect(headX - 8 + hairDx, headY + 1 + hairDy, 2, 6, hair.hi);
+      }
+    } else if (effectiveHair === 'ponytail') {
+      const tieColor = p.bag.base;
+      if (isBack) {
+        pb.ellipse(headX, headY - 1, 10.0, 5.8, hair, INK);
+        pb.rect(headX - 3, headY - 3 + hairDy, 6, 3, tieColor);
+        pb.roundRect(headX - 4 + hairDx, headY - 1 + hairDy, 8, 15, 4, hair, INK);
+        pb.rect(headX - 1 + hairDx, headY + 2 + hairDy, 2, 9, hair.hi);
+      } else if (mode === 'front') {
+        // Subtle peeking tail tip over shoulder
+        pb.ellipse(headX + 9, headY + 5 + hairDy, 3.2, 6.2, hair, INK);
+        pb.rect(headX + 8, headY + 2 + hairDy, 1, 5, hair.hi);
+      } else {
+        pb.ellipse(headX - 4, headY - 1, 5.8, 4.8, hair, INK);
+        pb.rect(headX - 10 + hairDx, headY - 5 + hairDy, 3, 4, tieColor);
+        pb.ellipse(headX - 13 + hairDx, headY + 2 + hairDy, 3.8, 8.2, hair, INK);
+        pb.rect(headX - 13 + hairDx, headY - 2 + hairDy, 1, 8, hair.hi);
+      }
+    } else if (effectiveHair === 'twin_tails') {
+      const tieColor = p.bag.base;
+      if (isBack) {
+        pb.ellipse(headX, headY - 1, 10.0, 5.6, hair, INK);
+        pb.rect(headX - 12, headY - 3 + hairDy, 3, 3, tieColor);
+        pb.rect(headX + 9, headY - 3 + hairDy, 3, 3, tieColor);
+        pb.ellipse(headX - 13 + hairDx, headY + 6 + hairDy, 3.6, 8.2, hair, INK);
+        pb.ellipse(headX + 13 + hairDx, headY + 6 + hairDy, 3.6, 8.2, hair, INK);
+        pb.rect(headX - 13 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
+        pb.rect(headX + 12 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
+      } else if (mode === 'front') {
+        pb.rect(headX - 12, headY - 3 + hairDy, 3, 3, tieColor);
+        pb.rect(headX + 9, headY - 3 + hairDy, 3, 3, tieColor);
+        pb.ellipse(headX - 13, headY + 6 + hairDy, 3.4, 8.0, hair, INK);
+        pb.ellipse(headX + 13, headY + 6 + hairDy, 3.4, 8.0, hair, INK);
+        pb.rect(headX - 13, headY + 2 + hairDy, 1, 6, hair.hi);
+        pb.rect(headX + 12, headY + 2 + hairDy, 1, 6, hair.hi);
+      } else {
+        pb.ellipse(headX - 4, headY - 1, 5.6, 4.8, hair, INK);
+        pb.rect(headX - 9 + hairDx, headY - 3 + hairDy, 3, 3, tieColor);
+        pb.ellipse(headX - 11 + hairDx, headY + 6 + hairDy, 3.6, 8.0, hair, INK);
+        pb.rect(headX - 11 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
+      }
+    } else if (effectiveHair === 'long') {
       if (isBack) {
         pb.roundRect(headX - 10 + hairDx, headY + 1 + hairDy, 20, 16, 4, hair, INK);
         pb.rect(headX - 7 + hairDx, headY + 4 + hairDy, 2, 11, hair.hi);
@@ -1114,7 +1344,7 @@ function renderHeroFrame(
       }
     }
 
-    if (app.hairStyle === 'messy') {
+    if (effectiveHair === 'messy') {
       if (mode === 'front') {
         pb.tuft(headX - 16, headY - 1 + hairDy, headX - 8, headY - 6, headX - 8, headY + 4, hair.base, hair.hi);
         pb.tuft(headX - 14, headY + 5 + hairDy, headX - 7, headY - 1, headX - 6, headY + 6, hair.sh);
@@ -1130,7 +1360,7 @@ function renderHeroFrame(
         pb.tuft(headX - 14 + hairDx, headY + hairDy, headX - 5, headY - 5, headX - 5, headY + 4, hair.base, hair.hi);
         pb.tuft(headX - 12 + hairDx, headY + 6 + hairDy, headX - 4, headY, headX - 4, headY + 6, hair.sh);
       }
-    } else if (app.hairStyle === 'short') {
+    } else if (effectiveHair === 'short') {
       if (isBack) {
         pb.ellipse(headX, headY - 1, 9.8, 5.2, hair, INK);
       } else if (isSide) {
@@ -1139,24 +1369,22 @@ function renderHeroFrame(
         pb.rect(headX - 9, headY - 5, 2, 5, hair.base);
         pb.rect(headX + 7, headY - 5, 2, 5, hair.base);
       }
-    } else if (app.hairStyle === 'long' || app.hairStyle === 'bun') {
+    } else if (effectiveHair === 'long' || effectiveHair === 'bun' || effectiveHair === 'wavy' || effectiveHair === 'bob') {
       if (isBack) pb.ellipse(headX, headY - 1, 10.0, 5.6, hair, INK);
       else if (isSide) pb.ellipse(headX - 4, headY - 1, 5.6, 4.8, hair, INK);
     }
 
-    // Bun/topknot sits prominently with a dark hair-tie band!
-    if (app.hairStyle === 'bun') {
+    // Bun/topknot sits prominently with a cute hair-tie band!
+    if (effectiveHair === 'bun') {
       const bunX = isSide ? headX - 8 + hairDx : headX;
       const bunY = (isBack ? headY - 9 : headY - 15) + hairDy;
-      pb.rect(bunX - 3, bunY + 2, 6, 2, '#1e293b'); // hair tie
+      pb.rect(bunX - 3, bunY + 2, 6, 2, isFemale ? p.bag.base : '#1e293b'); // hair tie
       pb.ellipse(bunX, bunY, 4.6, 4.0, hair, INK);
       pb.set(bunX - 2, bunY - 2, hair.spec ?? hair.hi);
     }
 
-    // ---- Hat / Headwear (4 sharply distinct silhouettes!) ----
-    if (app.hatStyle === 'none') {
-      if (app.hairStyle === 'bald') {
-        // Clean round bald skull directly on the existing head ellipse (no extra tumor/dome!)
+    const drawHairCrown = () => {
+      if (effectiveHair === 'bald') {
         if (!isBack) {
           pb.rect(headX - 3, headY - 6, 4, 1, p.skin.hi);
           pb.rect(headX - 2, headY - 5, 2, 1, p.skin.spec ?? '#ffffff');
@@ -1168,41 +1396,113 @@ function renderHeroFrame(
         return;
       }
 
-      // Fit hair crown above eyebrows & eyes in front/side views so NO hairstyle covers the eyes!
       const crownY = isBack ? headY - 4.8 : isSide ? headY - 6.0 : headY - 7.1;
-      const crownRx = isSide ? 7.9 : isBack ? 9.0 : 8.8;
-      const crownRy = isBack ? 4.6 : isSide ? 3.2 : 2.7;
+      const crownRx = isSide ? 8.1 : isBack ? 9.4 : isFemale ? 9.4 : 8.8;
+      const crownRy = isBack ? 4.8 : isSide ? 3.6 : isFemale ? 3.4 : 2.7;
       pb.ellipse(isSide ? headX - 0.5 : headX, crownY, crownRx, crownRy, hair, INK);
 
-      // Subtle styled bangs kept cleanly on the upper forehead (never overlapping brows/eyes)
+      // Subtle styled bangs kept cleanly above eyebrows & eyes
       if (mode === 'front') {
-        if (app.hairStyle === 'messy') {
+        if (effectiveHair === 'messy') {
           pb.tuft(headX - 8, headY - 6, headX - 5, headY - 6, headX - 7, headY - 3, hair.sh);
           pb.tuft(headX - 2, headY - 6, headX + 2, headY - 6, headX, headY - 3, hair.base);
           pb.tuft(headX + 5, headY - 6, headX + 8, headY - 6, headX + 7, headY - 3, hair.sh);
-        } else if (app.hairStyle === 'short') {
+        } else if (effectiveHair === 'short') {
           pb.rect(headX - 6, headY - 6, 12, 1, hair.sh);
           pb.rect(headX - 5, headY - 5, 3, 1, hair.base);
           pb.rect(headX + 2, headY - 5, 3, 1, hair.base);
+        } else if (isFemale) {
+          // Soft swept side-parted feminine bangs
+          pb.rect(headX - 8, headY - 6, 5, 2, hair.base);
+          pb.rect(headX - 7, headY - 4, 2, 1, hair.sh);
+          pb.rect(headX + 3, headY - 6, 5, 2, hair.base);
+          pb.rect(headX + 5, headY - 4, 2, 1, hair.sh);
+          pb.rect(headX - 2, headY - 6, 4, 1, hair.hi);
         } else {
-          // long / bun: delicate side-parted temple wisps keeping center forehead & eyes open
           pb.rect(headX - 8, headY - 6, 3, 2, hair.base);
           pb.rect(headX + 5, headY - 6, 3, 2, hair.base);
         }
+      } else if (isSide && isFemale) {
+        pb.rect(headX + 2, headY - 6, 4, 2, hair.base);
+        pb.set(headX + 4, headY - 4, hair.sh);
       }
 
-      if (app.hairStyle === 'messy') {
+      if (effectiveHair === 'messy') {
         const ty = isBack ? headY - 7 : headY - 8;
-        // Big spiky anime/SEGA hair peaks across top of crown!
         pb.tuft(headX - 6, ty, headX, ty, headX - 4, ty - 7, hair.base, hair.hi);
         pb.tuft(headX - 2, ty, headX + 4, ty, headX + 1, ty - 8, hair.base, hair.spec ?? hair.hi);
         pb.tuft(headX + 3, ty, headX + 8, ty, headX + 7, ty - 6, hair.sh, hair.base);
-      } else if (app.hairStyle === 'short') {
+      } else if (effectiveHair === 'short') {
         const sy = isBack ? headY - 7 : headY - 8;
         pb.rect(headX - 5, sy, 8, 1, hair.hi);
         pb.rect(headX - 3, sy - 1, 4, 1, hair.spec ?? hair.hi);
       } else {
-        pb.rect(headX - 5, isBack ? headY - 7 : headY - 8, 6, 1, hair.hi);
+        // Glossy anime hair halo highlight
+        pb.rect(headX - 5, isBack ? headY - 7 : headY - 8, isFemale ? 10 : 6, 1, hair.hi);
+        if (isFemale) pb.rect(headX - 3, isBack ? headY - 6 : headY - 9, 4, 1, hair.spec ?? hair.hi);
+      }
+    };
+
+    // ---- Hat / Headwear (male & female silhouettes!) ----
+    if (app.hatStyle === 'none') {
+      drawHairCrown();
+      return;
+    }
+
+    if (app.hatStyle === 'headband') {
+      drawHairCrown();
+      // Sleek curved hairband across top crown over hair
+      if (isSide) {
+        pb.rect(headX - 3, headY - 9, 4, 2, p.hatCrown.base);
+        pb.rect(headX - 2, headY - 7, 3, 4, p.hatCrown.sh);
+        pb.set(headX - 1, headY - 9, p.hatCrown.spec ?? '#ffffff');
+      } else {
+        pb.roundRect(headX - 9, headY - 9, 18, 2, 1, p.hatCrown, INK);
+        pb.rect(headX - 9, headY - 8, 2, 4, p.hatCrown.sh);
+        pb.rect(headX + 7, headY - 8, 2, 4, p.hatCrown.sh);
+        pb.rect(headX - 4, headY - 9, 6, 1, p.hatCrown.spec ?? '#ffffff');
+        if (!isBack) {
+          // Cute tiny center knot/accent on headband
+          pb.rect(headX + 3, headY - 10, 3, 3, p.hatCrown.hi);
+          pb.set(headX + 4, headY - 9, '#fef08a');
+        }
+      }
+      return;
+    }
+
+    if (app.hatStyle === 'bow') {
+      drawHairCrown();
+      const bx = isSide ? headX - 2 : headX + (isBack ? 0 : 4);
+      const by = headY - 10 + hairDy;
+      // Big adorable ribbon bow resting gracefully on crown
+      pb.ellipse(bx - 4, by, 4.0, 2.8, p.hatCrown, INK);
+      pb.ellipse(bx + 4, by, 4.0, 2.8, p.hatCrown, INK);
+      pb.roundRect(bx - 2, by - 2, 4, 4, 1, p.hatBand, INK);
+      pb.set(bx - 4, by - 1, p.hatCrown.spec ?? '#ffffff');
+      pb.set(bx + 3, by - 1, p.hatCrown.spec ?? '#ffffff');
+      pb.set(bx - 2, by + 3, p.hatCrown.base);
+      pb.set(bx + 2, by + 3, p.hatCrown.base);
+      return;
+    }
+
+    if (app.hatStyle === 'beret') {
+      // Stylish tilted Parisian beret with tiny top stem
+      const tiltX = isSide ? headX - 1 : headX - 2;
+      pb.ellipse(tiltX, headY - 9, isSide ? 11.0 : 12.2, 5.4, p.hatCrown, INK);
+      pb.roundRect(headX - (isSide ? 8 : 9), headY - 7, isSide ? 16 : 18, 2, 1, p.hatBand, INK);
+      pb.rect(tiltX - 5, headY - 12, 7, 1, p.hatCrown.hi);
+      pb.rect(tiltX - 1, headY - 15, 2, 2, p.hatBand.base); // cute stem
+      return;
+    }
+
+    if (app.hatStyle === 'sunhat') {
+      // Wide-brimmed woven straw sunhat with colored ribbon band
+      pb.ellipse(headX, headY - 7, isSide ? 15.0 : 15.8, 3.0, STRAW_RAMP, INK);
+      pb.ellipse(headX, headY - 10, isSide ? 8.6 : 9.4, 5.4, STRAW_RAMP, INK);
+      pb.rect(headX - (isSide ? 8 : 9), headY - 9, isSide ? 16 : 18, 2, p.jacket.base);
+      pb.rect(headX - (isSide ? 6 : 7), headY - 12, 7, 1, STRAW_RAMP.spec ?? '#fef9c3');
+      if (!isBack && !isSide) {
+        pb.rect(headX + 4, headY - 9, 3, 2, p.jacket.hi);
       }
       return;
     }
@@ -1257,45 +1557,54 @@ function renderHeroFrame(
     }
   };
 
-  // Facial details strictly relative to integer (headX, headY) — distinct glasses & full beard!
+  // Facial details strictly relative to integer (headX, headY) — distinct glasses, earrings, makeup & beard!
   const drawFaceDetails = (headX: number, headY: number, mode: 'front' | 'side') => {
-    const glassesFrame = '#0f172a';
+    const glassesFrame = isFemale ? '#451a03' : '#0f172a';
     if (mode === 'front') {
-      // Soft rosy Ghibli cheek blush (slightly stronger when happy)
-      const blushAlpha = expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : 85;
-      pb.rect(headX - 7, headY + 2, 3, 2, '#e58e86', blushAlpha);
-      pb.rect(headX + 4, headY + 2, 3, 2, '#e58e86', blushAlpha);
+      // Soft rosy Ghibli cheek blush (slightly stronger for makeup or happy)
+      const blushAlpha = hasMakeup ? 155 : expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : isFemale ? 110 : 85;
+      const blushCol = hasMakeup ? '#f43f5e' : '#e58e86';
+      pb.rect(headX - 7, headY + 2, 3, 2, blushCol, blushAlpha);
+      pb.rect(headX + 4, headY + 2, 3, 2, blushCol, blushAlpha);
       // Crisp tiny Ghibli nose (clearly visible on both lit & shaded sides of the face)
       pb.rect(headX - 1, headY + 2, 2, 1, p.skin.deep);
       pb.set(headX - 1, headY + 1, p.skin.hi, 180);
-      // Expression-matched mouth
+      // Expression-matched mouth (rosier lips when female/makeup)
+      const lipCol = hasMakeup ? '#e11d48' : isFemale ? '#c85a64' : '#a6544b';
       if (expr === 'determined') {
-        pb.rect(headX - 2, headY + 4, 4, 1, '#8c453e');
+        pb.rect(headX - 2, headY + 4, 4, 1, hasMakeup ? '#be123c' : '#8c453e');
       } else if (expr === 'sleepy') {
-        pb.rect(headX - 1, headY + 4, 2, 1, '#9e625a');
+        pb.rect(headX - 1, headY + 4, 2, 1, hasMakeup ? '#e11d48' : '#9e625a');
       } else if (expr === 'happy') {
-        pb.rect(headX - 2, headY + 4, 4, 1, '#a64d44');
-        pb.rect(headX - 1, headY + 5, 2, 1, '#d97e75');
-        pb.set(headX - 2, headY + 3, '#a64d44');
-        pb.set(headX + 1, headY + 3, '#a64d44');
+        pb.rect(headX - 2, headY + 4, 4, 1, lipCol);
+        pb.rect(headX - 1, headY + 5, 2, 1, hasMakeup ? '#fb7185' : '#d97e75');
+        pb.set(headX - 2, headY + 3, lipCol);
+        pb.set(headX + 1, headY + 3, lipCol);
       } else if (expr === 'smug') {
-        pb.rect(headX - 1, headY + 4, 3, 1, '#9c4e46');
-        pb.set(headX + 2, headY + 3, '#a6544b');
+        pb.rect(headX - 1, headY + 4, 3, 1, lipCol);
+        pb.set(headX + 2, headY + 3, lipCol);
       } else if (expr === 'surprised') {
-        pb.rect(headX - 1, headY + 4, 2, 2, '#994740');
-        pb.set(headX, headY + 4, '#d97e75', 140);
+        pb.rect(headX - 1, headY + 4, 2, 2, hasMakeup ? '#be123c' : '#994740');
+        pb.set(headX, headY + 4, hasMakeup ? '#fb7185' : '#d97e75', 140);
       } else {
         // gentle: warm soft smile
-        pb.rect(headX - 1, headY + 4, 2, 1, '#a6544b');
-        pb.set(headX - 2, headY + 3, '#b8685c', 110);
-        pb.set(headX + 1, headY + 3, '#b8685c', 110);
+        pb.rect(headX - 1, headY + 4, 2, 1, lipCol);
+        pb.set(headX - 2, headY + 3, lipCol, 130);
+        pb.set(headX + 1, headY + 3, lipCol, 130);
       }
       drawCompactEyes(headX, headY);
-      if (app.hasBeard) {
-        // Full sculpted jaw beard + crisp mustache
+      if (showBeard) {
+        // Full sculpted jaw beard + crisp mustache (male only!)
         pb.roundRect(headX - 7, headY + 2, 14, 6, 2, p.hair, INK);
         pb.rect(headX - 4, headY + 2, 8, 2, p.hair.sh);
         pb.rect(headX - 2, headY + 4, 4, 1, '#d18e76');
+      }
+      if (hasEarrings && app.hatStyle !== 'hood') {
+        // Sparkling drop earrings beneath both earlobes
+        pb.set(headX - 9, headY + 4, GOLD_JEWEL_RAMP.base);
+        pb.set(headX - 9, headY + 5, '#ffffff');
+        pb.set(headX + 9, headY + 4, GOLD_JEWEL_RAMP.base);
+        pb.set(headX + 9, headY + 5, '#ffffff');
       }
       if (app.hasGlasses) {
         pb.rect(headX - 8, headY - 3, 16, 1, glassesFrame);
@@ -1307,44 +1616,44 @@ function renderHeroFrame(
         pb.rect(headX + 7, headY - 2, 1, 4, glassesFrame);
         pb.rect(headX - 7, headY - 2, 5, 4, '#bae6fd', 125);
         pb.rect(headX + 2, headY - 2, 5, 4, '#bae6fd', 125);
-        // Diagonal crisp lens glare
         pb.set(headX - 6, headY - 1, '#ffffff');
         pb.set(headX - 5, headY, '#ffffff');
         pb.set(headX + 3, headY - 1, '#ffffff');
         pb.set(headX + 4, headY, '#ffffff');
       }
     } else {
-      // Soft rosy Ghibli cheek blush right beneath the side eye
-      const blushAlpha = expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : 85;
-      pb.rect(headX + 1, headY + 3, 3, 1, '#e58e86', blushAlpha);
-      // Expression-matched side-profile mouth
+      const blushAlpha = hasMakeup ? 155 : expr === 'happy' ? 125 : expr === 'sleepy' ? 55 : isFemale ? 110 : 85;
+      pb.rect(headX + 1, headY + 3, 3, 1, hasMakeup ? '#f43f5e' : '#e58e86', blushAlpha);
+      const lipCol = hasMakeup ? '#e11d48' : isFemale ? '#c85a64' : '#a6544b';
       if (expr === 'determined') {
-        pb.rect(headX + 4, headY + 4, 3, 1, '#8c453e');
+        pb.rect(headX + 4, headY + 4, 3, 1, hasMakeup ? '#be123c' : '#8c453e');
       } else if (expr === 'sleepy') {
-        pb.rect(headX + 5, headY + 4, 2, 1, '#9e625a');
+        pb.rect(headX + 5, headY + 4, 2, 1, lipCol);
       } else if (expr === 'happy') {
-        pb.rect(headX + 5, headY + 4, 2, 1, '#a64d44');
-        pb.set(headX + 4, headY + 3, '#a64d44');
-        pb.set(headX + 6, headY + 5, '#d97e75', 160);
+        pb.rect(headX + 5, headY + 4, 2, 1, lipCol);
+        pb.set(headX + 4, headY + 3, lipCol);
+        pb.set(headX + 6, headY + 5, hasMakeup ? '#fb7185' : '#d97e75', 160);
       } else if (expr === 'smug') {
-        pb.rect(headX + 5, headY + 4, 2, 1, '#9c4e46');
-        pb.set(headX + 4, headY + 3, '#a6544b');
+        pb.rect(headX + 5, headY + 4, 2, 1, lipCol);
+        pb.set(headX + 4, headY + 3, lipCol);
       } else if (expr === 'surprised') {
-        pb.rect(headX + 5, headY + 4, 2, 2, '#994740');
+        pb.rect(headX + 5, headY + 4, 2, 2, hasMakeup ? '#be123c' : '#994740');
       } else {
-        // Gentle small side-profile smile
-        pb.rect(headX + 5, headY + 4, 2, 1, '#a6544b');
-        pb.set(headX + 4, headY + 3, '#b8685c', 110);
+        pb.rect(headX + 5, headY + 4, 2, 1, lipCol);
+        pb.set(headX + 4, headY + 3, lipCol, 130);
       }
 
-      // Identical Ghibli eye helper & vertical anchor as front view so rotating the hero never changes the eyes!
       drawGhibliEye(headX + 2, headY - 1, 'side');
-      if (app.hasBeard) {
+      if (showBeard) {
         pb.roundRect(headX + 1, headY + 2, 8, 6, 2, p.hair, INK);
         pb.rect(headX + 3, headY + 3, 4, 1, p.hair.hi);
       }
+      if (hasEarrings && app.hatStyle !== 'hood') {
+        pb.set(headX - 4, headY + 4, GOLD_JEWEL_RAMP.base);
+        pb.set(headX - 4, headY + 5, '#ffffff');
+      }
       if (app.hasGlasses) {
-        pb.rect(headX - 4, headY - 3, 12, 1, glassesFrame); // side temple arm matching front frame top
+        pb.rect(headX - 4, headY - 3, 12, 1, glassesFrame);
         pb.rect(headX + 1, headY + 2, 6, 1, glassesFrame);
         pb.rect(headX + 1, headY - 2, 1, 4, glassesFrame);
         pb.rect(headX + 6, headY - 2, 1, 4, glassesFrame);
@@ -1399,15 +1708,27 @@ function renderHeroFrame(
       shY + k.fElbow[1],
       shX + k.fHand[0],
       shY + k.fHand[1],
-      2.6,
-      2.3,
-      2.0,
+      isFemale ? 2.2 : 2.6,
+      isFemale ? 1.9 : 2.3,
+      isFemale ? 1.7 : 2.0,
       farJacket,
       INK,
       SHIRT_WHITE,
       0.72
     );
-    drawGlovedHand(pb, shX + k.fHand[0], shY + k.fHand[1], farSkin, farRamp(GLOVE_DARK), INK);
+    if (isFemale) {
+      pb.roundRect(Math.round(shX + k.fHand[0]) - 2, Math.round(shY + k.fHand[1]) - 2, 4, 4, 2, farSkin, INK);
+    } else {
+      drawGlovedHand(pb, shX + k.fHand[0], shY + k.fHand[1], farSkin, farRamp(GLOVE_DARK), INK);
+    }
+
+    const isSkirt = bottomStyle === 'pleated_skirt' || bottomStyle === 'skirt';
+    const isBareLegs = isSkirt || bottomStyle === 'shorts';
+    const legMainRamp = isBareLegs ? p.skin : p.pants;
+    const legFarRamp = isBareLegs ? farSkin : farPants;
+    const legR0 = isFemale ? 3.1 : 3.5;
+    const legR1 = isFemale ? 2.6 : 2.9;
+    const legR2 = isFemale ? 2.2 : 2.4;
 
     // 3. Far leg (single-pass seamless hip->knee->ankle, ALWAYS rooted in pelvis!)
     drawJointedLimb(
@@ -1418,16 +1739,18 @@ function renderHeroFrame(
       hipY + k.fKnee[1],
       hipX + k.fAnkle[0],
       hipY + k.fAnkle[1],
-      3.5,
-      2.9,
-      2.4,
-      farPants,
-      INK
+      legR0,
+      legR1,
+      legR2,
+      legFarRamp,
+      INK,
+      isBareLegs ? farRamp(SOCK_WHITE_RAMP) : undefined,
+      0.72
     );
     drawSideShoe(pb, hipX + k.fAnkle[0], hipY + k.fAnkle[1], k.fShoe, farShoeUp, farShoeCuff, undefined, INK);
 
-    // 4. Pelvis block welding waist & BOTH legs together seamlessly!
-    pb.roundRect(hipX - 6, hipY - 3, 12, 6, 2, p.pants, INK);
+    // 4. Pelvis block / shorts base
+    pb.roundRect(hipX - (isFemale ? 5 : 6), hipY - 3, isFemale ? 10 : 12, bottomStyle === 'shorts' ? 8 : 6, 2, p.pants, INK);
 
     // 5. Near leg (single-pass seamless foreground limb!)
     drawJointedLimb(
@@ -1438,34 +1761,58 @@ function renderHeroFrame(
       hipY + k.nKnee[1],
       hipX + k.nAnkle[0],
       hipY + k.nAnkle[1],
-      3.6,
-      3.0,
-      2.5,
-      p.pants,
+      legR0 + 0.1,
+      legR1 + 0.1,
+      legR2 + 0.1,
+      legMainRamp,
       INK,
-      { ...p.pants, base: p.pants.hi },
-      0.78
+      isBareLegs ? SOCK_WHITE_RAMP : { ...p.pants, base: p.pants.hi },
+      0.74
     );
-    drawSideShoe(pb, hipX + k.nAnkle[0], hipY + k.nAnkle[1], k.nShoe, p.shoeUp, p.shoeCuff, '#facc15', INK);
+    drawSideShoe(pb, hipX + k.nAnkle[0], hipY + k.nAnkle[1], k.nShoe, p.shoeUp, p.shoeCuff, isFemale ? '#fef08a' : '#facc15', INK);
 
-    // 6. Torso jacket & belt locked cleanly over pelvis seam
-    pb.roundRect(shX - 6, chestY + 1, 13, hipY - chestY, 3, p.jacket, INK);
-    pb.rect(shX + 4, chestY + 2, 2, hipY - chestY - 3, SHIRT_WHITE.base);
-    if (bagStyle !== 'none') {
-      const strapC = bagStyle === 'tactical' ? '#334155' : bagStyle === 'sport' ? '#e2e8f0' : STRAP_BROWN.base;
-      pb.rect(shX - 2, chestY + 1, 2, 12, strapC);
+    // Side skirt flare over upper legs when wearing skirt/pleated_skirt
+    if (isSkirt) {
+      const skW = bottomStyle === 'pleated_skirt' ? 14 : 12;
+      const skH = bottomStyle === 'pleated_skirt' ? 9 : 10;
+      pb.roundRect(hipX - Math.round(skW / 2), hipY - 2, skW, skH, 3, p.pants, INK);
+      pb.rect(hipX - Math.round(skW / 2) + 2, hipY + skH - 4, skW - 4, 1, p.pants.hi);
+      if (bottomStyle === 'pleated_skirt') {
+        pb.rect(hipX - 3, hipY, 1, skH - 3, p.pants.deep);
+        pb.rect(hipX + 1, hipY, 1, skH - 3, p.pants.deep);
+        pb.rect(hipX + 4, hipY, 1, skH - 3, p.pants.sh);
+      }
     }
-    pb.rect(hipX - 6, hipY - 2, 12, 3, BELT_BROWN.base);
-    pb.rect(hipX + 4, hipY - 2, 2, 3, BUCKLE_SILVER.hi);
+
+    // 6. Torso jacket/cardigan & waist belt locked cleanly over pelvis seam
+    const torsoW = isFemale ? 11 : 13;
+    pb.roundRect(shX - Math.floor(torsoW / 2), chestY + 1, torsoW, hipY - chestY, 3, p.jacket, INK);
+    if (isFemale) {
+      // Subtle blouse collar peek at the neckline only (no full-height white stripe!)
+      pb.rect(shX + 3, chestY + 2, 2, 3, SHIRT_WHITE.sh);
+      pb.set(shX + 4, chestY + 2, SHIRT_WHITE.base);
+      // Soft cardigan placket seam + tiny gold buttons
+      pb.rect(shX + 3, chestY + 5, 1, hipY - chestY - 7, p.jacket.sh);
+      pb.set(shX + 4, chestY + 6, '#fef08a');
+      pb.set(shX + 4, chestY + 9, '#fef08a');
+    } else {
+      pb.rect(shX + 4, chestY + 2, 2, hipY - chestY - 3, SHIRT_WHITE.base);
+    }
+    if (bagStyle !== 'none') {
+      const strapC = bagStyle === 'tactical' ? '#334155' : bagStyle === 'sport' ? '#e2e8f0' : bagStyle === 'purse' ? GOLD_JEWEL_RAMP.base : bagStyle === 'mini_backpack' ? p.bag.hi : STRAP_BROWN.base;
+      pb.rect(shX - 2, chestY + 1, isFemale ? 1 : 2, 12, strapC);
+    }
+    pb.rect(hipX - (isFemale ? 5 : 6), hipY - 2, isFemale ? 10 : 12, isFemale ? 2 : 3, isFemale ? p.bag.sh : BELT_BROWN.base);
+    pb.rect(hipX + (isFemale ? 3 : 4), hipY - 2, 2, isFemale ? 2 : 3, isFemale ? GOLD_JEWEL_RAMP.hi : BUCKLE_SILVER.hi);
 
     // 7. Collar, neck & rigid integer head (zero eye/hat shimmer!)
     const headX = shX + 1;
     const headY = chestY - 8;
-    pb.roundRect(shX - 5, chestY - 2, 10, 4, 2, p.jacket, INK);
+    pb.roundRect(shX - (isFemale ? 4 : 5), chestY - 2, isFemale ? 8 : 10, 4, 2, p.jacket, INK);
     drawHoodBackdrop(headX, headY, 'side');
-    pb.ellipse(headX, headY, 8.0, 7.6, p.skin, INK);
-    // Soft, rounded Ghibli profile nose seamlessly matching the shaded cheek (no ball, no spike!)
-    pb.rect(headX + 7, headY + 1, 2, 2, p.skin.sh);
+    pb.ellipse(headX, headY, isFemale ? 7.7 : 8.0, 7.6, p.skin, INK);
+    // Soft, rounded Ghibli profile nose seamlessly matching the shaded cheek
+    pb.rect(headX + 7, headY + 1, isFemale ? 1 : 2, 2, p.skin.sh);
     pb.set(headX + 7, headY + 3, p.skin.deep, 130);
     if (app.hatStyle !== 'hood') {
       pb.ellipse(headX - 4, headY + 1, 2.2, 2.6, p.skin, INK);
@@ -1482,15 +1829,19 @@ function renderHeroFrame(
       shY + k.nElbow[1],
       shX + k.nHand[0],
       shY + k.nHand[1],
-      2.9,
-      2.5,
-      2.1,
+      isFemale ? 2.5 : 2.9,
+      isFemale ? 2.1 : 2.5,
+      isFemale ? 1.8 : 2.1,
       p.jacket,
       INK,
       SHIRT_WHITE,
-      0.7
+      0.72
     );
-    drawGlovedHand(pb, shX + k.nHand[0], shY + k.nHand[1], p.skin, GLOVE_DARK, INK);
+    if (isFemale) {
+      pb.roundRect(Math.round(shX + k.nHand[0]) - 2, Math.round(shY + k.nHand[1]) - 2, 4, 4, 2, p.skin, INK);
+    } else {
+      drawGlovedHand(pb, shX + k.nHand[0], shY + k.nHand[1], p.skin, GLOVE_DARK, INK);
+    }
   } else {
     // =========================================================================
     // FRONT ('south') & BACK ('north') VIEWS — Integer-locked SEGA smoothness
@@ -1525,17 +1876,20 @@ function renderHeroFrame(
     const chestY = hipY - 14 + idleExhaleY;
     const shY = chestY + 4;
 
+    const isSkirt = bottomStyle === 'pleated_skirt' || bottomStyle === 'skirt';
+    const isBareLegs = isSkirt || bottomStyle === 'shorts';
+
     const drawLeg = (side: -1 | 1) => {
       const ankleDy = side === -1 ? k.lAnkleDy : k.rAnkleDy;
       const kneeDx = side === -1 ? k.lKneeDx : k.rKneeDx;
       const shoePose = side === -1 ? k.lShoe : k.rShoe;
       const depth = side === -1 ? k.lDepth : k.rDepth;
       const isFar = isBack ? depth === 1 : depth === -1;
-      const legRamp = isFar ? farPants : p.pants;
+      const legRamp = isBareLegs ? (isFar ? farSkin : p.skin) : isFar ? farPants : p.pants;
       const upRamp = isFar ? farShoeUp : p.shoeUp;
       const cfRamp = isFar ? farShoeCuff : p.shoeCuff;
 
-      const hx = cx + side * 4;
+      const hx = cx + side * (isFemale ? 3.5 : 4);
       const kx = hx + kneeDx;
       const ky = hipY + Math.round(ankleDy * 0.5);
       const ax = hx + kneeDx;
@@ -1549,13 +1903,13 @@ function renderHeroFrame(
         ky,
         ax,
         ay,
-        3.5,
-        3.0,
-        2.5,
+        isFemale ? 3.1 : 3.5,
+        isFemale ? 2.6 : 3.0,
+        isFemale ? 2.1 : 2.5,
         legRamp,
         INK,
-        { ...legRamp, base: isFar ? legRamp.base : legRamp.hi },
-        0.78
+        isBareLegs ? (isFar ? farRamp(SOCK_WHITE_RAMP) : SOCK_WHITE_RAMP) : { ...legRamp, base: isFar ? legRamp.base : legRamp.hi },
+        0.74
       );
       drawFBShoe(
         pb,
@@ -1565,7 +1919,7 @@ function renderHeroFrame(
         isBack ? 'north' : 'south',
         upRamp,
         cfRamp,
-        isBack ? p.shoeCuff.hi : '#facc15',
+        isBack ? p.shoeCuff.hi : isFemale ? '#fef08a' : '#facc15',
         INK
       );
     };
@@ -1578,14 +1932,34 @@ function renderHeroFrame(
       const skRamp = isFar ? farSkin : p.skin;
       const glRamp = isFar ? farRamp(GLOVE_DARK) : GLOVE_DARK;
 
-      const sx = cx + side * 9;
-      const ex = sx + side * 2;
+      const sx = cx + side * (isFemale ? 8 : 9);
+      const ex = sx + side * (isFemale ? 1.5 : 2);
       const ey = shY + 5 + Math.round(armDy * 0.5);
-      const hx = sx + side * 2;
+      const hx = sx + side * (isFemale ? 1.8 : 2);
       const hy = shY + 10 + armDy;
 
-      drawJointedLimb(pb, sx, shY, ex, ey, hx, hy, 2.9, 2.5, 2.1, armRamp, INK, SHIRT_WHITE, 0.7);
-      drawGlovedHand(pb, hx, hy, skRamp, glRamp, INK);
+      drawJointedLimb(
+        pb,
+        sx,
+        shY,
+        ex,
+        ey,
+        hx,
+        hy,
+        isFemale ? 2.5 : 2.9,
+        isFemale ? 2.1 : 2.5,
+        isFemale ? 1.8 : 2.1,
+        armRamp,
+        INK,
+        SHIRT_WHITE,
+        0.72
+      );
+      if (isFemale) {
+        // Delicate bare hands matching feminine styling
+        pb.roundRect(Math.round(hx) - 2, Math.round(hy) - 2, 4, 4, 2, skRamp, INK);
+      } else {
+        drawGlovedHand(pb, hx, hy, skRamp, glRamp, INK);
+      }
     };
 
     const leftLegFar = isBack ? k.lDepth === 1 : k.lDepth === -1;
@@ -1597,8 +1971,24 @@ function renderHeroFrame(
       drawLeg(-1);
     }
 
-    // Solid pelvis bridge linking belt right across BOTH hip sockets (zero detaching!)
-    pb.roundRect(cx - 8, hipY - 3, 17, 6, 2, p.pants, INK);
+    // Solid pelvis bridge / shorts / sculpted skirt over both hip sockets!
+    if (bottomStyle === 'shorts') {
+      pb.roundRect(cx - 7, hipY - 3, 15, 7, 2, p.pants, INK);
+      pb.rect(cx - 1, hipY + 1, 2, 3, p.pants.deep);
+    } else if (isSkirt) {
+      const skW = bottomStyle === 'pleated_skirt' ? 20 : 18;
+      const skH = bottomStyle === 'pleated_skirt' ? 9 : 10;
+      pb.roundRect(cx - Math.floor(skW / 2) + 1, hipY - 2, skW - 2, 4, 1, p.pants, INK);
+      pb.roundRect(cx - Math.floor(skW / 2), hipY + 1, skW, skH - 3, 2, p.pants, INK);
+      pb.rect(cx - Math.floor(skW / 2) + 2, hipY + skH - 4, skW - 4, 1, p.pants.hi);
+      if (bottomStyle === 'pleated_skirt') {
+        for (let pxOff = -6; pxOff <= 6; pxOff += 4) {
+          pb.rect(cx + pxOff, hipY, 1, skH - 3, p.pants.deep);
+        }
+      }
+    } else {
+      pb.roundRect(cx - (isFemale ? 7 : 8), hipY - 3, isFemale ? 15 : 17, 6, 2, p.pants, INK);
+    }
 
     const lArmFar = isBack ? k.lArmDepth === 1 : k.lArmDepth === -1;
     const rArmFar = isBack ? k.rArmDepth === 1 : k.rArmDepth === -1;
@@ -1609,19 +1999,34 @@ function renderHeroFrame(
       drawSingleBag(pb, bagStyle, p.bag, cx, chestY + 7 + k.packDy, 'front');
     }
 
-    // Torso jacket & belt locked cleanly over pelvis
-    pb.roundRect(cx - 9, chestY + 1, 18, hipY - chestY, 3, p.jacket, INK);
+    // Torso jacket/cardigan & belt locked cleanly over pelvis
+    const torsoW = isFemale ? 15 : 18;
+    const torsoX = cx - Math.floor(torsoW / 2);
+    pb.roundRect(torsoX, chestY + 1, torsoW, hipY - chestY, isFemale ? 4 : 3, p.jacket, INK);
     if (!isBack) {
-      pb.roundRect(cx - 3, chestY + 2, 6, hipY - chestY - 3, 1, SHIRT_WHITE, '#475569');
-      pb.rect(cx + 5, chestY + 6, 2, 2, '#facc15');
+      if (isFemale) {
+        // Cute soft blouse neckline & pearl/gold cardigan buttons
+        pb.roundRect(cx - 3, chestY + 1, 6, 5, 2, SHIRT_WHITE, '#475569');
+        pb.rect(cx - 1, chestY + 6, 2, hipY - chestY - 7, p.jacket.sh);
+        pb.set(cx, chestY + 7, '#fef08a');
+        pb.set(cx, chestY + 10, '#fef08a');
+      } else {
+        pb.roundRect(cx - 3, chestY + 2, 6, hipY - chestY - 3, 1, SHIRT_WHITE, '#475569');
+        pb.rect(cx + 5, chestY + 6, 2, 2, '#facc15');
+      }
       drawSingleBag(pb, bagStyle, p.bag, cx, chestY + 7 + k.packDy, 'front');
     }
-    pb.rect(cx - 8, hipY - 2, 17, 3, isBack ? BELT_BROWN.sh : BELT_BROWN.base);
-    if (!isBack) {
-      pb.roundRect(cx - 2, hipY - 3, 5, 4, 0, BUCKLE_SILVER, INK);
+    if (isFemale) {
+      pb.rect(cx - 7, hipY - 2, 15, 2, isBack ? p.bag.deep : p.bag.sh);
+      if (!isBack) pb.roundRect(cx - 2, hipY - 3, 4, 3, 1, GOLD_JEWEL_RAMP, INK);
     } else {
-      pb.rect(cx - 5, hipY - 3, 2, 4, BELT_BROWN.deep);
-      pb.rect(cx + 3, hipY - 3, 2, 4, BELT_BROWN.deep);
+      pb.rect(cx - 8, hipY - 2, 17, 3, isBack ? BELT_BROWN.sh : BELT_BROWN.base);
+      if (!isBack) {
+        pb.roundRect(cx - 2, hipY - 3, 5, 4, 0, BUCKLE_SILVER, INK);
+      } else {
+        pb.rect(cx - 5, hipY - 3, 2, 4, BELT_BROWN.deep);
+        pb.rect(cx + 3, hipY - 3, 2, 4, BELT_BROWN.deep);
+      }
     }
 
     // Single centered customizable backpack on back!
@@ -1635,23 +2040,25 @@ function renderHeroFrame(
     // Collar & strictly rigid integer head (locked over spine for silky SEGA stability)
     const headX = cx;
     const headY = chestY - 8;
-    pb.roundRect(cx - 6, chestY - 2, 13, 4, 2, p.jacket, INK);
+    pb.roundRect(cx - (isFemale ? 5 : 6), chestY - 2, isFemale ? 11 : 13, 4, 2, p.jacket, INK);
     if (!isBack) pb.rect(cx - 3, chestY - 1, 6, 3, p.skin.sh);
 
     if (!isBack) drawHoodBackdrop(headX, headY, 'front');
 
-    if (app.hatStyle !== 'hood' && (!isBack || app.hairStyle !== 'long')) {
-      pb.ellipse(headX - 9, headY + 1, 2.1, 2.5, p.skin, INK);
-      pb.ellipse(headX + 9, headY + 1, 2.1, 2.5, p.skin, INK);
+    const hidesBackEars =
+      isBack && (effectiveHair === 'long' || effectiveHair === 'wavy' || effectiveHair === 'bob');
+    if (app.hatStyle !== 'hood' && !hidesBackEars) {
+      pb.ellipse(headX - 9, headY + 1, 2.0, 2.4, p.skin, INK);
+      pb.ellipse(headX + 9, headY + 1, 2.0, 2.4, p.skin, INK);
     }
-    if (isBack && app.hatStyle !== 'hood' && app.hasGlasses && app.hairStyle !== 'long') {
+    if (isBack && app.hatStyle !== 'hood' && app.hasGlasses && !hidesBackEars) {
       pb.set(headX - 8, headY - 1, '#182030');
       pb.set(headX + 8, headY - 1, '#182030');
     }
 
-    const headRamp = isBack && app.hairStyle !== 'bald' ? p.hair : p.skin;
-    pb.ellipse(headX, headY, 8.8, 7.8, headRamp, INK);
-    if (isBack && app.hairStyle === 'bald' && app.hatStyle !== 'hood') {
+    const headRamp = isBack && effectiveHair !== 'bald' ? p.hair : p.skin;
+    pb.ellipse(headX, headY, isFemale ? 8.6 : 8.8, 7.8, headRamp, INK);
+    if (isBack && effectiveHair === 'bald' && app.hatStyle !== 'hood') {
       pb.rect(headX - 2, headY - 4, 4, 2, p.skin.spec ?? p.skin.hi);
     }
     if (!isBack) drawFaceDetails(headX, headY, 'front');
@@ -1670,16 +2077,20 @@ let sharedMirrorCtx: CanvasRenderingContext2D | null = null;
 
 function getAppearanceKey(app: PlayerAppearance): string {
   return [
+    app.gender || 'fiú',
     app.skinTone,
     app.hairStyle,
     app.hairColor,
     app.hatStyle,
     app.jacketColor,
     app.pantsColor,
-    app.bagStyle || 'classic',
-    app.bagColor || '#3b82f6',
+    app.bottomStyle || (app.gender === 'lány' ? 'pleated_skirt' : 'pants'),
+    app.bagStyle || (app.gender === 'lány' ? 'mini_backpack' : 'classic'),
+    app.bagColor || (app.gender === 'lány' ? '#e879a8' : '#3b82f6'),
     app.hasGlasses ? 1 : 0,
     app.hasBeard ? 1 : 0,
+    app.hasEarrings ? 1 : 0,
+    app.hasMakeup ? 1 : 0,
     app.expression || 'gentle'
   ].join('|');
 }
@@ -1757,7 +2168,7 @@ function getGradedHero128(
   frameIdx: number,
   isMoving: boolean
 ): HTMLCanvasElement | null {
-  const key = `${app.skinTone}|${app.hairColor}|${app.hairStyle}|${app.hatStyle}|${app.jacketColor}|${app.pantsColor}|${app.bagStyle || 'classic'}|${app.bagColor || '#3b82f6'}|${app.hasBeard ? 1 : 0}|${app.hasGlasses ? 1 : 0}|${app.expression || 'gentle'}|${dir4}|${isMoving ? 'w' : 'i'}|${frameIdx}`;
+  const key = `${getAppearanceKey(app)}|${dir4}|${isMoving ? 'w' : 'i'}|${frameIdx}`;
   const hit = heroAtmoCache.get(key);
   if (hit) return hit;
 

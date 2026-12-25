@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Flower2, Leaf, Snowflake, Sun } from 'lucide-react';
 import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile, isTileWalkable } from '../data/maps';
 import {
+  PANEL_SECRET_REWARDS,
   PANEL_THOUGHT_LINES,
+  PanelSecretReward,
   PanelThoughtTopic,
+  SECRET_SPOT_COORDS,
   getPanelPropThought
 } from '../data/panelThoughts';
-import { Checkpoint, CreatureInstance, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
+import { Checkpoint, CreatureInstance, DEFAULT_FEMALE_APPEARANCE, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, PlayerBackstory, TileKind, ZoneId, ZoneMap } from '../types/game';
 import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
 import {
   MAP_REF_W,
@@ -70,11 +73,14 @@ interface OverworldMapProps {
   } | null;
   statusBanner: string;
   playerAppearance?: PlayerAppearance;
+  playerBackstory?: PlayerBackstory;
   activeCheckpoint: Checkpoint;
   onMovePlayer: (nx: number, ny: number, newZone?: ZoneId) => void;
   onInteractNpc: (npc: MapNpc) => void;
   onAdvanceDialogue: () => void;
   onTriggerHealStand: (zoneId: ZoneId, x: number, y: number, label: string) => void;
+  claimedGifts?: Record<string, boolean>;
+  onClaimSecret?: (reward: PanelSecretReward) => void;
   onUpdateAppearance: (next: PlayerAppearance) => void;
   onOpenShop: () => void;
   onUseRepont: () => void;
@@ -260,11 +266,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   activeDialogue,
   statusBanner,
   playerAppearance,
+  playerBackstory,
   activeCheckpoint,
   onMovePlayer,
   onInteractNpc,
   onAdvanceDialogue,
   onTriggerHealStand,
+  claimedGifts = {},
+  onClaimSecret,
   onUpdateAppearance,
   onOpenShop,
   onUseRepont,
@@ -304,6 +313,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onWithdrawFromStorage
 }) => {
   const zone = ZONES[zoneId];
+  const heroGender = playerBackstory?.gender ?? playerAppearance?.gender ?? 'fiú';
+  const effectiveAppearance: PlayerAppearance = useMemo(() => {
+    const base =
+      playerAppearance ||
+      (heroGender === 'lány' ? DEFAULT_FEMALE_APPEARANCE : DEFAULT_PLAYER_APPEARANCE);
+    if (heroGender === 'lány') {
+      return { ...base, gender: 'lány', hasBeard: false };
+    }
+    return { ...base, gender: 'fiú' };
+  }, [playerAppearance, heroGender]);
   const gridW = zone.grid[0]?.length ?? GRID_W;
   const isWidePanel = isWidePanelFloor(zoneId);
   const isWideScroll = isWideScrollingZone(zoneId);
@@ -351,7 +370,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [showElevatorPanel, setShowElevatorPanel] = useState<boolean>(false);
   const [showClockModal, setShowClockModal] = useState<boolean>(false);
   const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
-  const thoughtTimerRef = React.useRef<number | null>(null);
+  const thoughtActiveRef = React.useRef<boolean>(false);
+  const thoughtShownAtRef = React.useRef<number>(0);
   const thoughtIdxRef = React.useRef<Partial<Record<PanelThoughtTopic, number>>>({});
   const thoughtAnchorRef = React.useRef<HTMLDivElement | null>(null);
   const thoughtTailRef = React.useRef<HTMLDivElement | null>(null);
@@ -389,26 +409,21 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     elevatorTimersRef.current = [];
   }, []);
 
-  const showThought = useCallback((topic: PanelThoughtTopic) => {
+  const showThought = useCallback((topic: PanelThoughtTopic, overrideText?: string) => {
     const lines = PANEL_THOUGHT_LINES[topic];
     const idx = (thoughtIdxRef.current[topic] ?? 0) % lines.length;
-    thoughtIdxRef.current[topic] = idx + 1;
-    if (thoughtTimerRef.current !== null) {
-      window.clearTimeout(thoughtTimerRef.current);
+    const text = overrideText ?? lines[idx];
+    if (!overrideText) {
+      thoughtIdxRef.current[topic] = idx + 1;
     }
-    setThoughtBubble({ id: Date.now() + Math.random(), text: lines[idx] });
-    thoughtTimerRef.current = window.setTimeout(() => {
-      setThoughtBubble(null);
-      thoughtTimerRef.current = null;
-    }, 4400);
+    thoughtActiveRef.current = true;
+    thoughtShownAtRef.current = performance.now();
+    setThoughtBubble({ id: Date.now() + Math.random(), text });
   }, []);
 
   useEffect(() => {
     return () => {
       clearElevatorTimers();
-      if (thoughtTimerRef.current !== null) {
-        window.clearTimeout(thoughtTimerRef.current);
-      }
     };
   }, [clearElevatorTimers]);
 
@@ -453,7 +468,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const lastSyncedZoneRef = React.useRef<ZoneId>(zoneId);
   const clickTargetRef = React.useRef<{ x: number; y: number } | null>(null);
   const stepSfxAccRef = React.useRef<number>(0);
-  const npcBumpCooldownRef = React.useRef<number>(0);
   const isMovingRef = React.useRef<boolean>(false);
   const facingRef = React.useRef<'left' | 'right'>(facing);
   const dir8Ref = React.useRef<HeroDir8>(dir8);
@@ -489,7 +503,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onChangeElevatorFloor,
     onPistaExitComplete,
     onBeggarResolutionComplete,
-    onStatusMessage
+    onStatusMessage,
+    claimedGifts,
+    onClaimSecret
   });
   stateRef.current = {
     zone,
@@ -521,8 +537,25 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onChangeElevatorFloor,
     onPistaExitComplete,
     onBeggarResolutionComplete,
-    onStatusMessage
+    onStatusMessage,
+    claimedGifts,
+    onClaimSecret
   };
+
+  const triggerTopicInteraction = useCallback(
+    (topic: PanelThoughtTopic) => {
+      const reward = PANEL_SECRET_REWARDS[topic];
+      const s = stateRef.current;
+      if (reward && s.onClaimSecret && !s.claimedGifts[reward.flagId]) {
+        s.onClaimSecret(reward);
+        showThought(topic, reward.foundText);
+        return;
+      }
+      soundFx.playSelect();
+      showThought(topic);
+    },
+    [showThought]
+  );
 
   const applyVisualTransforms = useCallback(
     (fx: number, fy: number, zId: ZoneId, camX: number = fx, camY: number = fy, now?: number) => {
@@ -1196,8 +1229,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         const npcX = npc.id === 'panel_pista' ? 17.35 : npc.x;
         const npcY = npc.id === 'panel_pista' ? 8.05 : npc.y;
-        const hitX = npc.id === 'panel_pista' ? 0.95 : npc.id === 'trafik_shopkeeper' ? 0.92 : 0.56;
-        const hitY = npc.id === 'panel_pista' ? 0.58 : npc.id === 'trafik_shopkeeper' ? 0.92 : 0.42;
+        const hitX =
+          npc.id === 'panel_pista'
+            ? 0.95
+            : npc.id === 'trafik_shopkeeper'
+            ? 0.92
+            : npc.spriteVariant === 'pigeon'
+            ? 0.34
+            : 0.56;
+        const hitY =
+          npc.id === 'panel_pista'
+            ? 0.58
+            : npc.id === 'trafik_shopkeeper'
+            ? 0.92
+            : npc.spriteVariant === 'pigeon'
+            ? 0.28
+            : 0.42;
 
         if (Math.abs(fx - npcX) < hitX && Math.abs(fy - npcY) < hitY) {
           // NEVER trap the player inside an NPC: allow moving away if already overlapping!
@@ -1306,8 +1353,43 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         soundFx.playSelect();
         s.onInteractNpc(trafikos);
       }
+    } else {
+      // Check nearby unclaimed secret spot first (including walkable props like playground sandpit/bench)
+      const nearSecret = SECRET_SPOT_COORDS.find(
+        (sp) =>
+          sp.zoneId === s.zoneId &&
+          PANEL_SECRET_REWARDS[sp.topic] &&
+          !s.claimedGifts[PANEL_SECRET_REWARDS[sp.topic]!.flagId] &&
+          Math.hypot(sp.x - fx, sp.y - fy) <= 2.1
+      );
+      if (nearSecret) {
+        triggerTopicInteraction(nearSecret.topic);
+        return;
+      }
+      // Check adjacent decorative props (up/left/right/down/current) so E/Space/Enter inspects them too
+      const offsets: [number, number][] = [
+        [0, -1],
+        [-1, 0],
+        [1, 0],
+        [0, 1],
+        [0, -2],
+        [0, 0]
+      ];
+      for (const [ox, oy] of offsets) {
+        const topic = getPanelPropThought(s.zoneId, tx + ox, ty + oy);
+        if (topic) {
+          triggerTopicInteraction(topic);
+          return;
+        }
+      }
+      if (s.zoneId === 'panel_playground') {
+        if (fx >= 5 && fx <= 8.2 && fy <= 8.5) triggerTopicInteraction('playgroundSeesaw');
+        else if (fx >= 9.5 && fx <= 13.0 && fy <= 8.6) triggerTopicInteraction('playgroundSandpit');
+        else if (fx >= 16.0 && fx <= 18.8 && fy <= 8.6) triggerTopicInteraction('playgroundBench');
+        else if (fx >= 18.9 && fx <= 21.0 && fy <= 8.6) triggerTopicInteraction('playgroundBin');
+      }
     }
-  }, [handleOpenElevatorPanel]);
+  }, [handleOpenElevatorPanel, triggerTopicInteraction]);
 
   // Continuous 60fps free-movement rAF loop with smooth diagonal normalization & wall sliding
   useEffect(() => {
@@ -1319,9 +1401,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       lastTs = now;
 
       const s = stateRef.current;
-      if (npcBumpCooldownRef.current > 0) {
-        npcBumpCooldownRef.current = Math.max(0, npcBumpCooldownRef.current - dt);
-      }
 
       let mx = 0;
       let my = 0;
@@ -1368,17 +1447,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         let nx = posRef.current.x;
         let ny = posRef.current.y;
-        let bumpedNpc: MapNpc | undefined;
 
         if (mx !== 0) {
           const resX = canOccupy(nx + mx, ny, s.zone, nx, ny);
           if (resX.ok) nx += mx;
-          else if (resX.hitNpc) bumpedNpc = resX.hitNpc;
         }
         if (my !== 0) {
           const resY = canOccupy(nx, ny + my, s.zone, nx, ny);
           if (resY.ok) ny += my;
-          else if (resY.hitNpc && !bumpedNpc) bumpedNpc = resY.hitNpc;
         }
 
         const actuallyMoved =
@@ -1386,6 +1462,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         if (actuallyMoved) {
           posRef.current = { x: nx, y: ny };
+          if (thoughtActiveRef.current && now - thoughtShownAtRef.current >= 3000) {
+            thoughtActiveRef.current = false;
+            setThoughtBubble(null);
+          }
 
           stepSfxAccRef.current += dt;
           if (stepSfxAccRef.current >= 0.28) {
@@ -1460,14 +1540,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         } else if (clickTargetRef.current) {
           // Stop auto-walk when blocked by a wall or NPC
           clickTargetRef.current = null;
-        }
-
-        if (bumpedNpc && npcBumpCooldownRef.current <= 0) {
-          npcBumpCooldownRef.current = 0.8;
-          clickTargetRef.current = null;
-          heldStackRef.current = [];
-          soundFx.playSelect();
-          s.onInteractNpc(bumpedNpc);
         }
 
         if (actuallyMoved && !isMovingRef.current) {
@@ -1895,7 +1967,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             >
               <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
                 <HeroMirrorPortrait
-                  appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+                  appearance={effectiveAppearance}
                   size={120}
                 />
               </div>
@@ -1975,8 +2047,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     } else {
                       const topic = getPanelPropThought(zoneId, x, y);
                       if (topic) {
-                        soundFx.playSelect();
-                        showThought(topic);
+                        triggerTopicInteraction(topic);
                       }
                     }
                   }}
@@ -2563,7 +2634,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                         : npc.spriteVariant === 'clue_note'
                         ? '135%'
                         : zoneId === 'panel_trafik'
-                        ? '445%'
+                        ? '540%'
                         : isWidePanel
                         ? '440%'
                         : isPanelExteriorZone(zoneId)
@@ -2614,7 +2685,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       : zoneId === 'room'
                       ? '540%'
                       : zoneId === 'panel_trafik'
-                      ? '475%'
+                      ? '650%'
                       : isPanelExteriorZone(zoneId)
                       ? '365%'
                       : isWidePanel
@@ -2631,7 +2702,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 }}
               >
                 <HeroCustomSprite
-                  appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+                  appearance={effectiveAppearance}
                   facing={facing}
                   dir8={dir8}
                   isMoving={isMoving}
@@ -2641,7 +2712,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               </div>
             ) : (
               <HeroCustomSprite
-                appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+                appearance={effectiveAppearance}
                 size={60}
                 facing={facing}
                 dir8={dir8}
@@ -2682,6 +2753,42 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               </React.Fragment>
             );
           })}
+
+        {/* Subtle twinkling golden pixel glints hinting at unclaimed hidden outdoor/interior secrets */}
+        {SECRET_SPOT_COORDS.filter((sp) => {
+          if (sp.zoneId !== zoneId) return false;
+          const rew = PANEL_SECRET_REWARDS[sp.topic];
+          return Boolean(rew && !claimedGifts[rew.flagId]);
+        }).map((sp) => (
+          <button
+            key={`secret-${sp.topic}`}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (activeDialogue) {
+                onAdvanceDialogue();
+                return;
+              }
+              triggerTopicInteraction(sp.topic);
+            }}
+            aria-label="Titkos csillogás"
+            className="absolute flex items-center justify-center cursor-pointer group focus:outline-none"
+            style={{
+              left: `${((sp.x + 0.5) / gridW) * 100}%`,
+              top: `${((sp.y + 0.5) / GRID_H) * 100}%`,
+              width: '26px',
+              height: '26px',
+              transform: `translate(calc(-50% + ${sp.offsetX ?? 0}px), calc(-50% + ${sp.offsetY ?? 0}px))`,
+              zIndex: 1090
+            }}
+          >
+            <span className="relative flex items-center justify-center w-3 h-3 animate-pulse">
+              <span className="w-2.5 h-0.5 bg-amber-200/90 shadow-[0_0_8px_rgba(253,224,71,0.95)] group-hover:scale-125 transition-transform" />
+              <span className="w-0.5 h-2.5 bg-amber-100/95 absolute shadow-[0_0_8px_rgba(253,224,71,0.95)] group-hover:scale-125 transition-transform" />
+              <span className="w-1 h-1 bg-white absolute" />
+            </span>
+          </button>
+        ))}
 
         {/* Uniform ambient vignette applied above background, entities & occluders for seamless blending */}
         <div
@@ -3069,7 +3176,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {/* Side-by-Side Bathroom Mirror Customizer Modal */}
         {zoneId === 'bathroom' && showMirrorEditor && (
           <MirrorCustomizerModal
-            appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+            appearance={effectiveAppearance}
+            gender={heroGender}
             onChange={onUpdateAppearance}
             onClose={() => setShowMirrorEditor(false)}
             title="Fürdőszobai Tükör · Megjelenés és Név"

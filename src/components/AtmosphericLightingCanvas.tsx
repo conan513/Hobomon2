@@ -13,6 +13,7 @@ import {
   getTimeOfDayLighting,
   rgbCss
 } from '../utils/timeOfDay';
+import { MAP_REF_H, MAP_REF_W, WORLD_OCCLUDERS } from '../utils/worldOccluders';
 
 type LayerMode = 'gi_color' | 'gi_bounce' | 'backdrop' | 'beams_back' | 'foreground' | 'beams' | 'both';
 type ThemeId = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
@@ -1209,6 +1210,47 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       targetCtx.globalCompositeOperation = 'source-over';
     };
 
+    const punchOutFrontWorldOccluders = (
+      targetCtx: CanvasRenderingContext2D,
+      selfOcc: OccluderBox,
+      zoneKey: ZoneId | undefined,
+      canvasW: number,
+      canvasH: number,
+      destX: number,
+      destY: number
+    ) => {
+      if (!zoneKey) return;
+      const list = WORLD_OCCLUDERS[zoneKey];
+      if (!list || list.length === 0) return;
+      const selfZ = selfOcc.zOrder ?? selfOcc.y + selfOcc.h;
+      const refW =
+        zoneKey === 'panel_courtyard' ||
+        zoneKey === 'panel_storage' ||
+        zoneKey === 'panel_parking' ||
+        zoneKey === 'panel_playground'
+          ? 2307
+          : MAP_REF_W;
+      const prevComp = targetCtx.globalCompositeOperation;
+      const prevAlpha = targetCtx.globalAlpha;
+      targetCtx.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < list.length; i++) {
+        const wocc = list[i];
+        if (Math.round(wocc.footY) <= selfZ || wocc.points.length < 3) continue;
+        targetCtx.globalAlpha = wocc.opacity ?? 1;
+        targetCtx.beginPath();
+        for (let p = 0; p < wocc.points.length; p++) {
+          const lx = (wocc.points[p][0] / refW) * canvasW - destX;
+          const ly = (wocc.points[p][1] / MAP_REF_H) * canvasH - destY;
+          if (p === 0) targetCtx.moveTo(lx, ly);
+          else targetCtx.lineTo(lx, ly);
+        }
+        targetCtx.closePath();
+        targetCtx.fill();
+      }
+      targetCtx.globalAlpha = prevAlpha;
+      targetCtx.globalCompositeOperation = prevComp;
+    };
+
     const drawFlippedShadow = (
       dest: CanvasRenderingContext2D, sil: CleanSilhouette, ox: number, oy: number, ow: number, oh: number,
       skewX: number, shH: number, c0: string, c1: string, c2: string, mid: number,
@@ -1241,6 +1283,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       sctx.fillRect(0, 0, rw, rh);
       if (maskOpts) {
         punchOutFrontCharacters(sctx, maskOpts.selfOcc, maskOpts.occluders, minX, minY, rw, rh, maskOpts.now, true);
+        punchOutFrontWorldOccluders(sctx, maskOpts.selfOcc, zoneIdRef.current, sizeRef.current.w, sizeRef.current.h, minX, minY);
       }
       sctx.globalCompositeOperation = 'source-over';
       dest.drawImage(shadowScratch, 0, 0, srw, srh, minX, minY, rw, rh);
@@ -1733,6 +1776,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             cctx.imageSmoothingEnabled = false;
             cctx.drawImage(sil.upright, locX, locY, ow, oh);
             punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
+            punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
             cctx.globalCompositeOperation = 'source-over';
             ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
 
@@ -1755,6 +1799,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               wg.addColorStop(1, `rgba(${hit.r},${hit.g},${hit.b},0)`);
               cctx.fillStyle = wg; cctx.fillRect(0, 0, sw, sh);
               punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
+              punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
               ctx.imageSmoothingEnabled = false;
               ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
 
@@ -1767,6 +1812,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               cctx.fillStyle = `rgba(${Math.min(255, Math.round(hit.r * 0.78 + 56))},${Math.min(255, Math.round(hit.g * 0.78 + 56))},${Math.min(255, Math.round(hit.b * 0.78 + 56))},${rA.toFixed(3)})`;
               cctx.fillRect(0, 0, sw, sh);
               punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
+              punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
               ctx.imageSmoothingEnabled = true;
               ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
             }

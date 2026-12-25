@@ -710,7 +710,7 @@ export const HeroCustomSprite: React.FC<{
 
     const drawFrame = (t: number) => {
       const frame = computeHeroAnimFrame(t, prefersReduced ? false : isMoving);
-      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.expression || 'gentle'}`;
+      const appKey = `${appearance.gender || 'fiú'}|${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bottomStyle || ''}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.hasEarrings ? 1 : 0}|${appearance.hasMakeup ? 1 : 0}|${appearance.expression || 'gentle'}`;
       const poseKey = `h16|${resolvedDir4}|${isMoving ? 'w' : 'i'}|${hideGroundShadow ? 'ns' : 's'}|${frame}|${appKey}`;
       if (!setSpritePoseKey(c, poseKey)) return;
       draw16BitHeroFrame(
@@ -778,7 +778,7 @@ export const HeroMirrorPortrait: React.FC<{
     let rafId = 0;
     const drawFrame = (t: number) => {
       const frame = computeHeroAnimFrame(t, false);
-      const appKey = `${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.expression || 'gentle'}`;
+      const appKey = `${appearance.gender || 'fiú'}|${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bottomStyle || ''}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.hasEarrings ? 1 : 0}|${appearance.hasMakeup ? 1 : 0}|${appearance.expression || 'gentle'}`;
       if (!setSpritePoseKey(c, `h16_bust|${frame}|${appKey}`)) return;
       draw16BitHeroMirrorBust(ctx, appearance, t);
     };

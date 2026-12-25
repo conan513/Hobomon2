@@ -17,6 +17,7 @@ import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatur
 import { ITEMS } from './data/items';
 import { MOVES } from './data/moves';
 import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile } from './data/maps';
+import { PanelSecretReward } from './data/panelThoughts';
 import {
   computeAllStats,
   ensureCreatureStats,
@@ -187,9 +188,13 @@ export function App() {
   const [stepsSinceRepont, setStepsSinceRepont] = useState<number>(
     existingSave?.stepsSinceRepont ?? 10
   );
-  const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(
-    existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE
-  );
+  const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(() => {
+    const savedApp = existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE;
+    const savedGender = existingSave?.playerBackstory?.gender ?? savedApp.gender ?? 'fiú';
+    return savedGender === 'lány'
+      ? { ...savedApp, gender: 'lány', hasBeard: false }
+      : { ...savedApp, gender: 'fiú' };
+  });
   const [playerBackstory, setPlayerBackstory] = useState<PlayerBackstory>(
     existingSave?.playerBackstory || DEFAULT_PLAYER_BACKSTORY
   );
@@ -1026,6 +1031,23 @@ export function App() {
     );
   };
 
+  const handleClaimSecret = (reward: PanelSecretReward) => {
+    if (claimedGifts[reward.flagId]) return;
+    setClaimedGifts((prev) => ({ ...prev, [reward.flagId]: true }));
+    if (reward.forint) {
+      setForint((f) => f + reward.forint!);
+    }
+    if (reward.itemId) {
+      const addCount = reward.count ?? 1;
+      setInventory((prev) => ({
+        ...prev,
+        [reward.itemId!]: (prev[reward.itemId!] || 0) + addCount
+      }));
+    }
+    soundFx.playCoin();
+    setStatusBanner(`Titkos lelet! ${reward.foundText.replace(/^[„"]|[”"]$/g, '')}`);
+  };
+
   const handleInteractNpc = (npc: MapNpc) => {
     // Handle one-time item gift
     if (npc.givesGiftItem && !claimedGifts[npc.givesGiftItem.flagId]) {
@@ -1422,15 +1444,22 @@ export function App() {
                 activeDialogue={activeDialogue}
                 statusBanner={statusBanner}
                 playerAppearance={playerAppearance}
+                playerBackstory={playerBackstory}
                 activeCheckpoint={lastCheckpoint}
                 onMovePlayer={handleMovePlayer}
                 onInteractNpc={handleInteractNpc}
                 onAdvanceDialogue={handleAdvanceDialogue}
                 onTriggerHealStand={handleInteractHealStand}
+                claimedGifts={claimedGifts}
+                onClaimSecret={handleClaimSecret}
                 onUpdateAppearance={(next) => {
-                  setPlayerAppearance(next);
+                  const normalized: PlayerAppearance =
+                    playerBackstory.gender === 'lány'
+                      ? { ...next, gender: 'lány', hasBeard: false }
+                      : { ...next, gender: 'fiú' };
+                  setPlayerAppearance(normalized);
                   setStatusBanner(
-                    `Megjelenés frissítve a fürdőszobai tükörnél (${next.name || 'Hősünk'})!`
+                    `Megjelenés frissítve a fürdőszobai tükörnél (${normalized.name || (playerBackstory.gender === 'lány' ? 'Hősnőnk' : 'Hősünk')})!`
                   );
                 }}
                 onOpenShop={() => setActiveTab('shop')}

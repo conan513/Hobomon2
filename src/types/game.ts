@@ -411,33 +411,94 @@ export interface PendingBeggarResolution {
   startedAt: number;
 }
 
+export type HairStyleId =
+  | 'short'
+  | 'messy'
+  | 'long'
+  | 'bun'
+  | 'bald'
+  | 'wavy'
+  | 'ponytail'
+  | 'bob'
+  | 'twin_tails';
+
+export type HatStyleId =
+  | 'cap_red'
+  | 'beanie'
+  | 'cap_black'
+  | 'hood'
+  | 'none'
+  | 'bow'
+  | 'headband'
+  | 'beret'
+  | 'sunhat';
+
+export type BagStyleId =
+  | 'classic'
+  | 'tactical'
+  | 'satchel'
+  | 'sport'
+  | 'none'
+  | 'mini_backpack'
+  | 'purse'
+  | 'tote';
+
+export type BottomStyleId = 'pants' | 'pleated_skirt' | 'skirt' | 'shorts';
+
 export interface PlayerAppearance {
   name: string;
+  gender?: HeroGender;
   skinTone: string;
-  hairStyle: 'short' | 'messy' | 'long' | 'bun' | 'bald';
+  hairStyle: HairStyleId;
   hairColor: string;
-  hatStyle: 'cap_red' | 'beanie' | 'cap_black' | 'hood' | 'none';
+  hatStyle: HatStyleId;
   jacketColor: string;
   pantsColor: string;
-  bagStyle?: 'classic' | 'tactical' | 'satchel' | 'sport' | 'none';
+  bottomStyle?: BottomStyleId;
+  bagStyle?: BagStyleId;
   bagColor?: string;
   hasGlasses: boolean;
   hasBeard: boolean;
+  hasEarrings?: boolean;
+  hasMakeup?: boolean;
   expression?: 'gentle' | 'determined' | 'sleepy' | 'happy' | 'smug' | 'surprised';
 }
 
 export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Hősünk',
+  gender: 'fiú',
   skinTone: '#f1be9e',
   hairStyle: 'messy',
   hairColor: '#633f28',
   hatStyle: 'cap_black',
   jacketColor: '#256ba3',
   pantsColor: '#496f8c',
+  bottomStyle: 'pants',
   bagStyle: 'classic',
   bagColor: '#8b6d4e',
   hasGlasses: false,
   hasBeard: false,
+  hasEarrings: false,
+  hasMakeup: false,
+  expression: 'gentle'
+};
+
+export const DEFAULT_FEMALE_APPEARANCE: PlayerAppearance = {
+  name: 'Hősnőnk',
+  gender: 'lány',
+  skinTone: '#f9d5be',
+  hairStyle: 'wavy',
+  hairColor: '#5c3322',
+  hatStyle: 'bow',
+  jacketColor: '#be185d',
+  pantsColor: '#334155',
+  bottomStyle: 'pleated_skirt',
+  bagStyle: 'mini_backpack',
+  bagColor: '#e879a8',
+  hasGlasses: false,
+  hasBeard: false,
+  hasEarrings: true,
+  hasMakeup: true,
   expression: 'gentle'
 };
 

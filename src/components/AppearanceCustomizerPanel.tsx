@@ -1,16 +1,27 @@
 import React, { useState } from 'react';
 import { Shuffle } from 'lucide-react';
-import { PlayerAppearance } from '../types/game';
+import {
+  BagStyleId,
+  BottomStyleId,
+  HairStyleId,
+  HatStyleId,
+  HeroGender,
+  PlayerAppearance
+} from '../types/game';
 import { soundFx } from '../utils/sound';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 
 export const SKIN_SWATCHES = ['#f9d5be', '#f1be9e', '#dea079', '#b87650', '#7e4a30'];
 export const HAIR_SWATCHES = ['#2a1b14', '#4a2e1d', '#8c5328', '#d6a44e', '#64748b'];
+export const FEMALE_HAIR_SWATCHES = ['#241612', '#5c3322', '#a0522d', '#e5b869', '#881337', '#475569'];
 export const JACKET_SWATCHES = ['#2563eb', '#dc2626', '#0f766e', '#7c3aed', '#d97706', '#334155'];
+export const FEMALE_JACKET_SWATCHES = ['#be185d', '#e11d48', '#7e22ce', '#0f766e', '#d97706', '#2563eb', '#cbd5e1', '#334155'];
 export const PANTS_SWATCHES = ['#1e293b', '#334155', '#1d4ed8', '#3f3f46', '#57534e'];
+export const FEMALE_BOTTOM_SWATCHES = ['#334155', '#881337', '#be185d', '#1d4ed8', '#5b21b6', '#78350f', '#0f172a', '#d6d3d1'];
 export const BAG_SWATCHES = ['#3b82f6', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#334155'];
+export const FEMALE_BAG_SWATCHES = ['#e879a8', '#be123c', '#a855f7', '#0d9488', '#d97706', '#e2e8f0'];
 
-export const HAIR_STYLES: { id: PlayerAppearance['hairStyle']; label: string }[] = [
+export const HAIR_STYLES: { id: HairStyleId; label: string }[] = [
   { id: 'messy', label: 'Kócos' },
   { id: 'short', label: 'Rövid' },
   { id: 'long', label: 'Hosszú' },
@@ -18,7 +29,16 @@ export const HAIR_STYLES: { id: PlayerAppearance['hairStyle']; label: string }[]
   { id: 'bald', label: 'Kopasz' }
 ];
 
-export const HAT_STYLES: { id: PlayerAppearance['hatStyle']; label: string }[] = [
+export const FEMALE_HAIR_STYLES: { id: HairStyleId; label: string }[] = [
+  { id: 'wavy', label: 'Hullámos' },
+  { id: 'long', label: 'Hosszú' },
+  { id: 'ponytail', label: 'Lófarok' },
+  { id: 'bob', label: 'Bubi' },
+  { id: 'bun', label: 'Konty' },
+  { id: 'twin_tails', label: 'Két copf' }
+];
+
+export const HAT_STYLES: { id: HatStyleId; label: string }[] = [
   { id: 'cap_red', label: 'Piros sildes' },
   { id: 'cap_black', label: 'Fekete sildes' },
   { id: 'beanie', label: 'Sapka' },
@@ -26,11 +46,36 @@ export const HAT_STYLES: { id: PlayerAppearance['hatStyle']; label: string }[] =
   { id: 'none', label: 'Nincs' }
 ];
 
-export const BAG_STYLES: { id: NonNullable<PlayerAppearance['bagStyle']>; label: string }[] = [
+export const FEMALE_HAT_STYLES: { id: HatStyleId; label: string }[] = [
+  { id: 'bow', label: 'Masni' },
+  { id: 'headband', label: 'Hajpánt' },
+  { id: 'beret', label: 'Barett' },
+  { id: 'sunhat', label: 'Szalmakalap' },
+  { id: 'beanie', label: 'Sapka' },
+  { id: 'hood', label: 'Kapucni' },
+  { id: 'none', label: 'Nincs' }
+];
+
+export const FEMALE_BOTTOM_STYLES: { id: BottomStyleId; label: string }[] = [
+  { id: 'pleated_skirt', label: 'Rakott szoknya' },
+  { id: 'skirt', label: 'Szoknya' },
+  { id: 'shorts', label: 'Sort' },
+  { id: 'pants', label: 'Nadrág' }
+];
+
+export const BAG_STYLES: { id: BagStyleId; label: string }[] = [
   { id: 'classic', label: 'Hátizsák' },
   { id: 'tactical', label: 'Taktikai' },
   { id: 'satchel', label: 'Oldaltáska' },
   { id: 'sport', label: 'Sportzsák' },
+  { id: 'none', label: 'Nincs' }
+];
+
+export const FEMALE_BAG_STYLES: { id: BagStyleId; label: string }[] = [
+  { id: 'mini_backpack', label: 'Kishátizsák' },
+  { id: 'purse', label: 'Kézitáska' },
+  { id: 'tote', label: 'Vászontáska' },
+  { id: 'satchel', label: 'Oldaltáska' },
   { id: 'none', label: 'Nincs' }
 ];
 
@@ -43,8 +88,27 @@ export const EXPRESSION_STYLES: { id: NonNullable<PlayerAppearance['expression']
   { id: 'surprised', label: 'Meglepett' }
 ];
 
+function normalizeForGender(app: PlayerAppearance, gender: HeroGender): PlayerAppearance {
+  if (gender !== 'lány') {
+    return { ...app, gender: 'fiú' };
+  }
+  const hairOk = FEMALE_HAIR_STYLES.some((h) => h.id === app.hairStyle);
+  const hatOk = FEMALE_HAT_STYLES.some((h) => h.id === app.hatStyle);
+  const bagOk = FEMALE_BAG_STYLES.some((b) => b.id === app.bagStyle);
+  return {
+    ...app,
+    gender: 'lány',
+    hasBeard: false,
+    hairStyle: hairOk ? app.hairStyle : app.hairStyle === 'short' ? 'bob' : 'wavy',
+    hatStyle: hatOk ? app.hatStyle : 'bow',
+    bagStyle: bagOk ? app.bagStyle : 'mini_backpack',
+    bottomStyle: app.bottomStyle || 'pleated_skirt'
+  };
+}
+
 interface AppearanceCustomizerPanelProps {
   appearance: PlayerAppearance;
+  gender?: HeroGender;
   onChange: (next: PlayerAppearance) => void;
   onClose?: () => void;
   title?: string;
@@ -54,31 +118,70 @@ interface AppearanceCustomizerPanelProps {
 
 export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps> = ({
   appearance,
+  gender,
   onChange,
   onClose,
   title,
   confirmLabel = 'Kész',
   stacked = false
 }) => {
+  const effectiveGender: HeroGender = gender ?? appearance.gender ?? 'fiú';
+  const isFemale = effectiveGender === 'lány';
+  const current = normalizeForGender(appearance, effectiveGender);
+
+  const hairOptions = isFemale ? FEMALE_HAIR_STYLES : HAIR_STYLES;
+  const hairSwatches = isFemale ? FEMALE_HAIR_SWATCHES : HAIR_SWATCHES;
+  const hatOptions = isFemale ? FEMALE_HAT_STYLES : HAT_STYLES;
+  const jacketSwatches = isFemale ? FEMALE_JACKET_SWATCHES : JACKET_SWATCHES;
+  const bottomSwatches = isFemale ? FEMALE_BOTTOM_SWATCHES : PANTS_SWATCHES;
+  const bagOptions = isFemale ? FEMALE_BAG_STYLES : BAG_STYLES;
+  const bagSwatches = isFemale ? FEMALE_BAG_SWATCHES : BAG_SWATCHES;
+
   const patch = (partial: Partial<PlayerAppearance>) => {
-    onChange({ ...appearance, ...partial });
+    const next = normalizeForGender({ ...current, ...partial }, effectiveGender);
+    onChange(next);
   };
 
   const randomizeAppearance = () => {
     soundFx.playSelect();
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    if (isFemale) {
+      onChange({
+        ...current,
+        gender: 'lány',
+        skinTone: pick(SKIN_SWATCHES),
+        hairStyle: pick(FEMALE_HAIR_STYLES).id,
+        hairColor: pick(FEMALE_HAIR_SWATCHES),
+        hatStyle: pick(FEMALE_HAT_STYLES).id,
+        jacketColor: pick(FEMALE_JACKET_SWATCHES),
+        pantsColor: pick(FEMALE_BOTTOM_SWATCHES),
+        bottomStyle: pick(FEMALE_BOTTOM_STYLES).id,
+        bagStyle: pick(FEMALE_BAG_STYLES).id,
+        bagColor: pick(FEMALE_BAG_SWATCHES),
+        hasGlasses: Math.random() < 0.3,
+        hasBeard: false,
+        hasEarrings: Math.random() < 0.7,
+        hasMakeup: Math.random() < 0.65,
+        expression: pick(EXPRESSION_STYLES).id
+      });
+      return;
+    }
     onChange({
-      ...appearance,
+      ...current,
+      gender: 'fiú',
       skinTone: pick(SKIN_SWATCHES),
       hairStyle: pick(HAIR_STYLES).id,
       hairColor: pick(HAIR_SWATCHES),
       hatStyle: pick(HAT_STYLES).id,
       jacketColor: pick(JACKET_SWATCHES),
       pantsColor: pick(PANTS_SWATCHES),
+      bottomStyle: 'pants',
       bagStyle: pick(BAG_STYLES).id,
       bagColor: pick(BAG_SWATCHES),
       hasGlasses: Math.random() < 0.35,
       hasBeard: Math.random() < 0.4,
+      hasEarrings: false,
+      hasMakeup: false,
       expression: pick(EXPRESSION_STYLES).id
     });
   };
@@ -116,7 +219,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="hero-name-input" className="font-semibold text-amber-300">
-              Hős neve
+              {isFemale ? 'Hősnő neve' : 'Hős neve'}
             </label>
             <button
               type="button"
@@ -131,9 +234,9 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
             id="hero-name-input"
             type="text"
             maxLength={18}
-            value={appearance.name}
+            value={current.name}
             onChange={(e) => patch({ name: e.target.value })}
-            placeholder="Hősünk"
+            placeholder={isFemale ? 'Hősnőnk' : 'Hősünk'}
             className="w-full px-2.5 py-1.5 bg-[#090d16] border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-400"
           />
 
@@ -150,7 +253,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ skinTone: hex });
                   }}
                   className={`w-6 h-6 border transition-transform cursor-pointer ${
-                    appearance.skinTone === hex
+                    current.skinTone === hex
                       ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
                       : 'border-slate-700'
                   }`}
@@ -166,7 +269,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
           <div className="space-y-1">
             <span className="text-slate-400">Frizura</span>
             <div className="flex flex-wrap gap-1">
-              {HAIR_STYLES.map((hs) => (
+              {hairOptions.map((hs) => (
                 <button
                   key={hs.id}
                   type="button"
@@ -175,7 +278,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ hairStyle: hs.id });
                   }}
                   className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
-                    appearance.hairStyle === hs.id
+                    current.hairStyle === hs.id
                       ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                       : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                   }`}
@@ -188,8 +291,8 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
 
           <div className="space-y-1">
             <span className="text-slate-400">Hajszín</span>
-            <div className="flex items-center gap-1.5">
-              {HAIR_SWATCHES.map((hex) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {hairSwatches.map((hex) => (
                 <button
                   key={hex}
                   type="button"
@@ -199,7 +302,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ hairColor: hex });
                   }}
                   className={`w-6 h-6 border transition-transform cursor-pointer ${
-                    appearance.hairColor === hex
+                    current.hairColor === hex
                       ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
                       : 'border-slate-700'
                   }`}
@@ -221,7 +324,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ expression: ex.id });
                   }}
                   className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
-                    (appearance.expression || 'gentle') === ex.id
+                    (current.expression || 'gentle') === ex.id
                       ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                       : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                   }`}
@@ -232,44 +335,77 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <button
               type="button"
               onClick={() => {
                 soundFx.playSelect();
-                patch({ hasGlasses: !appearance.hasGlasses });
+                patch({ hasGlasses: !current.hasGlasses });
               }}
               className={`px-2.5 py-1 border text-[11px] transition-colors cursor-pointer ${
-                appearance.hasGlasses
+                current.hasGlasses
                   ? 'bg-sky-500/25 border-sky-400 text-sky-200 font-semibold'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
               }`}
             >
-              Szemüveg: {appearance.hasGlasses ? 'Van' : 'Nincs'}
+              Szemüveg: {current.hasGlasses ? 'Van' : 'Nincs'}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playSelect();
-                patch({ hasBeard: !appearance.hasBeard });
-              }}
-              className={`px-2.5 py-1 border text-[11px] transition-colors cursor-pointer ${
-                appearance.hasBeard
-                  ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-semibold'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              Szakáll: {appearance.hasBeard ? 'Van' : 'Nincs'}
-            </button>
+            {isFemale ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    patch({ hasEarrings: !current.hasEarrings });
+                  }}
+                  className={`px-2.5 py-1 border text-[11px] transition-colors cursor-pointer ${
+                    current.hasEarrings
+                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-semibold'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Fülbevaló: {current.hasEarrings ? 'Van' : 'Nincs'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    patch({ hasMakeup: !current.hasMakeup });
+                  }}
+                  className={`px-2.5 py-1 border text-[11px] transition-colors cursor-pointer ${
+                    current.hasMakeup
+                      ? 'bg-rose-500/25 border-rose-400 text-rose-200 font-semibold'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Smink: {current.hasMakeup ? 'Van' : 'Nincs'}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playSelect();
+                  patch({ hasBeard: !current.hasBeard });
+                }}
+                className={`px-2.5 py-1 border text-[11px] transition-colors cursor-pointer ${
+                  current.hasBeard
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-semibold'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                Szakáll: {current.hasBeard ? 'Van' : 'Nincs'}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Block 3: Hat, Jacket, Pants, Bag */}
+        {/* Block 3: Hat, Bottom Style, Jacket, Pants/Skirt, Bag */}
         <div className={stacked ? 'space-y-2.5 pt-2.5 border-t border-slate-800/80' : 'space-y-2.5'}>
           <div className="space-y-1">
-            <span className="text-slate-400">Fejfedő</span>
+            <span className="text-slate-400">{isFemale ? 'Fejdísz / Fejfedő' : 'Fejfedő'}</span>
             <div className="flex flex-wrap gap-1">
-              {HAT_STYLES.map((ht) => (
+              {hatOptions.map((ht) => (
                 <button
                   key={ht.id}
                   type="button"
@@ -278,7 +414,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ hatStyle: ht.id });
                   }}
                   className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
-                    appearance.hatStyle === ht.id
+                    current.hatStyle === ht.id
                       ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                       : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                   }`}
@@ -289,21 +425,46 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
             </div>
           </div>
 
+          {isFemale && (
+            <div className="space-y-1">
+              <span className="text-slate-400">Alsó fazon</span>
+              <div className="flex flex-wrap gap-1">
+                {FEMALE_BOTTOM_STYLES.map((bt) => (
+                  <button
+                    key={bt.id}
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      patch({ bottomStyle: bt.id });
+                    }}
+                    className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                      (current.bottomStyle || 'pleated_skirt') === bt.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    {bt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
             <div className="space-y-1">
-              <span className="text-slate-400">Kabát</span>
+              <span className="text-slate-400">{isFemale ? 'Felső / Kardigán' : 'Kabát'}</span>
               <div className="flex flex-wrap gap-1.5">
-                {JACKET_SWATCHES.map((hex) => (
+                {jacketSwatches.map((hex) => (
                   <button
                     key={hex}
                     type="button"
-                    aria-label={`Kabát ${hex}`}
+                    aria-label={`${isFemale ? 'Felső' : 'Kabát'} ${hex}`}
                     onClick={() => {
                       soundFx.playSelect();
                       patch({ jacketColor: hex });
                     }}
                     className={`w-6 h-6 border transition-transform cursor-pointer ${
-                      appearance.jacketColor === hex
+                      current.jacketColor === hex
                         ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
                         : 'border-slate-700'
                     }`}
@@ -313,19 +474,27 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
               </div>
             </div>
             <div className="space-y-1">
-              <span className="text-slate-400">Nadrág</span>
+              <span className="text-slate-400">
+                {isFemale
+                  ? current.bottomStyle === 'pants'
+                    ? 'Nadrág színe'
+                    : current.bottomStyle === 'shorts'
+                    ? 'Sort színe'
+                    : 'Szoknya színe'
+                  : 'Nadrág'}
+              </span>
               <div className="flex flex-wrap gap-1.5">
-                {PANTS_SWATCHES.map((hex) => (
+                {bottomSwatches.map((hex) => (
                   <button
                     key={hex}
                     type="button"
-                    aria-label={`Nadrág ${hex}`}
+                    aria-label={`Alsó ${hex}`}
                     onClick={() => {
                       soundFx.playSelect();
                       patch({ pantsColor: hex });
                     }}
                     className={`w-6 h-6 border transition-transform cursor-pointer ${
-                      appearance.pantsColor === hex
+                      current.pantsColor === hex
                         ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
                         : 'border-slate-700'
                     }`}
@@ -339,7 +508,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
           <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
             <span className="text-slate-400">Táska</span>
             <div className="flex flex-wrap gap-1">
-              {BAG_STYLES.map((bg) => (
+              {bagOptions.map((bg) => (
                 <button
                   key={bg.id}
                   type="button"
@@ -348,7 +517,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                     patch({ bagStyle: bg.id });
                   }}
                   className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
-                    (appearance.bagStyle || 'classic') === bg.id
+                    (current.bagStyle || (isFemale ? 'mini_backpack' : 'classic')) === bg.id
                       ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                       : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                   }`}
@@ -357,9 +526,9 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                 </button>
               ))}
             </div>
-            {(appearance.bagStyle || 'classic') !== 'none' && (
+            {(current.bagStyle || (isFemale ? 'mini_backpack' : 'classic')) !== 'none' && (
               <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {BAG_SWATCHES.map((hex) => (
+                {bagSwatches.map((hex) => (
                   <button
                     key={hex}
                     type="button"
@@ -369,7 +538,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                       patch({ bagColor: hex });
                     }}
                     className={`w-6 h-6 border transition-transform cursor-pointer ${
-                      (appearance.bagColor || '#3b82f6') === hex
+                      (current.bagColor || (isFemale ? '#e879a8' : '#3b82f6')) === hex
                         ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
                         : 'border-slate-700'
                     }`}
@@ -387,6 +556,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
 
 interface MirrorCustomizerModalProps {
   appearance: PlayerAppearance;
+  gender?: HeroGender;
   onChange: (next: PlayerAppearance) => void;
   onClose: () => void;
   title?: string;
@@ -400,11 +570,15 @@ interface MirrorCustomizerModalProps {
  */
 export const MirrorCustomizerModal: React.FC<MirrorCustomizerModalProps> = ({
   appearance,
+  gender,
   onChange,
   onClose,
   title = 'Fürdőszobai Tükör',
   confirmLabel = 'Kész vagyok ▶'
 }) => {
+  const effectiveGender: HeroGender = gender ?? appearance.gender ?? 'fiú';
+  const isFemale = effectiveGender === 'lány';
+  const previewAppearance = normalizeForGender(appearance, effectiveGender);
   const [previewMode, setPreviewMode] = useState<'bust' | 'full'>('bust');
   const [fullDir, setFullDir] = useState<'south' | 'east' | 'north' | 'west'>('south');
 
@@ -429,7 +603,7 @@ export const MirrorCustomizerModal: React.FC<MirrorCustomizerModalProps> = ({
           <div className="w-full flex flex-col items-center gap-1">
             <div className="w-28 h-2 bg-amber-100/90 border border-amber-300 shadow-[0_0_24px_rgba(255,214,135,0.85)]" />
             <span className="font-pixel text-xs text-amber-200/90 tracking-wide">
-              {appearance.name.trim() || 'Hősünk'}
+              {previewAppearance.name.trim() || (isFemale ? 'Hősnőnk' : 'Hősünk')}
             </span>
           </div>
 
@@ -456,12 +630,12 @@ export const MirrorCustomizerModal: React.FC<MirrorCustomizerModalProps> = ({
               {/* Enlarged animated reflection */}
               {previewMode === 'bust' ? (
                 <div className="relative z-10 w-[108%] shrink-0 aspect-square translate-y-[4%] flex items-end justify-center [&_canvas]:!w-full [&_canvas]:!h-full">
-                  <HeroMirrorPortrait appearance={appearance} size={260} />
+                  <HeroMirrorPortrait appearance={previewAppearance} size={260} />
                 </div>
               ) : (
                 <div className="relative z-10 h-[92%] shrink-0 flex items-end justify-center pb-1">
                   <HeroCustomSprite
-                    appearance={appearance}
+                    appearance={previewAppearance}
                     dir8={fullDir}
                     isMoving={false}
                     fullHeight
@@ -549,7 +723,8 @@ export const MirrorCustomizerModal: React.FC<MirrorCustomizerModalProps> = ({
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#0e1523]">
           <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             <AppearanceCustomizerPanel
-              appearance={appearance}
+              appearance={previewAppearance}
+              gender={effectiveGender}
               onChange={onChange}
               onClose={onClose}
               title={title}

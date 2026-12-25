@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CREATURES, STARTER_IDS } from '../data/creatures';
 import {
+  DEFAULT_FEMALE_APPEARANCE,
   DEFAULT_PLAYER_APPEARANCE,
   DEFAULT_PLAYER_BACKSTORY,
   HeroGender,
@@ -94,11 +95,28 @@ const STARTER_REACTIONS: Record<string, { bubble: string; line: string }> = {
 
 const SILHOUETTE_APPEARANCE: PlayerAppearance = {
   ...DEFAULT_PLAYER_APPEARANCE,
+  gender: 'fiú',
   hairStyle: 'short',
   hatStyle: 'none',
   bagStyle: 'none',
+  bottomStyle: 'pants',
   hasGlasses: false,
-  hasBeard: false
+  hasBeard: false,
+  hasEarrings: false,
+  hasMakeup: false
+};
+
+const SILHOUETTE_FEMALE_APPEARANCE: PlayerAppearance = {
+  ...DEFAULT_FEMALE_APPEARANCE,
+  gender: 'lány',
+  hairStyle: 'wavy',
+  hatStyle: 'none',
+  bagStyle: 'none',
+  bottomStyle: 'pleated_skirt',
+  hasGlasses: false,
+  hasBeard: false,
+  hasEarrings: false,
+  hasMakeup: false
 };
 
 export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
@@ -177,7 +195,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     beat === 'bathroom_recruit';
   const curtainOpen = beat === 'bathroom_reveal' || beat === 'bathroom_recruit';
   const isHeroSilhouette = !hasRevealedSelf;
-  const heroSpriteAppearance = isHeroSilhouette ? SILHOUETTE_APPEARANCE : appearance;
+  const genderSilhouette =
+    backstory.gender === 'lány' ? SILHOUETTE_FEMALE_APPEARANCE : SILHOUETTE_APPEARANCE;
+  const heroSpriteAppearance = isHeroSilhouette
+    ? genderSilhouette
+    : {
+        ...appearance,
+        gender: backstory.gender,
+        hasBeard: backstory.gender === 'lány' ? false : appearance.hasBeard
+      };
   const chosenSpecies = CREATURES[selectedStarter];
 
   const clearTimers = () => {
@@ -363,10 +389,16 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     return clearTimers;
   }, [beat, selectedStarter, hasRevealedSelf]);
 
-  const cleanAppearance = (app: PlayerAppearance): PlayerAppearance => ({
-    ...app,
-    name: app.name.trim() || DEFAULT_PLAYER_APPEARANCE.name
-  });
+  const cleanAppearance = (app: PlayerAppearance): PlayerAppearance => {
+    const isFemale = backstory.gender === 'lány';
+    const fallbackName = isFemale ? DEFAULT_FEMALE_APPEARANCE.name : DEFAULT_PLAYER_APPEARANCE.name;
+    return {
+      ...app,
+      gender: backstory.gender,
+      hasBeard: isFemale ? false : app.hasBeard,
+      name: app.name.trim() || fallbackName
+    };
+  };
 
   const cleanBackstory = (bs: PlayerBackstory): PlayerBackstory => ({
     birthYear: bs.birthYear.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear,
@@ -455,6 +487,22 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const handleChooseGender = (gender: HeroGender) => {
     setBackstory((prev) => ({ ...prev, gender }));
+    setAppearance((prev) => {
+      const keepCustomName =
+        prev.name.trim() &&
+        prev.name !== DEFAULT_PLAYER_APPEARANCE.name &&
+        prev.name !== DEFAULT_FEMALE_APPEARANCE.name;
+      if (gender === 'lány') {
+        return {
+          ...DEFAULT_FEMALE_APPEARANCE,
+          name: keepCustomName ? prev.name : DEFAULT_FEMALE_APPEARANCE.name
+        };
+      }
+      return {
+        ...DEFAULT_PLAYER_APPEARANCE,
+        name: keepCustomName ? prev.name : DEFAULT_PLAYER_APPEARANCE.name
+      };
+    });
     setBeatIndex(BEAT_ORDER.indexOf('bus_rival'));
   };
 
@@ -1005,7 +1053,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 className="absolute bottom-[3%] left-1/2 -translate-x-1/2 w-[38%] h-[5%] rounded-full bg-black/75 blur-[3px]"
               />
               <HeroCustomSprite
-                appearance={SILHOUETTE_APPEARANCE}
+                appearance={genderSilhouette}
                 facing="left"
                 isMoving={false}
                 fullHeight
@@ -2287,6 +2335,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         {mirrorModalOpen && (
           <MirrorCustomizerModal
             appearance={appearance}
+            gender={backstory.gender}
             onChange={setAppearance}
             onClose={closeMirrorCustomizer}
             title="Fürdőszobai Tükör · Megjelenés és Név"

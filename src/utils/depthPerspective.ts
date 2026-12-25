@@ -34,8 +34,8 @@ export const ZONE_DEPTH_PERSPECTIVE: Record<ZoneId, ZoneDepthConfig> = {
   panel_storage: { minFootY: 7.75, maxFootY: 10.85, scaleAtMin: 0.84, scaleAtMax: 1.03, curve: 1.06 },
   // Parking lot: deepest exterior lane — player walks behind parked cars toward the lockup garages
   panel_parking: { minFootY: 6.45, maxFootY: 10.85, scaleAtMin: 0.70, scaleAtMax: 1.04, curve: 1.08 },
-  // Trafik interior: gentle depth across checkered linoleum floor
-  panel_trafik: { minFootY: 7.4, maxFootY: 10.9, scaleAtMin: 0.90, scaleAtMax: 1.04, curve: 1.04 },
+  // Trafik interior: gentle depth matching checkout counter back plane to foreground door/fridge
+  panel_trafik: { minFootY: 7.8, maxFootY: 10.85, scaleAtMin: 0.88, scaleAtMax: 1.05, curve: 1.05 },
   // Playground: deep yard extending behind sandpit/bench toward the panelház fence gate
   panel_playground: { minFootY: 7.1, maxFootY: 10.85, scaleAtMin: 0.76, scaleAtMax: 1.03, curve: 1.08 },
 
