@@ -1,5 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BattleArena } from './components/BattleArena';
+import {
+  BattleTransitionOverlay,
+  BattleTransitionPhase
+} from './components/BattleTransitionOverlay';
 import { CsovidexView } from './components/CsovidexView';
 import { GamePhoneButton, GamePhoneDrawer } from './components/GamePhone';
 import { GuideView } from './components/GuideView';
@@ -27,11 +31,21 @@ import {
   DEFAULT_PLAYER_APPEARANCE,
   MapNpc,
   NatureId,
+  PendingAmbush,
   PlayerAppearance,
   ZoneId
 } from './types/game';
+import { getDailyPanelBeggars } from './utils/panelBeggars';
 import { soundFx } from './utils/sound';
-import { START_GAME_MINUTES, normalizeMinutes } from './utils/timeOfDay';
+import {
+  DEFAULT_SEASON,
+  MINUTES_PER_DAY,
+  SEASONS,
+  SEASON_ORDER,
+  SeasonId,
+  START_GAME_MINUTES,
+  normalizeMinutes
+} from './utils/timeOfDay';
 
 const SAVE_STORAGE_KEY = 'csovimon_blaha_save_v1';
 
@@ -53,6 +67,9 @@ interface SavedGameData {
   lastCheckpoint?: Checkpoint;
   elevatorFloor?: PanelFloorId;
   gameMinutes?: number;
+  gameDay?: number;
+  knockedOutBeggars?: Record<string, number>;
+  season?: SeasonId;
 }
 
 const DEFAULT_BEDROOM_CHECKPOINT: Checkpoint = {
@@ -99,13 +116,26 @@ export function App() {
       ? normalizeMinutes(existingSave.gameMinutes)
       : START_GAME_MINUTES
   );
+  const [gameDay, setGameDay] = useState<number>(() =>
+    typeof existingSave?.gameDay === 'number' && existingSave.gameDay >= 1
+      ? Math.floor(existingSave.gameDay)
+      : 1
+  );
+  const [knockedOutBeggars, setKnockedOutBeggars] = useState<Record<string, number>>(
+    existingSave?.knockedOutBeggars || {}
+  );
+  const [season, setSeason] = useState<SeasonId>(() =>
+    existingSave?.season && SEASON_ORDER.includes(existingSave.season)
+      ? existingSave.season
+      : DEFAULT_SEASON
+  );
   const [timePaused, setTimePaused] = useState<boolean>(false);
 
   const [zoneId, setZoneId] = useState<ZoneId>(
     existingSave?.zoneId && ZONES[existingSave.zoneId] ? existingSave.zoneId : 'panel'
   );
-  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 3);
-  const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 4);
+  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 2);
+  const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 8);
   const [lastCheckpoint, setLastCheckpoint] = useState<Checkpoint>(() => {
     const saved = existingSave?.lastCheckpoint;
     if (saved && ZONES[saved.zoneId] && typeof saved.x === 'number' && typeof saved.y === 'number') {
@@ -161,12 +191,97 @@ export function App() {
   } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleContext | null>(null);
   const [activeShrineId, setActiveShrineId] = useState<string | null>(null);
+  const [pendingAmbush, setPendingAmbush] = useState<PendingAmbush | null>(null);
+  const pendingAmbushBattleRef = useRef<{
+    payload: BattleContext;
+    isLegendary: boolean;
+    beggarId?: string;
+  } | null>(null);
+  const activeBeggarIdRef = useRef<string | null>(null);
+  const ambushCooldownRef = useRef<{
+    zoneId: ZoneId;
+    x: number;
+    y: number;
+    until: number;
+  } | null>(null);
+  const [battleTransition, setBattleTransition] = useState<{
+    phase: BattleTransitionPhase;
+    accent: 'crimson' | 'amber';
+  } | null>(null);
+  const transitionSwapTimerRef = useRef<number | null>(null);
+  const transitionEndTimerRef = useRef<number | null>(null);
+
+  const clearPendingAmbush = () => {
+    pendingAmbushBattleRef.current = null;
+    setPendingAmbush(null);
+  };
+
+  const clearBattleTransitionTimers = () => {
+    if (transitionSwapTimerRef.current !== null) {
+      window.clearTimeout(transitionSwapTimerRef.current);
+      transitionSwapTimerRef.current = null;
+    }
+    if (transitionEndTimerRef.current !== null) {
+      window.clearTimeout(transitionEndTimerRef.current);
+      transitionEndTimerRef.current = null;
+    }
+  };
+
+  const startBattleWithTransition = (
+    payload: BattleContext,
+    isLegendary: boolean,
+    shrineId: string | null = null
+  ) => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    clearBattleTransitionTimers();
+    soundFx.playEncounter(isLegendary);
+
+    if (prefersReduced) {
+      setPendingAmbush(null);
+      setActiveShrineId(shrineId);
+      setActiveBattle(payload);
+      return;
+    }
+
+    setBattleTransition({
+      phase: 'closing',
+      accent: isLegendary ? 'amber' : 'crimson'
+    });
+
+    // Swap cleanly to BattleArena right when shutters fully cover the viewport (~700ms)
+    transitionSwapTimerRef.current = window.setTimeout(() => {
+      transitionSwapTimerRef.current = null;
+      setPendingAmbush(null);
+      setActiveShrineId(shrineId);
+      setActiveBattle(payload);
+      setBattleTransition({
+        phase: 'opening',
+        accent: isLegendary ? 'amber' : 'crimson'
+      });
+
+      // Remove overlay once shutters finish opening back apart (~490ms)
+      transitionEndTimerRef.current = window.setTimeout(() => {
+        transitionEndTimerRef.current = null;
+        setBattleTransition(null);
+      }, 500);
+    }, 700);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearBattleTransitionTimers();
+    };
+  }, []);
 
   const hasShinyCharm = (inventory.kaparos_sorsjegy || 0) > 0;
 
   // Global keyboard shortcuts for the single Phone menu (P / B / I / Tab to toggle, Esc to close)
   useEffect(() => {
-    if (screenMode !== 'game' || activeBattle) return;
+    if (screenMode !== 'game' || activeBattle || battleTransition || pendingAmbush) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -192,11 +307,17 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screenMode, activeBattle, bagOpen]);
 
-  // Natural in-game clock progression (starts at 03:33; +1 minute every 2.5s while exploring)
+  // Natural in-game clock progression (starts at 03:33; +1 minute every 2.5s while exploring; rolls gameDay at midnight)
   useEffect(() => {
     if (screenMode !== 'game' || timePaused || activeBattle) return;
     const timer = window.setInterval(() => {
-      setGameMinutes((prev) => normalizeMinutes(prev + 1));
+      setGameMinutes((prev) => {
+        if (prev + 1 >= MINUTES_PER_DAY) {
+          setGameDay((d) => d + 1);
+          return 0;
+        }
+        return prev + 1;
+      });
     }, 2500);
     return () => window.clearInterval(timer);
   }, [screenMode, timePaused, activeBattle]);
@@ -221,7 +342,10 @@ export function App() {
       playerAppearance,
       lastCheckpoint,
       elevatorFloor,
-      gameMinutes
+      gameMinutes,
+      gameDay,
+      knockedOutBeggars,
+      season
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -244,7 +368,10 @@ export function App() {
     playerAppearance,
     lastCheckpoint,
     elevatorFloor,
-    gameMinutes
+    gameMinutes,
+    gameDay,
+    knockedOutBeggars,
+    season
   ]);
 
   const markDexSeen = (speciesId: string, isShiny: boolean) => {
@@ -307,8 +434,8 @@ export function App() {
     };
 
     setZoneId('panel');
-    setPlayerX(3);
-    setPlayerY(4);
+    setPlayerX(2);
+    setPlayerY(8);
     setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
     setForint(1400);
     setParty([starter]);
@@ -322,6 +449,7 @@ export function App() {
     setElevatorFloor('panel_lift');
     setPendingPistaExit(false);
     setGameMinutes(START_GAME_MINUTES);
+    setSeason(DEFAULT_SEASON);
     setTimePaused(false);
     setActiveDialogue(null);
     setActiveBattle(null);
@@ -340,12 +468,152 @@ export function App() {
     } catch {
       // ignore
     }
+    setKnockedOutBeggars({});
+    setGameDay(1);
     setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
     setParty([]);
     setScreenMode('title');
   };
 
-  const triggerWildBattleInZone = (targetZoneId: ZoneId) => {
+  const pickAmbushDemand = (
+    theme: ZoneId | string
+  ): {
+    quote: string;
+    eventText: string;
+    demandLabel: string;
+    demandItemId?: string;
+    demandForint?: number;
+    fallbackForint?: number;
+    giveSuccessText: string;
+  } => {
+    const panelDemands = [
+      {
+        quote: '„Egy szál cigid nincs, tesó?! Ne nézz félre, add ide, vagy baj lesz!”',
+        eventText: 'A csuklyás alak eléd ugrott a fal mellől és követelőzik.',
+        demandLabel: '1× Házi Töltött Cigi',
+        demandItemId: 'toltott_cigi',
+        fallbackForint: 250,
+        giveSuccessText: 'Elkapta a cigit, mormogott egy „köszi, tesó”-t, és visszahuppant a kartonra!'
+      },
+      {
+        quote: '„Adjál már kétszáz forintot buszjegyre, öreg! Ne csináld a fesztivált!”',
+        eventText: 'Erőszakosan az utadba állt a folyosón.',
+        demandLabel: '200 Ft apró',
+        demandForint: 200,
+        giveSuccessText: 'Zsebre vágta a 200 Ft-ot, bólintott egyet és elengedett!'
+      },
+      {
+        quote: '„Háromszáz forint nem vág földhöz! Nyisd a zsebed, vagy lerendezlek!”',
+        eventText: 'Fenyegetően közelebb lépett a félhomályban.',
+        demandLabel: '300 Ft apró',
+        demandForint: 300,
+        giveSuccessText: 'Ráhúzta a zsebére a pénzt és visszabújt a fal tövébe.'
+      },
+      {
+        quote: '„Csak egy marék aprót kérek… na, lesz valami, vagy verekedjünk?!”',
+        eventText: 'Kinyújtott kézzel, izzó szemmel elállta az utadat.',
+        demandLabel: '1× Marék Aprópénz',
+        demandItemId: 'apropenz',
+        fallbackForint: 200,
+        giveSuccessText: 'Megcsörgette az aprót, vigyorgott egyet és békén hagyott!'
+      },
+      {
+        quote: '„Éhes vagyok, tesó! Add ide azt a lángost, különben itt maradsz!”',
+        eventText: 'Korgó gyomorral, dühösen felpattant a kartonról.',
+        demandLabel: '1× Lángos',
+        demandItemId: 'langos',
+        fallbackForint: 300,
+        giveSuccessText: 'Rávetette magát a lángosra — most egy darabig nem fog zavarni!'
+      }
+    ];
+    const urbanDemands = [
+      {
+        quote: '„Tesó, adj már 200 Ft-ot a 4-6-osra, különben balhé lesz!”',
+        eventText: 'Felpattant a kartonkupacból és elállta a járdát.',
+        demandLabel: '200 Ft apró',
+        demandForint: 200,
+        giveSuccessText: 'Elvette a kétszázast és eltűnt a tömegben!'
+      },
+      {
+        quote: '„Van egy szál cigid, főnök? Ne hazudj, láttam nálad!”',
+        eventText: 'Erőszakosan lehúzni próbál egy szál cigivel.',
+        demandLabel: '1× Házi Töltött Cigi',
+        demandItemId: 'toltott_cigi',
+        fallbackForint: 250,
+        giveSuccessText: 'Rágyújtott és vigyorogva elengedett!'
+      }
+    ];
+    const industrialDemands = [
+      {
+        quote: '„Ide a sörösrekesz mellé gyere! Egy kis apró vagy Koccintós kéne!”',
+        eventText: 'Kettéállt előtted a raktár mellett.',
+        demandLabel: '1× Kőbányai & Koccintós',
+        demandItemId: 'koccintos',
+        fallbackForint: 300,
+        giveSuccessText: 'Belekortyolt és félreállt az utadból!'
+      }
+    ];
+    const pool =
+      theme === 'panel'
+        ? panelDemands
+        : theme === 'urban'
+        ? urbanDemands
+        : industrialDemands;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  const handleAmbushGive = (kind: 'primary' | 'fallback') => {
+    if (!pendingAmbush || battleTransition) return;
+    if (kind === 'fallback' && pendingAmbush.fallbackForint) {
+      if (forint < pendingAmbush.fallbackForint) return;
+      setForint((f) => Math.max(0, f - (pendingAmbush.fallbackForint || 0)));
+      soundFx.playCoin();
+      setStatusBanner(
+        `Lefizetted (${pendingAmbush.fallbackForint} Ft) — morogva zsebre vágta és visszaült a kartonra!`
+      );
+    } else if (pendingAmbush.demandItemId) {
+      const id = pendingAmbush.demandItemId;
+      if ((inventory[id] || 0) <= 0) return;
+      setInventory((prev) => ({
+        ...prev,
+        [id]: Math.max(0, (prev[id] || 0) - 1)
+      }));
+      soundFx.playCoin();
+      setStatusBanner(pendingAmbush.giveSuccessText);
+    } else if (pendingAmbush.demandForint) {
+      if (forint < pendingAmbush.demandForint) return;
+      setForint((f) => Math.max(0, f - (pendingAmbush.demandForint || 0)));
+      soundFx.playCoin();
+      setStatusBanner(pendingAmbush.giveSuccessText);
+    } else {
+      return;
+    }
+
+    ambushCooldownRef.current = {
+      zoneId,
+      x: pendingAmbush.tileX,
+      y: pendingAmbush.tileY,
+      until: Date.now() + 6000
+    };
+    clearPendingAmbush();
+  };
+
+  const handleAmbushFight = () => {
+    if (!pendingAmbush || battleTransition) return;
+    const saved = pendingAmbushBattleRef.current;
+    pendingAmbushBattleRef.current = null;
+    if (!saved) {
+      setPendingAmbush(null);
+      return;
+    }
+    activeBeggarIdRef.current = saved.beggarId ?? null;
+    startBattleWithTransition(saved.payload, saved.isLegendary, null);
+  };
+
+  const triggerWildBattleInZone = (
+    targetZoneId: ZoneId,
+    ambushTile?: { x: number; y: number; beggarId?: string }
+  ) => {
     const z = ZONES[targetZoneId];
     if (!z.wildTable || z.wildTable.length === 0) {
       setStatusBanner('Ez a hely biztonságos menedék — itt nem bukkannak fel vad Csövimonok!');
@@ -369,20 +637,49 @@ export function App() {
       caughtZone: z.name
     });
     const sp = CREATURES[wildMon.speciesId];
-
-    soundFx.playEncounter(Boolean(sp.isLegendary));
-    setActiveShrineId(null);
-    setActiveBattle({
+    const battlePayload: BattleContext = {
       kind: sp.isLegendary ? 'cryptid' : 'wild',
       enemyTeam: [wildMon],
       enemyIndex: 0,
       canCatch: true,
       canRun: true
-    });
+    };
+
+    if (ambushTile && z.ambientTheme !== 'steppe' && z.ambientTheme !== 'mystic') {
+      clearPendingAmbush();
+      const d = pickAmbushDemand(z.ambientTheme);
+      soundFx.playAlert();
+      soundFx.playShout();
+      pendingAmbushBattleRef.current = {
+        payload: battlePayload,
+        isLegendary: Boolean(sp.isLegendary),
+        beggarId: ambushTile.beggarId
+      };
+      setPendingAmbush({
+        tileX: ambushTile.x,
+        tileY: ambushTile.y,
+        quote: d.quote,
+        eventText: d.eventText,
+        enemyName: sp.name,
+        demandLabel: d.demandLabel,
+        demandItemId: d.demandItemId,
+        demandForint: d.demandForint,
+        fallbackForint: d.fallbackForint,
+        ownedItemCount: d.demandItemId ? inventory[d.demandItemId] || 0 : 0,
+        currentForint: forint,
+        giveSuccessText: d.giveSuccessText,
+        startedAt: Date.now()
+      });
+      return;
+    }
+
+    startBattleWithTransition(battlePayload, Boolean(sp.isLegendary), null);
   };
 
   const handleMovePlayer = (nx: number, ny: number, newZone?: ZoneId) => {
+    if (pendingAmbush || battleTransition) return;
     if (newZone) {
+      clearPendingAmbush();
       setZoneId(newZone);
       setPlayerX(nx);
       setPlayerY(ny);
@@ -394,17 +691,33 @@ export function App() {
     setPlayerY(ny);
     setStepsSinceRepont((s) => s + 1);
 
+    if (zoneId === 'panel') {
+      const dailyBeggars = getDailyPanelBeggars(gameDay, ZONES.panel, knockedOutBeggars);
+      const hitBeggar = dailyBeggars.find((b) => b.x === nx && b.y === ny);
+      if (hitBeggar) {
+        if (hitBeggar.isKnockedOut) return;
+        const cd = ambushCooldownRef.current;
+        if (cd && cd.zoneId === zoneId && cd.x === nx && cd.y === ny && Date.now() < cd.until) {
+          return;
+        }
+        triggerWildBattleInZone(zoneId, { x: nx, y: ny, beggarId: hitBeggar.id });
+      }
+      return;
+    }
+
     const tile = charToTile(ZONES[zoneId].grid[ny]?.[nx] || '.');
     if (tile === 'ambush') {
-      const chance = ZONES[zoneId].ambientTheme === 'panel' ? 0.5 : 0.35;
+      const cd = ambushCooldownRef.current;
+      if (cd && cd.zoneId === zoneId && cd.x === nx && cd.y === ny && Date.now() < cd.until) {
+        return;
+      }
+      const chance = 0.35;
       if (Math.random() < chance) {
-        triggerWildBattleInZone(zoneId);
+        triggerWildBattleInZone(zoneId, { x: nx, y: ny });
       } else {
         const theme = ZONES[zoneId].ambientTheme;
         setStatusBanner(
-          theme === 'panel'
-            ? 'Megzörrent a lépcsőházi doboz... nézz be még egy kupachoz, vagy folytasd az utad!'
-            : theme === 'urban'
+          theme === 'urban'
             ? 'Zörög a kartondoboz és csörögnek a dobozos sörök... kutass át még egy kupacot!'
             : theme === 'industrial'
             ? 'Koppant egy üres üveg a sörösrekeszben... nézz körül egy másik lomhalomnál!'
@@ -527,18 +840,20 @@ export function App() {
           caughtZone: ZONES[zoneId].name
         })
       );
-      soundFx.playEncounter(false);
-      setActiveShrineId(null);
-      setActiveBattle({
-        kind: 'trainer',
-        trainerId: npc.id,
-        trainerName: npc.name,
-        rewardForint: npc.rewardForint || 900,
-        enemyTeam,
-        enemyIndex: 0,
-        canCatch: false,
-        canRun: false
-      });
+      startBattleWithTransition(
+        {
+          kind: 'trainer',
+          trainerId: npc.id,
+          trainerName: npc.name,
+          rewardForint: npc.rewardForint || 900,
+          enemyTeam,
+          enemyIndex: 0,
+          canCatch: false,
+          canRun: false
+        },
+        false,
+        null
+      );
       return;
     }
 
@@ -551,15 +866,17 @@ export function App() {
           caughtZone: ZONES[zoneId].name
         }
       );
-      soundFx.playEncounter(true);
-      setActiveShrineId(npc.id);
-      setActiveBattle({
-        kind: 'cryptid',
-        enemyTeam: [cryptid],
-        enemyIndex: 0,
-        canCatch: true,
-        canRun: true
-      });
+      startBattleWithTransition(
+        {
+          kind: 'cryptid',
+          enemyTeam: [cryptid],
+          enemyIndex: 0,
+          canCatch: true,
+          canRun: true
+        },
+        true,
+        npc.id
+      );
     }
   };
 
@@ -603,6 +920,15 @@ export function App() {
       }
     }
 
+    const koId = activeBeggarIdRef.current;
+    activeBeggarIdRef.current = null;
+    if ((result === 'win' || result === 'caught') && koId) {
+      setKnockedOutBeggars((prev) => ({
+        ...prev,
+        [koId]: gameDay
+      }));
+    }
+
     if (result === 'lose') {
       const targetCp = ZONES[lastCheckpoint.zoneId]
         ? lastCheckpoint
@@ -625,7 +951,9 @@ export function App() {
       );
     } else if (result === 'caught') {
       setStatusBanner(
-        party.length >= 6
+        koId
+          ? 'Új Csövimon befogva! A kéregető kifeküdt a kartonra — holnapig békén hagy!'
+          : party.length >= 6
           ? 'Új Csövimon befogva! Mivel a 6 fős csapatod tele volt, a Kocsmapult Raktárba került.'
           : 'Új Csövimon csatlakozott az aktív csapatodhoz!'
       );
@@ -633,6 +961,8 @@ export function App() {
       setStatusBanner(
         activeBattle?.trainerId === 'panel_pista'
           ? `Győzelem (+${forintEarned} Ft)! Őrmester Pista kinyitja a liftet és elindul felfelé a lépcsőn...`
+          : koId
+          ? `Győzelem (+${forintEarned} Ft)! A kéregető kifeküdt a kartonra — holnapig inaktív!`
           : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`
       );
     }
@@ -805,6 +1135,8 @@ export function App() {
           <BattleArena
             battle={activeBattle}
             ambientTheme={ZONES[zoneId].ambientTheme}
+            gameMinutes={gameMinutes}
+            season={season}
             party={party}
             inventory={inventory}
             csovidex={csovidex}
@@ -841,6 +1173,9 @@ export function App() {
                 onUseRepont={handleUseRepont}
                 elevatorFloor={elevatorFloor}
                 pendingPistaExit={pendingPistaExit}
+                pendingAmbush={pendingAmbush}
+                onAmbushGive={handleAmbushGive}
+                onAmbushFight={handleAmbushFight}
                 onChangeElevatorFloor={setElevatorFloor}
                 onPistaExitComplete={() => setPendingPistaExit(false)}
                 onStatusMessage={setStatusBanner}
@@ -851,7 +1186,29 @@ export function App() {
                 onSetMirrorEditor={setShowMirrorEditor}
                 isBagOpen={bagOpen}
                 gameMinutes={gameMinutes}
-                onSetGameMinutes={(next) => setGameMinutes(normalizeMinutes(next))}
+                gameDay={gameDay}
+                knockedOutBeggars={knockedOutBeggars}
+                onSetGameMinutes={(next) => {
+                  const norm = normalizeMinutes(next);
+                  setGameMinutes((prev) => {
+                    if (prev >= 1080 && norm < 360) {
+                      setGameDay((d) => d + 1);
+                    }
+                    return norm;
+                  });
+                }}
+                onAdvanceDay={() => {
+                  soundFx.playSelect();
+                  setGameDay((d) => d + 1);
+                  setStatusBanner(
+                    `Új nap virradt (Nap ${gameDay + 1})! A folyosói csövesek új helyre ültek és felébredtek.`
+                  );
+                }}
+                season={season}
+                onSetSeason={(next) => {
+                  setSeason(next);
+                  setStatusBanner(`Évszak átállítva: ${SEASONS[next].label} (${SEASONS[next].monthLabel}).`);
+                }}
                 timePaused={timePaused}
                 onToggleTimePaused={() => {
                   soundFx.playSelect();
@@ -927,6 +1284,7 @@ export function App() {
           <GamePhoneButton
             open={bagOpen}
             gameMinutes={gameMinutes}
+            season={season}
             onClick={() => {
               soundFx.playSelect();
               setBagOpen((v) => !v);
@@ -937,6 +1295,7 @@ export function App() {
             activeTab={activeTab}
             zoneId={zoneId}
             gameMinutes={gameMinutes}
+            season={season}
             timePaused={timePaused}
             leadCreature={leadCreature}
             leadSpeciesName={leadSpecies.name}
@@ -963,6 +1322,11 @@ export function App() {
             onSetGameMinutes={(next) => {
               soundFx.playSelect();
               setGameMinutes(normalizeMinutes(next));
+            }}
+            onSetSeason={(next) => {
+              soundFx.playSelect();
+              setSeason(next);
+              setStatusBanner(`Évszak átállítva: ${SEASONS[next].label} (${SEASONS[next].monthLabel}).`);
             }}
             onToggleTimePaused={() => {
               soundFx.playSelect();
@@ -996,6 +1360,14 @@ export function App() {
             }}
           />
         </>
+      )}
+      {/* Full-Screen Retro Shutter Battle Transition Overlay */}
+      {battleTransition && (
+        <BattleTransitionOverlay
+          phase={battleTransition.phase}
+          accent={battleTransition.accent}
+          label={battleTransition.accent === 'amber' ? 'KRIPTID!' : 'HARC!'}
+        />
       )}
     </div>
   );

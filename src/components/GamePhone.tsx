@@ -5,10 +5,12 @@ import {
   ChevronLeft,
   Clock,
   Compass,
+  Flower2,
   Gamepad2,
   HeartPulse,
   HelpCircle,
   Home,
+  Leaf,
   Map as MapIcon,
   Moon,
   Pause,
@@ -17,6 +19,7 @@ import {
   ShoppingBag,
   Signal,
   Smartphone,
+  Snowflake,
   Sparkles,
   Sun,
   Sunrise,
@@ -30,7 +33,11 @@ import {
 import { ZONE_ORDER, ZONES } from '../data/maps';
 import { ActiveTab, Checkpoint, CreatureInstance, ZoneId } from '../types/game';
 import {
-  PHASE_JUMPS,
+  DEFAULT_SEASON,
+  SEASONS,
+  SEASON_ORDER,
+  SeasonId,
+  getSeasonPhaseJumps,
   getTimeOfDayLighting
 } from '../utils/timeOfDay';
 import { CreatureSprite } from './PixelSprites';
@@ -55,6 +62,7 @@ interface GamePhoneDrawerProps {
   activeTab: ActiveTab;
   zoneId: ZoneId;
   gameMinutes: number;
+  season?: SeasonId;
   timePaused: boolean;
   leadCreature: CreatureInstance;
   leadSpeciesName: string;
@@ -71,6 +79,7 @@ interface GamePhoneDrawerProps {
   onSelectTab: (tab: ActiveTab) => void;
   onTravelZone: (zId: ZoneId) => void;
   onSetGameMinutes: (next: number) => void;
+  onSetSeason?: (next: SeasonId) => void;
   onToggleTimePaused: () => void;
   onQuickHeal: () => void;
   onUseRepont: () => void;
@@ -93,12 +102,23 @@ const PhaseIcon: React.FC<{ phaseId: string; className?: string }> = ({
   return <Moon className={className} />;
 };
 
+const SeasonIcon: React.FC<{ season: SeasonId; className?: string }> = ({
+  season,
+  className = 'w-3.5 h-3.5'
+}) => {
+  if (season === 'spring') return <Flower2 className={className} />;
+  if (season === 'summer') return <Sun className={className} />;
+  if (season === 'autumn') return <Leaf className={className} />;
+  return <Snowflake className={className} />;
+};
+
 export const GamePhoneButton: React.FC<{
   open: boolean;
   gameMinutes: number;
+  season?: SeasonId;
   onClick: () => void;
-}> = ({ open, gameMinutes, onClick }) => {
-  const tod = getTimeOfDayLighting(gameMinutes);
+}> = ({ open, gameMinutes, season = DEFAULT_SEASON, onClick }) => {
+  const tod = getTimeOfDayLighting(gameMinutes, season);
   return (
     <button
       type="button"
@@ -139,6 +159,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   activeTab,
   zoneId,
   gameMinutes,
+  season = DEFAULT_SEASON,
   timePaused,
   leadCreature,
   leadSpeciesName,
@@ -155,6 +176,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   onSelectTab,
   onTravelZone,
   onSetGameMinutes,
+  onSetSeason,
   onToggleTimePaused,
   onQuickHeal,
   onUseRepont,
@@ -176,7 +198,9 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   if (!open) return null;
 
   const zone = ZONES[zoneId];
-  const tod = getTimeOfDayLighting(gameMinutes);
+  const tod = getTimeOfDayLighting(gameMinutes, season);
+  const seasonCfg = SEASONS[season];
+  const seasonJumps = getSeasonPhaseJumps(season);
   const hpPct = Math.max(0, Math.min(100, (leadCreature.currentHp / leadCreature.maxHp) * 100));
 
   const contextAction =
@@ -400,6 +424,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                   <div className="text-[11px] text-amber-200/95 font-medium mt-1 flex items-center gap-1">
                     <PhaseIcon phaseId={tod.phaseId} className="w-3.5 h-3.5" />
                     <span>{tod.phaseLabel}</span>
+                    <span className="text-slate-300/90 text-[10px]">· {seasonCfg.label}</span>
                     {timePaused && <span className="text-slate-300 text-[10px]">· Szünet</span>}
                   </div>
                 </div>
@@ -571,11 +596,14 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 </div>
                 <div className="text-xs font-semibold text-amber-200 mt-1 flex items-center justify-center gap-1.5">
                   <PhaseIcon phaseId={tod.phaseId} className="w-4 h-4" />
-                  <span>{tod.phaseLabel}</span>
+                  <span>{tod.phaseLabel} · {seasonCfg.label}</span>
+                </div>
+                <div className="text-[10px] font-mono-num text-slate-300/80 mt-0.5">
+                  Nap: {tod.sunriseText} – {tod.sunsetText}
                 </div>
                 <svg
                   viewBox="0 0 220 74"
-                  className="w-full h-16 mt-2"
+                  className="w-full h-16 mt-1.5"
                   aria-hidden="true"
                 >
                   <line
@@ -586,23 +614,26 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                     stroke="rgba(255,255,255,0.22)"
                     strokeDasharray="3 3"
                   />
-                  <path
-                    d="M 22 62 A 88 52 0 0 1 198 62"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.28)"
-                    strokeWidth="2"
-                  />
+                  {/* Seasonal max arc guide */}
                   {(() => {
-                    const p =
-                      tod.skyProgress >= 0
-                        ? tod.skyProgress
-                        : ((tod.minutes / 60 >= 19.75
-                            ? tod.minutes / 60 - 19.75
-                            : tod.minutes / 60 + 4.25) /
-                            10.0);
+                    const arcPeak = tod.skyProgress >= 0 ? seasonCfg.maxSunElev : seasonCfg.maxMoonElev;
+                    const peakH = 14 + arcPeak * 42;
+                    return (
+                      <path
+                        d={`M 22 62 A 88 ${peakH.toFixed(1)} 0 0 1 198 62`}
+                        fill="none"
+                        stroke="rgba(255,255,255,0.28)"
+                        strokeWidth="2"
+                      />
+                    );
+                  })()}
+                  {(() => {
+                    const p = tod.skyProgress >= 0 ? tod.skyProgress : tod.moonProgress;
+                    const arcPeak = tod.skyProgress >= 0 ? seasonCfg.maxSunElev : seasonCfg.maxMoonElev;
+                    const peakH = 14 + arcPeak * 42;
                     const angle = Math.PI * (1 - Math.max(0, Math.min(1, p)));
                     const cx = 110 + Math.cos(angle) * 88;
-                    const cy = 62 - Math.sin(angle) * 52;
+                    const cy = 62 - Math.sin(angle) * peakH;
                     return (
                       <>
                         <circle
@@ -626,6 +657,34 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 </p>
               </div>
 
+              {/* Season Switcher */}
+              {onSetSeason && (
+                <div className="grid grid-cols-4 gap-1">
+                  {SEASON_ORDER.map((sid) => {
+                    const sc = SEASONS[sid];
+                    const active = sid === season;
+                    return (
+                      <button
+                        key={sid}
+                        type="button"
+                        onClick={() => onSetSeason(sid)}
+                        className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl border text-center transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-slate-900/95 text-white'
+                            : 'bg-slate-950/60 hover:bg-slate-900/80 border-white/10 text-slate-300'
+                        }`}
+                        style={active ? { borderColor: sc.accentHex } : undefined}
+                      >
+                        <span style={{ color: active ? sc.accentHex : '#94a3b8' }}>
+                          <SeasonIcon season={sid} className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="text-[10px] font-semibold leading-none">{sc.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Pause / +1h Controls */}
               <div className="grid grid-cols-2 gap-1.5">
                 <button
@@ -645,11 +704,11 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 </button>
               </div>
 
-              {/* Direct Napszak Jumps */}
+              {/* Direct Napszak Jumps (season-adjusted) */}
               <div className="grid grid-cols-3 gap-1.5">
-                {PHASE_JUMPS.map((pj) => (
+                {seasonJumps.map((pj) => (
                   <button
-                    key={pj.short}
+                    key={pj.label}
                     type="button"
                     onClick={() => onSetGameMinutes(pj.minutes)}
                     className="py-1.5 px-1 rounded-xl bg-slate-950/65 hover:bg-amber-400/20 border border-white/12 text-center transition-colors cursor-pointer"

@@ -5,6 +5,11 @@ export const MINUTES_PER_DAY = 1440;
 export const START_GAME_MINUTES = 3 * 60 + 33;
 
 export type DayPhaseId = 'night' | 'dawn' | 'morning' | 'day' | 'golden' | 'dusk';
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export type SeasonWeatherType = 'blossoms' | 'sunmotes' | 'leaves' | 'snow';
+
+export const DEFAULT_SEASON: SeasonId = 'spring';
+export const SEASON_ORDER: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 
 export interface RgbColor {
   r: number;
@@ -12,20 +17,218 @@ export interface RgbColor {
   b: number;
 }
 
+export interface SeasonConfig {
+  id: SeasonId;
+  label: string;
+  monthLabel: string;
+  shortDesc: string;
+  /** Budapest-calibrated astronomical day length (hours, 0..24). */
+  sunriseH: number;
+  sunsetH: number;
+  /** Peak elevation (0..1) of the sun at solar noon. */
+  maxSunElev: number;
+  /** Peak elevation (0..1) of the moon at midnight (inverse of solar solstice). */
+  maxMoonElev: number;
+  /** Horizontal span multiplier of celestial arc inside the window view. */
+  sunArcSpan: number;
+  moonArcSpan: number;
+  /** Base horizontal skew bias for winter vs summer sunlight angle. */
+  beamSkewBias: number;
+  /** Vertical shaft reach multiplier (longer low sun in winter, shorter steep sun in summer). */
+  beamLengthMult: number;
+  /** Primary volumetric beam opacity multiplier. */
+  beamAlphaMult: number;
+  /** Seasonal color grading targets blended gently onto day/golden/night lighting. */
+  dayBeamTint: RgbColor;
+  dayBeamMix: number;
+  goldenBeamTint: RgbColor;
+  goldenBeamMix: number;
+  nightBeamTint: RgbColor;
+  nightBeamMix: number;
+  skyTopTint: RgbColor;
+  skyTopMix: number;
+  skyBottomTint: RgbColor;
+  skyBottomMix: number;
+  outdoorTint: RgbColor;
+  outdoorMix: number;
+  /** Zero-cost CSS filter applied to outdoor zone map backdrops (Blaha, Kőbánya, Hortobágy, Mátra-Balaton). */
+  outdoorCssFilter: string;
+  /** Atmospheric particle weather style. */
+  weatherType: SeasonWeatherType;
+  /** Frost intensity on window glass corners (0..1). */
+  frostAlpha: number;
+  /** Crisp night star visibility multiplier. */
+  starStrength: number;
+  /** Moon phase visual fraction (0.25 crescent .. 1.0 full). */
+  moonPhaseShadow: number;
+  /** Accent hex color for compact UI indicators (clock dot, phone badge). */
+  accentHex: string;
+}
+
+export const SEASONS: Record<SeasonId, SeasonConfig> = {
+  spring: {
+    id: 'spring',
+    label: 'Tavasz',
+    monthLabel: 'Április',
+    shortDesc: 'Virágzó fák, friss pasztell hajnal és kiegyensúlyozott napív.',
+    sunriseH: 6.0,
+    sunsetH: 19.5,
+    maxSunElev: 0.72,
+    maxMoonElev: 0.58,
+    sunArcSpan: 0.44,
+    moonArcSpan: 0.36,
+    beamSkewBias: 0.02,
+    beamLengthMult: 1.02,
+    beamAlphaMult: 1.0,
+    dayBeamTint: { r: 255, g: 246, b: 224 },
+    dayBeamMix: 0.2,
+    goldenBeamTint: { r: 255, g: 184, b: 148 },
+    goldenBeamMix: 0.22,
+    nightBeamTint: { r: 152, g: 190, b: 250 },
+    nightBeamMix: 0.16,
+    skyTopTint: { r: 108, g: 174, b: 242 },
+    skyTopMix: 0.26,
+    skyBottomTint: { r: 238, g: 234, b: 244 },
+    skyBottomMix: 0.24,
+    outdoorTint: { r: 232, g: 248, b: 236 },
+    outdoorMix: 0.1,
+    outdoorCssFilter: 'brightness(1.01) saturate(1.1) contrast(1.03)',
+    weatherType: 'blossoms',
+    frostAlpha: 0,
+    starStrength: 0.78,
+    moonPhaseShadow: 0.36,
+    accentHex: '#f472b6'
+  },
+  summer: {
+    id: 'summer',
+    label: 'Nyár',
+    monthLabel: 'Július',
+    shortDesc: 'Korai napkelte, magas és meredek déli nap, hosszú forró alkonyat.',
+    sunriseH: 4.85,
+    sunsetH: 20.85,
+    maxSunElev: 0.98,
+    maxMoonElev: 0.36,
+    sunArcSpan: 0.52,
+    moonArcSpan: 0.32,
+    beamSkewBias: 0.0,
+    beamLengthMult: 0.76,
+    beamAlphaMult: 1.12,
+    dayBeamTint: { r: 255, g: 250, b: 212 },
+    dayBeamMix: 0.34,
+    goldenBeamTint: { r: 255, g: 172, b: 78 },
+    goldenBeamMix: 0.36,
+    nightBeamTint: { r: 172, g: 190, b: 242 },
+    nightBeamMix: 0.18,
+    skyTopTint: { r: 42, g: 128, b: 236 },
+    skyTopMix: 0.36,
+    skyBottomTint: { r: 218, g: 240, b: 255 },
+    skyBottomMix: 0.2,
+    outdoorTint: { r: 255, g: 234, b: 186 },
+    outdoorMix: 0.14,
+    outdoorCssFilter: 'brightness(1.05) saturate(1.18) contrast(1.06)',
+    weatherType: 'sunmotes',
+    frostAlpha: 0,
+    starStrength: 0.62,
+    moonPhaseShadow: 0.16,
+    accentHex: '#fbbf24'
+  },
+  autumn: {
+    id: 'autumn',
+    label: 'Ősz',
+    monthLabel: 'Október',
+    shortDesc: 'Alacsonyabb rézszínű napfény, sárguló-vörös lombok és korai alkony.',
+    sunriseH: 7.05,
+    sunsetH: 17.95,
+    maxSunElev: 0.5,
+    maxMoonElev: 0.72,
+    sunArcSpan: 0.38,
+    moonArcSpan: 0.42,
+    beamSkewBias: -0.08,
+    beamLengthMult: 1.16,
+    beamAlphaMult: 0.96,
+    dayBeamTint: { r: 255, g: 212, b: 146 },
+    dayBeamMix: 0.44,
+    goldenBeamTint: { r: 244, g: 122, b: 58 },
+    goldenBeamMix: 0.46,
+    nightBeamTint: { r: 138, g: 162, b: 228 },
+    nightBeamMix: 0.18,
+    skyTopTint: { r: 112, g: 128, b: 174 },
+    skyTopMix: 0.32,
+    skyBottomTint: { r: 242, g: 196, b: 146 },
+    skyBottomMix: 0.36,
+    outdoorTint: { r: 236, g: 168, b: 92 },
+    outdoorMix: 0.22,
+    outdoorCssFilter: 'brightness(0.95) saturate(1.14) sepia(0.24) hue-rotate(-10deg) contrast(1.06)',
+    weatherType: 'leaves',
+    frostAlpha: 0,
+    starStrength: 0.88,
+    moonPhaseShadow: 0.46,
+    accentHex: '#f97316'
+  },
+  winter: {
+    id: 'winter',
+    label: 'Tél',
+    monthLabel: 'Január',
+    shortDesc: 'Rövid nappal, nagyon lapos hosszú téli sugarak, hó és magas telihold.',
+    sunriseH: 7.55,
+    sunsetH: 16.25,
+    maxSunElev: 0.3,
+    maxMoonElev: 0.94,
+    sunArcSpan: 0.28,
+    moonArcSpan: 0.48,
+    beamSkewBias: 0.1,
+    beamLengthMult: 1.28,
+    beamAlphaMult: 0.92,
+    dayBeamTint: { r: 218, g: 234, b: 255 },
+    dayBeamMix: 0.46,
+    goldenBeamTint: { r: 238, g: 176, b: 198 },
+    goldenBeamMix: 0.38,
+    nightBeamTint: { r: 168, g: 210, b: 255 },
+    nightBeamMix: 0.32,
+    skyTopTint: { r: 122, g: 148, b: 186 },
+    skyTopMix: 0.42,
+    skyBottomTint: { r: 216, g: 228, b: 242 },
+    skyBottomMix: 0.44,
+    outdoorTint: { r: 194, g: 220, b: 252 },
+    outdoorMix: 0.26,
+    outdoorCssFilter: 'brightness(0.98) saturate(0.7) hue-rotate(8deg) contrast(1.08)',
+    weatherType: 'snow',
+    frostAlpha: 0.72,
+    starStrength: 1.12,
+    moonPhaseShadow: 0.04,
+    accentHex: '#7dd3fc'
+  }
+};
+
 export interface TimeOfDayLighting {
   minutes: number;
   clockText: string;
+  season: SeasonId;
+  seasonLabel: string;
+  seasonMonth: string;
+  sunriseH: number;
+  sunsetH: number;
+  sunriseText: string;
+  sunsetText: string;
+  weatherType: SeasonWeatherType;
+  frostAlpha: number;
+  starStrength: number;
+  moonPhaseShadow: number;
   phaseId: DayPhaseId;
   phaseLabel: string;
   phaseDescription: string;
   isNight: boolean;
-  /** Sun progress across the sky (0 = sunrise 06:00, 0.5 = noon 12:30, 1 = sunset 19:30). -1 when below horizon. */
+  /** Sun progress across the sky (0 = sunrise, 0.5 = solar noon, 1 = sunset). -1 when below horizon. */
   skyProgress: number;
-  /** Height above horizon (0..1) for whichever celestial body (sun or moon) is dominant. */
+  /** Moon progress across the night sky (0 = moonrise at sunset, 1 = moonset at sunrise). -1 during day. */
+  moonProgress: number;
+  /** Horizontal normalized position (0..1) of the active celestial body across the sky dome/window. */
+  bodyAzimuthX: number;
+  /** Height above horizon (0..1) for whichever celestial body (sun or moon) is dominant, scaled by season. */
   bodyElevation: number;
   /** Horizontal slant of projected light shaft (-0.85 left .. +0.85 right). */
   beamSkewX: number;
-  /** Vertical reach multiplier for light shafts (longer at low sun/moon, shorter at noon). */
+  /** Vertical reach multiplier for light shafts (longer at low sun/moon & winter, shorter at summer noon). */
   beamLength: number;
   /** Primary volumetric window beam color (sunlight or moonlight). */
   beamColor: RgbColor;
@@ -138,18 +341,6 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
       panes: 1
     }
   ],
-  panel_f3: [
-    {
-      id: 'f3_stairwell_window',
-      x: 0.595,
-      y: 0.098,
-      w: 0.073,
-      h: 0.272,
-      reachY: 0.74,
-      kind: 'frosted',
-      panes: 1
-    }
-  ],
   panel_lobby: [
     {
       id: 'lobby_street_strip',
@@ -168,33 +359,11 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
       reachY: 0.84,
       kind: 'doorway'
     }
-  ],
-  panel: [
-    {
-      id: 'f4_stair_bounce',
-      x: 0.76,
-      y: 0.125,
-      w: 0.074,
-      h: 0.195,
-      reachY: 0.52,
-      kind: 'bounce'
-    }
-  ],
-  panel_lift: [
-    {
-      id: 'f2_stair_bounce',
-      x: 0.088,
-      y: 0.125,
-      w: 0.084,
-      h: 0.205,
-      reachY: 0.56,
-      kind: 'bounce'
-    }
   ]
 };
 
 interface Keyframe {
-  h: number; // hour 0..24
+  h: number; // canonical spring-anchored hour 0..24 (sunrise = 6.0, sunset = 19.5)
   beamColor: RgbColor;
   beamAlpha: number;
   cityGlowAlpha: number;
@@ -430,10 +599,11 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function lerpRgb(a: RgbColor, b: RgbColor, t: number): RgbColor {
+  const k = Math.max(0, Math.min(1, t));
   return {
-    r: Math.round(lerp(a.r, b.r, t)),
-    g: Math.round(lerp(a.g, b.g, t)),
-    b: Math.round(lerp(a.b, b.b, t))
+    r: Math.round(lerp(a.r, b.r, k)),
+    g: Math.round(lerp(a.g, b.g, k)),
+    b: Math.round(lerp(a.b, b.b, k))
   };
 }
 
@@ -453,111 +623,254 @@ export function rgbCss(c: RgbColor, alpha: number): string {
   return `rgba(${c.r}, ${c.g}, ${c.b}, ${alpha.toFixed(3)})`;
 }
 
-export const PHASE_JUMPS: { minutes: number; label: string; short: string }[] = [
-  { minutes: 3 * 60 + 33, label: 'Hajnali 3:33', short: '03:33' },
-  { minutes: 6 * 60 + 15, label: 'Napkelte', short: '06:15' },
-  { minutes: 12 * 60 + 30, label: 'Déli fény', short: '12:30' },
-  { minutes: 18 * 60 + 15, label: 'Aranyóra', short: '18:15' },
-  { minutes: 20 * 60 + 15, label: 'Szürkület', short: '20:15' },
-  { minutes: 23 * 60 + 30, label: 'Éjszaka', short: '23:30' }
-];
+/**
+ * Maps real clock hour `h` smoothly onto the canonical spring-anchored timeline
+ * (sunrise = 6.0, solar noon = 12.75, sunset = 19.5) so dawn, daylight, golden hour,
+ * dusk and night automatically adapt to each season's actual sunrise & sunset!
+ */
+function mapSeasonHourToCanonical(h: number, cfg: SeasonConfig): number {
+  const sr = cfg.sunriseH;
+  const ss = cfg.sunsetH;
+  const canSr = 6.0;
+  const canSs = 19.5;
+  const dayLen = ss - sr;
+  const nightLen = 24 - dayLen;
+  const canDayLen = canSs - canSr; // 13.5
+  const canNightLen = 24 - canDayLen; // 10.5
 
-export function getTimeOfDayLighting(minutes: number): TimeOfDayLighting {
-  const norm = ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
-  const h = norm / 60;
+  if (h >= sr && h <= ss) {
+    return canSr + ((h - sr) / dayLen) * canDayLen;
+  }
+  const sinceSunset = h > ss ? h - ss : h + 24 - ss;
+  const eff = canSs + (sinceSunset / nightLen) * canNightLen;
+  return eff >= 24 ? eff - 24 : eff;
+}
+
+export function getSeasonPhaseJumps(
+  season: SeasonId = DEFAULT_SEASON
+): { minutes: number; label: string; short: string }[] {
+  const cfg = SEASONS[season] ?? SEASONS[DEFAULT_SEASON];
+  const roundTo5 = (hours: number) => {
+    const mins = Math.round((hours * 60) / 5) * 5;
+    return normalizeMinutes(mins);
+  };
+  const dawnMin = roundTo5(cfg.sunriseH + 0.15);
+  const noonMin = roundTo5((cfg.sunriseH + cfg.sunsetH) / 2);
+  const goldenMin = roundTo5(cfg.sunsetH - 1.15);
+  const duskMin = roundTo5(cfg.sunsetH + 0.55);
+  const nightMin = normalizeMinutes(23 * 60 + 30);
+  const lateNightMin = normalizeMinutes(3 * 60 + 33);
+
+  return [
+    { minutes: lateNightMin, label: 'Hajnali 3:33', short: formatGameClock(lateNightMin) },
+    { minutes: dawnMin, label: 'Napkelte', short: formatGameClock(dawnMin) },
+    { minutes: noonMin, label: 'Déli fény', short: formatGameClock(noonMin) },
+    { minutes: goldenMin, label: 'Aranyóra', short: formatGameClock(goldenMin) },
+    { minutes: duskMin, label: 'Szürkület', short: formatGameClock(duskMin) },
+    { minutes: nightMin, label: 'Éjszaka', short: formatGameClock(nightMin) }
+  ];
+}
+
+export const PHASE_JUMPS: { minutes: number; label: string; short: string }[] =
+  getSeasonPhaseJumps(DEFAULT_SEASON);
+
+const TOD_CACHE = new Map<string, TimeOfDayLighting>();
+
+export function getTimeOfDayLighting(
+  minutes: number,
+  season: SeasonId = DEFAULT_SEASON
+): TimeOfDayLighting {
+  const cfg = SEASONS[season] ?? SEASONS[DEFAULT_SEASON];
+  const norm = ((Math.floor(minutes) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  const cacheKey = `${norm}|${cfg.id}`;
+  const cached = TOD_CACHE.get(cacheKey);
+  if (cached) return cached;
+  if (TOD_CACHE.size > 160) TOD_CACHE.clear();
+
+  const realH = norm / 60;
+  const effH = mapSeasonHourToCanonical(realH, cfg);
 
   let prev = KEYFRAMES[0];
   let next = KEYFRAMES[KEYFRAMES.length - 1];
   for (let i = 0; i < KEYFRAMES.length - 1; i++) {
-    if (h >= KEYFRAMES[i].h && h <= KEYFRAMES[i + 1].h) {
+    if (effH >= KEYFRAMES[i].h && effH <= KEYFRAMES[i + 1].h) {
       prev = KEYFRAMES[i];
       next = KEYFRAMES[i + 1];
       break;
     }
   }
   const span = Math.max(0.001, next.h - prev.h);
-  const rawT = Math.max(0, Math.min(1, (h - prev.h) / span));
+  const rawT = Math.max(0, Math.min(1, (effH - prev.h) / span));
   const t = rawT * rawT * (3 - 2 * rawT); // smoothstep
 
   let phaseId: DayPhaseId = 'night';
   let phaseLabel = 'Éjszaka';
   let phaseDescription =
-    'Hűvös holdfény és narancssárga nátriumlámpás városi fényszennyezés keveredik az ablakokban.';
-  let phoneSkyFrom = '#0f1730';
-  let phoneSkyTo = '#241b36';
+    cfg.id === 'winter'
+      ? 'Magas, fagyosan ragyogó téli holdfény és erős narancssárga utcai fény világítja meg a havas udvart.'
+      : cfg.id === 'autumn'
+      ? 'Hűvös őszi holdfény és meleg nátriumlámpák csillannak meg a párás, lombos udvar fölött.'
+      : cfg.id === 'summer'
+      ? 'Rövid, meleg nyári éjszaka — alacsonyan járó holddal és narancssárga városi ragyogással.'
+      : 'Hűvös holdfény és narancssárga nátriumlámpás városi fényszennyezés keveredik az ablakokban.';
+  let phoneSkyFrom = cfg.id === 'winter' ? '#0c1836' : '#0f1730';
+  let phoneSkyTo = cfg.id === 'winter' ? '#1e2c52' : '#241b36';
 
-  if (h >= 5.0 && h < 7.0) {
+  if (effH >= 5.0 && effH < 7.0) {
     phaseId = 'dawn';
     phaseLabel = 'Hajnal';
     phaseDescription =
-      'Rózsaszínes-barack virradat érkezik, hosszú lapos fénysugarakat vetve a linóleumra.';
-    phoneSkyFrom = '#2c224c';
-    phoneSkyTo = '#8e4d5d';
-  } else if (h >= 7.0 && h < 10.5) {
+      cfg.id === 'winter'
+        ? 'Késői, rózsaszínes-jeges téli virradat kúszik át hosszan a szobán.'
+        : 'Rózsaszínes-barack virradat érkezik, hosszú lapos fénysugarakat vetve a linóleumra.';
+    phoneSkyFrom = cfg.id === 'winter' ? '#242952' : '#2c224c';
+    phoneSkyTo = cfg.id === 'autumn' ? '#9e533e' : '#8e4d5d';
+  } else if (effH >= 7.0 && effH < 10.5) {
     phaseId = 'morning';
     phaseLabel = 'Reggel';
     phaseDescription =
-      'Aranyszínű reggeli napfény süt be élesen oldalról a panelház ablakain.';
-    phoneSkyFrom = '#1f4f80';
-    phoneSkyTo = '#b7814e';
-  } else if (h >= 10.5 && h < 16.5) {
+      cfg.id === 'autumn'
+        ? 'Hűvös, rézszínű őszi reggeli napfény süt be laposan a sárguló fák közül.'
+        : cfg.id === 'winter'
+        ? 'Halvány, kristálytiszta téli napfény tör át hosszan a fagyos ablakon.'
+        : 'Aranyszínű reggeli napfény süt be élesen oldalról a panelház ablakain.';
+    phoneSkyFrom = cfg.id === 'winter' ? '#2a4d78' : '#1f4f80';
+    phoneSkyTo = cfg.id === 'winter' ? '#8ca8c8' : cfg.id === 'autumn' ? '#c27a3d' : '#b7814e';
+  } else if (effH >= 10.5 && effH < 16.5) {
     phaseId = 'day';
     phaseLabel = 'Nappal';
     phaseDescription =
-      'Erős, tiszta napfény hullik be meredeken — rövid, fényes tócsák az ablakok alatt.';
-    phoneSkyFrom = '#1e5788';
-    phoneSkyTo = '#4a85a8';
-  } else if (h >= 16.5 && h < 19.25) {
+      cfg.id === 'summer'
+        ? 'Tűző, meredek nyári napfény — rövid, ragyogó fénytócsák az ablakpárkány alatt.'
+        : cfg.id === 'winter'
+        ? 'Még délben is alacsonyan jár a téli nap, így hosszú, hideg sugarak nyúlnak át a padlón.'
+        : cfg.id === 'autumn'
+        ? 'Lágy, borostyános őszi napfény világítja meg a vöröslő-sárguló lombokat.'
+        : 'Erős, tiszta tavaszi napfény hullik be a virágzó fák mögül.';
+    phoneSkyFrom = cfg.id === 'summer' ? '#14589c' : cfg.id === 'winter' ? '#3a5d84' : '#1e5788';
+    phoneSkyTo = cfg.id === 'summer' ? '#3fa0d8' : cfg.id === 'autumn' ? '#b88952' : '#4a85a8';
+  } else if (effH >= 16.5 && effH < 19.25) {
     phaseId = 'golden';
     phaseLabel = 'Aranyóra';
     phaseDescription =
-      'Mély borostyán-réz napsugarak húzódnak hosszan az ellenkező irányba a folyosón.';
+      cfg.id === 'autumn'
+        ? 'Izzó réz- és narancsszínű sugarak festik mély melegre a panelházat.'
+        : 'Mély borostyán-réz napsugarak húzódnak hosszan az ellenkező irányba a folyosón.';
     phoneSkyFrom = '#3d2850';
-    phoneSkyTo = '#c26932';
-  } else if (h >= 19.25 && h < 21.25) {
+    phoneSkyTo = cfg.id === 'winter' ? '#a45e86' : cfg.id === 'autumn' ? '#cc5726' : '#c26932';
+  } else if (effH >= 19.25 && effH < 21.25) {
     phaseId = 'dusk';
     phaseLabel = 'Szürkület';
     phaseDescription =
-      'Kialszik a nappal, előbújik a budapesti fényszennyezés és a kék holdfény.';
-    phoneSkyFrom = '#1d1c3d';
-    phoneSkyTo = '#6d3c5c';
+      cfg.id === 'winter'
+        ? 'Korán leszáll a fagyos téli este — felizzanak az utcai lámpák a hó fölött.'
+        : 'Kialszik a nappal, előbújik a budapesti fényszennyezés és a kék holdfény.';
+    phoneSkyFrom = cfg.id === 'winter' ? '#162044' : '#1d1c3d';
+    phoneSkyTo = cfg.id === 'winter' ? '#4f3a6e' : '#6d3c5c';
   }
 
-  const isNight = h < 5.75 || h >= 20.5;
-  const skyProgress = h >= 5.75 && h <= 19.75 ? (h - 5.75) / 14.0 : -1;
-  const bodyElevation =
-    skyProgress >= 0
-      ? Math.sin(skyProgress * Math.PI)
-      : Math.sin((((h >= 19.75 ? h - 19.75 : h + 4.25) / 10.0)) * Math.PI);
+  const dayDuration = cfg.sunsetH - cfg.sunriseH;
+  const nightDuration = 24 - dayDuration;
+  const isDaytime = realH >= cfg.sunriseH && realH <= cfg.sunsetH;
+  const skyProgress = isDaytime ? (realH - cfg.sunriseH) / dayDuration : -1;
+  const moonProgress = !isDaytime
+    ? (realH > cfg.sunsetH ? realH - cfg.sunsetH : realH + 24 - cfg.sunsetH) / nightDuration
+    : -1;
 
-  return {
+  // Astronomical arc height: summer sun soars high (0.98) while winter sun stays low (0.30); moon is inverted!
+  const bodyElevation = isDaytime
+    ? Math.max(0.05, Math.sin(skyProgress * Math.PI) * cfg.maxSunElev)
+    : Math.max(0.05, Math.sin(moonProgress * Math.PI) * cfg.maxMoonElev);
+
+  // Horizontal position inside the window sky panes
+  const bodyAzimuthX = isDaytime
+    ? Math.max(0.08, Math.min(0.92, 0.5 + (0.5 - skyProgress) * cfg.sunArcSpan * 2))
+    : Math.max(0.08, Math.min(0.92, 0.5 + (0.5 - moonProgress) * cfg.moonArcSpan * 2));
+
+  const isNight = effH < 5.75 || effH >= 20.5;
+  const rawBeamColor = lerpRgb(prev.beamColor, next.beamColor, t);
+  const rawExtSkyTop = lerpRgb(prev.extSkyTop, next.extSkyTop, t);
+  const rawExtSkyBottom = lerpRgb(prev.extSkyBottom, next.extSkyBottom, t);
+  const rawOutdoorTint = lerpRgb(prev.outdoorColor, next.outdoorColor, t);
+  const exteriorDayMix = lerp(prev.exteriorDayMix, next.exteriorDayMix, t);
+
+  const isGoldenish = phaseId === 'golden' || phaseId === 'dawn' || phaseId === 'dusk';
+  const beamTarget = isNight
+    ? cfg.nightBeamTint
+    : isGoldenish
+    ? cfg.goldenBeamTint
+    : cfg.dayBeamTint;
+  const beamMix = isNight
+    ? cfg.nightBeamMix
+    : isGoldenish
+    ? cfg.goldenBeamMix
+    : cfg.dayBeamMix;
+
+  const beamColor = lerpRgb(rawBeamColor, beamTarget, beamMix);
+  const extSkyTop = lerpRgb(rawExtSkyTop, cfg.skyTopTint, cfg.skyTopMix * (0.35 + exteriorDayMix * 0.65));
+  const extSkyBottom = lerpRgb(
+    rawExtSkyBottom,
+    cfg.skyBottomTint,
+    cfg.skyBottomMix * (0.28 + exteriorDayMix * 0.72)
+  );
+  const outdoorTintColor = lerpRgb(rawOutdoorTint, cfg.outdoorTint, cfg.outdoorMix);
+  const outdoorTintAlpha = Math.min(
+    0.52,
+    lerp(prev.outdoorAlpha, next.outdoorAlpha, t) + (season === 'winter' ? 0.08 : season === 'autumn' ? 0.05 : 0)
+  );
+
+  // Beam skew aligns naturally with the seasonal arc azimuth & low-sun length
+  const rawSkew = lerp(prev.beamSkewX, next.beamSkewX, t);
+  const skewFactor = isDaytime ? 0.72 + (1 - cfg.maxSunElev) * 0.45 : 0.85;
+  const beamSkewX = Math.max(
+    -0.95,
+    Math.min(0.95, rawSkew * skewFactor + cfg.beamSkewBias * (isDaytime ? 1 : 0.35))
+  );
+  const beamLength = lerp(prev.beamLength, next.beamLength, t) * (isDaytime ? cfg.beamLengthMult : 0.96 + (1 - cfg.maxMoonElev) * 0.2);
+
+  const result: TimeOfDayLighting = {
     minutes: norm,
     clockText: formatGameClock(norm),
+    season: cfg.id,
+    seasonLabel: cfg.label,
+    seasonMonth: cfg.monthLabel,
+    sunriseH: cfg.sunriseH,
+    sunsetH: cfg.sunsetH,
+    sunriseText: formatGameClock(Math.round(cfg.sunriseH * 60)),
+    sunsetText: formatGameClock(Math.round(cfg.sunsetH * 60)),
+    weatherType: cfg.weatherType,
+    frostAlpha: cfg.frostAlpha,
+    starStrength: cfg.starStrength,
+    moonPhaseShadow: cfg.moonPhaseShadow,
     phaseId,
     phaseLabel,
     phaseDescription,
     isNight,
     skyProgress,
+    moonProgress,
+    bodyAzimuthX,
     bodyElevation: Math.max(0.05, Math.min(1, bodyElevation)),
-    beamSkewX: lerp(prev.beamSkewX, next.beamSkewX, t),
-    beamLength: lerp(prev.beamLength, next.beamLength, t),
-    beamColor: lerpRgb(prev.beamColor, next.beamColor, t),
-    beamAlpha: lerp(prev.beamAlpha, next.beamAlpha, t),
+    beamSkewX,
+    beamLength: Math.max(0.56, Math.min(1.38, beamLength)),
+    beamColor,
+    beamAlpha: Math.min(0.86, lerp(prev.beamAlpha, next.beamAlpha, t) * cfg.beamAlphaMult),
     // Sodium-vapor Budapest streetlamp glow mixed into night windows
     cityGlowColor: { r: 255, g: 146, b: 58 },
     cityGlowAlpha: lerp(prev.cityGlowAlpha, next.cityGlowAlpha, t),
-    windowGlassColor: lerpRgb(prev.glassColor, next.glassColor, t),
+    windowGlassColor: lerpRgb(lerpRgb(prev.glassColor, next.glassColor, t), cfg.skyTopTint, cfg.skyTopMix * 0.45),
     windowGlassAlpha: lerp(prev.glassAlpha, next.glassAlpha, t),
-    outdoorTintColor: lerpRgb(prev.outdoorColor, next.outdoorColor, t),
-    outdoorTintAlpha: lerp(prev.outdoorAlpha, next.outdoorAlpha, t),
-    daylightLiftAlpha: lerp(prev.daylightLiftAlpha, next.daylightLiftAlpha, t),
+    outdoorTintColor,
+    outdoorTintAlpha,
+    daylightLiftAlpha: lerp(prev.daylightLiftAlpha, next.daylightLiftAlpha, t) * (cfg.id === 'winter' ? 1.15 : 1),
     outdoorLampFactor: lerp(prev.lampFactor, next.lampFactor, t),
-    exteriorDayMix: lerp(prev.exteriorDayMix, next.exteriorDayMix, t),
-    extSkyTop: lerpRgb(prev.extSkyTop, next.extSkyTop, t),
-    extSkyBottom: lerpRgb(prev.extSkyBottom, next.extSkyBottom, t),
+    exteriorDayMix,
+    extSkyTop,
+    extSkyBottom,
     extHorizonGlow: lerpRgb(prev.extHorizonGlow, next.extHorizonGlow, t),
     extBuildingTint: lerpRgb(prev.extBuildingTint, next.extBuildingTint, t),
     phoneSkyFrom,
     phoneSkyTo
   };
+  TOD_CACHE.set(cacheKey, result);
+  return result;
 }

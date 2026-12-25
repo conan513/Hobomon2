@@ -83,8 +83,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'east',
         targetZone: 'panel',
-        targetX: 3,
-        targetY: 4,
+        targetX: 2,
+        targetY: 8,
         label: 'Kilépés a 4. emeleti folyosóra'
       }
     ],
@@ -130,29 +130,29 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   panel: {
     id: 'panel',
     name: 'Panelház · 4. Emelet (Folyosó)',
-    subtitle: 'Lakásod ajtaja balra, zárt lift mellette, lépcső lefelé a 3. emeletre jobbra',
+    subtitle: 'Ablaktalan panelfolyosó: lakásod balra, postaládák, lift és lefelé vezető lépcsőház jobbra',
     recommendedLevels: 'Lv. 2 (Bevezető)',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_f4_corridor_narrow_1798147968418.jpg (1376x768, 16x11):
-    // Row 3: hero ajar door N (3,3) and right stairs down E (12-13,3); walls/lift/radiator blocked
-    // Rows 4-6: narrow 3-row speckled terrazzo apartment corridor floor
-    // Rows 7-10: bottom grey cutaway wall border & dark exterior margin
+    // Seamless 27x11 side-scrolling corridor (2308x768, ~1.68x viewport):
+    // West segment: hero door A (1,8), radiator & notice board (3-5), neighbor door (6-8), mailboxes & fire-hose cabinet (9-13)
+    // Seam pilaster (col 13-14): Lépcsőházi Laci (13,8)
+    // East segment: elevator (17-19), fuse cabinet & house-rules notice, radiator (22-23), descending stairwell E to f3 (25,8)
     grid: [
-      '################',
-      '################',
-      '################',
-      '###N########EE##',
-      '#..........G...#',
-      '#...G...G......#',
-      '#..............#',
-      '################',
-      '################',
-      '################',
-      '################'
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '#A.......................E#',
+      '#.........................#',
+      '#.........................#'
     ],
     portals: [
       {
-        direction: 'north',
+        direction: 'west',
         targetZone: 'room',
         targetX: 13,
         targetY: 8,
@@ -176,8 +176,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_laci',
         name: 'Lépcsőházi Laci',
         role: 'Szomszéd · Alapok',
-        x: 5,
-        y: 4,
+        x: 13,
+        y: 8,
         spriteVariant: 'villager',
         dialogue: [
           '„Szervusz, szomszéd! A lift sajnos fent nem jár — menj le a jobb oldali lépcsőn a harmadikra!”',
@@ -220,8 +220,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'west',
         targetZone: 'panel',
-        targetX: 12,
-        targetY: 4,
+        targetX: 24,
+        targetY: 8,
         label: 'Fel a 4. emeletre'
       },
       {

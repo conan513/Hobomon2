@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { PlayerAppearance } from '../types/game';
+import { setSpritePoseKey } from '../utils/spriteCache';
 
 function hexShade(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
@@ -668,7 +669,15 @@ export const HeroCustomSprite: React.FC<{
   facing?: 'left' | 'right';
   isMoving?: boolean;
   fullHeight?: boolean;
-}> = ({ appearance, size = 148, facing = 'right', isMoving = false, fullHeight = false }) => {
+  disableDropShadow?: boolean;
+}> = ({
+  appearance,
+  size = 148,
+  facing = 'right',
+  isMoving = false,
+  fullHeight = false,
+  disableDropShadow = false
+}) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -678,12 +687,31 @@ export const HeroCustomSprite: React.FC<{
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
+    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${facing}|${isMoving ? 1 : 0}`;
+    const computePoseKey = (t: number) => {
+      const bob = Math.round(Math.sin(t * (isMoving ? 11 : 2.9)) * (isMoving ? 1.1 : 0.6));
+      const legSwing = isMoving ? Math.round(Math.sin(t * 11) * 3.5) : 0;
+      const leftLift = isMoving ? Math.max(0, Math.round(Math.sin(t * 11) * 1.8)) : 0;
+      const rightLift = isMoving ? Math.max(0, Math.round(-Math.sin(t * 11) * 1.8)) : 0;
+      const sway = isMoving ? Math.round(Math.sin(t * 11) * 2.4) : Math.round(Math.sin(t * 2.9) * 0.6);
+      const blink = Math.sin(t * 1.35) > 0.96 ? 1 : 0;
+      return `${appKey}|${bob}|${legSwing}|${leftLift}|${rightLift}|${sway}|${blink}`;
+    };
+
+    const drawIfChanged = (now: number) => {
+      const t = now / 1000;
+      const key = computePoseKey(t);
+      if (setSpritePoseKey(c, key)) {
+        drawCustomHero(ctx, appearance, t, 'full', facing === 'right', isMoving);
+      }
+    };
+
     let rafId = 0;
     const render = (now: number) => {
-      drawCustomHero(ctx, appearance, now / 1000, 'full', facing === 'right', isMoving);
+      drawIfChanged(now);
       rafId = requestAnimationFrame(render);
     };
-    drawCustomHero(ctx, appearance, performance.now() / 1000, 'full', facing === 'right', isMoving);
+    drawIfChanged(performance.now());
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
   }, [appearance, facing, isMoving]);
@@ -694,7 +722,7 @@ export const HeroCustomSprite: React.FC<{
       width={48}
       height={64}
       style={fullHeight ? undefined : { width: size * 0.75, height: size }}
-      className={`pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] ${
+      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]'} ${
         fullHeight ? 'h-full w-auto aspect-[3/4]' : ''
       }`}
       aria-label={appearance.name}

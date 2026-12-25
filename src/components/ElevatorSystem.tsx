@@ -35,13 +35,13 @@ export const ELEVATOR_CONFIGS: Record<PanelFloorId, ElevatorFloorConfig> = {
     shortCode: '4',
     label: '4. emelet',
     subtitle: 'Saját lakás & folyosó',
-    spawnX: 7,
-    spawnY: 4,
-    door: { left: 45.7, top: 13.4, width: 8.6, height: 19.3 },
-    indicator: { left: 47.9, top: 8.1, width: 4.2, height: 2.9 },
-    button: { left: 57.1, top: 21.8 },
-    interactX: 7.5,
-    interactY: 4.0
+    spawnX: 17,
+    spawnY: 8,
+    door: { left: 62.6, top: 32.0, width: 7.05, height: 44.1 },
+    indicator: { left: 64.7, top: 22.8, width: 2.86, height: 3.6 },
+    button: { left: 71.97, top: 51.8 },
+    interactX: 17.85,
+    interactY: 8.2
   },
   panel_f3: {
     zoneId: 'panel_f3',

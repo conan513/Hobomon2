@@ -7,7 +7,8 @@ import panelBathroom from '../assets/images/panel_bathroom_hd2d_1798142075967.jp
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
-import topdownPanelF4 from '../assets/images/panel_f4_corridor_narrow_1798147968418.jpg';
+import panelF4West from '../assets/images/panel_f4_west_v2_hd2d_1798157500027.jpg';
+import panelF4East from '../assets/images/panel_f4_east_v3_hd2d_1798157332772.jpg';
 import topdownPanelF3 from '../assets/images/panel_f3_corridor_narrow_1798147968048.jpg';
 import topdownPanelLift from '../assets/images/panel_f2_corridor_narrow_1798147970097.jpg';
 import topdownPanelLobby from '../assets/images/panel_lobby_tight_1798147986746.jpg';
@@ -20,6 +21,16 @@ import { ZoneId } from '../types/game';
 
 export const TITLE_BANNER_IMG = titleBanner;
 export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
+export const PANEL_F4_WEST_IMG = panelF4West;
+export const PANEL_F4_EAST_IMG = panelF4East;
+export const PANEL_F4_SPLICE = {
+  westEnd: 0.854,
+  eastStart: 0.177,
+  worldWidthRatio: 0.854 + (1 - 0.177), // 1.677x viewport width (2307.55 / 1376)
+  westWorldFrac: 0.854 / (0.854 + (1 - 0.177)), // 0.50924
+  eastWorldFrac: (1 - 0.177) / (0.854 + (1 - 0.177)), // 0.49076
+  segScale: 1 / (0.854 + (1 - 0.177)) // 0.59630
+} as const;
 
 export const PANEL_INTRO_BACKDROPS = {
   bedroom: panelBedroomNight,
@@ -41,7 +52,7 @@ export const BATTLE_BACKDROPS: Record<
 export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   room: panelBedroomNight,
   bathroom: panelBathroom,
-  panel: topdownPanelF4,
+  panel: panelF4West,
   panel_f3: topdownPanelF3,
   panel_lift: topdownPanelLift,
   panel_lobby: topdownPanelLobby,

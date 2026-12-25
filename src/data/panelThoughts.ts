@@ -55,9 +55,11 @@ export function getPanelPropThought(
   y: number
 ): PanelThoughtTopic | null {
   if (zoneId === 'panel') {
-    if (x === 10 && y === 3) return 'neighborDoor';
-    if (x === 5 && y === 3) return 'radiator';
-    if ((x === 7 || x === 8) && y === 3) return 'lockedElevator';
+    if (x >= 3 && x <= 5 && y >= 6 && y <= 7) return 'radiator';
+    if (x >= 4 && x <= 5 && y >= 4 && y <= 5) return 'noticeBoard';
+    if (x >= 6 && x <= 8 && y >= 3 && y <= 7) return 'neighborDoor';
+    if (x >= 16 && x <= 19 && y >= 3 && y <= 7) return 'lockedElevator';
+    if (x >= 22 && x <= 23 && y >= 6 && y <= 7) return 'radiator';
   } else if (zoneId === 'panel_f3') {
     if (x >= 10 && x <= 12 && y === 4) return 'bike';
     if ((x === 1 || x === 2) && y === 4) return 'lockedElevator';

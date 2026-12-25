@@ -153,6 +153,90 @@
   animation: thought-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes ambush-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.92; }
+  36% { opacity: 0.35; }
+  58% { opacity: 0.65; }
+  100% { opacity: 0.42; }
+}
+
+@keyframes ambush-bang {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.4) rotate(-8deg); }
+  25% { opacity: 1; transform: translate(-50%, -10px) scale(1.22) rotate(5deg); }
+  55% { opacity: 1; transform: translate(-50%, -4px) scale(1) rotate(-3deg); }
+  100% { opacity: 1; transform: translate(-50%, -8px) scale(1.06) rotate(0deg); }
+}
+
+.animate-ambush-flash {
+  animation: ambush-flash 0.55s ease-out forwards;
+}
+
+.animate-ambush-bang {
+  animation: ambush-bang 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+@keyframes battle-strobe {
+  0% { opacity: 0; }
+  14% { opacity: 0.92; }
+  28% { opacity: 0; }
+  46% { opacity: 0.85; }
+  66% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes shutter-in-left {
+  0% { transform: translateX(-102%); }
+  100% { transform: translateX(0%); }
+}
+
+@keyframes shutter-in-right {
+  0% { transform: translateX(102%); }
+  100% { transform: translateX(0%); }
+}
+
+@keyframes shutter-out-left {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-102%); }
+}
+
+@keyframes shutter-out-right {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(102%); }
+}
+
+@keyframes battle-slash-badge {
+  0% { opacity: 0; transform: scale(1.65); }
+  42% { opacity: 0; transform: scale(1.65); }
+  62% { opacity: 1; transform: scale(0.95); }
+  80% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.animate-battle-strobe {
+  animation: battle-strobe 0.34s steps(2, end) forwards;
+}
+
+.animate-shutter-in-left {
+  animation: shutter-in-left 0.34s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+
+.animate-shutter-in-right {
+  animation: shutter-in-right 0.34s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+
+.animate-shutter-out-left {
+  animation: shutter-out-left 0.36s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.animate-shutter-out-right {
+  animation: shutter-out-right 0.36s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.animate-battle-slash-badge {
+  animation: battle-slash-badge 0.64s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -164,7 +248,15 @@
   .animate-intro-ripple,
   .animate-intro-pop,
   .animate-intro-float,
-  .animate-thought-pop {
+  .animate-thought-pop,
+  .animate-ambush-flash,
+  .animate-ambush-bang,
+  .animate-battle-strobe,
+  .animate-shutter-in-left,
+  .animate-shutter-in-right,
+  .animate-shutter-out-left,
+  .animate-shutter-out-right,
+  .animate-battle-slash-badge {
     animation: none;
   }
 }

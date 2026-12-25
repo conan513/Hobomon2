@@ -382,6 +382,22 @@ export interface BattleContext {
   canRun: boolean;
 }
 
+export interface PendingAmbush {
+  tileX: number;
+  tileY: number;
+  quote: string;
+  eventText: string;
+  enemyName: string;
+  demandLabel: string;
+  demandItemId?: string;
+  demandForint?: number;
+  fallbackForint?: number;
+  ownedItemCount: number;
+  currentForint: number;
+  giveSuccessText: string;
+  startedAt: number;
+}
+
 export interface PlayerAppearance {
   name: string;
   skinTone: string;

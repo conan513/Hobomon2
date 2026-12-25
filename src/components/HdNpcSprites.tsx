@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { MapNpc } from '../types/game';
+import { setSpritePoseKey } from '../utils/spriteCache';
 
 function hexShade(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
@@ -329,7 +330,15 @@ export const HdNpcSprite: React.FC<{
   facing?: 'left' | 'right';
   fullHeight?: boolean;
   size?: number;
-}> = ({ variant, npcId, facing = 'left', fullHeight = false, size = 128 }) => {
+  disableDropShadow?: boolean;
+}> = ({
+  variant,
+  npcId,
+  facing = 'left',
+  fullHeight = false,
+  size = 128,
+  disableDropShadow = false
+}) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -345,7 +354,24 @@ export const HdNpcSprite: React.FC<{
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const look = resolveNpcLook(variant, npcId);
+    const baseKey = `${variant}|${npcId ?? ''}|${facing}`;
+    const computePoseKey = (t: number) => {
+      if (variant === 'clue_note') {
+        const fl = Math.round(Math.sin(t * 3.1) * 1.4);
+        const sp = Math.sin(t * 5) > 0.2 ? 1 : 0;
+        return `${baseKey}|${fl}|${sp}`;
+      }
+      const bob = Math.round(Math.sin(t * 2.4) * 0.6);
+      const blink = Math.sin(t * 1.15 + 1.4) > 0.965 ? 1 : 0;
+      const sway = Math.round(Math.sin(t * 2.1) * 0.5);
+      // Prop smoke/ember flicker only affects non-silhouette pixels, so quantize to ~4Hz for cheap updates
+      const propTick = look.prop === 'cigi' ? Math.floor(t * 4) : 0;
+      return `${baseKey}|${bob}|${blink}|${sway}|${propTick}`;
+    };
+
     const drawFrame = (t: number) => {
+      const key = computePoseKey(t);
+      if (!setSpritePoseKey(c, key)) return;
       if (variant === 'clue_note') {
         drawClueNoteHd(ctx, t);
       } else {
@@ -359,6 +385,7 @@ export const HdNpcSprite: React.FC<{
     }
 
     let rafId = 0;
+    drawFrame(performance.now() / 1000);
     const render = (now: number) => {
       drawFrame(now / 1000);
       rafId = requestAnimationFrame(render);
@@ -373,7 +400,7 @@ export const HdNpcSprite: React.FC<{
       width={48}
       height={64}
       style={fullHeight ? undefined : { width: size * 0.75, height: size }}
-      className={`pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.68)] ${
+      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.68)]'} ${
         fullHeight ? 'h-full w-auto aspect-[3/4]' : ''
       }`}
       aria-hidden="true"

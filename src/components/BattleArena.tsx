@@ -27,11 +27,14 @@ import { soundFx } from '../utils/sound';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { BaitItemSprite, CreatureSprite } from './PixelSprites';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
+import { DEFAULT_SEASON, SEASONS, SeasonId, START_GAME_MINUTES } from '../utils/timeOfDay';
 import { TypeChartView } from './TypeChartView';
 
 interface BattleArenaProps {
   battle: BattleContext;
   ambientTheme: 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
+  gameMinutes?: number;
+  season?: SeasonId;
   party: CreatureInstance[];
   inventory: Record<string, number>;
   csovidex: Record<string, CsovidexRecord>;
@@ -47,6 +50,8 @@ type MenuMode = 'root' | 'fight' | 'bag_capture' | 'bag_heal' | 'party' | 'busy'
 export const BattleArena: React.FC<BattleArenaProps> = ({
   battle,
   ambientTheme,
+  gameMinutes = START_GAME_MINUTES,
+  season = DEFAULT_SEASON,
   party,
   inventory,
   csovidex,
@@ -784,6 +789,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             alt="HD-2D harci helyszín"
             referrerPolicy="no-referrer"
             onError={() => setBgFailed(true)}
+            style={
+              ambientTheme !== 'panel'
+                ? { filter: SEASONS[season].outdoorCssFilter }
+                : undefined
+            }
             className="absolute inset-0 w-full h-full object-cover object-bottom pixelated brightness-[0.94] contrast-[1.05]"
           />
         )}
@@ -794,6 +804,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {/* Real-Time Volumetric Lighting, Particles & Attack Shockwave VFX */}
         <AtmosphericLightingCanvas
           theme={ambientTheme}
+          gameMinutes={gameMinutes}
+          season={season}
           burstTrigger={burstTrigger}
           className="absolute inset-0 w-full h-full z-20"
         />

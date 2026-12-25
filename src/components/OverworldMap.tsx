@@ -1,22 +1,33 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Flower2, Leaf, Snowflake, Sun } from 'lucide-react';
 import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile, isTileWalkable } from '../data/maps';
 import {
   PANEL_THOUGHT_LINES,
   PanelThoughtTopic,
   getPanelPropThought
 } from '../data/panelThoughts';
-import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PlayerAppearance, TileKind, ZoneId } from '../types/game';
-import { OVERWORLD_BACKDROPS } from '../utils/hdAssets';
+import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PlayerAppearance, TileKind, ZoneId } from '../types/game';
+import {
+  OVERWORLD_BACKDROPS,
+  PANEL_F4_EAST_IMG,
+  PANEL_F4_SPLICE,
+  PANEL_F4_WEST_IMG
+} from '../utils/hdAssets';
 import {
   MAP_REF_H,
   WORLD_OCCLUDERS,
   polygonToClipPath
 } from '../utils/worldOccluders';
+import { getDailyPanelBeggars } from '../utils/panelBeggars';
 import { soundFx } from '../utils/sound';
 import {
+  DEFAULT_SEASON,
   MINUTES_PER_DAY,
-  PHASE_JUMPS,
+  SEASONS,
+  SEASON_ORDER,
+  SeasonId,
   formatGameClock,
+  getSeasonPhaseJumps,
   getTimeOfDayLighting,
   normalizeMinutes
 } from '../utils/timeOfDay';
@@ -34,6 +45,7 @@ import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import {
   EncounterPropSprite,
   NpcOverworldSprite,
+  PanelHangoutZoneSprite,
   PlayerOverworldSprite
 } from './PixelSprites';
 
@@ -62,6 +74,9 @@ interface OverworldMapProps {
   onUseRepont: () => void;
   elevatorFloor?: PanelFloorId;
   pendingPistaExit?: boolean;
+  pendingAmbush?: PendingAmbush | null;
+  onAmbushGive?: (kind: 'primary' | 'fallback') => void;
+  onAmbushFight?: () => void;
   onChangeElevatorFloor?: (next: PanelFloorId) => void;
   onPistaExitComplete?: () => void;
   onStatusMessage?: (msg: string) => void;
@@ -72,7 +87,12 @@ interface OverworldMapProps {
   onSetMirrorEditor?: (open: boolean) => void;
   isBagOpen?: boolean;
   gameMinutes?: number;
+  gameDay?: number;
+  knockedOutBeggars?: Record<string, number>;
   onSetGameMinutes?: (next: number) => void;
+  onAdvanceDay?: () => void;
+  season?: SeasonId;
+  onSetSeason?: (next: SeasonId) => void;
   timePaused?: boolean;
   onToggleTimePaused?: () => void;
 }
@@ -89,10 +109,14 @@ function isPanelFloorZone(z: ZoneId): boolean {
   return z === 'panel' || z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
 }
 
+function isZoomedPanelCam(z: ZoneId): boolean {
+  return z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
+}
+
 export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   room: { x: 7, y: 8 },
   bathroom: { x: 5, y: 9 },
-  panel: { x: 3, y: 4 },
+  panel: { x: 2, y: 8 },
   panel_f3: { x: 13, y: 5 },
   panel_lift: { x: 2, y: 5 },
   panel_lobby: { x: 2, y: 4 },
@@ -121,6 +145,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onUseRepont,
   elevatorFloor = 'panel_lift',
   pendingPistaExit = false,
+  pendingAmbush = null,
+  onAmbushGive,
+  onAmbushFight,
   onChangeElevatorFloor,
   onPistaExitComplete,
   onStatusMessage,
@@ -131,11 +158,18 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onSetMirrorEditor,
   isBagOpen = false,
   gameMinutes = 213,
+  gameDay = 1,
+  knockedOutBeggars = {},
   onSetGameMinutes,
+  onAdvanceDay,
+  season = DEFAULT_SEASON,
+  onSetSeason,
   timePaused = false,
   onToggleTimePaused
 }) => {
   const zone = ZONES[zoneId];
+  const gridW = zone.grid[0]?.length ?? GRID_W;
+  const isWidePanel = zoneId === 'panel';
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
@@ -269,6 +303,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     showElevatorPanel,
     showClockModal,
     isBagOpen,
+    pendingAmbush,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
@@ -293,6 +328,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     showElevatorPanel,
     showClockModal,
     isBagOpen,
+    pendingAmbush,
     onMovePlayer,
     onInteractNpc,
     onAdvanceDialogue,
@@ -305,27 +341,37 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   };
 
   const applyVisualTransforms = useCallback(
-    (fx: number, fy: number, zId: ZoneId, camX: number = fx, camY: number = fy) => {
+    (fx: number, fy: number, zId: ZoneId, camX: number = fx, camY: number = fy, now?: number) => {
       const avatar = playerAvatarRef.current;
       if (avatar) {
         avatar.style.transform = `translate3d(${fx * 100}%, ${fy * 100}%, 0)`;
         avatar.style.zIndex = String(Math.round((fy + 1) * CELL_REF_H - 2));
       }
+      const gw = stateRef.current.zoneId === zId ? stateRef.current.zone.grid[0]?.length ?? GRID_W : ZONES[zId].grid[0]?.length ?? GRID_W;
       const stage = cameraStageRef.current;
-      let sxPct = ((fx + 0.5) / GRID_W) * 100;
-      let syPct = ((fy - (isPanelFloorZone(zId) ? 1.15 : 0.35)) / GRID_H) * 100;
+      let sxPct = ((fx + 0.5) / gw) * 100;
+      let syPct = ((fy - (isZoomedPanelCam(zId) ? 1.15 : zId === 'panel' ? 1.85 : 0.35)) / GRID_H) * 100;
       if (stage) {
-        if (isPanelFloorZone(zId)) {
+        if (isZoomedPanelCam(zId)) {
           const camScale = 1.48;
           const minShiftPct = 100 / camScale - 100;
-          const pxPct = ((fx + 0.5) / GRID_W) * 100;
-          const camPxPct = ((camX + 0.5) / GRID_W) * 100;
+          const pxPct = ((fx + 0.5) / gw) * 100;
+          const camPxPct = ((camX + 0.5) / gw) * 100;
           const camPyPct = ((camY + 0.5) / GRID_H) * 100;
           const tx = Math.max(minShiftPct, Math.min(0, 50 / camScale - camPxPct));
           const ty = Math.max(minShiftPct, Math.min(0, 50 / camScale - camPyPct));
           stage.style.transform = `scale(${camScale}) translate3d(${tx}%, ${ty}%, 0)`;
           sxPct = camScale * (pxPct + tx);
           syPct = camScale * (((fy - 1.15) / GRID_H) * 100 + ty);
+        } else if (zId === 'panel') {
+          const ratio = PANEL_F4_SPLICE.worldWidthRatio;
+          const viewWInStage = 100 / ratio;
+          const minShiftPct = viewWInStage - 100;
+          const pxPct = ((fx + 0.5) / gw) * 100;
+          const camPxPct = ((camX + 0.5) / gw) * 100;
+          const tx = Math.max(minShiftPct, Math.min(0, viewWInStage * 0.5 - camPxPct));
+          stage.style.transform = `translate3d(${tx}%, 0, 0)`;
+          sxPct = ratio * (pxPct + tx);
         } else {
           stage.style.transform = 'none';
         }
@@ -341,7 +387,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           thoughtTailRef.current.style.transform = `translateX(${tailOffsetPct}%)`;
         }
       }
-      flushCharacterLighting();
+      flushCharacterLighting(now);
     },
     []
   );
@@ -443,15 +489,44 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   }, [playerX, playerY, zoneId, applyVisualTransforms]);
 
   useEffect(() => {
-    if (activeDialogue) {
+    if (activeDialogue || pendingAmbush) {
       heldStackRef.current = [];
+      clickTargetRef.current = null;
     }
-  }, [activeDialogue]);
+  }, [activeDialogue, pendingAmbush]);
 
-  // If an older save left the player standing on a newly blocked wall/fence/water tile, nudge to nearest safe spot
+  // Quick keyboard shortcuts during aggressive begging confrontation (1 = give, 2 = fallback bribe, Enter/H = fight)
+  useEffect(() => {
+    if (!pendingAmbush) return;
+    const onKey = (e: KeyboardEvent) => {
+      const canPrimary = pendingAmbush.demandItemId
+        ? pendingAmbush.ownedItemCount > 0
+        : pendingAmbush.currentForint >= (pendingAmbush.demandForint || 0);
+      const canFallback = Boolean(
+        pendingAmbush.fallbackForint &&
+          pendingAmbush.demandItemId &&
+          pendingAmbush.currentForint >= pendingAmbush.fallbackForint
+      );
+      if (e.key === '1' && canPrimary) {
+        e.preventDefault();
+        onAmbushGive?.('primary');
+      } else if (e.key === '2' && canFallback) {
+        e.preventDefault();
+        onAmbushGive?.('fallback');
+      } else if (e.key === 'Enter' || e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        onAmbushFight?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pendingAmbush, onAmbushGive, onAmbushFight]);
+
+  // If an older save left the player standing on a newly blocked wall/fence/water tile or out-of-band panel row, nudge to nearest safe spot
   useEffect(() => {
     const ch = zone.grid[playerY]?.[playerX];
-    if (!ch || isTileWalkable(charToTile(ch))) return;
+    const outOfPanelBand = zoneId === 'panel' && (playerY < 8 || playerY > 10);
+    if (!outOfPanelBand && ch && isTileWalkable(charToTile(ch))) return;
     let best: { x: number; y: number } = SAFE_SPAWN[zoneId];
     let bestDist = Infinity;
     for (let y = 0; y < zone.grid.length; y++) {
@@ -629,6 +704,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         }
       }
 
+      if (targetZone.id === 'panel') {
+        if (fy < 8.0 && (curY === undefined || fy < curY)) return { ok: false };
+        if (fy > 9.96 && (curY === undefined || fy > curY)) return { ok: false };
+      }
+
       const unlocked = Boolean(stateRef.current.defeatedTrainers['panel_pista']);
 
       // Unbypassable guard zone across the entire 2nd-floor elevator doorway until Pista is defeated
@@ -719,7 +799,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       }
     }
 
-    const tx = Math.max(0, Math.min(GRID_W - 1, Math.floor(fx + 0.5)));
+    const gw = s.zone.grid[0]?.length ?? GRID_W;
+    const tx = Math.max(0, Math.min(gw - 1, Math.floor(fx + 0.5)));
     const ty = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy + FOOT_OFFSET_Y)));
     const currentTile = charToTile(s.zone.grid[ty]?.[tx] || '.');
     if (currentTile === 'heal_stand') {
@@ -749,7 +830,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       let mx = 0;
       let my = 0;
 
-      if (!s.activeDialogue && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
+      if (!s.activeDialogue && !s.pendingAmbush && !s.showElevatorPanel && !s.isBagOpen && !portalLockRef.current && !(pendingPistaExit && s.zoneId === 'panel_lift')) {
         const held = heldStackRef.current;
         if (held.includes('left')) mx -= 1;
         if (held.includes('right')) mx += 1;
@@ -811,7 +892,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             soundFx.playStep();
           }
 
-          const tileX = Math.max(0, Math.min(GRID_W - 1, Math.floor(nx + 0.5)));
+          const gw = s.zone.grid[0]?.length ?? GRID_W;
+          const tileX = Math.max(0, Math.min(gw - 1, Math.floor(nx + 0.5)));
           const tileY = Math.max(0, Math.min(GRID_H - 1, Math.floor(ny + FOOT_OFFSET_Y)));
           if (
             tileX !== lastReportedTileRef.current.x ||
@@ -917,7 +999,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         posRef.current.y,
         s.zoneId,
         camPosRef.current.x,
-        camPosRef.current.y
+        camPosRef.current.y,
+        now
       );
 
       rafId = window.requestAnimationFrame(tick);
@@ -996,9 +1079,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       intensity: number;
     }[] = [];
 
+    const gw = zone.grid[0]?.length ?? GRID_W;
     zone.grid.forEach((row, y) => {
       row.split('').forEach((ch, x) => {
-        const xPct = (x + 0.5) / GRID_W;
+        const xPct = (x + 0.5) / gw;
         const yPct = (y + 0.5) / GRID_H;
         if (ch === 'H') {
           const isCp =
@@ -1023,7 +1107,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     zone.npcs.forEach((npc) => {
       if (npc.cryptidEncounter) {
         lights.push({
-          xPct: (npc.x + 0.5) / GRID_W,
+          xPct: (npc.x + 0.5) / gw,
           yPct: (npc.y + 0.5) / GRID_H,
           radius: 155,
           color: '192, 132, 252',
@@ -1031,7 +1115,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         });
       } else if (npc.spriteVariant === 'clue_note') {
         lights.push({
-          xPct: (npc.x + 0.5) / GRID_W,
+          xPct: (npc.x + 0.5) / gw,
           yPct: (npc.y + 0.5) / GRID_H,
           radius: 120,
           color: '251, 191, 36',
@@ -1039,7 +1123,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         });
       } else if (npc.trainerTeam && !defeatedTrainers[npc.id]) {
         lights.push({
-          xPct: (npc.x + 0.5) / GRID_W,
+          xPct: (npc.x + 0.5) / gw,
           yPct: (npc.y + 0.5) / GRID_H,
           radius: 95,
           color: '248, 113, 113',
@@ -1051,30 +1135,74 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     return lights;
   }, [zone, zoneId, defeatedTrainers, activeCheckpoint]);
 
-  const useClosePanelCam = isPanelFloorZone(zoneId);
+  const useClosePanelCam = isZoomedPanelCam(zoneId);
 
   return (
     <div className="w-screen h-screen bg-[#070a11] flex items-center justify-center overflow-hidden">
       {/* Full-Viewport HD-2D World Stage locked to exact 1376x768 map aspect ratio so collision matches pixels on every screen */}
       <div
-        className="relative aspect-[1376/768] w-full max-w-[calc(100vh*1376/768)] max-h-screen bg-[#0a0e16] overflow-hidden select-none"
+        className={`relative aspect-[1376/768] w-full max-w-[calc(100vh*1376/768)] max-h-screen bg-[#0a0e16] overflow-hidden select-none ${
+          pendingAmbush ? 'animate-intro-shake' : ''
+        }`}
       >
         {/* Camera-Transformed Inner World Stage (driven exclusively via rAF + useLayoutEffect — never overwritten by React re-renders!) */}
         <div
           ref={cameraStageRef}
-          className="absolute inset-0 origin-top-left transition-none"
+          className="absolute inset-y-0 left-0 origin-top-left transition-none isolate"
           style={{
-            willChange: useClosePanelCam ? 'transform' : 'auto'
+            width: isWidePanel ? `${(PANEL_F4_SPLICE.worldWidthRatio * 100).toFixed(4)}%` : '100%',
+            willChange: useClosePanelCam || isWidePanel ? 'transform' : 'auto'
           }}
         >
-        {/* Top-Down HD-2D Environment Backdrop */}
-        {!imgFailed && (
+        {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop */}
+        {!imgFailed && isWidePanel && (
+          <>
+            <div
+              className="absolute inset-y-0 left-0 overflow-hidden pointer-events-none"
+              style={{ width: `${(PANEL_F4_SPLICE.westWorldFrac * 100).toFixed(4)}%` }}
+            >
+              <img
+                src={PANEL_F4_WEST_IMG}
+                alt={`${zone.name} (nyugati szárny)`}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="absolute left-0 top-0 h-full max-w-none pixelated brightness-[0.94] contrast-[1.06]"
+                style={{ width: `${(100 / PANEL_F4_SPLICE.westEnd).toFixed(4)}%` }}
+              />
+            </div>
+            <div
+              className="absolute inset-y-0 overflow-hidden pointer-events-none"
+              style={{
+                left: `${(PANEL_F4_SPLICE.westWorldFrac * 100).toFixed(4)}%`,
+                width: `${(PANEL_F4_SPLICE.eastWorldFrac * 100).toFixed(4)}%`
+              }}
+            >
+              <img
+                src={PANEL_F4_EAST_IMG}
+                alt={`${zone.name} (keleti szárny)`}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="absolute top-0 h-full max-w-none pixelated brightness-[0.94] contrast-[1.06]"
+                style={{
+                  left: `${((-PANEL_F4_SPLICE.eastStart / (1 - PANEL_F4_SPLICE.eastStart)) * 100).toFixed(4)}%`,
+                  width: `${(100 / (1 - PANEL_F4_SPLICE.eastStart)).toFixed(4)}%`
+                }}
+              />
+            </div>
+          </>
+        )}
+        {!imgFailed && !isWidePanel && (
           <img
             src={OVERWORLD_BACKDROPS[zoneId]}
             alt={zone.name}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
+            style={
+              !isPanelFloorZone(zoneId) && zoneId !== 'room' && zoneId !== 'bathroom'
+                ? { filter: SEASONS[season].outdoorCssFilter }
+                : undefined
+            }
+            className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06] transition-[filter] duration-500"
           />
         )}
 
@@ -1095,27 +1223,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
-        {/* Interior Global Illumination: chromatic color bleed + multi-bounce radiosity directly over room artwork */}
-        <AtmosphericLightingCanvas
-          theme={zone.ambientTheme}
-          zoneId={zoneId}
-          gameMinutes={gameMinutes}
-          layer="gi_color"
-          className="absolute inset-0 w-full h-full"
-        />
-        <AtmosphericLightingCanvas
-          theme={zone.ambientTheme}
-          zoneId={zoneId}
-          gameMinutes={gameMinutes}
-          layer="gi_bounce"
-          className="absolute inset-0 w-full h-full"
-        />
-
         {/* Window exterior sky & glass overlays rendered strictly BEHIND characters & props */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
           zoneId={zoneId}
           gameMinutes={gameMinutes}
+          season={season}
           layer="backdrop"
           className="absolute inset-0 w-full h-full z-[3]"
         />
@@ -1125,55 +1238,84 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           theme={zone.ambientTheme}
           zoneId={zoneId}
           gameMinutes={gameMinutes}
+          season={season}
           playerTargetRef={playerAvatarRef}
           npcTargetsRef={npcTargetsRef}
           layer="beams_back"
           className="absolute inset-0 w-full h-full"
         />
 
-        {/* Clickable Live Digital Nightstand Alarm Clock inside the Bedroom */}
-        {zoneId === 'room' && (
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              soundFx.playSelect();
-              setShowClockModal((v) => !v);
-            }}
-            title="Idő beállítása"
-            aria-label={`Ébresztőóra: ${formatGameClock(gameMinutes)} – kattints az idő beállításához`}
-            aria-expanded={showClockModal}
-            className={`absolute z-[1300] pointer-events-auto cursor-pointer flex items-center justify-center rounded-[2px] border transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
-              showClockModal
-                ? 'border-red-400 ring-1 ring-red-400/80 scale-110'
-                : 'border-[#2a1214]/90 hover:border-red-400/90'
-            }`}
-            style={{
-              left: '8.25%',
-              top: '68.85%',
-              width: '3.65%',
-              height: '2.95%',
-              transform: 'skewY(-7deg) rotate(-1deg)',
-              backgroundColor: '#120809',
-              boxShadow: showClockModal
-                ? '0 0 18px rgba(255, 56, 46, 0.85), inset 0 0 4px rgba(0,0,0,0.9)'
-                : '0 0 10px rgba(255, 48, 38, 0.42), inset 0 0 4px rgba(0,0,0,0.9)'
-            }}
-          >
-            <span
-              className="font-mono-num font-bold leading-none tracking-[0.04em] select-none flex items-center justify-center w-full h-full pointer-events-none"
-              style={{
-                fontSize: 'clamp(6px, 0.85vw, 13px)',
-                color: '#ff3b30',
-                textShadow: '0 0 5px rgba(255, 59, 48, 0.95), 0 0 10px rgba(255, 40, 30, 0.55)'
-              }}
-            >
-              {formatGameClock(gameMinutes)}
-            </span>
-          </button>
-        )}
+        {/* Live Digital Nightstand Alarm Clock: visual face sits INSIDE world lighting (z-5) so GI, shadows & shafts affect it naturally! */}
+        {zoneId === 'room' && (() => {
+          const clockTod = getTimeOfDayLighting(gameMinutes, season);
+          const seasonCfg = SEASONS[season];
+          const ledGlow = Math.max(0.28, 1 - clockTod.exteriorDayMix * 0.65);
+          return (
+            <>
+              <div
+                aria-hidden="true"
+                className={`absolute z-[5] pointer-events-none flex items-center justify-center rounded-[2px] border transition-transform duration-150 ${
+                  showClockModal
+                    ? 'border-red-400 ring-1 ring-red-400/80 scale-110'
+                    : 'border-[#2a1214]/90'
+                }`}
+                style={{
+                  left: '8.25%',
+                  top: '68.85%',
+                  width: '3.65%',
+                  height: '2.95%',
+                  transform: 'skewY(-7deg) rotate(-1deg)',
+                  backgroundColor: '#120809',
+                  boxShadow: showClockModal
+                    ? `0 0 18px rgba(255, 56, 46, ${(0.85 * ledGlow).toFixed(2)}), inset 0 0 4px rgba(0,0,0,0.9)`
+                    : `0 0 10px rgba(255, 48, 38, ${(0.42 * ledGlow).toFixed(2)}), inset 0 0 4px rgba(0,0,0,0.9)`
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute right-[3px] top-[3px] rounded-full"
+                  style={{
+                    width: '3px',
+                    height: '3px',
+                    backgroundColor: seasonCfg.accentHex,
+                    boxShadow: `0 0 4px ${seasonCfg.accentHex}`
+                  }}
+                />
+                <span
+                  className="font-mono-num font-bold leading-none tracking-[0.04em] select-none flex items-center justify-center w-full h-full"
+                  style={{
+                    fontSize: 'clamp(6px, 0.85vw, 13px)',
+                    color: '#ff3b30',
+                    textShadow: `0 0 5px rgba(255, 59, 48, ${(0.95 * ledGlow).toFixed(2)}), 0 0 10px rgba(255, 40, 30, ${(0.55 * ledGlow).toFixed(2)})`
+                  }}
+                >
+                  {formatGameClock(gameMinutes)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundFx.playSelect();
+                  setShowClockModal((v) => !v);
+                }}
+                title={`Idő és évszak beállítása (${seasonCfg.label})`}
+                aria-label={`Ébresztőóra: ${formatGameClock(gameMinutes)}, ${seasonCfg.label} – kattints a beállításhoz`}
+                aria-expanded={showClockModal}
+                className="absolute z-[1300] pointer-events-auto cursor-pointer rounded-[2px] bg-transparent border border-transparent hover:border-red-400/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 transition-colors"
+                style={{
+                  left: '8.25%',
+                  top: '68.85%',
+                  width: '3.65%',
+                  height: '2.95%',
+                  transform: 'skewY(-7deg) rotate(-1deg)'
+                }}
+              />
+            </>
+          );
+        })()}
 
         {/* Clickable Live Mirror Reflection inside the playable Bathroom */}
         {zoneId === 'bathroom' && (
@@ -1225,7 +1367,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {/* Interactive 16x11 World Grid Layer (ground clicks, landmarks & portals) */}
         <div
           className="absolute inset-0 grid z-10"
-          style={{ gridTemplateColumns: `repeat(${GRID_W}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${gridW}, minmax(0, 1fr))` }}
         >
           {zone.grid.map((row, y) =>
             row.split('').map((ch, x) => {
@@ -1327,7 +1469,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     !(zoneId === 'panel_lift' && tile === 'portal_east') &&
                     !(zoneId === 'panel_lobby' && tile === 'portal_west') && (
                     <div className="flex flex-col items-center pointer-events-none">
-                      {zoneId === 'panel' && tile === 'portal_north' && (
+                      {zoneId === 'panel' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           SZOBA
                         </span>
@@ -1376,7 +1518,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                         <span className="font-pixel text-xs text-amber-100 leading-none">
                           {useClosePanelCam && tile === 'portal_west'
                             ? '▲'
-                            : useClosePanelCam && zoneId !== 'panel_lobby' && tile === 'portal_east'
+                            : (useClosePanelCam || zoneId === 'panel') && zoneId !== 'panel_lobby' && tile === 'portal_east'
                             ? '▼'
                             : tile === 'portal_north'
                             ? '▲'
@@ -1396,9 +1538,51 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         </div>
 
         {/* Y-Sorted Encounter Props Layer */}
+        {isWidePanel &&
+          getDailyPanelBeggars(gameDay, zone, knockedOutBeggars).map((b) => {
+            const isAmbushingHere = Boolean(
+              pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
+            );
+            const lungeDir: 'left' | 'right' = playerX < b.x ? 'left' : 'right';
+            return (
+              <div
+                key={`beggar-${b.id}-${gameDay}`}
+                className="absolute pointer-events-none flex items-end justify-center"
+                style={{
+                  left: `${((b.x + 0.5 - 2.02) / gridW) * 100}%`,
+                  top: `${((b.y - 3.65) / GRID_H) * 100}%`,
+                  width: `${(4.04 / gridW) * 100}%`,
+                  height: `${(4.4 / GRID_H) * 100}%`,
+                  zIndex: isAmbushingHere ? rowFootZ(10) + 25 : rowFootZ(8) - 24,
+                  transform: isAmbushingHere
+                    ? `translateX(${lungeDir === 'left' ? '-14%' : '14%'}) scale(1.06)`
+                    : undefined,
+                  transition: isAmbushingHere
+                    ? 'transform 340ms cubic-bezier(0.22, 1.4, 0.36, 1)'
+                    : undefined
+                }}
+              >
+                {isAmbushingHere && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute -top-6 left-1/2 z-30 font-pixel text-2xl sm:text-3xl font-bold text-amber-200 bg-red-600 border-2 border-amber-200 px-2.5 py-0.5 shadow-[0_0_24px_rgba(239,68,68,0.95)] animate-ambush-bang"
+                  >
+                    !
+                  </div>
+                )}
+                <PanelHangoutZoneSprite
+                  variantSeed={b.variantSeed}
+                  pose={b.pose}
+                  ambushActive={isAmbushingHere}
+                  ambushDir={lungeDir}
+                  knockedOut={b.isKnockedOut}
+                />
+              </div>
+            );
+          })}
         {zone.grid.map((row, y) =>
           row.split('').map((ch, x) => {
-            if (charToTile(ch) !== 'ambush') return null;
+            if (isWidePanel || charToTile(ch) !== 'ambush') return null;
             return (
               <div
                 key={`prop-${x}-${y}`}
@@ -1406,9 +1590,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   useClosePanelCam ? 'pb-1' : ''
                 }`}
                 style={{
-                  left: `${(x / GRID_W) * 100}%`,
+                  left: `${(x / gridW) * 100}%`,
                   top: `${(y / GRID_H) * 100}%`,
-                  width: `${100 / GRID_W}%`,
+                  width: `${100 / gridW}%`,
                   height: `${100 / GRID_H}%`,
                   zIndex: rowFootZ(y) - 18
                 }}
@@ -1447,28 +1631,28 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           const isPista = npc.id === 'panel_pista';
           if (isPista && pistaPhase === 'done') return null;
 
-          let leftPct = (npc.x / GRID_W) * 100;
+          let leftPct = (npc.x / gridW) * 100;
           let topPct = (npc.y / GRID_H) * 100;
-          let widthPct = 100 / GRID_W;
+          let widthPct = 100 / gridW;
           let opacity = 1;
           let npcFacing: 'left' | 'right' = playerX < npc.x ? 'left' : 'right';
           let transMs = 0;
 
           if (isPista) {
-            widthPct = (1 / GRID_W) * 100;
+            widthPct = (1 / gridW) * 100;
             // Stand squarely centered over the 2nd-floor elevator doorway opening (x=4.5, y=4.05)
-            leftPct = (4.5 / GRID_W) * 100;
+            leftPct = (4.5 / gridW) * 100;
             topPct = (4.05 / GRID_H) * 100;
             if (pistaPhase === 'walking_down') {
               topPct = (4.95 / GRID_H) * 100;
               transMs = 380;
             } else if (pistaPhase === 'walking_left') {
-              leftPct = (1.5 / GRID_W) * 100;
+              leftPct = (1.5 / gridW) * 100;
               topPct = (4.95 / GRID_H) * 100;
               npcFacing = 'left';
               transMs = 950;
             } else if (pistaPhase === 'walking_up') {
-              leftPct = (1.5 / GRID_W) * 100;
+              leftPct = (1.5 / gridW) * 100;
               topPct = (3.95 / GRID_H) * 100;
               npcFacing = 'left';
               opacity = 0;
@@ -1518,11 +1702,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   !
                 </span>
               )}
-              {useClosePanelCam ? (
+              {useClosePanelCam || zoneId === 'panel' ? (
                 <div
                   className="pointer-events-none flex items-end justify-center shrink-0"
                   style={{
-                    height: npc.spriteVariant === 'clue_note' ? '135%' : '215%'
+                    height:
+                      npc.spriteVariant === 'clue_note'
+                        ? '135%'
+                        : zoneId === 'panel'
+                        ? '440%'
+                        : '215%'
                   }}
                 >
                   <HdNpcSprite
@@ -1530,6 +1719,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     npcId={npc.id}
                     facing={npcFacing}
                     fullHeight
+                    disableDropShadow
                   />
                 </div>
               ) : (
@@ -1544,13 +1734,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           ref={playerAvatarRef}
           className="absolute pointer-events-none transition-none"
           style={{
-            width: `${100 / GRID_W}%`,
-            height: `${100 / GRID_H}%`,
-            willChange: 'transform'
+            width: `${100 / gridW}%`,
+            height: `${100 / GRID_H}%`
           }}
         >
           <div className="w-full h-full flex items-end justify-center relative pb-0.5">
-            {zoneId === 'room' || zoneId === 'bathroom' || useClosePanelCam ? (
+            {zoneId === 'room' || zoneId === 'bathroom' || zoneId === 'panel' || useClosePanelCam ? (
               <div
                 className="pointer-events-none flex items-end justify-center shrink-0"
                 style={{
@@ -1559,6 +1748,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       ? '590%'
                       : zoneId === 'room'
                       ? '540%'
+                      : zoneId === 'panel'
+                      ? '450%'
                       : '215%'
                 }}
               >
@@ -1567,6 +1758,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   facing={facing}
                   isMoving={isMoving}
                   fullHeight
+                  disableDropShadow
                 />
               </div>
             ) : (
@@ -1608,6 +1800,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           theme={zone.ambientTheme}
           zoneId={zoneId}
           gameMinutes={gameMinutes}
+          season={season}
           playerTargetRef={playerAvatarRef}
           npcTargetsRef={npcTargetsRef}
           dynamicLights={dynamicLights}
@@ -1620,15 +1813,131 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           theme={zone.ambientTheme}
           zoneId={zoneId}
           gameMinutes={gameMinutes}
+          season={season}
           playerTargetRef={playerAvatarRef}
           npcTargetsRef={npcTargetsRef}
           layer="beams"
           className="absolute inset-0 w-full h-full"
         />
+
+        {/* Full-Scene Global Illumination: chromatic color grade + sky/window bounce across walls, exterior street, clock, props, NPCs & player! */}
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          season={season}
+          layer="gi_color"
+          className="absolute inset-0 w-full h-full"
+        />
+        <AtmosphericLightingCanvas
+          theme={zone.ambientTheme}
+          zoneId={zoneId}
+          gameMinutes={gameMinutes}
+          season={season}
+          layer="gi_bounce"
+          className="absolute inset-0 w-full h-full"
+        />
         </div>
 
+        {/* Interactive Aggressive Begging Confrontation Overlay */}
+        {pendingAmbush && (() => {
+          const isItemDemand = Boolean(pendingAmbush.demandItemId);
+          const canPrimary = isItemDemand
+            ? pendingAmbush.ownedItemCount > 0
+            : pendingAmbush.currentForint >= (pendingAmbush.demandForint || 0);
+          const showFallback = Boolean(
+            isItemDemand && pendingAmbush.fallbackForint
+          );
+          const canFallback = Boolean(
+            showFallback && pendingAmbush.currentForint >= (pendingAmbush.fallbackForint || 0)
+          );
+
+          return (
+            <>
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 z-[1550] pointer-events-none animate-ambush-flash"
+                style={{
+                  background:
+                    'radial-gradient(circle at center, rgba(0,0,0,0) 40%, rgba(185,28,28,0.58) 100%)'
+                }}
+              />
+              <div
+                role="dialog"
+                aria-label="Kéregető konfrontáció"
+                className="absolute top-4 sm:top-6 left-1/2 -translate-x-1/2 z-[1650] pointer-events-auto w-[min(94vw,580px)] bg-slate-950/96 border-2 border-red-500 px-4 py-3.5 shadow-[0_14px_45px_rgba(0,0,0,0.9),0_0_28px_rgba(239,68,68,0.45)] animate-thought-pop"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-pixel text-[11px] uppercase tracking-wider text-red-400">
+                    Erőszakos kéregető · Követelés
+                  </span>
+                  <span className="font-mono-num text-[11px] text-amber-200 bg-slate-900 border border-slate-700 px-2 py-0.5">
+                    {pendingAmbush.currentForint} Ft
+                  </span>
+                </div>
+                <p className="font-pixel text-base sm:text-lg text-amber-100 leading-snug">
+                  {pendingAmbush.quote}
+                </p>
+                <p className="text-xs text-rose-200/90 mt-1 mb-3">
+                  {pendingAmbush.eventText} Mit teszel?
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!canPrimary}
+                    onClick={() => onAmbushGive?.('primary')}
+                    className={`flex-1 min-w-[155px] px-3 py-2 font-pixel text-xs sm:text-sm border transition-colors cursor-pointer ${
+                      canPrimary
+                        ? 'bg-emerald-700/90 hover:bg-emerald-600 text-emerald-50 border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
+                        : 'bg-slate-900/80 text-slate-500 border-slate-700 cursor-not-allowed'
+                    }`}
+                  >
+                    [1] Adok: {pendingAmbush.demandLabel}
+                    {isItemDemand && (
+                      <span className="block font-sans text-[10px] opacity-85">
+                        {canPrimary
+                          ? `Nálad: ${pendingAmbush.ownedItemCount} db`
+                          : 'Nincs nálad (0 db)'}
+                      </span>
+                    )}
+                  </button>
+
+                  {showFallback && (
+                    <button
+                      type="button"
+                      disabled={!canFallback}
+                      onClick={() => onAmbushGive?.('fallback')}
+                      className={`px-3 py-2 font-pixel text-xs sm:text-sm border transition-colors cursor-pointer ${
+                        canFallback
+                          ? 'bg-amber-700/90 hover:bg-amber-600 text-amber-50 border-amber-300'
+                          : 'bg-slate-900/80 text-slate-500 border-slate-700 cursor-not-allowed'
+                      }`}
+                    >
+                      [2] {pendingAmbush.fallbackForint} Ft
+                      <span className="block font-sans text-[10px] opacity-85">
+                        Helyette apró
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onAmbushFight?.()}
+                    className="flex-1 min-w-[140px] px-3 py-2 font-pixel text-xs sm:text-sm bg-red-700 hover:bg-red-600 active:bg-red-500 text-white border border-red-300 shadow-[0_0_14px_rgba(239,68,68,0.45)] transition-colors cursor-pointer"
+                  >
+                    [Enter] Nem adok!
+                    <span className="block font-sans text-[10px] text-red-100/90">
+                      HARC!
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </>
+          );
+        })()}
+
         {/* Transient Auto-Hiding Status Toast (no permanent bar!) */}
-        {toastText && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
+        {toastText && !pendingAmbush && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
             aria-live="polite"
             className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/88 backdrop-blur-sm border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
@@ -1837,26 +2146,34 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
-        {/* Compact Retro LED Nightstand Alarm Clock Time Control Panel */}
+        {/* Compact Retro LED Nightstand Alarm Clock Time & Season Control Panel */}
         {zoneId === 'room' && showClockModal && onSetGameMinutes && (() => {
           const normMin = normalizeMinutes(gameMinutes);
           const clockText = formatGameClock(normMin);
-          const tod = getTimeOfDayLighting(normMin);
+          const tod = getTimeOfDayLighting(normMin, season);
+          const seasonCfg = SEASONS[season];
+          const seasonJumps = getSeasonPhaseJumps(season);
           const stepMinutes = (delta: number) => {
             soundFx.playSelect();
             onSetGameMinutes(normalizeMinutes(normMin + delta));
           };
+          const SeasonIcon = ({ id, className }: { id: SeasonId; className?: string }) => {
+            if (id === 'spring') return <Flower2 className={className} />;
+            if (id === 'summer') return <Sun className={className} />;
+            if (id === 'autumn') return <Leaf className={className} />;
+            return <Snowflake className={className} />;
+          };
           return (
             <div
               role="dialog"
-              aria-label="Digitális ébresztőóra – Idő beállítása"
+              aria-label="Digitális ébresztőóra – Idő és évszak beállítása"
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              className="fixed bottom-4 left-4 z-[2100] w-[min(390px,calc(100vw-6rem))] bg-[#0e0708]/95 backdrop-blur-md border-2 border-red-500/75 p-3.5 shadow-[0_0_28px_rgba(255,48,38,0.28)] text-slate-100 space-y-3"
+              className="fixed bottom-4 left-4 z-[2100] w-[min(410px,calc(100vw-6rem))] bg-[#0e0708]/95 backdrop-blur-md border-2 border-red-500/75 p-3.5 shadow-[0_0_28px_rgba(255,48,38,0.28)] text-slate-100 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 border-b border-red-900/60 pb-2">
-                <div className="flex items-baseline gap-2.5">
+                <div className="flex items-baseline gap-2.5 min-w-0">
                   <span
                     className="font-mono-num text-2xl sm:text-3xl font-bold leading-none tracking-wider select-none"
                     style={{
@@ -1866,11 +2183,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   >
                     {clockText}
                   </span>
-                  <span className="font-pixel text-[11px] uppercase tracking-wide text-amber-200/90">
-                    {tod.phaseLabel}
+                  <span className="font-pixel text-[11px] uppercase tracking-wide text-amber-200/90 truncate">
+                    Nap {gameDay} · {tod.phaseLabel} · {seasonCfg.label}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onAdvanceDay && (
+                    <button
+                      type="button"
+                      onClick={() => onAdvanceDay()}
+                      className="px-2 py-1 text-[11px] font-pixel bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/60 text-amber-200 transition-colors cursor-pointer"
+                    >
+                      +1 nap
+                    </button>
+                  )}
                   {onToggleTimePaused && (
                     <button
                       type="button"
@@ -1896,6 +2222,49 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Season Selector Row */}
+              {onSetSeason && (
+                <div className="space-y-1.5 border-b border-red-900/45 pb-2.5">
+                  <div className="flex items-center justify-between text-[10px] text-slate-300/85">
+                    <span className="font-pixel uppercase tracking-wide text-red-200/85">
+                      Évszak · {seasonCfg.monthLabel}
+                    </span>
+                    <span className="font-mono-num text-amber-200/85">
+                      Nap: {tod.sunriseText}–{tod.sunsetText}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {SEASON_ORDER.map((sid) => {
+                      const sc = SEASONS[sid];
+                      const active = sid === season;
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playSelect();
+                            onSetSeason(sid);
+                          }}
+                          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#2a1216] text-white'
+                              : 'bg-[#17090b] hover:bg-[#240f12] border-red-900/65 text-slate-300'
+                          }`}
+                          style={active ? { borderColor: sc.accentHex, boxShadow: `0 0 10px ${sc.accentHex}33` } : undefined}
+                        >
+                          <span style={{ color: active ? sc.accentHex : '#94a3b8' }}>
+                            <SeasonIcon id={sid} className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="font-pixel text-[10px] leading-tight">
+                            {sc.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <input
@@ -1951,11 +2320,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-                {PHASE_JUMPS.map((jump) => {
+                {seasonJumps.map((jump) => {
                   const isActive = Math.abs(normMin - jump.minutes) <= 5;
                   return (
                     <button
-                      key={jump.short}
+                      key={jump.label}
                       type="button"
                       onClick={() => {
                         soundFx.playSelect();
