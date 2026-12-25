@@ -132,10 +132,13 @@ export function App() {
   );
   const [timePaused, setTimePaused] = useState<boolean>(false);
 
-  const [zoneId, setZoneId] = useState<ZoneId>(
-    existingSave?.zoneId && ZONES[existingSave.zoneId] ? existingSave.zoneId : 'panel'
+  const initialZoneId: ZoneId =
+    existingSave?.zoneId && ZONES[existingSave.zoneId] ? existingSave.zoneId : 'panel';
+  const initialMaxX = Math.max(1, (ZONES[initialZoneId].grid[0]?.length ?? 16) - 2);
+  const [zoneId, setZoneId] = useState<ZoneId>(initialZoneId);
+  const [playerX, setPlayerX] = useState<number>(() =>
+    Math.max(1, Math.min(initialMaxX, existingSave?.playerX ?? 2))
   );
-  const [playerX, setPlayerX] = useState<number>(existingSave?.playerX ?? 2);
   const [playerY, setPlayerY] = useState<number>(existingSave?.playerY ?? 8);
   const [lastCheckpoint, setLastCheckpoint] = useState<Checkpoint>(() => {
     const saved = existingSave?.lastCheckpoint;

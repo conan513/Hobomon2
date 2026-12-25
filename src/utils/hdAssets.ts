@@ -3,12 +3,13 @@ import kobanyaBattle from '../assets/images/kobanya_arena_hd2d_1798122501338.jpg
 import hortobagyBattle from '../assets/images/hortobagy_hd2d_battle_1798120738998.jpg';
 import matraBalatonBattle from '../assets/images/matra_balaton_hd2d_battle_1798120737494.jpg';
 import panelBattle from '../assets/images/panel_battle_hd2d_1798141535564.jpg';
-import panelBathroom from '../assets/images/panel_bathroom_hd2d_1798142075967.jpg';
+import panelBathroom from '../assets/images/panel_bathroom_final_1798190034429.jpg';
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
-import panelF4West from '../assets/images/panel_f4_west_v2_hd2d_1798157500027.jpg';
-import panelF4East from '../assets/images/panel_f4_east_v3_hd2d_1798157332772.jpg';
+// 4th floor uses the exact original panel_f4_west_v2 + panel_f4_east_v3 stitched seamlessly
+// into panel_f4_panorama_hd2d.jpg (2307x768) with the center pillar/ceiling/floor seam repaired.
+import panelF4Panorama from '../assets/images/panel_f4_panorama_hd2d.jpg';
 import topdownPanelF3 from '../assets/images/panel_f3_corridor_narrow_1798147968048.jpg';
 import topdownPanelLift from '../assets/images/panel_f2_corridor_narrow_1798147970097.jpg';
 import topdownPanelLobby from '../assets/images/panel_lobby_tight_1798147986746.jpg';
@@ -21,16 +22,7 @@ import { ZoneId } from '../types/game';
 
 export const TITLE_BANNER_IMG = titleBanner;
 export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
-export const PANEL_F4_WEST_IMG = panelF4West;
-export const PANEL_F4_EAST_IMG = panelF4East;
-export const PANEL_F4_SPLICE = {
-  westEnd: 0.854,
-  eastStart: 0.177,
-  worldWidthRatio: 0.854 + (1 - 0.177), // 1.677x viewport width (2307.55 / 1376)
-  westWorldFrac: 0.854 / (0.854 + (1 - 0.177)), // 0.50924
-  eastWorldFrac: (1 - 0.177) / (0.854 + (1 - 0.177)), // 0.49076
-  segScale: 1 / (0.854 + (1 - 0.177)) // 0.59630
-} as const;
+export const PANEL_F4_WORLD_RATIO = 2307 / 1376; // 1.6766x viewport width (27x11 corridor)
 
 export const PANEL_INTRO_BACKDROPS = {
   bedroom: panelBedroomNight,
@@ -52,7 +44,7 @@ export const BATTLE_BACKDROPS: Record<
 export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   room: panelBedroomNight,
   bathroom: panelBathroom,
-  panel: panelF4West,
+  panel: panelF4Panorama,
   panel_f3: topdownPanelF3,
   panel_lift: topdownPanelLift,
   panel_lobby: topdownPanelLobby,
@@ -81,13 +73,11 @@ export const ZONE_LIGHTING: Record<
     shadowColor: 'rgba(5, 8, 18, 0.62)',
     particleType: 'indoor_dust',
     lamps: [
-      { xPct: 0.355, yPct: 0.145, radius: 175, color: '255, 198, 108', intensity: 0.34 },
-      { xPct: 0.855, yPct: 0.145, radius: 165, color: '255, 198, 108', intensity: 0.32 },
-      { xPct: 0.505, yPct: 0.365, radius: 205, color: '255, 182, 88', intensity: 0.38 },
-      { xPct: 0.365, yPct: 0.725, radius: 160, color: '255, 205, 118', intensity: 0.34 },
-      { xPct: 0.725, yPct: 0.825, radius: 185, color: '255, 214, 130', intensity: 0.36 }
+      { xPct: 0.168, yPct: 0.258, radius: 175, color: '255, 198, 108', intensity: 0.34 },
+      { xPct: 0.569, yPct: 0.265, radius: 175, color: '255, 194, 102', intensity: 0.34 },
+      { xPct: 0.947, yPct: 0.180, radius: 165, color: '255, 198, 108', intensity: 0.32 }
     ],
-    vignetteStrength: 0.38
+    vignetteStrength: 0.34
   },
   urban: {
     rimColor: 'rgba(255, 204, 102, 0.55)',

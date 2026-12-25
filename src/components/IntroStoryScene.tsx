@@ -9,8 +9,7 @@ import { DetailedStarterSprite } from './DetailedStarters';
 import {
   HeroBedSilhouetteSprite,
   HeroCustomSprite,
-  HeroMirrorPortrait,
-  HeroSilhouetteSprite
+  HeroMirrorPortrait
 } from './HeroSprites';
 import { BaitItemSprite } from './PixelSprites';
 import { DualTypeBadges } from './TypeBadge';
@@ -92,6 +91,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const [shoutStep, setShoutStep] = useState<number>(0);
   const [noiseStep, setNoiseStep] = useState<number>(0);
   const [tossActive, setTossActive] = useState<boolean>(false);
+  const [isHeroWalking, setIsHeroWalking] = useState<boolean>(false);
   const [burstTrigger, setBurstTrigger] = useState<{
     id: number;
     xPct: number;
@@ -136,14 +136,23 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }, 1400)
       );
     } else if (beat === 'bedroom_gear') {
+      setIsHeroWalking(false);
       soundFx.playCoin();
       triggerBurst(0.4, 0.56, '#fde047');
     } else if (beat === 'bedroom_to_bath') {
       soundFx.playStep();
+      setIsHeroWalking(true);
+      timersRef.current.push(
+        window.setTimeout(() => setIsHeroWalking(false), 720)
+      );
+    } else if (beat === 'bathroom_mirror') {
+      setIsHeroWalking(false);
     } else if (beat === 'bathroom_noise') {
       soundFx.playAlert();
       setNoiseStep(1);
+      setIsHeroWalking(true);
       timersRef.current.push(
+        window.setTimeout(() => setIsHeroWalking(false), 680),
         window.setTimeout(() => {
           soundFx.playMysteryWhistle();
           setNoiseStep(2);
@@ -154,25 +163,25 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }, 1500)
       );
     } else if (beat === 'bathroom_reveal') {
-      triggerBurst(0.58, 0.55, '#e0f2fe');
+      triggerBurst(0.49, 0.54, '#e0f2fe');
       timersRef.current.push(
-        window.setTimeout(() => triggerBurst(0.58, 0.48, '#fde047'), 280)
+        window.setTimeout(() => triggerBurst(0.49, 0.46, '#fde047'), 280)
       );
     } else if (beat === 'bathroom_recruit') {
       setTossActive(true);
       soundFx.playThrow();
       const targetX =
         selectedStarter === STARTER_IDS[0]
-          ? 0.472
+          ? 0.391
           : selectedStarter === STARTER_IDS[1]
-          ? 0.598
-          : 0.724;
+          ? 0.487
+          : 0.584;
       timersRef.current.push(
         window.setTimeout(() => soundFx.playWobble(), 340),
         window.setTimeout(() => {
           setTossActive(false);
           soundFx.playCaptureSuccess();
-          triggerBurst(targetX, 0.58, '#fde047');
+          triggerBurst(targetX, 0.54, '#fde047');
         }, 680)
       );
     }
@@ -289,23 +298,23 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
     const selX =
       selectedStarter === STARTER_IDS[0]
-        ? 0.472
+        ? 0.391
         : selectedStarter === STARTER_IDS[1]
-        ? 0.598
-        : 0.724;
+        ? 0.487
+        : 0.584;
 
     return [
       {
-        xPct: 0.24,
-        yPct: 0.16,
-        radius: 225,
+        xPct: 0.16,
+        yPct: 0.275,
+        radius: 215,
         color: '255, 198, 106',
-        intensity: beat === 'bathroom_mirror' ? 0.52 : 0.38
+        intensity: beat === 'bathroom_mirror' ? 0.54 : 0.4
       },
       {
-        xPct: 0.58,
-        yPct: 0.14,
-        radius: 175,
+        xPct: 0.5,
+        yPct: 0.21,
+        radius: 170,
         color: '186, 230, 253',
         intensity: 0.24
       },
@@ -313,8 +322,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         ? [
             {
               xPct: selX,
-              yPct: 0.56,
-              radius: 165,
+              yPct: 0.54,
+              radius: 155,
               color: '253, 224, 71',
               intensity: 0.44
             }
@@ -322,9 +331,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         : beat === 'bathroom_noise'
         ? [
             {
-              xPct: 0.58,
-              yPct: 0.52,
-              radius: 175,
+              xPct: 0.49,
+              yPct: 0.5,
+              radius: 165,
               color: '56, 189, 248',
               intensity: 0.26
             }
@@ -333,12 +342,13 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     ];
   }, [isBathroom, beat, curtainOpen, selectedStarter]);
 
-  const silhouettePlacement = (() => {
+  // Matches OverworldMap room hero scale (540% of cell height / 11 rows ≈ 49.1% stage height)
+  const bedroomHeroPlacement = (() => {
     switch (beat) {
       case 'bedroom_gear':
-        return { left: '43%', bottom: '8%', width: '16.5%', pose: 'idle' as const };
+        return { left: '43%', bottom: '3%', walking: false };
       default:
-        return { left: '84%', bottom: '10%', width: '16.5%', pose: 'walking' as const };
+        return { left: '67%', bottom: '3%', walking: isHeroWalking };
     }
   })();
 
@@ -387,20 +397,19 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const activeCopy = storyCopy[beat];
 
-  // Relative horizontal slots inside the bathtub clip container (left: 36.8%, width: 43.4%)
-  // Kept shifted right so the gathered curtain on the left (36.6%-40.1%) never covers Flakonos Feri
+  // Relative horizontal slots inside the bathtub clip container (left: 31.8%, width: 33.2%)
   const tubStarterSlots = [
-    { id: STARTER_IDS[0], leftPct: '24%', stageLeftPct: '47.2%' },
-    { id: STARTER_IDS[1], leftPct: '53%', stageLeftPct: '59.8%' },
-    { id: STARTER_IDS[2], leftPct: '82%', stageLeftPct: '72.4%' }
+    { id: STARTER_IDS[0], leftPct: '22%', stageLeftPct: '39.1%' },
+    { id: STARTER_IDS[1], leftPct: '51%', stageLeftPct: '48.7%' },
+    { id: STARTER_IDS[2], leftPct: '80%', stageLeftPct: '58.4%' }
   ];
 
   const tossTargetX =
     selectedStarter === STARTER_IDS[0]
-      ? '45.5%'
+      ? '37.5%'
       : selectedStarter === STARTER_IDS[1]
-      ? '58%'
-      : '70.5%';
+      ? '47.2%'
+      : '56.8%';
 
   return (
     <div className="min-h-screen bg-[#080c14] text-[#f4f1ea] flex flex-col justify-between">
@@ -502,7 +511,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               {beat === 'bedroom_gear' && (
                 <div
                   className="absolute z-30 flex items-center gap-3 px-3 py-2 bg-slate-950/82 border border-amber-400/80 shadow-xl animate-intro-float"
-                  style={{ left: '36%', bottom: '47%' }}
+                  style={{ left: '35%', bottom: '56%' }}
                 >
                   <div className="flex items-center gap-1.5 text-xs font-pixel text-amber-200">
                     <BaitItemSprite itemId="apropenz" size={26} />
@@ -517,14 +526,16 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
               {beat === 'bedroom_to_bath' && (
                 <div
-                  className="absolute z-30 font-pixel text-sm px-2 py-1 bg-slate-950/80 border border-amber-400/70 text-amber-300 shadow-lg animate-intro-float"
-                  style={{ right: '4%', top: '34%' }}
+                  className="absolute z-40 pointer-events-none"
+                  style={{ left: '67%', top: '80%', transform: 'translateX(-50%)' }}
                 >
-                  Fürdőszoba ▶
+                  <div className="font-pixel text-sm px-2 py-1 bg-slate-950/85 border border-amber-400/80 text-amber-300 shadow-lg whitespace-nowrap animate-intro-float">
+                    Fürdőszoba ▼
+                  </div>
                 </div>
               )}
 
-              {/* Detailed Proportional Silhouette Hero */}
+              {/* Hero: bed silhouette while sleeping/waking, current 128x128 model at gameplay scale when standing */}
               {beat === 'bedroom_sleep' || beat === 'bedroom_shout' ? (
                 <div
                   className="absolute z-30 pointer-events-none"
@@ -541,17 +552,32 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 </div>
               ) : (
                 <div
-                  className="absolute z-30 transition-all duration-700 ease-out pointer-events-none"
+                  className="absolute z-30 transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
                   style={{
-                    left: silhouettePlacement.left,
-                    bottom: silhouettePlacement.bottom,
-                    width: silhouettePlacement.width,
-                    aspectRatio: '3 / 4',
+                    left: bedroomHeroPlacement.left,
+                    bottom: bedroomHeroPlacement.bottom,
+                    height: '49%',
                     transform: 'translateX(-50%)'
                   }}
                 >
-                  <div className="w-full h-full [&_canvas]:!w-full [&_canvas]:!h-full">
-                    <HeroSilhouetteSprite pose={silhouettePlacement.pose} size={200} facing="right" />
+                  <div
+                    aria-hidden="true"
+                    className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/50 blur-[2px]"
+                  />
+                  <div
+                    className={`h-full flex items-end justify-center transition-[filter] duration-700 ${
+                      beat === 'bedroom_gear'
+                        ? 'brightness-[0.76] contrast-[1.08]'
+                        : 'brightness-[0.88] contrast-[1.05]'
+                    }`}
+                  >
+                    <HeroCustomSprite
+                      appearance={appearance}
+                      facing="right"
+                      isMoving={bedroomHeroPlacement.walking}
+                      fullHeight
+                      disableDropShadow
+                    />
                   </div>
                 </div>
               )}
@@ -565,16 +591,16 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               <div
                 className="absolute z-20 overflow-hidden pointer-events-none flex items-end justify-center border border-amber-100/20"
                 style={{
-                  left: '17.3%',
-                  top: '25.8%',
-                  width: '8.7%',
-                  height: '28.2%',
-                  transform: 'perspective(320px) rotateY(19deg)',
+                  left: '13.5%',
+                  top: '36.3%',
+                  width: '4.6%',
+                  height: '16.6%',
+                  transform: 'perspective(320px) rotateY(18deg)',
                   background:
                     'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.72) 100%)'
                 }}
               >
-                <div className="w-[106%] aspect-square translate-y-[4%] [&_canvas]:!w-full [&_canvas]:!h-full">
+                <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] [&_canvas]:!w-full [&_canvas]:!h-full">
                   <HeroMirrorPortrait appearance={appearance} size={120} />
                 </div>
                 {/* Glass highlight diagonal sheen */}
@@ -592,10 +618,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               <div
                 className="absolute z-20 overflow-hidden"
                 style={{
-                  left: '36.8%',
-                  width: '43.4%',
-                  top: '24%',
-                  bottom: '26.8%'
+                  left: '31.8%',
+                  width: '33.2%',
+                  top: '29.4%',
+                  bottom: '32.0%'
                 }}
               >
                 {curtainOpen &&
@@ -616,7 +642,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                             setSelectedStarter(slot.id);
                           }
                         }}
-                        className={`absolute bottom-[-6%] flex flex-col items-center transition-all duration-500 ${
+                        className={`absolute bottom-[-5%] flex flex-col items-center transition-all duration-500 ${
                           beat === 'bathroom_reveal' ? 'cursor-pointer' : 'cursor-default'
                         } ${
                           scattered
@@ -625,7 +651,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                         }`}
                         style={{
                           left: slot.leftPct,
-                          width: '34%',
+                          width: '35%',
                           transform: 'translateX(-50%)'
                         }}
                       >
@@ -684,9 +710,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 aria-hidden="true"
                 className="absolute z-20 pointer-events-none"
                 style={{
-                  left: '36.6%',
-                  width: '43.4%',
-                  top: '72.4%',
+                  left: '31.6%',
+                  width: '33.4%',
+                  top: '67.6%',
                   height: '2.2%',
                   background:
                     'linear-gradient(180deg, rgba(226,232,240,0.68) 0%, rgba(148,163,184,0.35) 100%)',
@@ -704,10 +730,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   beat === 'bathroom_noise' ? 'cursor-pointer animate-intro-shake' : 'pointer-events-none'
                 }`}
                 style={{
-                  left: '36.6%',
-                  width: '43.4%',
-                  top: '23.0%',
-                  bottom: '16.5%',
+                  left: '31.2%',
+                  width: '34.8%',
+                  top: '29.4%',
+                  bottom: '20.5%',
                   transform: curtainOpen ? 'scaleX(0.08)' : 'scaleX(1)'
                 }}
               >
@@ -761,12 +787,12 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 <>
                   <div
                     className="absolute z-40 w-24 h-24 rounded-full border-2 border-amber-300/75 pointer-events-none animate-intro-ripple"
-                    style={{ left: '54%', top: '44%' }}
+                    style={{ left: '44%', top: '46%' }}
                   />
                   {noiseStep >= 1 && (
                     <div
                       className="absolute z-40 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-amber-600 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
-                      style={{ left: '41%', top: '30%' }}
+                      style={{ left: '34%', top: '34%' }}
                     >
                       „Pszt, ne zörögj a szotyival!”
                     </div>
@@ -774,7 +800,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   {noiseStep >= 2 && (
                     <div
                       className="absolute z-40 px-2.5 py-1 bg-[#f6f1e4] text-slate-900 border-2 border-red-700 font-pixel text-xs sm:text-sm shadow-lg animate-intro-pop pointer-events-none"
-                      style={{ left: '55%', top: '52%' }}
+                      style={{ left: '44%', top: '53%' }}
                     >
                       „Halkan, bejön a lakó!”
                     </div>
@@ -784,7 +810,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       type="button"
                       onClick={handleOpenCurtain}
                       className="absolute z-40 px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-slate-900 font-pixel text-xs sm:text-sm font-bold shadow-xl animate-intro-float whitespace-nowrap"
-                      style={{ left: '48%', top: '65%' }}
+                      style={{ left: '38%', top: '65%' }}
                     >
                       ◀ Húzd el a függönyt!
                     </button>
@@ -792,24 +818,27 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 </>
               )}
 
-              {/* Customized Full-Body Hero standing in the bathroom */}
+              {/* Customized Full-Body 128x128 Hero at OverworldMap bathroom scale (545% / 11 ≈ 49.5%) */}
               <div
-                className="absolute z-30 transition-all duration-700 ease-out pointer-events-none"
+                className="absolute z-30 transition-all duration-700 ease-out pointer-events-none flex items-end justify-center"
                 style={{
-                  left: beat === 'bathroom_mirror' ? '31%' : '26.5%',
-                  bottom: '2%',
-                  width: '15.5%',
-                  aspectRatio: '3 / 4',
+                  left: beat === 'bathroom_mirror' ? '23.5%' : '22%',
+                  bottom: '3%',
+                  height: '49.5%',
                   transform: 'translateX(-50%)'
                 }}
               >
-                <div className="w-full h-full [&_canvas]:!w-full [&_canvas]:!h-full">
-                  <HeroCustomSprite
-                    appearance={appearance}
-                    size={210}
-                    facing={beat === 'bathroom_mirror' ? 'left' : 'right'}
-                  />
-                </div>
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[36%] h-[4.5%] rounded-full bg-black/45 blur-[2px]"
+                />
+                <HeroCustomSprite
+                  appearance={appearance}
+                  facing={beat === 'bathroom_mirror' ? 'left' : 'right'}
+                  isMoving={beat === 'bathroom_noise' && isHeroWalking}
+                  fullHeight
+                  disableDropShadow
+                />
               </div>
 
               {/* Flying coin & cigi arc during bathroom_recruit */}

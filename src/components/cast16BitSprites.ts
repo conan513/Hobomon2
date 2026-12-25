@@ -180,56 +180,91 @@ function drawJointedLimb(
   }
 }
 
-/** Smooth single-pass seamless hooded cloth shell for hooded beggars (NO boxy seams!). */
-function drawSeamlessHood(
+/** Sleek, sculpted hooded cowl (NOT a snowman ball!) with 4 headwear variants & layered shadow. */
+function drawDetailedHood(
   pb: PixelBuffer64,
   headX: number,
   headY: number,
   hoodRamp: Ramp4,
   mode: 'front' | 'side',
   eyes: 'shadow' | 'ambush' | 'friendly' | 'stunned' | 'none',
-  blink = false
+  blink = false,
+  seed = 0,
+  hairHex = '#3a2d24',
+  scarfRamp?: Ramp4,
+  patchHex = '#6b6259'
 ) {
+  const variant = Math.abs(seed) % 4;
+  const hair = rampFromHex(hairHex, 0.85);
+  const furTrim = rampFromHex('#8f8476', 0.45);
+  const hatAccent = rampFromHex(variant === 1 ? '#3b4252' : '#4a4e54', 0.85);
+  const beard = rampFromHex('#473b32', 0.72);
+  const skinSh = rampFromHex('#9e745b', 0.75);
+
   const isHoodInside = (px: number, py: number): boolean => {
     const dx = px - headX;
     const dy = py - headY;
     if (mode === 'front') {
-      const dome = (dx / 11.4) ** 2 + ((dy + 1.0) / 10.6) ** 2 <= 1;
-      const neck = Math.abs(dx) <= 9.8 && dy >= 2 && dy <= 9.2;
-      return dome || neck;
+      // Tapered angular cowl: narrower peak at top, sloped outer temples, hugging lower jaw/neck
+      if (dy < -9 || dy > 8) return false;
+      const t = (dy + 9) / 17; // 0 = crown, 1 = collar
+      let halfW = 9.4;
+      if (t < 0.22) halfW = 4.6 + (t / 0.22) * 4.4; // peaked hood crown
+      else if (t < 0.58) halfW = 9.0 + Math.sin(((t - 0.22) / 0.36) * Math.PI) * 0.9; // temple drape
+      else halfW = 9.1 - ((t - 0.58) / 0.42) * 1.4; // taper cleanly into shoulders/scarf
+      // Slight asymmetric cloth crinkle on top edges
+      const wobble = dy >= -7 && dy <= -3 ? 0 : dy > 2 ? 0.2 : 0;
+      return Math.abs(dx) <= halfW + wobble;
     }
-    const dome = ((dx + 1.6) / 10.6) ** 2 + ((dy + 1.4) / 9.8) ** 2 <= 1;
-    const tail = ((dx + 7.2) / 5.2) ** 2 + ((dy - 1.2) / 6.0) ** 2 <= 1;
-    const nape = dx >= -10 && dx <= 1.5 && dy >= 2 && dy <= 8.5;
-    return dome || tail || nape;
+    // Side view: authentic forward brow overhang + pointed folded rear hood tail!
+    if (dy < -9 || dy > 8) return false;
+    const t = (dy + 9) / 17;
+    const frontX = t < 0.25 ? 4.2 + (t / 0.25) * 4.6 : t < 0.65 ? 8.8 - (t - 0.25) * 2.2 : 7.0;
+    const backX =
+      t < 0.28
+        ? -4.0 - (t / 0.28) * 5.8
+        : t < 0.62
+        ? -9.8 - ((t - 0.28) / 0.34) * 3.0 // trailing cloth hood fold behind head
+        : -11.8 + ((t - 0.62) / 0.38) * 3.5;
+    return dx >= backX && dx <= frontX;
   };
 
   const isCavity = (px: number, py: number): boolean => {
     const dx = px - headX;
     const dy = py - headY;
     if (mode === 'front') {
-      return (dx / 7.8) ** 2 + ((dy - 0.6) / 6.8) ** 2 <= 1;
+      if (dy < -4 || dy > 5) return false;
+      const t = (dy + 4) / 9;
+      const hw = t < 0.3 ? 5.2 + t * 2.8 : 6.0 - (t - 0.3) * 2.2;
+      return Math.abs(dx) <= hw;
     }
-    if (dy < -5.2 || dy > 6.5) return false;
-    return dx >= 0.8 && (dx / 8.0) ** 2 + ((dy - 0.2) / 6.5) ** 2 <= 1;
+    if (dy < -4 || dy > 5) return false;
+    return dx >= 0.4 && dx <= (dy < 1 ? 6.8 : 5.6);
   };
 
-  const minX = Math.max(0, headX - 15);
-  const maxX = Math.min(63, headX + 13);
-  const minY = Math.max(0, headY - 14);
-  const maxY = Math.min(63, headY + 12);
+  const minX = Math.max(0, headX - 14);
+  const maxX = Math.min(63, headX + 12);
+  const minY = Math.max(0, headY - 12);
+  const maxY = Math.min(63, headY + 10);
 
   for (let py = minY; py <= maxY; py++) {
     for (let px = minX; px <= maxX; px++) {
       if (!isHoodInside(px, py)) continue;
+      const dx = px - headX;
+      const dy = py - headY;
+
       if (isCavity(px, py)) {
-        // Deep cozy mysterious hood shadow void
-        const dx = px - headX;
-        const dy = py - headY;
-        const deeper = dy < -1 || (mode === 'side' && dx < 3);
-        pb.set(px, py, deeper ? '#07090f' : '#10141f');
+        // Layered dark interior face cavity with subtle chin/jaw tone (never flat void egg!)
+        if (dy >= 3 && Math.abs(dx) <= (mode === 'front' ? 3 : 4)) {
+          pb.set(px, py, variant === 0 || variant === 2 ? beard.deep : skinSh.deep);
+        } else if (dy <= -2 || (mode === 'side' && dx < 2)) {
+          pb.set(px, py, '#07090f');
+        } else {
+          pb.set(px, py, '#101521');
+        }
         continue;
       }
+
       const onOuter =
         !isHoodInside(px - 1, py) ||
         !isHoodInside(px + 1, py) ||
@@ -239,39 +274,126 @@ function drawSeamlessHood(
         pb.set(px, py, INK);
         continue;
       }
+
       const nearCav =
-        isCavity(px - 1, py) || isCavity(px + 1, py) || isCavity(px, py - 1) || isCavity(px, py + 1);
+        isCavity(px - 1, py) ||
+        isCavity(px + 1, py) ||
+        isCavity(px, py - 1) ||
+        isCavity(px, py + 1);
       if (nearCav) {
-        pb.set(px, py, hoodRamp.deep);
+        // Variant 0: weathered faux-fur parka hood trim!
+        if (variant === 0 && dy >= -5 && dy <= 4) {
+          pb.set(px, py, (px + py) % 2 === 0 ? furTrim.base : furTrim.sh);
+        } else {
+          pb.set(px, py, hoodRamp.deep);
+        }
         continue;
       }
-      const nx = (px - (headX - 1.5)) / 11;
-      const ny = (py - (headY - 1.5)) / 10;
-      const l = nx * -0.38 + ny * -0.62;
+
+      const nx = (dx - 1.2) / 9.5;
+      const ny = (dy - 1.5) / 8.5;
+      const l = nx * -0.4 + ny * -0.6;
       let col = hoodRamp.base;
       if (hoodRamp.spec && l > 0.62) col = hoodRamp.spec;
       else if (l > 0.24) col = hoodRamp.hi;
       else if (l < -0.45) col = hoodRamp.deep;
-      else if (l < -0.16) col = hoodRamp.sh;
+      else if (l < -0.15) col = hoodRamp.sh;
       pb.set(px, py, col);
     }
   }
 
-  // Subtle cloth crease fold (no ugly black dividing lines)
+  // Headwear & cloth fold details per variant (+ tattered frays & sewn hood patch!)
+  const patchCol = rampFromHex(patchHex, 0.72);
   if (mode === 'side') {
-    pb.rect(headX - 6, headY - 3, 2, 1, hoodRamp.sh);
-    pb.rect(headX - 8, headY - 2, 3, 1, hoodRamp.sh);
-    pb.rect(headX - 7, headY + 3, 4, 1, hoodRamp.sh);
+    pb.rect(headX - 6, headY - 6, 6, 1, hoodRamp.hi);
+    pb.rect(headX - 8, headY - 2, 4, 1, hoodRamp.sh);
+    pb.rect(headX - 10, headY + 1, 5, 1, hoodRamp.deep);
+    pb.rect(headX - 7, headY + 4, 4, 1, hoodRamp.sh);
+    // Sewn scrap patch on back of hood
+    pb.rect(headX - 8, headY - 4, 3, 3, patchCol.base);
+    pb.set(headX - 8, headY - 4, '#cbd5e1');
+    pb.set(headX - 6, headY - 2, '#cbd5e1');
+    // Loose frayed thread on hood peak
+    pb.set(headX - 11, headY + 2, hoodRamp.hi);
+    if (variant === 1) {
+      // Ribbed worn beanie cuff peeking inside front brow
+      pb.rect(headX + 2, headY - 5, 5, 2, hatAccent.base);
+      pb.set(headX + 3, headY - 5, hatAccent.hi);
+      pb.set(headX + 5, headY - 5, hatAccent.deep);
+    } else if (variant === 3) {
+      // Slightly bent/frayed cap brim jutting forward out of hood!
+      pb.rect(headX + 5, headY - 3, 5, 1, hatAccent.hi);
+      pb.rect(headX + 6, headY - 2, 4, 1, INK);
+      pb.set(headX + 9, headY - 3, '#cbd5e1');
+    }
   } else {
-    pb.rect(headX - 5, headY - 8, 10, 1, hoodRamp.hi);
-    pb.rect(headX - 8, headY + 1, 1, 5, hoodRamp.sh);
-    pb.rect(headX + 7, headY + 1, 1, 5, hoodRamp.sh);
+    pb.rect(headX - 4, headY - 8, 8, 1, hoodRamp.hi);
+    pb.rect(headX - 7, headY - 4, 1, 6, hoodRamp.sh);
+    pb.rect(headX + 6, headY - 4, 1, 6, hoodRamp.sh);
+    pb.rect(headX - 8, headY + 1, 1, 4, hoodRamp.deep);
+    pb.rect(headX + 7, headY + 1, 1, 4, hoodRamp.deep);
+    // Small asymmetric stitched patch & fray on crown/temple
+    const pxSide = hashSeed(seed, 29) % 2 === 0 ? -7 : 4;
+    pb.rect(headX + pxSide, headY - 5, 3, 3, patchCol.base);
+    pb.set(headX + pxSide, headY - 5, '#d6d3d1');
+    pb.set(headX + pxSide + 2, headY - 3, '#d6d3d1');
+    // Tiny worn notch / frayed thread on outer hood edge
+    pb.set(headX + (pxSide < 0 ? 8 : -8), headY - 2, hoodRamp.hi);
+    if (variant === 0) {
+      // Thick frayed patchy fur rim along top & sides of cavity
+      pb.rect(headX - 5, headY - 5, 10, 1, furTrim.hi);
+      pb.set(headX - 2, headY - 5, furTrim.sh);
+      pb.set(headX + 3, headY - 5, INK);
+      pb.set(headX + 1, headY - 6, furTrim.base);
+    } else if (variant === 1) {
+      // Knit beanie peeking inside top brow with worn loose thread
+      pb.rect(headX - 5, headY - 4, 10, 2, hatAccent.base);
+      for (let rx = headX - 4; rx <= headX + 4; rx += 2) pb.set(rx, headY - 4, hatAccent.hi);
+      pb.set(headX + 2, headY - 3, INK);
+    } else if (variant === 3) {
+      // Flatcap brim peeking out under hood with scuff mark
+      pb.rect(headX - 5, headY - 3, 10, 1, hatAccent.hi);
+      pb.rect(headX - 5, headY - 2, 10, 1, hatAccent.deep);
+      pb.set(headX - 2, headY - 3, INK);
+    }
+    // Messier stray hair tufts peeking inside upper forehead
+    pb.set(headX - 4, headY - 2, hair.base);
+    pb.set(headX - 3, headY - 1, hair.sh);
+    pb.set(headX - 2, headY - 3, hair.hi);
+    pb.set(headX + 3, headY - 2, hair.base);
+    pb.set(headX + 4, headY - 1, hair.sh);
+    // Scruffy beard/stubble hint inside chin for cozy worn humanity
+    if (variant !== 1) {
+      pb.rect(headX - 3, headY + 3, 6, 2, beard.base);
+      pb.set(headX - 1, headY + 3, beard.hi);
+      pb.set(headX + 2, headY + 4, beard.deep);
+    }
+  }
+
+  // Wrapped tattered scarf collar hugging the base of the hood with ragged frayed tail!
+  if (scarfRamp && mode === 'front') {
+    pb.roundRect(headX - 8, headY + 6, 16, 4, 1, scarfRamp, INK);
+    pb.rect(headX - 6, headY + 7, 12, 1, scarfRamp.hi);
+    pb.rect(headX - 2, headY + 9, 4, 1, scarfRamp.deep);
+    // Torn notch in scarf wrap
+    pb.set(headX - 4, headY + 8, INK);
+    // Uneven frayed scarf tail dangling down
+    pb.rect(headX + 3, headY + 9, 3, 5, scarfRamp.base);
+    pb.rect(headX + 3, headY + 13, 3, 1, scarfRamp.hi);
+    pb.set(headX + 3, headY + 14, scarfRamp.sh);
+    pb.set(headX + 5, headY + 15, scarfRamp.deep);
+  } else if (scarfRamp && mode === 'side') {
+    pb.roundRect(headX - 7, headY + 6, 14, 4, 1, scarfRamp, INK);
+    pb.rect(headX - 5, headY + 7, 9, 1, scarfRamp.hi);
+    pb.rect(headX + 3, headY + 9, 3, 4, scarfRamp.sh);
+    pb.set(headX + 3, headY + 13, scarfRamp.hi);
+    pb.set(headX + 5, headY + 12, INK);
   }
 
   // Eyes peeking out of the deep hood shadow!
   if (eyes === 'none') return;
   if (mode === 'side') {
-    const ex = headX + 3;
+    const ex = headX + 2;
     const ey = headY - 1;
     if (eyes === 'ambush') {
       pb.rect(ex, ey, 4, 2, '#ef4444');
@@ -279,7 +401,7 @@ function drawSeamlessHood(
     } else if (eyes === 'friendly') {
       pb.rect(ex, ey + 1, 3, 1, '#f8fafc');
       pb.set(ex + 2, ey + 1, '#38bdf8');
-      pb.rect(ex, ey + 4, 3, 1, '#9a6b55'); // warm subtle smile
+      pb.rect(ex, ey + 4, 3, 1, '#c99374');
     } else if (eyes === 'stunned') {
       pb.set(ex, ey, '#e2e8f0');
       pb.set(ex + 2, ey + 1, '#e2e8f0');
@@ -291,15 +413,14 @@ function drawSeamlessHood(
     return;
   }
 
-  // Front eyes inside shadow
   const lx = headX - 4;
-  const rx = headX + 2;
+  const rx = headX + 1;
   const ey = headY - 1;
   if (eyes === 'ambush') {
-    pb.rect(lx - 1, ey, 4, 2, '#ef4444');
-    pb.rect(rx - 1, ey, 4, 2, '#ef4444');
-    pb.rect(lx, ey, 2, 1, '#fef08a');
-    pb.rect(rx, ey, 2, 1, '#fef08a');
+    pb.rect(lx, ey, 4, 2, '#ef4444');
+    pb.rect(rx, ey, 4, 2, '#ef4444');
+    pb.rect(lx + 1, ey, 2, 1, '#fef08a');
+    pb.rect(rx + 1, ey, 2, 1, '#fef08a');
   } else if (eyes === 'friendly') {
     if (blink) {
       pb.rect(lx, ey + 1, 3, 1, '#f1f5f9');
@@ -310,7 +431,7 @@ function drawSeamlessHood(
       pb.rect(lx + 1, ey + 1, 2, 1, '#38bdf8');
       pb.rect(rx + 1, ey + 1, 2, 1, '#38bdf8');
     }
-    pb.rect(headX - 2, ey + 4, 5, 1, '#c99374'); // warm smile
+    pb.rect(headX - 2, ey + 4, 5, 1, '#c99374');
   } else if (eyes === 'stunned') {
     pb.set(lx, ey, '#f8fafc');
     pb.set(lx + 2, ey + 2, '#f8fafc');
@@ -319,10 +440,180 @@ function drawSeamlessHood(
     pb.set(rx + 2, ey, '#f8fafc');
     pb.set(rx + 1, ey + 1, '#94a3b8');
   } else if (!blink) {
-    // Subtle mysterious peeking glint
+    // Weary brow + peeking glint inside shadow
+    pb.rect(lx, ey, 3, 1, '#1e293b');
+    pb.rect(rx, ey, 3, 1, '#1e293b');
     pb.rect(lx + 1, ey + 1, 2, 1, '#cbd5e1');
     pb.rect(rx, ey + 1, 2, 1, '#cbd5e1');
   }
+}
+
+/** Crisp laced worn boot with heel, treaded sole, scuff mud & optional silver duct-tape wrap! */
+function drawWornBoot64(
+  pb: PixelBuffer64,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ramp: Ramp4,
+  face: 'left' | 'right' | 'front' = 'front',
+  ductTape = false
+) {
+  pb.roundRect(x, y, w, h, 1, ramp, INK);
+  // Thick scuffed rubber sole + mud specks
+  pb.rect(x + 1, y + h - 1, w - 2, 1, '#475569');
+  pb.set(x + 1, y + h - 1, '#64748b');
+  pb.set(x + w - 2, y + h - 1, '#574636');
+  // Toe cap sheen & lace mark
+  if (face === 'left') {
+    pb.rect(x + 1, y + 1, 2, 1, ramp.hi);
+    pb.set(x + 3, y + 1, '#94a3b8');
+  } else if (face === 'right') {
+    pb.rect(x + w - 3, y + 1, 2, 1, ramp.hi);
+    pb.set(x + w - 4, y + 1, '#94a3b8');
+  } else {
+    pb.rect(x + 2, y + 1, w - 4, 1, ramp.hi);
+    pb.set(x + Math.floor(w / 2), y, '#94a3b8');
+  }
+  // Silver duct-tape repair band wrapped around cracked sole/toe!
+  if (ductTape) {
+    const tx = face === 'left' ? x + 2 : face === 'right' ? x + w - 4 : x + Math.floor(w / 2) - 1;
+    pb.rect(tx, y + 1, 2, h - 1, '#94a3b8');
+    pb.set(tx, y + 1, '#e2e8f0');
+  }
+}
+
+/** Detailed tapered coat torso with ragged torn hem, mismatched sewn patches, rips, grime & tape. */
+function drawDetailedBeggarCoat(
+  pb: PixelBuffer64,
+  cx: number,
+  topY: number,
+  bottomY: number,
+  shHalfW: number,
+  hemHalfW: number,
+  coat: Ramp4,
+  seed: number,
+  shirtRamp: Ramp4,
+  patchHex = '#6b6259'
+) {
+  const variant = hashSeed(seed, 41) % 4;
+  const height = Math.max(10, bottomY - topY);
+  const patchCol = rampFromHex(patchHex, 0.78);
+  const grimeCol = '#2a221c';
+
+  // Tapered angular human torso with irregular jagged ragged bottom hem!
+  const inside = (px: number, py: number): boolean => {
+    if (py < topY || py > bottomY) return false;
+    if (py >= bottomY - 1) {
+      const notch = hashSeed(seed + px * 3, 53) % 5;
+      if (py === bottomY && (notch === 0 || notch === 2)) return false;
+      if (py === bottomY - 1 && notch === 0 && Math.abs(px - cx) > 2) return false;
+    }
+    const t = (py - topY) / height;
+    let hw: number;
+    if (t < 0.14) hw = shHalfW - 2 + (t / 0.14) * 2.2;
+    else if (t < 0.68) hw = shHalfW - ((t - 0.14) / 0.54) * Math.max(1.5, shHalfW - hemHalfW + 1.5);
+    else hw = hemHalfW - 1.5 + ((t - 0.68) / 0.32) * 2.1;
+    return Math.abs(px - cx) <= hw;
+  };
+
+  for (let py = topY; py <= bottomY; py++) {
+    for (let px = cx - shHalfW - 2; px <= cx + shHalfW + 2; px++) {
+      if (!inside(px, py)) continue;
+      const onEdge =
+        !inside(px - 1, py) || !inside(px + 1, py) || !inside(px, py - 1) || !inside(px, py + 1);
+      if (onEdge) {
+        pb.set(px, py, INK);
+        continue;
+      }
+      const nx = (px - cx) / Math.max(1, shHalfW);
+      const ny = (py - (topY + height * 0.45)) / Math.max(1, height);
+      const l = nx * -0.42 + ny * -0.58;
+      let col = coat.base;
+      if (coat.spec && l > 0.62) col = coat.spec;
+      else if (l > 0.22) col = coat.hi;
+      else if (l < -0.44) col = coat.deep;
+      else if (l < -0.14) col = coat.sh;
+      if (py >= bottomY - 3 && hashSeed(seed + px * 7 + py * 11, 59) % 4 === 0) {
+        col = grimeCol;
+      }
+      pb.set(px, py, col);
+    }
+  }
+
+  // Subtle flannel/hoodie shirt layer peeking at top chest & ragged hem gap
+  pb.rect(cx - 2, topY + 2, 4, Math.min(6, height - 4), shirtRamp.base);
+  pb.rect(cx - 1, topY + 2, 2, Math.min(5, height - 5), shirtRamp.hi);
+  pb.rect(cx - 3, bottomY - 2, 6, 1, shirtRamp.sh);
+
+  // Center zipper placket & missing button / broken zipper seam
+  pb.rect(cx - 1, topY + 2, 2, height - 3, coat.deep);
+  pb.rect(cx, topY + 3, 1, Math.max(2, height - 7), '#64748b');
+
+  // Seed-varied gritty outerwear detailing
+  if (variant === 0) {
+    pb.rect(cx - hemHalfW + 2, bottomY - 5, 4, 3, coat.sh);
+    pb.rect(cx - hemHalfW + 2, bottomY - 5, 4, 1, coat.hi);
+    pb.rect(cx + hemHalfW - 6, bottomY - 5, 4, 3, coat.sh);
+    pb.rect(cx + hemHalfW - 6, bottomY - 5, 4, 1, coat.hi);
+    pb.set(cx - 2, topY + 6, '#94a3b8');
+    pb.set(cx - 2, topY + 10, '#94a3b8');
+    pb.rect(cx - shHalfW + 2, topY + 2, 3, 2, coat.deep);
+  } else if (variant === 1) {
+    for (let by = topY + 4; by < bottomY - 1; by += 4) {
+      pb.rect(cx - shHalfW + 2, by, (shHalfW - 2) * 2, 1, coat.deep);
+      pb.rect(cx - shHalfW + 2, by + 1, (shHalfW - 2) * 2, 1, coat.hi, 90);
+    }
+    const leakX = cx + (hashSeed(seed, 61) % 2 === 0 ? -3 : 3);
+    pb.set(leakX, topY + 7, '#e2e8f0');
+    pb.set(leakX + 1, topY + 8, INK);
+  } else if (variant === 2) {
+    pb.rect(cx - shHalfW + 2, topY + 4, 4, 3, coat.sh);
+    pb.rect(cx - shHalfW + 2, topY + 4, 4, 1, coat.hi);
+    pb.rect(cx + shHalfW - 6, topY + 4, 4, 3, coat.sh);
+    pb.rect(cx + shHalfW - 6, topY + 4, 4, 1, coat.hi);
+    pb.rect(cx - hemHalfW + 1, bottomY - 1, (hemHalfW - 1) * 2, 1, shirtRamp.deep);
+    pb.set(cx - 4, topY + 6, '#cbd5e1');
+  } else {
+    pb.rect(cx - shHalfW + 2, topY + 2, 1, height - 4, '#cbd5e1', 140);
+    pb.rect(cx + shHalfW - 3, topY + 2, 1, height - 4, '#cbd5e1', 140);
+    pb.rect(cx - 3, topY + 2, 1, 5, '#d6d3d1');
+    pb.rect(cx + 2, topY + 2, 1, 3, '#d6d3d1');
+    pb.rect(cx - 5, bottomY - 5, 10, 1, coat.deep);
+  }
+
+  // Prominent sewn contrasting scrap patch with crisp stitch dots!
+  const patchSide = hashSeed(seed, 67) % 2 === 0 ? -1 : 1;
+  const pX = patchSide < 0 ? cx - Math.max(3, shHalfW - 3) : cx + 2;
+  const pY = topY + Math.min(height - 6, 4 + (hashSeed(seed, 71) % 3));
+  pb.rect(pX, pY, 4, 4, patchCol.base);
+  pb.rect(pX, pY, 4, 1, patchCol.hi);
+  pb.set(pX, pY, '#e2e8f0');
+  pb.set(pX + 3, pY, '#e2e8f0');
+  pb.set(pX, pY + 3, '#e2e8f0');
+  pb.set(pX + 3, pY + 3, '#e2e8f0');
+
+  // Diagonal tear rip / hole on opposite side exposing undershirt lining!
+  const ripX = patchSide < 0 ? cx + 3 : cx - Math.max(3, hemHalfW - 3);
+  const ripY = topY + Math.floor(height * 0.6);
+  pb.rect(ripX, ripY, 3, 1, INK);
+  pb.set(ripX + 1, ripY + 1, shirtRamp.base);
+  pb.set(ripX + 2, ripY - 1, coat.hi);
+
+  // Optional silver duct-tape repair strip on worn coat shoulder/chest
+  if (hashSeed(seed, 73) % 2 === 0) {
+    const tx = patchSide < 0 ? cx + 2 : cx - shHalfW + 3;
+    pb.rect(tx, topY + 2, 3, 2, '#94a3b8');
+    pb.set(tx, topY + 2, '#e2e8f0');
+  }
+
+  // Loose hanging fray threads along torn bottom hem
+  pb.set(cx - Math.max(2, hemHalfW - 3), bottomY + 1, coat.sh);
+  pb.set(cx + Math.max(2, hemHalfW - 4), bottomY + 1, shirtRamp.base);
+
+  // Natural cloth fold creases across waist
+  pb.rect(cx - hemHalfW + 2, topY + Math.floor(height * 0.62), 3, 1, coat.deep);
+  pb.rect(cx + hemHalfW - 5, topY + Math.floor(height * 0.58), 3, 1, coat.deep);
 }
 
 // ---- NPC Definitions & 64x64 16-bit SEGA Renderer ----
@@ -773,12 +1064,52 @@ function renderNpcCore64(
 
 // ---- Hooded Homeless Beggar Figures (64x64 16-bit SEGA + all actions!) ----
 
+const BEGGAR_COAT_HEXES = [
+  '#465240', // faded army olive
+  '#263d59', // dusty windbreaker blue
+  '#5e2d33', // worn burgundy
+  '#6b5332', // faded ochre / mustard brown
+  '#38424d', // charcoal parka
+  '#3f4d4f', // weathered slate teal
+  '#543b4e', // faded plum
+  '#4d4337', // muddy khaki trench
+  '#633a2c', // rusted work jacket
+  '#2d4a3e'  // faded forest green
+];
+const BEGGAR_HOOD_HEXES = [
+  '#2f363d', '#3a322c', '#212d3b', '#3f282b', '#333b30', '#38303b', '#473c2e', '#263638'
+];
+const BEGGAR_PANTS_HEXES = [
+  '#272f29', '#233142', '#332d27', '#1f242d', '#3b3330', '#2b3838', '#3e423a'
+];
+const BEGGAR_SCARF_HEXES = [
+  '#7c2d35', '#78622e', '#3c5440', '#394f70', '#5e3c5c', '#6e4028', '#52525b', '#753c48'
+];
+const BEGGAR_SHIRT_HEXES = [
+  '#9ca3af', '#7f1d1d', '#b8b2a6', '#8d7b68', '#64748b', '#57534e', '#4d6b53'
+];
+const BEGGAR_PATCH_HEXES = [
+  '#78716c', '#475569', '#713f12', '#3f5240', '#6b2c32', '#52525b', '#6b5b47', '#354f63'
+];
+const BEGGAR_SHOES_HEXES = ['#1e1f26', '#38261a', '#2b2d30', '#332b24', '#262320'];
+const BEGGAR_HAIR_HEXES = ['#3a2d24', '#5c402c', '#52525b', '#271c15', '#73563a'];
+const BEGGAR_SKIN_HEXES = ['#c99a7b', '#b8896d', '#d4a88b', '#9f765d'];
+
 function getBeggarColors(seed: number) {
-  const s = Math.abs(seed) % 4;
-  if (s === 1) return { coat: '#465240', hood: '#322d28', blanket: '#4f5e4b', pants: '#272f29' };
-  if (s === 2) return { coat: '#26384d', hood: '#1b2633', blanket: '#314b63', pants: '#1a232e' };
-  if (s === 3) return { coat: '#4a4337', hood: '#332e26', blanket: '#595344', pants: '#26231e' };
-  return { coat: '#363d47', hood: '#252b31', blanket: '#6b3038', pants: '#1e242b' };
+  return {
+    coat: BEGGAR_COAT_HEXES[hashSeed(seed, 101) % BEGGAR_COAT_HEXES.length],
+    hood: BEGGAR_HOOD_HEXES[hashSeed(seed, 103) % BEGGAR_HOOD_HEXES.length],
+    pants: BEGGAR_PANTS_HEXES[hashSeed(seed, 107) % BEGGAR_PANTS_HEXES.length],
+    blanket: BLANKET_HEXES[hashSeed(seed, 109) % BLANKET_HEXES.length],
+    scarf: BEGGAR_SCARF_HEXES[hashSeed(seed, 113) % BEGGAR_SCARF_HEXES.length],
+    shirt: BEGGAR_SHIRT_HEXES[hashSeed(seed, 127) % BEGGAR_SHIRT_HEXES.length],
+    patch: BEGGAR_PATCH_HEXES[hashSeed(seed, 131) % BEGGAR_PATCH_HEXES.length],
+    shoes: BEGGAR_SHOES_HEXES[hashSeed(seed, 137) % BEGGAR_SHOES_HEXES.length],
+    hair: BEGGAR_HAIR_HEXES[hashSeed(seed, 139) % BEGGAR_HAIR_HEXES.length],
+    skin: BEGGAR_SKIN_HEXES[hashSeed(seed, 149) % BEGGAR_SKIN_HEXES.length],
+    tapeLeft: hashSeed(seed, 151) % 2 === 0,
+    tapeRight: hashSeed(seed, 157) % 3 === 0
+  };
 }
 
 function hashSeed(seed: number, salt: number): number {
@@ -1018,6 +1349,540 @@ const beggarSpriteCache = new Map<string, HTMLCanvasElement>();
 let sharedBeggarMirror: HTMLCanvasElement | null = null;
 let sharedBeggarMirrorCtx: CanvasRenderingContext2D | null = null;
 
+function drawAmbushDustPuff(
+  pb: PixelBuffer64,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha = 180
+) {
+  const light = '#cbd5e1';
+  const mid = '#94a3b8';
+  const r = Math.max(1, Math.round(radius));
+  pb.rect(cx - r, cy - 1, r * 2 + 1, 2, light, alpha);
+  if (r >= 2) {
+    pb.rect(cx - r + 1, cy - 2, Math.max(1, r * 2 - 1), 1, light, Math.round(alpha * 0.8));
+    pb.rect(cx - r - 1, cy, r * 2 + 3, 1, mid, Math.round(alpha * 0.65));
+  }
+}
+
+function drawBeggarTinCup(
+  pb: PixelBuffer64,
+  x: number,
+  y: number,
+  coinLift: number,
+  shakeSpark: boolean
+) {
+  const cup = rampFromHex('#94a3b8', 0.35);
+  pb.roundRect(x, y, 6, 7, 1, cup, INK);
+  pb.rect(x + 1, y + 1, 4, 1, '#334155');
+  pb.set(x + 2, y + 1 - coinLift, '#facc15');
+  if (coinLift > 0) pb.set(x + 3, y - coinLift, '#fef08a');
+  pb.set(x + 1, y + 4, '#f8fafc');
+  if (shakeSpark) {
+    pb.set(x - 1, y - 1, '#fde047');
+    pb.set(x + 7, y + 1, '#fde047');
+  }
+}
+
+function drawBeggarWindStreaks(pb: PixelBuffer64, x: number, y: number, phase: number) {
+  pb.rect(x - 6, y, 6, 1, '#e2e8f0', 140);
+  pb.rect(x - 8 + (phase % 2), y + 4, 7, 1, '#94a3b8', 110);
+  pb.rect(x - 5, y + 8, 5, 1, '#cbd5e1', 120);
+}
+
+interface AmbushKeyframe {
+  hipX: number;
+  hipY: number;
+  leanX: number;
+  headOffX: number;
+  headOffY: number;
+  bKnee: [number, number];
+  bFoot: [number, number];
+  fKnee: [number, number];
+  fFoot: [number, number];
+  bElb: [number, number];
+  bHand: [number, number];
+  fElb: [number, number];
+  fHand: [number, number];
+  shadowX: number;
+  shadowRx: number;
+  shadowAlpha: number;
+  eyes: 'shadow' | 'ambush' | 'stunned';
+  headMode: 'front' | 'side';
+  coatW: number;
+  hemW: number;
+  scarfWhip: number;
+  cupLift?: number;
+  dust?: 'takeoff' | 'land' | 'none';
+  wind?: boolean;
+  spark?: boolean;
+  breath?: boolean;
+}
+
+const AMBUSH_INTRO_KEYS: AmbushKeyframe[] = [
+  // 0: Startled coil on mat — eyes snap open, shoulders hunch, alert spark
+  {
+    hipX: 29, hipY: 47, leanX: 1, headOffX: 1, headOffY: 1,
+    bKnee: [-8, 1], bFoot: [-11, 7], fKnee: [9, 1], fFoot: [11, 7],
+    bElb: [-10, -2], bHand: [-10, 4], fElb: [10, -1], fHand: [10, 5],
+    shadowX: 31, shadowRx: 17, shadowAlpha: 0.5,
+    eyes: 'ambush', headMode: 'front', coatW: 9, hemW: 8, scarfWhip: 0,
+    dust: 'none', spark: true
+  },
+  // 1: Deep crouch anticipation — weight drops low, hands brace forward to launch
+  {
+    hipX: 27, hipY: 49, leanX: 4, headOffX: 3, headOffY: 2,
+    bKnee: [-7, 2], bFoot: [-11, 7], fKnee: [10, 0], fFoot: [8, 7],
+    bElb: [-7, 0], bHand: [-3, 7], fElb: [10, 1], fHand: [14, 6],
+    shadowX: 29, shadowRx: 18, shadowAlpha: 0.54,
+    eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 7, scarfWhip: -1,
+    dust: 'takeoff', spark: true
+  },
+  // 2: Explosive spring takeoff — legs push off diagonally, scarf whips back, dust bursts!
+  {
+    hipX: 26, hipY: 39, leanX: 6, headOffX: 4, headOffY: -1,
+    bKnee: [-8, 9], bFoot: [-15, 17], fKnee: [10, 5], fFoot: [12, 13],
+    bElb: [-9, -1], bHand: [-14, 3], fElb: [9, -4], fHand: [16, -6],
+    shadowX: 26, shadowRx: 12, shadowAlpha: 0.34,
+    eyes: 'ambush', headMode: 'side', coatW: 7, hemW: 6, scarfWhip: -4,
+    dust: 'takeoff', wind: true
+  },
+  // 3: Rising lunge — airborne, front knee drives high toward chest, back leg trails
+  {
+    hipX: 28, hipY: 33, leanX: 7, headOffX: 4, headOffY: -1,
+    bKnee: [-9, 8], bFoot: [-17, 15], fKnee: [11, 0], fFoot: [8, 10],
+    bElb: [-10, -2], bHand: [-16, 0], fElb: [12, -2], fHand: [20, -3],
+    shadowX: 29, shadowRx: 10, shadowAlpha: 0.24,
+    eyes: 'ambush', headMode: 'side', coatW: 7, hemW: 6, scarfWhip: -5,
+    wind: true
+  },
+  // 4: Mid-air apex reach — lunging violently forward toward player!
+  {
+    hipX: 30, hipY: 32, leanX: 8, headOffX: 4, headOffY: 0,
+    bKnee: [-11, 6], bFoot: [-19, 12], fKnee: [11, 2], fFoot: [13, 11],
+    bElb: [-11, 0], bHand: [-16, 4], fElb: [13, -1], fHand: [22, -2],
+    shadowX: 31, shadowRx: 9, shadowAlpha: 0.22,
+    eyes: 'ambush', headMode: 'side', coatW: 7, hemW: 6, scarfWhip: -6,
+    wind: true, spark: true
+  },
+  // 5: Descending brace — front boot swings down toward floor
+  {
+    hipX: 30, hipY: 37, leanX: 6, headOffX: 3, headOffY: 0,
+    bKnee: [-9, 7], bFoot: [-15, 14], fKnee: [10, 6], fFoot: [13, 15],
+    bElb: [-9, 3], bHand: [-13, 8], fElb: [11, -1], fHand: [19, -1],
+    shadowX: 32, shadowRx: 13, shadowAlpha: 0.36,
+    eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -3,
+    wind: true
+  },
+  // 6: Heavy stomp landing squash — boots slam wide, twin dust clouds explode!
+  {
+    hipX: 29, hipY: 45, leanX: 4, headOffX: 3, headOffY: 1,
+    bKnee: [-9, 4], bFoot: [-12, 10], fKnee: [11, 4], fFoot: [13, 10],
+    bElb: [-9, 3], bHand: [-11, 9], fElb: [12, 1], fHand: [21, 0],
+    shadowX: 31, shadowRx: 19, shadowAlpha: 0.54,
+    eyes: 'ambush', headMode: 'side', coatW: 9, hemW: 7, scarfWhip: -2,
+    dust: 'land', cupLift: 2, spark: true
+  },
+  // 7: Rebound settle right at arm's reach
+  {
+    hipX: 28, hipY: 41, leanX: 3, headOffX: 3, headOffY: 0,
+    bKnee: [-7, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+    bElb: [-7, 4], bHand: [-9, 9], fElb: [11, -1], fHand: [20, -2],
+    shadowX: 30, shadowRx: 16, shadowAlpha: 0.48,
+    eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1,
+    cupLift: 1, breath: true
+  }
+];
+
+type BeggarAmbushGesture = 'cup_rattle' | 'grab_palm' | 'point_shout' | 'double_beg' | 'fist_pump';
+
+interface AmbushVariationDef {
+  gesture: BeggarAmbushGesture;
+  frames: AmbushKeyframe[];
+}
+
+// 5 distinct, snappy 4-frame begging variations picked randomly on ambush!
+const AMBUSH_VARIATIONS: AmbushVariationDef[] = [
+  // 0: Tin cup rattle — aggressive leaned-forward stance shaking dented coin cup up & down
+  {
+    gesture: 'cup_rattle',
+    frames: [
+      {
+        hipX: 29, hipY: 42, leanX: 4, headOffX: 4, headOffY: 0,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-7, 3], bHand: [-6, 8], fElb: [12, -2], fHand: [22, -4],
+        shadowX: 31, shadowRx: 16, shadowAlpha: 0.5,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1,
+        cupLift: 3, spark: true
+      },
+      {
+        hipX: 28, hipY: 42, leanX: 3, headOffX: 3, headOffY: 0,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-7, 4], bHand: [-8, 9], fElb: [10, 0], fHand: [18, -1],
+        shadowX: 30, shadowRx: 15, shadowAlpha: 0.47,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 0,
+        cupLift: 0
+      },
+      {
+        hipX: 30, hipY: 43, leanX: 5, headOffX: 4, headOffY: 1,
+        bKnee: [-8, 5], bFoot: [-12, 12], fKnee: [10, 4], fFoot: [11, 12],
+        bElb: [-6, 2], bHand: [-4, 6], fElb: [13, 1], fHand: [23, 1],
+        shadowX: 32, shadowRx: 17, shadowAlpha: 0.52,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -2,
+        cupLift: 2, spark: true, breath: true
+      },
+      {
+        hipX: 29, hipY: 41, leanX: 4, headOffX: 3, headOffY: -1,
+        bKnee: [-7, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+        bElb: [-7, 3], bHand: [-7, 8], fElb: [11, -1], fHand: [20, -2],
+        shadowX: 31, shadowRx: 15, shadowAlpha: 0.46,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1,
+        cupLift: 1
+      }
+    ]
+  },
+  // 1: Demanding grabby palm — thrusting open outstretched hand snatching back & forth
+  {
+    gesture: 'grab_palm',
+    frames: [
+      {
+        hipX: 29, hipY: 42, leanX: 5, headOffX: 4, headOffY: 0,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-8, 2], bHand: [-10, 7], fElb: [12, -1], fHand: [23, -2],
+        shadowX: 31, shadowRx: 16, shadowAlpha: 0.5,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -2,
+        spark: true
+      },
+      {
+        hipX: 28, hipY: 41, leanX: 3, headOffX: 3, headOffY: 0,
+        bKnee: [-7, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+        bElb: [-7, 3], bHand: [-8, 8], fElb: [9, 1], fHand: [16, 0],
+        shadowX: 30, shadowRx: 15, shadowAlpha: 0.46,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 0
+      },
+      {
+        hipX: 30, hipY: 43, leanX: 5, headOffX: 4, headOffY: 1,
+        bKnee: [-8, 5], bFoot: [-12, 12], fKnee: [10, 4], fFoot: [11, 12],
+        bElb: [-7, 2], bHand: [-7, 7], fElb: [13, 0], fHand: [24, -1],
+        shadowX: 32, shadowRx: 17, shadowAlpha: 0.52,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -2,
+        spark: true
+      },
+      {
+        hipX: 29, hipY: 42, leanX: 4, headOffX: 3, headOffY: 0,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-7, 3], bHand: [-8, 8], fElb: [10, -1], fHand: [19, -2],
+        shadowX: 31, shadowRx: 16, shadowAlpha: 0.48,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1
+      }
+    ]
+  },
+  // 2: Shouting & pointing — jabs accusatory finger straight at player while barking!
+  {
+    gesture: 'point_shout',
+    frames: [
+      {
+        hipX: 27, hipY: 41, leanX: 2, headOffX: 2, headOffY: -1,
+        bKnee: [-6, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+        bElb: [-8, 2], bHand: [-5, 5], fElb: [9, -2], fHand: [16, -4],
+        shadowX: 29, shadowRx: 15, shadowAlpha: 0.46,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 1
+      },
+      {
+        hipX: 30, hipY: 42, leanX: 5, headOffX: 5, headOffY: 0,
+        bKnee: [-8, 6], bFoot: [-12, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-7, 3], bHand: [-4, 6], fElb: [13, -3], fHand: [24, -4],
+        shadowX: 32, shadowRx: 17, shadowAlpha: 0.52,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -3,
+        spark: true, breath: true
+      },
+      {
+        hipX: 29, hipY: 42, leanX: 4, headOffX: 4, headOffY: 1,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [-7, 3], bHand: [-4, 6], fElb: [12, -2], fHand: [22, -3],
+        shadowX: 31, shadowRx: 16, shadowAlpha: 0.5,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1,
+        breath: true
+      },
+      {
+        hipX: 28, hipY: 41, leanX: 3, headOffX: 3, headOffY: 0,
+        bKnee: [-7, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+        bElb: [-7, 3], bHand: [-5, 6], fElb: [10, -2], fHand: [18, -3],
+        shadowX: 30, shadowRx: 15, shadowAlpha: 0.47,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 0
+      }
+    ]
+  },
+  // 3: Two-handed insistent begging — both hands rubbing/cupping eagerly up & down
+  {
+    gesture: 'double_beg',
+    frames: [
+      {
+        hipX: 29, hipY: 43, leanX: 4, headOffX: 4, headOffY: 1,
+        bKnee: [-7, 5], bFoot: [-11, 12], fKnee: [10, 4], fFoot: [12, 12],
+        bElb: [1, 2], bHand: [11, 1], fElb: [9, 1], fHand: [17, 1],
+        shadowX: 31, shadowRx: 17, shadowAlpha: 0.52,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1,
+        spark: true
+      },
+      {
+        hipX: 29, hipY: 41, leanX: 4, headOffX: 4, headOffY: -1,
+        bKnee: [-7, 7], bFoot: [-11, 14], fKnee: [10, 6], fFoot: [12, 14],
+        bElb: [2, 0], bHand: [12, -3], fElb: [10, -1], fHand: [18, -3],
+        shadowX: 31, shadowRx: 15, shadowAlpha: 0.46,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -2,
+        breath: true
+      },
+      {
+        hipX: 30, hipY: 43, leanX: 5, headOffX: 4, headOffY: 1,
+        bKnee: [-8, 5], bFoot: [-12, 12], fKnee: [10, 4], fFoot: [11, 12],
+        bElb: [2, 3], bHand: [12, 2], fElb: [10, 2], fHand: [19, 2],
+        shadowX: 32, shadowRx: 17, shadowAlpha: 0.52,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1
+      },
+      {
+        hipX: 28, hipY: 42, leanX: 3, headOffX: 3, headOffY: 0,
+        bKnee: [-7, 6], bFoot: [-11, 13], fKnee: [10, 5], fFoot: [12, 13],
+        bElb: [1, 1], bHand: [10, -1], fElb: [9, 0], fHand: [16, -1],
+        shadowX: 30, shadowRx: 16, shadowAlpha: 0.48,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 0
+      }
+    ]
+  },
+  // 4: Aggressive fist-pump — wide stance pumping raised fist while gesturing demandingly
+  {
+    gesture: 'fist_pump',
+    frames: [
+      {
+        hipX: 28, hipY: 42, leanX: 3, headOffX: 3, headOffY: 0,
+        bKnee: [-8, 6], bFoot: [-12, 13], fKnee: [11, 5], fFoot: [13, 13],
+        bElb: [-7, -1], bHand: [-5, -6], fElb: [11, -1], fHand: [20, -2],
+        shadowX: 30, shadowRx: 16, shadowAlpha: 0.5,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 1,
+        spark: true
+      },
+      {
+        hipX: 30, hipY: 43, leanX: 5, headOffX: 4, headOffY: 1,
+        bKnee: [-8, 5], bFoot: [-12, 12], fKnee: [11, 4], fFoot: [13, 12],
+        bElb: [-3, -1], bHand: [3, -5], fElb: [13, 0], fHand: [22, 0],
+        shadowX: 32, shadowRx: 17, shadowAlpha: 0.54,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -3,
+        breath: true, spark: true
+      },
+      {
+        hipX: 28, hipY: 41, leanX: 3, headOffX: 3, headOffY: -1,
+        bKnee: [-8, 7], bFoot: [-12, 14], fKnee: [11, 6], fFoot: [13, 14],
+        bElb: [-7, 0], bHand: [-6, -7], fElb: [10, -2], fHand: [18, -3],
+        shadowX: 30, shadowRx: 15, shadowAlpha: 0.46,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: 0
+      },
+      {
+        hipX: 29, hipY: 42, leanX: 4, headOffX: 4, headOffY: 0,
+        bKnee: [-8, 6], bFoot: [-12, 13], fKnee: [11, 5], fFoot: [13, 13],
+        bElb: [-5, 1], bHand: [-1, -2], fElb: [12, -1], fHand: [21, -1],
+        shadowX: 31, shadowRx: 16, shadowAlpha: 0.5,
+        eyes: 'ambush', headMode: 'side', coatW: 8, hemW: 6, scarfWhip: -1
+      }
+    ]
+  }
+];
+
+function renderBeggarAmbush(
+  ctx: CanvasRenderingContext2D,
+  pb: PixelBuffer64,
+  seed: number,
+  ambushStage: string,
+  coat: Ramp4,
+  hood: Ramp4,
+  pants: Ramp4,
+  shoes: Ramp4,
+  skin: Ramp4,
+  scarf: Ramp4,
+  shirt: Ramp4,
+  cuff: Ramp4,
+  farCoat: Ramp4,
+  farPants: Ramp4,
+  farShoes: Ramp4
+) {
+  const isIntro = ambushStage.startsWith('i');
+  let k: AmbushKeyframe;
+  let gesture: BeggarAmbushGesture = Math.abs(seed) % 2 === 0 ? 'cup_rattle' : 'grab_palm';
+  let idx = 0;
+
+  if (isIntro) {
+    idx = Math.max(0, Math.min(7, parseInt(ambushStage.slice(1), 10) || 0));
+    k = AMBUSH_INTRO_KEYS[idx];
+  } else {
+    // Stage format: "v{0..4}f{0..3}"
+    const m = /^v([0-4])f([0-3])$/.exec(ambushStage);
+    const vIdx = m ? parseInt(m[1], 10) : 0;
+    idx = m ? parseInt(m[2], 10) : 0;
+    const variation = AMBUSH_VARIATIONS[vIdx] || AMBUSH_VARIATIONS[0];
+    gesture = variation.gesture;
+    k = variation.frames[idx] || variation.frames[0];
+  }
+
+  const kneePatch = rampFromHex('#475569', 0.48);
+
+  const hipX = k.hipX;
+  const hipY = k.hipY;
+  const chestY = hipY - 14;
+  const shX = hipX + k.leanX;
+  const shY = chestY + 4;
+
+  // Dynamic ground shadow scaling with jump height & stomp weight
+  ctx.fillStyle = `rgba(7, 10, 18, ${k.shadowAlpha})`;
+  ctx.beginPath();
+  ctx.ellipse(k.shadowX, 59, k.shadowRx, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Takeoff / landing dust puffs on floor behind and around boots
+  if (k.dust === 'takeoff') {
+    drawAmbushDustPuff(pb, hipX - 11, 56, 4, 170);
+    drawAmbushDustPuff(pb, hipX + 6, 57, 3, 130);
+  } else if (k.dust === 'land') {
+    drawAmbushDustPuff(pb, hipX - 14, 56, 5, 200);
+    drawAmbushDustPuff(pb, hipX + 16, 56, 5, 200);
+    drawAmbushDustPuff(pb, hipX + 2, 57, 4, 145);
+  }
+
+  // Mid-air speed streaks trailing behind lunging body
+  if (k.wind) {
+    drawBeggarWindStreaks(pb, hipX - 6, chestY + 2, idx);
+  }
+
+  const cols = getBeggarColors(seed);
+  // Articulated legs + ripped knee patches + heavy duct-taped laced boots
+  const bKx = hipX + k.bKnee[0];
+  const bKy = hipY + k.bKnee[1];
+  const bFx = hipX + k.bFoot[0];
+  const bFy = hipY + k.bFoot[1];
+  drawJointedLimb(pb, hipX - 1, hipY, bKx, bKy, bFx, bFy, 3.6, 3.0, 2.5, farPants);
+  drawWornBoot64(pb, bFx - 3, bFy - 1, 9, 4, farShoes, k.headMode === 'front' ? 'left' : 'right', cols.tapeLeft);
+
+  const fKx = hipX + k.fKnee[0];
+  const fKy = hipY + k.fKnee[1];
+  const fFx = hipX + k.fFoot[0];
+  const fFy = hipY + k.fFoot[1];
+  drawJointedLimb(pb, hipX + 2, hipY, fKx, fKy, fFx, fFy, 3.8, 3.1, 2.6, pants);
+  pb.rect(fKx - 1, fKy - 1, 3, 2, kneePatch.hi);
+  pb.set(fKx, fKy, INK);
+  drawWornBoot64(pb, fFx - 3, fFy - 1, 9, 4, shoes, 'right', cols.tapeRight);
+
+  // Waist / belt + detailed ragged coat torso
+  pb.roundRect(hipX - 6, hipY - 3, 14, 6, 2, pants, INK);
+  pb.rect(hipX - 6, hipY - 2, 13, 2, '#3b2416');
+  drawDetailedBeggarCoat(pb, shX, chestY, hipY + 1, k.coatW, k.hemW, coat, seed, shirt, cols.patch);
+
+  // Back bracing / gesturing arm with cuffed sleeve
+  drawJointedLimb(
+    pb,
+    shX - 4,
+    shY,
+    shX + k.bElb[0],
+    shY + k.bElb[1],
+    shX + k.bHand[0],
+    shY + k.bHand[1],
+    2.9,
+    2.4,
+    2.0,
+    farCoat,
+    INK,
+    cuff
+  );
+  pb.roundRect(shX + k.bHand[0] - 2, shY + k.bHand[1] - 2, 5, 4, 2, skin, INK);
+
+  // Dynamic whipping scarf tail reacting to lunge velocity!
+  if (k.scarfWhip !== 0) {
+    const tailX = shX - 5 + k.scarfWhip;
+    const tailY = chestY + (k.wind ? -2 : 0);
+    pb.rect(tailX, tailY, Math.max(4, Math.abs(k.scarfWhip) + 2), 3, scarf.base);
+    pb.rect(tailX, tailY, Math.max(3, Math.abs(k.scarfWhip) + 1), 1, scarf.hi);
+    pb.set(tailX - 1, tailY + 2, scarf.sh);
+  }
+
+  // Sculpted tattered hood head with fierce glowing eyes
+  drawDetailedHood(
+    pb,
+    shX + k.headOffX,
+    chestY - 7 + k.headOffY,
+    hood,
+    k.headMode,
+    k.eyes,
+    false,
+    seed,
+    cols.hair,
+    scarf,
+    cols.patch
+  );
+
+  // Shouting puff / breath wisp when aggressively barking for change
+  if (k.breath) {
+    const bx = shX + k.headOffX + 8;
+    const by = chestY - 5 + k.headOffY;
+    pb.rect(bx, by, 2, 2, '#f1f5f9', 150);
+    pb.set(bx + 3, by - 1, '#e2e8f0', 110);
+  }
+
+  // Alert spark over hood on startle / stomp / peak gesture
+  if (k.spark) {
+    const spX = shX + k.headOffX + (k.headMode === 'front' ? 9 : -4);
+    const spY = chestY - 18 + k.headOffY;
+    pb.rect(spX, spY, 1, 3, '#fde047');
+    pb.set(spX + 2, spY + 1, '#f97316');
+  }
+
+  // Front demanding arm reaching toward player with variation-specific gesture/prop!
+  const fx = shX + k.fHand[0];
+  const fy = shY + k.fHand[1];
+  drawJointedLimb(
+    pb,
+    shX + 3,
+    shY,
+    shX + k.fElb[0],
+    shY + k.fElb[1],
+    fx,
+    fy,
+    3.0,
+    2.6,
+    2.2,
+    coat,
+    INK,
+    cuff
+  );
+  pb.roundRect(fx - 2, fy - 2, 6, 5, 2, skin, INK);
+  pb.set(fx + 3, fy - 2, skin.hi);
+
+  if (gesture === 'cup_rattle' && !(isIntro && idx <= 2)) {
+    drawBeggarTinCup(pb, fx + 2, fy - 6, k.cupLift ?? 0, Boolean(k.spark));
+  } else if (gesture === 'point_shout' && !isIntro) {
+    // Extended accusatory pointing finger!
+    pb.rect(fx + 4, fy - 1, 4, 2, skin.hi);
+    pb.set(fx + 8, fy - 1, '#fef08a');
+  } else if (gesture === 'double_beg' && !isIntro) {
+    // Tiny rubbing glint between cupped palms
+    pb.set(fx + 2, fy - 3, '#fde047');
+    pb.set(fx - 1, fy - 4, '#f8fafc');
+  } else if (gesture === 'fist_pump' && !isIntro) {
+    // Clenched demanding knuckles on front hand + glint on raised back fist
+    pb.rect(fx + 2, fy - 1, 2, 3, skin.sh);
+    if (k.spark) {
+      pb.set(shX + k.bHand[0] + 1, shY + k.bHand[1] - 4, '#fde047');
+    }
+  } else if (!(isIntro && idx <= 1)) {
+    // Open demanding grabby palm fingers twitching toward player
+    pb.set(fx + 4, fy - 3, skin.hi);
+    pb.set(fx + 4, fy, skin.base);
+    if (k.spark) {
+      pb.set(fx + 6, fy - 2, '#fde047');
+    }
+  }
+
+  pb.autoOutline(INK);
+  pb.blitToCanvas();
+}
+
 function renderBeggarCanonical(
   ctx: CanvasRenderingContext2D,
   seed: number,
@@ -1025,75 +1890,58 @@ function renderBeggarCanonical(
   action: BeggarSpriteAction,
   frameIdx: number,
   tick: number,
-  hideCardboard: boolean
+  _hideCardboard: boolean,
+  ambushStage?: string
 ) {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
 
   const pb = new PixelBuffer64(ctx);
   const cols = getBeggarColors(seed);
-  const coat = rampFromHex(cols.coat, 0.95);
-  const hood = rampFromHex(cols.hood, 0.95);
-  const pants = rampFromHex(cols.pants, 0.95);
+  const coat = rampFromHex(cols.coat, 0.96);
+  const hood = rampFromHex(cols.hood, 0.96);
+  const pants = rampFromHex(cols.pants, 0.96);
   const blanket = rampFromHex(cols.blanket, 0.95);
-  const shoes = rampFromHex('#1c1c21', 0.5);
-  const skin = rampFromHex('#c99a7b', 0.9);
+  const shoes = rampFromHex(cols.shoes, 0.58);
+  const skin = rampFromHex(cols.skin, 0.9);
+  const scarf = rampFromHex(cols.scarf, 0.95);
+  const shirt = rampFromHex(cols.shirt, 0.72);
+  const kneePatch = rampFromHex(cols.patch, 0.56);
+  const cuff = rampFromHex('#1e293b', 0.5);
   const farCoat = farRamp(coat);
   const farPants = farRamp(pants);
   const farShoes = farRamp(shoes);
 
   if (action === 'empty_mat') {
-    // Ground bedding is rendered natively at 128x128 in draw16BitBeggarFrame
     return;
   }
 
   const exhaleY = frameIdx === 1 ? 1 : 0;
   const blink = frameIdx === 2;
 
-  // ---- ACTION: AMBUSH (lunging menacingly forward toward player!) ----
+  // ---- ACTION: AMBUSH (8-frame jump-up launch + 8-frame aggressive begging loop!) ----
   if (action === 'ambush') {
-    const hop = tick % 2 === 0 ? -1 : 0;
-    const hipX = 28;
-    const hipY = 41 + hop;
-    const chestY = hipY - 13;
-    const shX = hipX + 2;
-    const shY = chestY + 4;
-
-    // Grounded lunge shadow
-    ctx.fillStyle = 'rgba(7, 10, 18, 0.48)';
-    ctx.beginPath();
-    ctx.ellipse(32, 59, 16, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wide crouched legs
-    drawJointedLimb(pb, hipX, hipY, hipX - 6, hipY + 7, hipX - 10, hipY + 14, 3.6, 3.0, 2.5, farPants);
-    pb.roundRect(hipX - 13, hipY + 13, 8, 4, 2, farShoes, INK);
-    drawJointedLimb(pb, hipX + 2, hipY, hipX + 10, hipY + 6, hipX + 12, hipY + 14, 3.8, 3.1, 2.6, pants);
-    pb.roundRect(hipX + 9, hipY + 13, 9, 4, 2, shoes, INK);
-
-    // Coat & crouched torso
-    pb.roundRect(hipX - 6, hipY - 3, 14, 6, 2, pants, INK);
-    pb.roundRect(shX - 7, chestY, 15, 16, 4, coat, INK);
-    pb.rect(shX - 1, chestY + 2, 2, 13, coat.deep);
-
-    // Back arm braced
-    drawJointedLimb(pb, shX - 4, shY, shX - 9, shY + 5, shX - 7, shY + 10, 2.8, 2.4, 2.0, farCoat);
-    pb.roundRect(shX - 9, shY + 9, 5, 4, 2, skin, INK);
-
-    // Hooded head with glowing red/amber eyes!
-    drawSeamlessHood(pb, shX + 3, chestY - 7, hood, 'side', 'ambush');
-
-    // Reaching menacing front arm straight toward player!
-    drawJointedLimb(pb, shX + 3, shY, shX + 13, shY - 1, shX + 22, shY - 2, 3.0, 2.6, 2.2, coat);
-    pb.roundRect(shX + 20, shY - 4, 6, 5, 2, skin, INK);
-    pb.set(shX + 25, shY - 4, skin.hi);
-
-    pb.autoOutline(INK);
-    pb.blitToCanvas();
+    renderBeggarAmbush(
+      ctx,
+      pb,
+      seed,
+      ambushStage || 'l0',
+      coat,
+      hood,
+      pants,
+      shoes,
+      skin,
+      scarf,
+      shirt,
+      cuff,
+      farCoat,
+      farPants,
+      farShoes
+    );
     return;
   }
 
-  // ---- ACTION: FLEE / WALK_HAPPY (8-frame seamless articulated run/walk cycle!) ----
+  // ---- ACTION: FLEE / WALK_HAPPY (8-frame articulated run/walk cycle!) ----
   if (action === 'flee' || action === 'walk_happy') {
     const k = RUN_KEYS[frameIdx % 8];
     const isFlee = action === 'flee';
@@ -1109,30 +1957,21 @@ function renderBeggarCanonical(
     ctx.ellipse(32, 59.5, isFlee ? 14 : 12, 2.7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Far arm
-    drawJointedLimb(pb, shX, shY, shX + k.fElb[0], shY + k.fElb[1], shX + k.fHand[0], shY + k.fHand[1], 2.7, 2.4, 2.0, farCoat);
+    drawJointedLimb(pb, shX, shY, shX + k.fElb[0], shY + k.fElb[1], shX + k.fHand[0], shY + k.fHand[1], 2.7, 2.4, 2.0, farCoat, INK, cuff);
     pb.roundRect(shX + k.fHand[0] - 2, shY + k.fHand[1] - 2, 5, 4, 2, farRamp(skin), INK);
 
-    // Far leg
     drawJointedLimb(pb, hipX, hipY - 1, hipX + k.fKnee[0], hipY + k.fKnee[1], hipX + k.fAnkle[0], hipY + k.fAnkle[1], 3.5, 2.9, 2.4, farPants);
-    pb.roundRect(hipX + k.fAnkle[0] - 3, hipY + k.fAnkle[1], 8, 4, 2, farShoes, INK);
+    drawWornBoot64(pb, hipX + k.fAnkle[0] - 3, hipY + k.fAnkle[1], 8, 4, farShoes, 'right', cols.tapeLeft);
 
-    // Pelvis
     pb.roundRect(hipX - 6, hipY - 3, 12, 6, 2, pants, INK);
 
-    // Near leg
     drawJointedLimb(pb, hipX, hipY - 1, hipX + k.nKnee[0], hipY + k.nKnee[1], hipX + k.nAnkle[0], hipY + k.nAnkle[1], 3.6, 3.0, 2.5, pants);
-    pb.roundRect(hipX + k.nAnkle[0] - 3, hipY + k.nAnkle[1], 8, 4, 2, shoes, INK);
+    drawWornBoot64(pb, hipX + k.nAnkle[0] - 3, hipY + k.nAnkle[1], 8, 4, shoes, 'right', cols.tapeRight);
 
-    // Torso coat
-    pb.roundRect(shX - 6, chestY + 1, 13, hipY - chestY + 1, 3, coat, INK);
-    pb.rect(shX + 3, chestY + 2, 2, hipY - chestY - 2, coat.deep);
+    drawDetailedBeggarCoat(pb, shX, chestY, hipY + 1, 7, 6, coat, seed, shirt, cols.patch);
+    drawDetailedHood(pb, shX + 1, chestY - 7, hood, 'side', isFlee ? 'stunned' : 'friendly', false, seed, cols.hair, scarf, cols.patch);
 
-    // Hooded head
-    drawSeamlessHood(pb, shX + 1, chestY - 8, hood, 'side', isFlee ? 'stunned' : 'friendly');
-
-    // Near arm
-    drawJointedLimb(pb, shX, shY, shX + k.nElb[0], shY + k.nElb[1], shX + k.nHand[0], shY + k.nHand[1], 2.9, 2.5, 2.1, coat);
+    drawJointedLimb(pb, shX, shY, shX + k.nElb[0], shY + k.nElb[1], shX + k.nHand[0], shY + k.nHand[1], 2.9, 2.5, 2.1, coat, INK, cuff);
     pb.roundRect(shX + k.nHand[0] - 2, shY + k.nHand[1] - 2, 5, 4, 2, skin, INK);
 
     pb.autoOutline(INK);
@@ -1157,50 +1996,53 @@ function renderBeggarCanonical(
     ctx.ellipse(32, 59.5, 13, 2.7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Planted legs
     drawJointedLimb(pb, hipX - 4, hipY - 2, hipX - 4, hipY + 8, hipX - 4, hipY + 15, 3.6, 3.0, 2.5, pants);
     drawJointedLimb(pb, hipX + 4, hipY - 2, hipX + 4, hipY + 8, hipX + 4, hipY + 15, 3.6, 3.0, 2.5, pants);
-    drawShoe64(pb, hipX - 4, hipY + 15, shoes);
-    drawShoe64(pb, hipX + 4, hipY + 15, shoes);
+    drawWornBoot64(pb, hipX - 8, hipY + 15, 8, 5, shoes, 'front', cols.tapeLeft);
+    drawWornBoot64(pb, hipX, hipY + 15, 8, 5, shoes, 'front', cols.tapeRight);
+    // Ripped / patched worn knees
+    pb.rect(hipX - 5, hipY + 7, 3, 2, kneePatch.base);
+    pb.set(hipX - 5, hipY + 7, '#e2e8f0');
+    pb.rect(hipX + 3, hipY + 8, 3, 1, INK);
     pb.roundRect(hipX - 8, hipY - 3, 17, 6, 2, pants, INK);
+    pb.rect(hipX - 8, hipY - 2, 16, 2, '#3b2416');
 
-    // Coat
-    pb.roundRect(hipX - 9, chestY + 1, 18, hipY - chestY, 3, coat, INK);
-    pb.rect(hipX - 1, chestY + 2, 2, hipY - chestY - 2, coat.deep);
+    drawDetailedBeggarCoat(pb, hipX, chestY, hipY, 9, 8, coat, seed, shirt, cols.patch);
 
-    // Left arm
     if (isStartled) {
-      drawJointedLimb(pb, hipX - 9, shY, hipX - 13, shY - 2, hipX - 15, shY - 6, 2.8, 2.4, 2.0, coat);
+      drawJointedLimb(pb, hipX - 9, shY, hipX - 13, shY - 2, hipX - 15, shY - 6, 2.8, 2.4, 2.0, coat, INK, cuff);
       pb.roundRect(hipX - 17, shY - 8, 5, 4, 2, skin, INK);
     } else {
-      drawJointedLimb(pb, hipX - 9, shY, hipX - 11, shY + 5, hipX - 11, shY + 10, 2.8, 2.4, 2.0, coat);
+      drawJointedLimb(pb, hipX - 9, shY, hipX - 11, shY + 5, hipX - 11, shY + 10, 2.8, 2.4, 2.0, coat, INK, cuff);
       pb.roundRect(hipX - 13, shY + 9, 5, 4, 2, skin, INK);
     }
 
-    // Right arm (bro-fist / wave / startled!)
     if (isWave) {
       const waveOff = tick % 2 === 0 ? -1 : 1;
-      drawJointedLimb(pb, hipX + 9, shY, hipX + 14, shY - 3, hipX + 15 + waveOff, shY - 10, 2.9, 2.5, 2.1, coat);
+      drawJointedLimb(pb, hipX + 9, shY, hipX + 14, shY - 3, hipX + 15 + waveOff, shY - 10, 2.9, 2.5, 2.1, coat, INK, cuff);
       pb.roundRect(hipX + 13 + waveOff, shY - 12, 5, 5, 2, skin, INK);
     } else if (isDap || isRaise) {
       const ext = isDap ? 15 : 11;
       const fy = isDap ? shY + 1 : shY - 2;
-      drawJointedLimb(pb, hipX + 9, shY, hipX + 12, fy, hipX + ext, fy, 2.9, 2.5, 2.1, coat);
+      drawJointedLimb(pb, hipX + 9, shY, hipX + 12, fy, hipX + ext, fy, 2.9, 2.5, 2.1, coat, INK, cuff);
       pb.roundRect(hipX + ext - 1, fy - 2, 6, 5, 2, skin, INK);
     } else if (isStartled) {
-      drawJointedLimb(pb, hipX + 9, shY, hipX + 13, shY - 2, hipX + 15, shY - 6, 2.8, 2.4, 2.0, coat);
+      drawJointedLimb(pb, hipX + 9, shY, hipX + 13, shY - 2, hipX + 15, shY - 6, 2.8, 2.4, 2.0, coat, INK, cuff);
       pb.roundRect(hipX + 13, shY - 8, 5, 4, 2, skin, INK);
     }
 
-    // Hooded head
-    drawSeamlessHood(
+    drawDetailedHood(
       pb,
       hipX,
-      chestY - 8,
+      chestY - 7,
       hood,
       'front',
       isStartled ? 'stunned' : 'friendly',
-      blink
+      blink,
+      seed,
+      cols.hair,
+      scarf,
+      cols.patch
     );
 
     if (isStartled) {
@@ -1214,57 +2056,162 @@ function renderBeggarCanonical(
     return;
   }
 
-  // ---- IDLE: 4 DISTINCT SEATED / SQUATTING / LOUNGING HOODED POSTURES ----
+  // ---- IDLE: 4 ANATOMICAL, RAGGED, COLOR-VARIED SEATED / SQUATTING / LOUNGING FIGURES ----
   const pIdx = Math.abs(poseIdx) % 4;
   if (pIdx === 0) {
-    // Pose 0: Seated leaning beggar holding out dented tin begging cup + lit cigi
-    pb.roundRect(22, 46, 22, 7, 3, pants, INK);
-    pb.roundRect(16, 48, 8, 5, 2, shoes, INK);
-    pb.roundRect(38, 48, 8, 5, 2, shoes, INK);
-    pb.roundRect(19, 31 + exhaleY, 24, 17, 5, coat, INK);
-    pb.rect(30, 32 + exhaleY, 2, 15, coat.deep);
-    // Extended arm holding dented tin cup
-    drawJointedLimb(pb, 41, 35 + exhaleY, 47, 38 + exhaleY, 52, 39 + exhaleY, 2.8, 2.4, 2.0, coat);
-    pb.roundRect(49, 37 + exhaleY, 5, 4, 2, skin, INK);
-    pb.roundRect(52, 34 + exhaleY, 6, 6, 1, rampFromHex('#94a3b8', 0.25), INK);
-    pb.set(54, 35 + exhaleY, '#facc15'); // tiny coin glint
-    drawSeamlessHood(pb, 31, 22 + exhaleY, hood, 'front', 'shadow', blink);
-    drawBeggarEmber(pb, 16, 45, tick);
+    // Pose 0: Seated beggar leaning against wall with bent ripped knees, taped boots, scarf, dented tin cup & lit cigi
+    drawJointedLimb(pb, 26, 44, 20, 42, 18, 49, 3.8, 3.3, 2.8, pants);
+    drawJointedLimb(pb, 36, 44, 42, 42, 44, 49, 3.8, 3.3, 2.8, pants);
+    // Ripped / stitched knee patches
+    pb.rect(19, 41, 3, 2, kneePatch.base);
+    pb.set(19, 41, '#e2e8f0');
+    pb.rect(40, 41, 3, 2, skin.sh);
+    pb.set(41, 40, INK);
+    drawWornBoot64(pb, 13, 49, 9, 5, shoes, 'left', cols.tapeLeft);
+    drawWornBoot64(pb, 41, 49, 9, 5, shoes, 'right', cols.tapeRight);
+
+    // Angular ragged coat torso slumped comfortably between knees
+    drawDetailedBeggarCoat(pb, 31, 29 + exhaleY, 45, 9, 8, coat, seed, shirt, cols.patch);
+
+    // Left arm resting on left knee holding lit cigarette
+    drawJointedLimb(pb, 23, 33 + exhaleY, 19, 39 + exhaleY, 20, 43 + exhaleY, 2.8, 2.4, 2.0, coat, INK, cuff);
+    pb.roundRect(17, 41 + exhaleY, 5, 4, 2, skin, INK);
+    drawBeggarEmber(pb, 15, 42 + exhaleY, tick);
+
+    // Right arm extended holding dented tin begging cup with tiny glinting coin!
+    drawJointedLimb(pb, 39, 33 + exhaleY, 45, 37 + exhaleY, 50, 38 + exhaleY, 2.9, 2.5, 2.0, coat, INK, cuff);
+    pb.roundRect(47, 36 + exhaleY, 5, 4, 2, skin, INK);
+    const cup = rampFromHex('#94a3b8', 0.28);
+    pb.roundRect(51, 33 + exhaleY, 6, 7, 1, cup, INK);
+    pb.rect(52, 34 + exhaleY, 4, 1, '#334155');
+    pb.set(53, 34 + exhaleY, '#facc15');
+    pb.set(52, 37 + exhaleY, '#f8fafc');
+
+    // Sculpted tattered hooded head + draped scarf
+    drawDetailedHood(pb, 31, 22 + exhaleY, hood, 'front', 'shadow', blink, seed, cols.hair, scarf, cols.patch);
   } else if (pIdx === 1) {
-    // Pose 1: Deep Slav-squat hooded figure hugging knees
-    drawJointedLimb(pb, 22, 41, 17, 36, 18, 50, 3.6, 3.2, 2.7, pants);
-    drawJointedLimb(pb, 42, 41, 47, 36, 46, 50, 3.6, 3.2, 2.7, pants);
-    pb.roundRect(13, 49, 9, 5, 2, shoes, INK);
-    pb.roundRect(42, 49, 9, 5, 2, shoes, INK);
-    pb.roundRect(21, 32 + exhaleY, 22, 17, 5, coat, INK);
-    // Arms resting over knees
-    drawJointedLimb(pb, 22, 35 + exhaleY, 19, 39 + exhaleY, 24, 41 + exhaleY, 2.6, 2.3, 2.0, coat);
-    drawJointedLimb(pb, 42, 35 + exhaleY, 45, 39 + exhaleY, 40, 41 + exhaleY, 2.6, 2.3, 2.0, coat);
-    pb.roundRect(22, 39 + exhaleY, 5, 4, 2, skin, INK);
-    pb.roundRect(37, 39 + exhaleY, 5, 4, 2, skin, INK);
-    drawSeamlessHood(pb, 32, 23 + exhaleY, hood, 'front', 'shadow', blink);
-    drawBeggarEmber(pb, 49, 44, tick);
+    // Pose 1: Authentic deep Slav-squat with ripped knees, taped heels, ragged coat hem & forearms over knees
+    drawJointedLimb(pb, 24, 42, 16, 36, 17, 49, 3.8, 3.4, 2.8, pants);
+    drawJointedLimb(pb, 40, 42, 48, 36, 47, 49, 3.8, 3.4, 2.8, pants);
+    pb.rect(14, 34, 3, 3, kneePatch.base);
+    pb.set(14, 34, '#e2e8f0');
+    pb.rect(47, 34, 3, 2, skin.sh);
+    pb.set(48, 33, INK);
+    drawWornBoot64(pb, 12, 49, 9, 5, shoes, 'left', cols.tapeLeft);
+    drawWornBoot64(pb, 43, 49, 9, 5, shoes, 'right', cols.tapeRight);
+
+    drawDetailedBeggarCoat(pb, 32, 30 + exhaleY, 46, 8, 7, coat, seed, shirt, cols.patch);
+    pb.roundRect(28, 44 + exhaleY, 8, 4, 1, farCoat, INK);
+    pb.set(30, 47 + exhaleY, shirt.sh);
+
+    drawJointedLimb(pb, 24, 34 + exhaleY, 18, 35 + exhaleY, 21, 41 + exhaleY, 2.8, 2.4, 2.0, coat, INK, cuff);
+    drawJointedLimb(pb, 40, 34 + exhaleY, 46, 35 + exhaleY, 43, 41 + exhaleY, 2.8, 2.4, 2.0, coat, INK, cuff);
+    pb.roundRect(20, 40 + exhaleY, 5, 4, 2, skin, INK);
+    pb.roundRect(39, 40 + exhaleY, 5, 4, 2, skin, INK);
+    drawBeggarEmber(pb, 46, 42 + exhaleY, tick);
+
+    drawDetailedHood(pb, 32, 23 + exhaleY, hood, 'front', 'shadow', blink, seed, cols.hair, scarf, cols.patch);
   } else if (pIdx === 2) {
-    // Pose 2: Seated wrapped snugly inside a tattered blanket
-    pb.roundRect(16, 47, 32, 7, 3, pants, INK);
-    pb.roundRect(14, 49, 8, 4, 2, shoes, INK);
-    pb.roundRect(42, 49, 8, 4, 2, shoes, INK);
-    pb.roundRect(17, 30 + exhaleY, 30, 19, 6, blanket, INK);
-    pb.rect(22, 34 + exhaleY, 2, 13, blanket.hi);
-    pb.rect(38, 35 + exhaleY, 2, 12, blanket.deep);
-    pb.rect(26, 40 + exhaleY, 12, 1, blanket.deep);
-    drawSeamlessHood(pb, 32, 22 + exhaleY, hood, 'front', 'shadow', blink);
-    drawBeggarEmber(pb, 14, 46, tick);
+    // Pose 2: Seated draped in a ragged, torn, patched plaid blanket with frayed hem & visible boots!
+    pb.roundRect(21, 45, 9, 5, 2, farPants, INK);
+    pb.roundRect(34, 45, 9, 5, 2, pants, INK);
+    drawWornBoot64(pb, 14, 49, 9, 5, shoes, 'left', cols.tapeLeft);
+    drawWornBoot64(pb, 41, 49, 9, 5, shoes, 'right', cols.tapeRight);
+
+    const insideBlanket = (px: number, py: number): boolean => {
+      const topY = 29 + exhaleY;
+      const botY = 47;
+      if (py < topY || py > botY) return false;
+      // Torn jagged notches along bottom & lower sides of blanket
+      if (py >= 46) {
+        const notch = hashSeed(seed + px * 5, 79) % 5;
+        if (py === 47 && (notch === 0 || notch === 3)) return false;
+        if (py === 46 && notch === 0 && Math.abs(px - 32) > 4) return false;
+      }
+      const t = (py - topY) / (botY - topY);
+      const hw = 8.5 + t * 6.5;
+      return Math.abs(px - 32) <= hw;
+    };
+    const stripeCol = hashSeed(seed, 3) % 2 === 0 ? '#d6ccb8' : '#1e293b';
+    const bPatch = rampFromHex(cols.patch, 0.72);
+    for (let py = 29 + exhaleY; py <= 47; py++) {
+      for (let px = 16; px <= 48; px++) {
+        if (!insideBlanket(px, py)) continue;
+        const onEdge =
+          !insideBlanket(px - 1, py) ||
+          !insideBlanket(px + 1, py) ||
+          !insideBlanket(px, py - 1) ||
+          !insideBlanket(px, py + 1);
+        if (onEdge) {
+          pb.set(px, py, INK);
+          continue;
+        }
+        const nx = (px - 32) / 14;
+        const ny = (py - 37) / 10;
+        const l = nx * -0.35 + ny * -0.55;
+        let col = blanket.base;
+        if (l > 0.25) col = blanket.hi;
+        else if (l < -0.32) col = blanket.deep;
+        else if (l < -0.1) col = blanket.sh;
+        if (py >= 43 && hashSeed(seed + px * 7 + py * 3, 83) % 5 === 0) {
+          col = '#2a221c'; // grime stain near bottom edge
+        }
+        pb.set(px, py, col);
+      }
+    }
+    // Woven plaid blanket stripes & draped diagonal fold creases
+    pb.rect(20, 41, 24, 1, stripeCol, 125);
+    pb.rect(22, 44, 20, 1, stripeCol, 100);
+    pb.rect(26, 33 + exhaleY, 1, 13, blanket.deep);
+    pb.rect(37, 33 + exhaleY, 1, 13, blanket.deep);
+    // Sewn scrap patch on blanket + tiny rip exposing dark coat
+    const bpSide = hashSeed(seed, 89) % 2 === 0 ? 21 : 38;
+    pb.rect(bpSide, 39 + exhaleY, 5, 4, bPatch.base);
+    pb.set(bpSide, 39 + exhaleY, '#e2e8f0');
+    pb.set(bpSide + 4, 42 + exhaleY, '#e2e8f0');
+    pb.rect(bpSide < 30 ? 39 : 22, 36 + exhaleY, 3, 1, INK);
+    // Draped shoulder collar V-fold showing coat/shirt underneath
+    pb.rect(30, 30 + exhaleY, 4, 4, coat.deep);
+    pb.rect(31, 30 + exhaleY, 2, 3, shirt.base);
+    // Hands clutched warmly together in front peeking out of blanket
+    pb.roundRect(27, 37 + exhaleY, 5, 4, 2, skin, INK);
+    pb.roundRect(32, 37 + exhaleY, 5, 4, 2, skin, INK);
+    // Tiny worn tin mug clutched in hands + steam wisp
+    pb.roundRect(29, 34 + exhaleY, 6, 5, 1, rampFromHex('#94a3b8', 0.25), INK);
+    pb.set(31, 35 + exhaleY, '#78350f');
+    const st = tick % 4;
+    pb.rect(31 + (st % 2), 32 - st + exhaleY, 1, 2, '#f1f5f9', 120 - st * 25);
+    // Uneven frayed fringe threads hanging off torn blanket edge
+    for (let fx = 19; fx <= 45; fx += 4) pb.set(fx, 47 + (fx % 3 === 0 ? 1 : 0), blanket.hi);
+
+    drawDetailedHood(pb, 32, 22 + exhaleY, hood, 'front', 'shadow', blink, seed, cols.hair, scarf, cols.patch);
   } else {
-    // Pose 3: Half-slumped side lounger propped lazily on one elbow
-    pb.roundRect(30, 45, 22, 7, 3, pants, INK);
-    pb.roundRect(48, 47, 8, 5, 2, shoes, INK);
-    pb.roundRect(20, 32 + exhaleY, 19, 17, 5, coat, INK);
-    // Supporting arm planted on cardboard
-    drawJointedLimb(pb, 22, 35 + exhaleY, 16, 42 + exhaleY, 15, 50, 2.8, 2.4, 2.0, coat);
-    pb.roundRect(13, 49, 5, 4, 2, skin, INK);
-    drawSeamlessHood(pb, 28, 23 + exhaleY, hood, 'side', 'shadow', blink);
-    drawBeggarEmber(pb, 46, 45, tick);
+    // Pose 3: Asymmetric ragged street lounger propped on one elbow (1 torn bent knee up, 1 leg extended!)
+    drawJointedLimb(pb, 29, 44, 39, 44, 49, 47, 3.6, 3.1, 2.7, farPants);
+    drawWornBoot64(pb, 48, 45, 9, 5, farShoes, 'right', cols.tapeLeft);
+    drawJointedLimb(pb, 31, 44, 38, 36, 41, 49, 3.8, 3.3, 2.8, pants);
+    // Ripped knee hole showing skin/patch
+    pb.rect(37, 35, 3, 2, skin.sh);
+    pb.set(38, 34, INK);
+    drawWornBoot64(pb, 38, 49, 9, 5, shoes, 'right', cols.tapeRight);
+
+    drawDetailedBeggarCoat(pb, 25, 30 + exhaleY, 44, 8, 7, coat, seed, shirt, cols.patch);
+
+    drawJointedLimb(pb, 20, 34 + exhaleY, 15, 42 + exhaleY, 14, 49, 2.9, 2.5, 2.1, coat, INK, cuff);
+    pb.roundRect(12, 48, 5, 4, 2, skin, INK);
+
+    drawJointedLimb(pb, 31, 34 + exhaleY, 36, 36 + exhaleY, 40, 38 + exhaleY, 2.8, 2.4, 2.0, coat, INK, cuff);
+    pb.roundRect(38, 36 + exhaleY, 5, 4, 2, skin, INK);
+    if (hashSeed(seed, 9) % 2 === 0) {
+      const bot = rampFromHex('#1f6b3d', 0.92);
+      pb.roundRect(42, 34 + exhaleY, 4, 7, 1, bot, INK);
+      pb.rect(43, 31 + exhaleY, 2, 3, bot.base);
+      pb.set(43, 36 + exhaleY, '#86efac');
+    } else {
+      drawBeggarEmber(pb, 44, 38 + exhaleY, tick);
+    }
+
+    drawDetailedHood(pb, 26, 23 + exhaleY, hood, 'side', 'shadow', blink, seed, cols.hair, scarf, cols.patch);
   }
 
   pb.autoOutline(INK);
@@ -1274,6 +2221,21 @@ function renderBeggarCanonical(
 let sharedBeggarScratch: HTMLCanvasElement | null = null;
 let sharedBeggarScratchCtx: CanvasRenderingContext2D | null = null;
 
+export const AMBUSH_INTRO_DURATION_SEC = 0.56;
+export const AMBUSH_VARIATION_COUNT = 5;
+
+export function getBeggarAmbushStage(elapsedSec: number, variantIdx = 0): string {
+  const e = Math.max(0, elapsedSec);
+  if (e < AMBUSH_INTRO_DURATION_SEC) {
+    const idx = Math.min(7, Math.floor((e / AMBUSH_INTRO_DURATION_SEC) * 8));
+    return `i${idx}`;
+  }
+  const safeVariant = ((Math.floor(variantIdx) % AMBUSH_VARIATION_COUNT) + AMBUSH_VARIATION_COUNT) % AMBUSH_VARIATION_COUNT;
+  // Snappy 4-frame cycle (~6.8 fps ≈ 0.59s per cycle)
+  const loopIdx = Math.floor((e - AMBUSH_INTRO_DURATION_SEC) * 6.8) % 4;
+  return `v${safeVariant}f${loopIdx}`;
+}
+
 export function draw16BitBeggarFrame(
   ctx: CanvasRenderingContext2D,
   seed: number,
@@ -1281,9 +2243,13 @@ export function draw16BitBeggarFrame(
   action: BeggarSpriteAction,
   dir: 'left' | 'right',
   t: number,
-  hideCardboard: boolean
+  hideCardboard: boolean,
+  ambushElapsed = 0,
+  ambushVariant = 0
 ): void {
   const isRun = action === 'flee' || action === 'walk_happy';
+  const isAmbush = action === 'ambush';
+  const ambushStage = isAmbush ? getBeggarAmbushStage(ambushElapsed, ambushVariant) : undefined;
   const frameIdx = isRun
     ? Math.floor(t * (action === 'flee' ? 12 : 9.5)) % 8
     : IDLE_TIMELINE[Math.floor(t * 4.0 + (seed % 7) * 0.3) % IDLE_TIMELINE.length];
@@ -1291,7 +2257,9 @@ export function draw16BitBeggarFrame(
   const mirror = dir === 'left' && action !== 'idle' && action !== 'empty_mat';
   const cols = getBeggarColors(seed);
 
-  const key = `atmo128|${seed}|${poseIdx}|${action}|${frameIdx}|${tick % 4}|${hideCardboard ? 1 : 0}|${mirror ? 1 : 0}`;
+  const key = isAmbush
+    ? `atmo128|${seed}|ambush|${ambushStage}|${mirror ? 1 : 0}`
+    : `atmo128|${seed}|${poseIdx}|${action}|${frameIdx}|${tick % 4}|${hideCardboard ? 1 : 0}|${mirror ? 1 : 0}`;
   let cached = beggarSpriteCache.get(key);
   if (!cached) {
     cached = document.createElement('canvas');
@@ -1304,7 +2272,7 @@ export function draw16BitBeggarFrame(
       // 1. Flat perspective weathered bedding & clutter natively at 128x128 (zero black sticker border!)
       if (action === 'empty_mat' || (!hideCardboard && action === 'idle')) {
         drawAtmosphericBeggarGround128(octx, seed, cols.blanket);
-      } else if (action !== 'idle') {
+      } else if (action !== 'idle' && action !== 'ambush') {
         const sg = octx.createRadialGradient(64, 118, 4, 64, 118, 28);
         sg.addColorStop(0, 'rgba(12, 14, 16, 0.50)');
         sg.addColorStop(0.7, 'rgba(14, 16, 18, 0.24)');
@@ -1328,7 +2296,16 @@ export function draw16BitBeggarFrame(
           sharedBeggarMirrorCtx = sharedBeggarMirror.getContext('2d');
         }
         if (sharedBeggarScratchCtx && sharedBeggarMirrorCtx) {
-          renderBeggarCanonical(sharedBeggarScratchCtx, seed, poseIdx, action, frameIdx, tick, true);
+          renderBeggarCanonical(
+            sharedBeggarScratchCtx,
+            seed,
+            poseIdx,
+            action,
+            frameIdx,
+            tick,
+            true,
+            ambushStage
+          );
           renderAtmospheric128(sharedBeggarScratch, sharedBeggarMirrorCtx, {
             saturation: action === 'ambush' ? 0.68 : 0.55,
             grain: 10,
@@ -1346,7 +2323,7 @@ export function draw16BitBeggarFrame(
         }
       }
     }
-    if (beggarSpriteCache.size > 200) {
+    if (beggarSpriteCache.size > 260) {
       const oldest = beggarSpriteCache.keys().next().value;
       if (oldest) beggarSpriteCache.delete(oldest);
     }

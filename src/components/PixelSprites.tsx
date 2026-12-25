@@ -5,7 +5,13 @@ import { drawDetailedCreature, hasDetailedSprite } from './DetailedStarters';
 import { drawUniqueSpecies } from './uniqueSprites';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { PixelBuffer64 } from './detailed/pixel16Bit';
-import { computeNpcAnimState, draw16BitBeggarFrame, draw16BitNpcFrame } from './cast16BitSprites';
+import {
+  AMBUSH_VARIATION_COUNT,
+  computeNpcAnimState,
+  draw16BitBeggarFrame,
+  draw16BitNpcFrame,
+  getBeggarAmbushStage
+} from './cast16BitSprites';
 import { renderAtmospheric128 } from './atmosphericGrade';
 
 export type LightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
@@ -1443,8 +1449,10 @@ function drawCryptidShrine128(ctx: CanvasRenderingContext2D, t: number) {
 // Animated 128x128 atmospheric indie-pixel NPC & Cryptid Shrine overworld sprites
 export const NpcOverworldSprite: React.FC<{
   variant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note';
+  npcId?: string;
+  facing?: 'left' | 'right';
   size?: number;
-}> = ({ variant, size = 44 }) => {
+}> = ({ variant, npcId, facing = 'right', size = 44 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -1470,12 +1478,14 @@ export const NpcOverworldSprite: React.FC<{
         const fl = Math.sin(t * 3.1) > 0.2 ? -1 : 0;
         const sp = Math.sin(t * 5) > 0.25 ? 1 : 0;
         if (!setSpritePoseKey(c, `npc16|clue|${fl}|${sp}`)) return;
-        draw16BitNpcFrame(ctx, 'clue_note', undefined, 'right', t);
+        draw16BitNpcFrame(ctx, 'clue_note', npcId, facing, t);
         return;
       }
       const { frame, propTick } = computeNpcAnimState(t);
-      if (!setSpritePoseKey(c, `npc16|${variant}|${frame}|${propTick}`)) return;
-      draw16BitNpcFrame(ctx, variant, undefined, 'right', t);
+      if (!setSpritePoseKey(c, `npc16|${variant}|${npcId ?? ''}|${facing}|${frame}|${propTick}`)) {
+        return;
+      }
+      draw16BitNpcFrame(ctx, variant, npcId, facing, t);
     };
 
     if (prefersReduced) {
@@ -1492,7 +1502,7 @@ export const NpcOverworldSprite: React.FC<{
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [variant]);
+  }, [variant, npcId, facing]);
 
   return (
     <canvas
@@ -1870,28 +1880,48 @@ export const PanelHangoutZoneSprite: React.FC<{
     const seed = variantSeed;
     const poseIdx = pose ?? variantSeed;
     const isRun = resolvedAction === 'flee' || resolvedAction === 'walk_happy';
+    const isAmbush = resolvedAction === 'ambush';
+    const ambushStartMs = performance.now();
+    // Pick a single random begging variation (0..4) for the entire interaction
+    const ambushVariant = Math.floor(Math.random() * AMBUSH_VARIATION_COUNT);
 
-    const drawFrame = (t: number) => {
-      const slot = isRun
+    const drawFrame = (nowMs: number) => {
+      const t = nowMs / 1000;
+      const ambushElapsed = isAmbush ? Math.max(0, (nowMs - ambushStartMs) / 1000) : 0;
+      const slot = isAmbush
+        ? getBeggarAmbushStage(ambushElapsed, ambushVariant)
+        : isRun
         ? Math.floor(t * (resolvedAction === 'flee' ? 12 : 9.5)) % 8
         : Math.floor(t * 4.0 + (seed % 7) * 0.3) % 16;
       const tick = Math.floor(t * 4 + (seed % 5)) % 4;
-      const key = `beg16|${seed}|${poseIdx}|${resolvedAction}|${resolvedDir}|${slot}|${tick}|${
-        hideCardboard ? 1 : 0
-      }`;
+      const key = isAmbush
+        ? `beg16|${seed}|ambush|${resolvedDir}|${slot}`
+        : `beg16|${seed}|${poseIdx}|${resolvedAction}|${resolvedDir}|${slot}|${tick}|${
+            hideCardboard ? 1 : 0
+          }`;
       if (!setSpritePoseKey(c, key)) return;
-      draw16BitBeggarFrame(ctx, seed, poseIdx, resolvedAction, resolvedDir, t, hideCardboard);
+      draw16BitBeggarFrame(
+        ctx,
+        seed,
+        poseIdx,
+        resolvedAction,
+        resolvedDir,
+        t,
+        hideCardboard,
+        ambushElapsed,
+        ambushVariant
+      );
     };
 
     if (prefersReduced || resolvedAction === 'empty_mat') {
-      drawFrame(0.4);
+      drawFrame(isAmbush ? ambushStartMs + 600 : 400);
       return;
     }
 
     let rafId = 0;
-    drawFrame(performance.now() / 1000);
+    drawFrame(ambushStartMs);
     const render = (now: number) => {
-      drawFrame(now / 1000);
+      drawFrame(now);
       rafId = requestAnimationFrame(render);
     };
 

@@ -58,7 +58,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     // Pixel-aligned with panel_bedroom_night_hd2d_1798141533295.jpg (1376x768, 16x11):
     // Rows 0-7: back wall, window, wardrobe & upper bed
     // Row 8: Bed edge heal checkpoint H at (6,8), cozy rug/parquet floor (7..13,8), right door E at (14,8)
-    // Row 9: West portal A at (6,9) into bathroom, open lower rug/parquet floor (7..14,9)
+    // Row 9: South portal D at (10,9) into bathroom aligned with the middle window pane, open lower floor
     grid: [
       '################',
       '################',
@@ -69,14 +69,14 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '######H.......E#',
-      '######A........#',
+      '######....D....#',
       '################'
     ],
     portals: [
       {
-        direction: 'west',
+        direction: 'south',
         targetZone: 'bathroom',
-        targetX: 13,
+        targetX: 10,
         targetY: 9,
         label: 'Belépés a fürdőszobába (Tükör)'
       },
@@ -98,9 +98,9 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     subtitle: 'Nézz a tükörbe és változtasd meg a nevedet vagy a megjelenésedet bármikor',
     recommendedLevels: 'Biztonságos Zóna',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_bathroom_hd2d_1798142075967.jpg (1376x768, 16x11):
-    // Rows 0-8: wall, mirror (left), sink, bathtub & shower rod
-    // Row 9: tiled floor & bathmat (cols 3..13), right doorway E back to room at (14,9)
+    // Pixel-aligned with panel_bathroom_final_1798190034429.jpg (1376x768, 16x11):
+    // Rows 0-8: wall, mirror (left), sink, bathtub & shower rod, right-center wooden doorway
+    // Row 9: tiled floor & bathmat (cols 2..10), doorway E back to room at (11,9)
     grid: [
       '################',
       '################',
@@ -111,15 +111,15 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '################',
-      '###...........E#',
+      '##.........E####',
       '################'
     ],
     portals: [
       {
         direction: 'east',
         targetZone: 'room',
-        targetX: 7,
-        targetY: 9,
+        targetX: 10,
+        targetY: 8,
         label: 'Vissza a szobába'
       }
     ],
@@ -133,9 +133,9 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     subtitle: 'Ablaktalan panelfolyosó: lakásod balra, postaládák, lift és lefelé vezető lépcsőház jobbra',
     recommendedLevels: 'Lv. 2 (Bevezető)',
     ambientTheme: 'panel',
-    // Seamless 27x11 side-scrolling corridor (2308x768, ~1.68x viewport):
-    // West segment: hero door A (1,8), radiator & notice board (3-5), neighbor door (6-8): Lépcsőházi Laci (7,8), mailboxes & fire-hose cabinet (9-13)
-    // East segment: elevator (17-19), fuse cabinet & house-rules notice, radiator (22-23), descending stairwell E to f3 (25,8)
+    // Seamless 27x11 side-scrolling corridor (2296x768, panel_f4_panorama_hd2d):
+    // West: hero door A (1,8), radiator & notice board (3-5), neighbor door / Laci (7,8), mailboxes & fire-hose (9-13)
+    // East: pillar (14), elevator (16-19), fuse cabinet & notice board & radiator (20-23), stairwell E to f3 (25,8)
     grid: [
       '###########################',
       '###########################',

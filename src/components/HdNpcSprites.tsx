@@ -32,19 +32,16 @@ export const HdNpcSprite: React.FC<{
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const baseKey = `hd16|${variant}|${npcId ?? ''}|${facing}`;
-    const computePoseKey = (t: number) => {
+    const drawFrame = (t: number) => {
       if (variant === 'clue_note') {
         const fl = Math.sin(t * 3.1) > 0.2 ? -1 : 0;
         const sp = Math.sin(t * 5) > 0.25 ? 1 : 0;
-        return `${baseKey}|${fl}|${sp}`;
+        if (!setSpritePoseKey(c, `hd16|clue|${fl}|${sp}`)) return;
+        draw16BitNpcFrame(ctx, variant, npcId, facing, t);
+        return;
       }
       const { frame, propTick } = computeNpcAnimState(t);
-      return `${baseKey}|${frame}|${propTick}`;
-    };
-
-    const drawFrame = (t: number) => {
-      const key = computePoseKey(t);
+      const key = `hd16|${variant}|${npcId ?? ''}|${facing}|${frame}|${propTick}`;
       if (!setSpritePoseKey(c, key)) return;
       draw16BitNpcFrame(ctx, variant, npcId, facing, t);
     };
@@ -61,6 +58,7 @@ export const HdNpcSprite: React.FC<{
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
+
     return () => cancelAnimationFrame(rafId);
   }, [variant, npcId, facing]);
 

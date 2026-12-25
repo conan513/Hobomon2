@@ -280,8 +280,8 @@ export const STATIC_LIGHT_OCCLUDERS: Partial<Record<ZoneId, StaticLightOccluder[
   ],
   bathroom: [
     // Shower curtain rod & showerhead silhouette across the high frosted window light
-    { id: 'bath_curtain_rod', x: 0.37, y: 0.236, w: 0.42, h: 0.018, opacity: 0.78 },
-    { id: 'bath_showerhead', x: 0.415, y: 0.275, w: 0.032, h: 0.09, opacity: 0.68 }
+    { id: 'bath_curtain_rod', x: 0.312, y: 0.294, w: 0.348, h: 0.016, opacity: 0.78 },
+    { id: 'bath_showerhead', x: 0.33, y: 0.34, w: 0.032, h: 0.12, opacity: 0.68 }
   ],
   room: [
     // Footboard corner of the bed catching the bedroom window shafts
@@ -332,11 +332,11 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
   bathroom: [
     {
       id: 'bathroom_high_window',
-      x: 0.508,
-      y: 0.152,
-      w: 0.144,
-      h: 0.133,
-      reachY: 0.86,
+      x: 0.437,
+      y: 0.168,
+      w: 0.124,
+      h: 0.1,
+      reachY: 0.84,
       kind: 'frosted',
       panes: 1
     }

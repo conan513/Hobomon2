@@ -424,12 +424,12 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Hősünk',
   skinTone: '#f1be9e',
   hairStyle: 'messy',
-  hairColor: '#4a2e1d',
-  hatStyle: 'cap_red',
-  jacketColor: '#2563eb',
-  pantsColor: '#1e293b',
+  hairColor: '#633f28',
+  hatStyle: 'cap_black',
+  jacketColor: '#256ba3',
+  pantsColor: '#496f8c',
   bagStyle: 'classic',
-  bagColor: '#3b82f6',
+  bagColor: '#8b6d4e',
   hasGlasses: false,
   hasBeard: false
 };

@@ -7,12 +7,7 @@ import {
   getPanelPropThought
 } from '../data/panelThoughts';
 import { Checkpoint, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
-import {
-  OVERWORLD_BACKDROPS,
-  PANEL_F4_EAST_IMG,
-  PANEL_F4_SPLICE,
-  PANEL_F4_WEST_IMG
-} from '../utils/hdAssets';
+import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
 import {
   MAP_REF_H,
   WORLD_OCCLUDERS,
@@ -149,7 +144,7 @@ function findNearestExitPortal(
 
 export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   room: { x: 7, y: 8 },
-  bathroom: { x: 5, y: 9 },
+  bathroom: { x: 4, y: 9 },
   panel: { x: 2, y: 8 },
   panel_f3: { x: 13, y: 5 },
   panel_lift: { x: 2, y: 5 },
@@ -205,7 +200,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 }) => {
   const zone = ZONES[zoneId];
   const gridW = zone.grid[0]?.length ?? GRID_W;
-  const isWidePanel = zoneId === 'panel';
+  const isPanelF4 = zoneId === 'panel';
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [dir8, setDir8] = useState<HeroDir8>('south-east');
   const [isMoving, setIsMoving] = useState<boolean>(false);
@@ -430,7 +425,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           sxPct = camScale * (pxPct + tx);
           syPct = camScale * (((fy - 1.15) / GRID_H) * 100 + ty);
         } else if (zId === 'panel') {
-          const ratio = PANEL_F4_SPLICE.worldWidthRatio;
+          const ratio = PANEL_F4_WORLD_RATIO;
           const viewWInStage = 100 / ratio;
           const minShiftPct = viewWInStage - 100;
           const pxPct = ((fx + 0.5) / gw) * 100;
@@ -996,7 +991,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       s.onTriggerHealStand(s.zoneId, tx, ty, HEAL_CHECKPOINT_LABELS[s.zoneId]);
     } else if (currentTile === 'shop_door') s.onOpenShop();
     else if (currentTile === 'repont') s.onUseRepont();
-    else if (s.zoneId === 'bathroom' && fx <= 5.2) {
+    else if (s.zoneId === 'bathroom' && fx <= 4.0) {
       soundFx.playSelect();
       setShowMirrorEditor((v) => !v);
     }
@@ -1344,48 +1339,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           ref={cameraStageRef}
           className="absolute inset-y-0 left-0 origin-top-left transition-none isolate"
           style={{
-            width: isWidePanel ? `${(PANEL_F4_SPLICE.worldWidthRatio * 100).toFixed(4)}%` : '100%',
-            willChange: useClosePanelCam || isWidePanel ? 'transform' : 'auto'
+            width: isPanelF4 ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
+            willChange: useClosePanelCam || isPanelF4 ? 'transform' : 'auto'
           }}
         >
-        {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop */}
-        {!imgFailed && isWidePanel && (
-          <>
-            <div
-              className="absolute inset-y-0 left-0 overflow-hidden pointer-events-none"
-              style={{ width: `${(PANEL_F4_SPLICE.westWorldFrac * 100).toFixed(4)}%` }}
-            >
-              <img
-                src={PANEL_F4_WEST_IMG}
-                alt={`${zone.name} (nyugati szárny)`}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="absolute left-0 top-0 h-full max-w-none pixelated brightness-[0.94] contrast-[1.06]"
-                style={{ width: `${(100 / PANEL_F4_SPLICE.westEnd).toFixed(4)}%` }}
-              />
-            </div>
-            <div
-              className="absolute inset-y-0 overflow-hidden pointer-events-none"
-              style={{
-                left: `${(PANEL_F4_SPLICE.westWorldFrac * 100).toFixed(4)}%`,
-                width: `${(PANEL_F4_SPLICE.eastWorldFrac * 100).toFixed(4)}%`
-              }}
-            >
-              <img
-                src={PANEL_F4_EAST_IMG}
-                alt={`${zone.name} (keleti szárny)`}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="absolute top-0 h-full max-w-none pixelated brightness-[0.94] contrast-[1.06]"
-                style={{
-                  left: `${((-PANEL_F4_SPLICE.eastStart / (1 - PANEL_F4_SPLICE.eastStart)) * 100).toFixed(4)}%`,
-                  width: `${(100 / (1 - PANEL_F4_SPLICE.eastStart)).toFixed(4)}%`
-                }}
-              />
-            </div>
-          </>
-        )}
-        {!imgFailed && !isWidePanel && (
+        {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
+        {!imgFailed && (
           <img
             src={OVERWORLD_BACKDROPS[zoneId]}
             alt={zone.name}
@@ -1524,16 +1483,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               aria-label="Külső megváltoztatása a tükörnél"
               className="absolute z-30 overflow-hidden cursor-pointer flex items-end justify-center border border-amber-200/45 hover:border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.3)] hover:shadow-[0_0_28px_rgba(251,191,36,0.6)] transition-shadow"
               style={{
-                left: '17.3%',
-                top: '25.8%',
-                width: '8.7%',
-                height: '28.2%',
-                transform: 'perspective(320px) rotateY(19deg)',
+                left: '13.5%',
+                top: '36.3%',
+                width: '4.6%',
+                height: '16.6%',
+                transform: 'perspective(320px) rotateY(18deg)',
                 background:
                   'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.72) 100%)'
               }}
             >
-              <div className="w-[106%] aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
+              <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
                 <HeroMirrorPortrait
                   appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
                   size={120}
@@ -1551,7 +1510,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             <span
               aria-hidden="true"
               className="absolute z-30 pointer-events-none font-pixel text-[9px] px-1.5 py-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_10px_rgba(251,191,36,0.85)]"
-              style={{ left: '19.1%', top: '21.8%' }}
+              style={{ left: '13.3%', top: '31.5%' }}
             >
               TÜKÖR
             </span>
@@ -1698,7 +1657,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           FOLYOSÓ
                         </span>
                       )}
-                      {zoneId === 'room' && tile === 'portal_west' && (
+                      {zoneId === 'room' && tile === 'portal_south' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           FÜRDŐ
                         </span>
@@ -1732,7 +1691,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         </div>
 
         {/* Y-Sorted Encounter Props Layer */}
-        {isWidePanel &&
+        {isPanelF4 &&
           getDailyPanelBeggars(gameDay, zone, knockedOutBeggars).map((b) => {
             const isAmbushingHere = Boolean(
               pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
@@ -1902,14 +1861,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             }
 
             if (isAmbushingHere) {
-              const ambushBoxStyle: React.CSSProperties = {
+              const leapDxPct = ((matCenterX - ambushCenterX) / 4.04) * 100;
+              const leapDyPct = ((b.y - posRef.current.y) / 4.4) * 100;
+              const ambushBoxStyle: React.CSSProperties & {
+                '--leap-dx'?: string;
+                '--leap-dy'?: string;
+              } = {
                 left: `${((ambushCenterX - 2.02) / gridW) * 100}%`,
                 top: `${((posRef.current.y - 3.65) / GRID_H) * 100}%`,
                 width: `${(4.04 / gridW) * 100}%`,
                 height: `${(4.4 / GRID_H) * 100}%`,
                 zIndex: rowFootZ(Math.max(b.y, posRef.current.y)) + 25,
-                transition:
-                  'left 260ms cubic-bezier(0.22, 1.35, 0.36, 1), top 220ms ease-out'
+                '--leap-dx': `${leapDxPct.toFixed(2)}%`,
+                '--leap-dy': `${leapDyPct.toFixed(2)}%`
               };
               return (
                 <React.Fragment key={`beggar-ambush-${b.id}-${gameDay}`}>
@@ -1926,10 +1890,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       pose={b.pose}
                       action="empty_mat"
                     />
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-[6%] left-1/2 -translate-x-1/2 w-12 h-3 rounded-full bg-slate-200/55 blur-[1px] animate-ambush-takeoff-dust"
+                    />
                   </div>
-                  {/* Leaping beggar positioned right in front of the player at arm's reach */}
+                  {/* Leaping beggar springs in a parabolic arc from mat right to arm's reach */}
                   <div
-                    className="absolute pointer-events-none flex items-end justify-center"
+                    className="absolute pointer-events-none flex items-end justify-center animate-beggar-ambush-leap"
                     style={ambushBoxStyle}
                   >
                     <div
@@ -1938,6 +1906,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     >
                       !
                     </div>
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-[5%] left-1/2 -translate-x-1/2 w-16 h-3.5 rounded-full bg-slate-100/60 blur-[1px] animate-ambush-land-dust"
+                    />
                     <PanelHangoutZoneSprite
                       variantSeed={b.variantSeed}
                       pose={b.pose}
@@ -1969,7 +1941,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           })}
         {zone.grid.map((row, y) =>
           row.split('').map((ch, x) => {
-            if (isWidePanel || charToTile(ch) !== 'ambush') return null;
+            if (isPanelF4 || charToTile(ch) !== 'ambush') return null;
             return (
               <div
                 key={`prop-${x}-${y}`}
@@ -2110,7 +2082,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   />
                 </div>
               ) : (
-                <NpcOverworldSprite variant={npc.spriteVariant} size={46} />
+                <NpcOverworldSprite
+                  variant={npc.spriteVariant}
+                  npcId={npc.id}
+                  facing={npcFacing}
+                  size={46}
+                />
               )}
             </div>
           );
@@ -2132,7 +2109,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 style={{
                   height:
                     zoneId === 'bathroom'
-                      ? '590%'
+                      ? '545%'
                       : zoneId === 'room'
                       ? '540%'
                       : zoneId === 'panel'

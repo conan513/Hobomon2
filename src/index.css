@@ -176,6 +176,59 @@
   animation: ambush-bang 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
 }
 
+@keyframes beggar-ambush-leap {
+  0% {
+    transform: translate3d(var(--leap-dx, 0%), var(--leap-dy, 0%), 0) scale(1, 1);
+  }
+  12% {
+    transform: translate3d(var(--leap-dx, 0%), var(--leap-dy, 0%), 0) scale(1.04, 0.92);
+  }
+  25% {
+    transform: translate3d(var(--leap-dx, 0%), calc(var(--leap-dy, 0%) + 3%), 0) scale(1.07, 0.88);
+  }
+  42% {
+    transform: translate3d(calc(var(--leap-dx, 0%) * 0.62), calc(var(--leap-dy, 0%) * 0.55 - 14%), 0) scale(0.95, 1.08);
+  }
+  60% {
+    transform: translate3d(calc(var(--leap-dx, 0%) * 0.24), calc(var(--leap-dy, 0%) * 0.2 - 17%), 0) scale(0.97, 1.05);
+  }
+  78% {
+    transform: translate3d(0%, 2%, 0) scale(1.09, 0.9);
+  }
+  90% {
+    transform: translate3d(0%, -1.5%, 0) scale(0.98, 1.03);
+  }
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1, 1);
+  }
+}
+
+@keyframes ambush-takeoff-dust {
+  0%, 16% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+  26% { opacity: 0.85; transform: translate(-50%, -2px) scale(1.1); }
+  62% { opacity: 0; transform: translate(-50%, -6px) scale(1.75); }
+  100% { opacity: 0; }
+}
+
+@keyframes ambush-land-dust {
+  0%, 72% { opacity: 0; transform: translate(-50%, 0) scale(0.35); }
+  80% { opacity: 0.9; transform: translate(-50%, -1px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -5px) scale(2.0); }
+}
+
+.animate-beggar-ambush-leap {
+  animation: beggar-ambush-leap 0.56s linear both;
+  transform-origin: center bottom;
+}
+
+.animate-ambush-takeoff-dust {
+  animation: ambush-takeoff-dust 0.6s ease-out forwards;
+}
+
+.animate-ambush-land-dust {
+  animation: ambush-land-dust 0.68s ease-out forwards;
+}
+
 @keyframes battle-strobe {
   0% { opacity: 0; }
   14% { opacity: 0.92; }
@@ -251,6 +304,9 @@
   .animate-thought-pop,
   .animate-ambush-flash,
   .animate-ambush-bang,
+  .animate-beggar-ambush-leap,
+  .animate-ambush-takeoff-dust,
+  .animate-ambush-land-dust,
   .animate-battle-strobe,
   .animate-shutter-in-left,
   .animate-shutter-in-right,
