@@ -13,6 +13,7 @@ import {
   getBeggarAmbushStage
 } from './cast16BitSprites';
 import { renderAtmospheric128 } from './atmosphericGrade';
+import { computePigeonAnimState, drawPigeonNpc128 } from './PigeonSprite';
 
 export type LightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
 
@@ -1448,7 +1449,7 @@ function drawCryptidShrine128(ctx: CanvasRenderingContext2D, t: number) {
 
 // Animated 128x128 atmospheric indie-pixel NPC & Cryptid Shrine overworld sprites
 export const NpcOverworldSprite: React.FC<{
-  variant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note';
+  variant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note' | 'pigeon';
   npcId?: string;
   facing?: 'left' | 'right';
   size?: number;
@@ -1468,6 +1469,14 @@ export const NpcOverworldSprite: React.FC<{
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const drawFrame = (t: number) => {
+      if (variant === 'pigeon') {
+        const pa = computePigeonAnimState(t, npcId);
+        if (!setSpritePoseKey(c, `npc16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}`)) {
+          return;
+        }
+        drawPigeonNpc128(ctx, npcId, facing, t);
+        return;
+      }
       if (variant === 'cryptid_shrine') {
         const pulseStep = Math.round((Math.sin(t * 3.8) + 1) * 2);
         if (!setSpritePoseKey(c, `npc128|shrine|${pulseStep}`)) return;

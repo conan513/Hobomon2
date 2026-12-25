@@ -301,6 +301,10 @@ export type ZoneId =
   | 'panel_lift'
   | 'panel_lobby'
   | 'panel_courtyard'
+  | 'panel_storage'
+  | 'panel_parking'
+  | 'panel_trafik'
+  | 'panel_playground'
   | 'blaha'
   | 'kobanya'
   | 'hortobagy'
@@ -334,7 +338,7 @@ export interface MapNpc {
   role: string;
   x: number;
   y: number;
-  spriteVariant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note';
+  spriteVariant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note' | 'pigeon';
   dialogue: string[];
   healsParty?: boolean;
   opensShop?: boolean;

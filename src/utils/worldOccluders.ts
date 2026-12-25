@@ -14,9 +14,9 @@ export interface WorldOccluder {
   opacity?: number;
 }
 
-export function polygonToClipPath(points: [number, number][]): string {
+export function polygonToClipPath(points: [number, number][], refW: number = MAP_REF_W): string {
   const coords = points.map(([x, y]) => {
-    const xp = ((x / MAP_REF_W) * 100).toFixed(3);
+    const xp = ((x / refW) * 100).toFixed(3);
     const yp = ((y / MAP_REF_H) * 100).toFixed(3);
     return `${xp}% ${yp}%`;
   });
@@ -149,6 +149,180 @@ export const WORLD_OCCLUDERS: Record<ZoneId, WorldOccluder[]> = {
   panel_lift: [],
   panel_lobby: [],
   panel_courtyard: [],
+  panel_storage: [],
+  panel_parking: [
+    // Rusty beige Lada sedan (left bay, shifted +430px for 2307x768 panorama)
+    {
+      id: 'parking_lada',
+      footY: 562,
+      points: [
+        [566, 514],
+        [572, 480],
+        [634, 470],
+        [684, 424],
+        [802, 424],
+        [854, 466],
+        [954, 476],
+        [958, 520],
+        [934, 534],
+        [908, 540],
+        [892, 562],
+        [854, 562],
+        [836, 536],
+        [674, 536],
+        [656, 562],
+        [618, 562],
+        [604, 534],
+        [576, 526]
+      ]
+    },
+    // Teal retro hatchback parked crookedly (center bay, shifted +430px)
+    {
+      id: 'parking_golf',
+      footY: 566,
+      points: [
+        [1042, 508],
+        [1056, 460],
+        [1074, 424],
+        [1178, 422],
+        [1216, 462],
+        [1312, 478],
+        [1322, 514],
+        [1306, 532],
+        [1276, 538],
+        [1212, 544],
+        [1188, 566],
+        [1156, 566],
+        [1138, 542],
+        [1094, 534],
+        [1072, 538],
+        [1052, 534]
+      ]
+    },
+    // Folding yellow "Foglalt hely" parking barrier sign (shifted +430px)
+    {
+      id: 'parking_reserved_sign',
+      footY: 586,
+      points: [
+        [1254, 580],
+        [1268, 523],
+        [1306, 523],
+        [1322, 580]
+      ]
+    },
+    // Weathered white delivery van (right bay, shifted +430px)
+    {
+      id: 'parking_van',
+      footY: 548,
+      points: [
+        [1366, 514],
+        [1372, 462],
+        [1426, 452],
+        [1436, 392],
+        [1664, 391],
+        [1692, 426],
+        [1692, 518],
+        [1654, 530],
+        [1620, 530],
+        [1602, 522],
+        [1496, 530],
+        [1482, 548],
+        [1444, 548],
+        [1428, 526],
+        [1376, 524]
+      ]
+    }
+  ],
+  panel_trafik: [
+    // Checkout counter with cash register, lottery rack & lighter stand so Trafikos Pityu stands behind it
+    {
+      id: 'trafik_counter',
+      footY: 594,
+      points: [
+        [247, 415],
+        [312, 415],
+        [324, 308],
+        [434, 308],
+        [458, 414],
+        [484, 414],
+        [486, 352],
+        [580, 352],
+        [584, 414],
+        [592, 414],
+        [594, 354],
+        [664, 354],
+        [666, 415],
+        [1022, 415],
+        [1022, 594],
+        [247, 594]
+      ]
+    }
+  ],
+  panel_playground: [
+    // Classic rusted red-blue tubular climbing frame (mászóka, shifted +430px)
+    {
+      id: 'playground_climber',
+      footY: 500,
+      points: [
+        [660, 500],
+        [660, 312],
+        [708, 284],
+        [858, 284],
+        [898, 312],
+        [898, 500]
+      ]
+    },
+    // Steel A-frame swing set (hinta, shifted +430px)
+    {
+      id: 'playground_swing',
+      footY: 516,
+      points: [
+        [1256, 516],
+        [1262, 290],
+        [1502, 290],
+        [1542, 486],
+        [1518, 486],
+        [1486, 306],
+        [1280, 306],
+        [1274, 516]
+      ]
+    },
+    // Wooden sandpit front rim (homokozó, shifted +430px)
+    {
+      id: 'playground_sandpit',
+      footY: 572,
+      points: [
+        [832, 556],
+        [874, 504],
+        [1074, 504],
+        [1096, 556],
+        [1094, 574],
+        [832, 574]
+      ]
+    },
+    // Weathered wooden park bench with cans & brown paper sack (shifted +430px)
+    {
+      id: 'playground_bench',
+      footY: 586,
+      points: [
+        [1394, 586],
+        [1398, 468],
+        [1638, 468],
+        [1652, 586]
+      ]
+    },
+    // Overflowing green municipal trash bin (shifted +430px)
+    {
+      id: 'playground_bin',
+      footY: 590,
+      points: [
+        [1654, 588],
+        [1658, 462],
+        [1748, 462],
+        [1750, 588]
+      ]
+    }
+  ],
   blaha: [
     // Tram shelter roof + 4 slender metal posts + inner bench + translucent glass back panel
     {

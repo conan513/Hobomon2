@@ -20,7 +20,16 @@ import panelF2Panorama from '../assets/images/panel_f2_panorama_new.jpg';
 // Ground floor panorama (2307x768) matching the 4th, 3rd & 2nd floor perspective & lighting pipeline:
 // barricaded left stairs, notice board & radiator, steel mailboxes, thermos concierge desk, FSZT. pillar, elevator, trash bin & plant, open street door.
 import panelLobbyPanorama from '../assets/images/panel_lobby_panorama_new.jpg';
-import panelCourtyardTopdown from '../assets/images/panel_courtyard_floorstyle_final.jpg';
+// Ground floor courtyard (2307x768 scrolling panorama) matching the 4th–ground floor wide corridor format.
+import panelCourtyardClean from '../assets/images/panel_courtyard_wide.jpg';
+// West annex: locked trash & valuables storage (2307x768 scrolling panorama, "SZEMETES & ÉRTÉKTÁROLÓ")
+import panelStorageImg from '../assets/images/panel_storage_wide.jpg';
+// East annex: retro panelház parking lot with Nemzeti Dohánybolt booth (2307x768 scrolling panorama)
+import panelParkingImg from '../assets/images/panel_parking_trafik.jpg';
+// Interior of the parking lot Nemzeti Dohánybolt (1376x768)
+import panelTrafikImg from '../assets/images/panel_trafik_interior_1798208803874.jpg';
+// South plaza: classic rusty Hungarian panel playground (2307x768 scrolling panorama, "JÁTSZÓTÉR") leading to Blaha Lujza Tér
+import panelPlaygroundImg from '../assets/images/panel_playground_wide.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
 import topdownHortobagy from '../assets/images/topdown_hortobagy_map_1798121216675.jpg';
@@ -57,7 +66,11 @@ export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   panel_f3: panelF3Panorama,
   panel_lift: panelF2Panorama,
   panel_lobby: panelLobbyPanorama,
-  panel_courtyard: panelCourtyardTopdown,
+  panel_courtyard: panelCourtyardClean,
+  panel_storage: panelStorageImg,
+  panel_parking: panelParkingImg,
+  panel_trafik: panelTrafikImg,
+  panel_playground: panelPlaygroundImg,
   blaha: topdownBlaha,
   kobanya: topdownKobanya,
   hortobagy: topdownHortobagy,

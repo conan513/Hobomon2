@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { MapNpc } from '../types/game';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { computeNpcAnimState, draw16BitNpcFrame } from './cast16BitSprites';
+import { computePigeonAnimState, drawPigeonNpc128 } from './PigeonSprite';
 
 export const HdNpcSprite: React.FC<{
   variant: MapNpc['spriteVariant'];
@@ -33,6 +34,13 @@ export const HdNpcSprite: React.FC<{
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const drawFrame = (t: number) => {
+      if (variant === 'pigeon') {
+        const pa = computePigeonAnimState(t, npcId);
+        const key = `hd16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}`;
+        if (!setSpritePoseKey(c, key)) return;
+        drawPigeonNpc128(ctx, npcId, facing, t);
+        return;
+      }
       if (variant === 'clue_note') {
         const fl = Math.sin(t * 3.1) > 0.2 ? -1 : 0;
         const sp = Math.sin(t * 5) > 0.25 ? 1 : 0;

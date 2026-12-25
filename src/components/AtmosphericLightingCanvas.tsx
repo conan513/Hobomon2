@@ -1317,9 +1317,36 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                 ]
               : curZoneId === 'panel_courtyard'
               ? [
-                  { xPct: 0.1446, yPct: 0.2266, radius: 175, color: '255, 198, 108', intensity: 0.36 },
-                  { xPct: 0.5, yPct: 0.312, radius: 145, color: '255, 206, 120', intensity: 0.34 },
-                  { xPct: 0.8903, yPct: 0.2266, radius: 175, color: '255, 198, 108', intensity: 0.36 }
+                  { xPct: 0.1370, yPct: 0.3047, radius: 170, color: '255, 198, 108', intensity: 0.38 },
+                  { xPct: 0.2849, yPct: 0.3047, radius: 175, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.4868, yPct: 0.3400, radius: 145, color: '255, 206, 122', intensity: 0.30 },
+                  { xPct: 0.6883, yPct: 0.3050, radius: 175, color: '255, 198, 108', intensity: 0.42 }
+                ]
+              : curZoneId === 'panel_storage'
+              ? [
+                  { xPct: 0.1940, yPct: 0.3059, radius: 165, color: '255, 198, 108', intensity: 0.36 },
+                  { xPct: 0.2847, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.6883, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 }
+                ]
+              : curZoneId === 'panel_parking'
+              ? [
+                  { xPct: 0.0420, yPct: 0.3061, radius: 175, color: '255, 198, 108', intensity: 0.40 },
+                  { xPct: 0.2844, yPct: 0.3061, radius: 175, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.6882, yPct: 0.3055, radius: 175, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.9100, yPct: 0.3055, radius: 175, color: '255, 198, 108', intensity: 0.40 },
+                  { xPct: 0.9560, yPct: 0.5600, radius: 55, color: '255, 72, 64', intensity: 0.28 }
+                ]
+              : curZoneId === 'panel_trafik'
+              ? [
+                  { xPct: 0.380, yPct: 0.068, radius: 170, color: '255, 224, 172', intensity: 0.34 },
+                  { xPct: 0.713, yPct: 0.068, radius: 170, color: '255, 224, 172', intensity: 0.34 },
+                  { xPct: 0.922, yPct: 0.520, radius: 135, color: '148, 224, 255', intensity: 0.26 }
+                ]
+              : curZoneId === 'panel_playground'
+              ? [
+                  { xPct: 0.2815, yPct: 0.2539, radius: 185, color: '255, 198, 108', intensity: 0.44 },
+                  { xPct: 0.6886, yPct: 0.2387, radius: 185, color: '255, 198, 108', intensity: 0.44 },
+                  { xPct: 0.9060, yPct: 0.2387, radius: 185, color: '255, 198, 108', intensity: 0.42 }
                 ]
               : config.lamps;
 

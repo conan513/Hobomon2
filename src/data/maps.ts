@@ -366,8 +366,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'east',
         targetZone: 'panel_courtyard',
-        targetX: 7,
-        targetY: 6,
+        targetX: 12,
+        targetY: 8,
         label: 'Kilépés a panel előtti térre'
       }
     ],
@@ -401,26 +401,26 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   panel_courtyard: {
     id: 'panel_courtyard',
     name: 'Panelház Előtti Tér',
-    subtitle: 'Tágas betonlapos udvar, biciklitároló, pad és kijárat a Blaha Lujza Térre',
+    subtitle: 'Kapualj, járdák a tárolóhoz és parkolóhoz, lent a játszótér és galambbanda',
     recommendedLevels: 'Lv. 2–4',
     ambientTheme: 'urban',
-    // Pulled-back front-facing 16x11 courtyard (1376x768, panel_courtyard_floorstyle_final.jpg) — same rules as the floors, zero sky, zero baked lamp halos!
-    // Rows 0-4: panelház ground + lower 1st-floor facade, balconies, barred basement windows
-    // Row 5: bushes/bike rack/bench (0-5), entrance double-door steps NN (7-8), dumpsters (13-15)
-    // Rows 6-9: deep wide open paved courtyard plaza between bike corner/planter and bottom railing posts
-    // Row 10: wrought-iron railings flanking wide open exit SSSSSSSSSSSS (cols 2..13) -> Blaha
+    // Seamless 27x11 side-scrolling courtyard (2307x768, panel_courtyard_wide.jpg):
+    // Rows 0-6: overhanging balcony soffit, panelház facade, mailboxes, bike rack, bench, door "12." (cols 12-13), dumpster, locked cabinet
+    // Row 7: doorway threshold / doormat NN (12-13,7) -> panel_lobby
+    // Rows 8-9: open cracked square concrete slab plaza with west exit A (0) -> panel_storage & east exit E (26) -> panel_parking
+    // Row 10: wide open south exit D (2-24) -> panel_playground
     grid: [
-      '################',
-      '################',
-      '################',
-      '################',
-      '################',
-      '######.NN....###',
-      '##............##',
-      '................',
-      '................',
-      '#..............#',
-      '##SSSSSSSSSSSS##'
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '############NN#############',
+      'A.........................E',
+      'A.........................E',
+      '##DDDDDDDDDDDDDDDDDDDDDDD##'
     ],
     portals: [
       {
@@ -431,11 +431,25 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Vissza a földszinti kapualjba'
       },
       {
+        direction: 'west',
+        targetZone: 'panel_storage',
+        targetX: 24,
+        targetY: 9,
+        label: 'Balra: Szemetes- és értéktároló'
+      },
+      {
+        direction: 'east',
+        targetZone: 'panel_parking',
+        targetX: 2,
+        targetY: 9,
+        label: 'Jobbra: Lakótelepi parkoló'
+      },
+      {
         direction: 'south',
-        targetZone: 'blaha',
-        targetX: 1,
-        targetY: 6,
-        label: 'Tovább a Blaha Lujza Térre'
+        targetZone: 'panel_playground',
+        targetX: 12,
+        targetY: 8,
+        label: 'Lefele: Panel előtti játszótér'
       }
     ],
     wildTable: [
@@ -444,7 +458,277 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       { speciesId: 'szotyis_sanyi', weight: 20, minLv: 2, maxLv: 3 },
       { speciesId: 'harmonikas_huba', weight: 10, minLv: 3, maxLv: 4 }
     ],
-    npcs: []
+    npcs: [
+      {
+        id: 'courtyard_pigeon_1',
+        name: 'Szotyifaló Béla',
+        role: 'Törzsvendég · Pad előtt',
+        x: 9,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú-gúú! Mi van, haver, csak nem száraz kiflicsücsök nélkül léptél ki a kapun?”',
+          '„Itt ez a pad a mi teraszunk: reggel szotyi, délben morzsa, este meg figyeljük, ki dob ki üres sörösdobozt.”'
+        ]
+      },
+      {
+        id: 'courtyard_pigeon_2',
+        name: 'Közös Képviselő Galamb',
+        role: 'Főellenőr · Betonlapok',
+        x: 10,
+        y: 9,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„A bal oldali tárolót lakatra vágták, a jobb oldali parkolóban meg mindenki két helyen áll!”',
+          '„De nyugi, a ház előtti rendet én tartom fenn — némi napraforgómag ellenében.”'
+        ]
+      },
+      {
+        id: 'courtyard_pigeon_3',
+        name: 'RePont-figyelő Pisti',
+        role: 'Szelektáló · Kuka mellett',
+        x: 18,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú! A zöld konténer mellé letették az egész tévégyűjteményt meg a visszaváltós zsákot.”',
+          '„Ha nem figyelsz, egy perc múlva már a parkolóba görög a flakon!”'
+        ]
+      },
+      {
+        id: 'courtyard_pigeon_4',
+        name: 'Bójás Pipi',
+        role: 'Útfelügyelő · Kátyú',
+        x: 15,
+        y: 9,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Már három éve ez a sárga bója jelzi a kátyút. Hivatalosan ideiglenes.”',
+          '„Ha továbbmész lefele, a játszótéren keresztül kijutsz a Blahára!”'
+        ]
+      }
+    ]
+  },
+  panel_storage: {
+    id: 'panel_storage',
+    name: 'Szemetes- és Értéktároló',
+    subtitle: 'Vaskos lakattal lezárt rácsos ajtó, gumiabroncsok és elfeledett biciklik',
+    recommendedLevels: 'Lv. 2–3',
+    ambientTheme: 'urban',
+    // Seamless 27x11 side-scrolling annex (2307x768, panel_storage_wide.jpg):
+    // Left wall closed, heavy locked wire-mesh storage gate centered at col 12,
+    // open sidewalk exit E (26,8-9) returning to panel_courtyard
+    grid: [
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '############.##############',
+      '##........................E',
+      '##........................E',
+      '##.......................##'
+    ],
+    portals: [
+      {
+        direction: 'east',
+        targetZone: 'panel_courtyard',
+        targetX: 1,
+        targetY: 9,
+        label: 'Vissza a panel előtti térre'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'repontos_robi', weight: 45, minLv: 2, maxLv: 3 },
+      { speciesId: 'szotyis_sanyi', weight: 35, minLv: 2, maxLv: 3 },
+      { speciesId: 'toltottcigis_toni', weight: 20, minLv: 2, maxLv: 4 }
+    ],
+    npcs: [
+      {
+        id: 'storage_locked_gate',
+        name: 'Lezárt Tárolókapu',
+        role: 'Szemetes & Értéktároló · Zárva',
+        x: 12,
+        y: 7,
+        spriteVariant: 'clue_note',
+        dialogue: [
+          'Egy rozsdás, láncra vert hatalmas rézlakat fityeg a dróthálós ajtón. Hiába rángatod, meg se moccan!',
+          'A rácson egy kifakult cetli virít: „KULCS A KÖZÖS KÉPVISELŐNÉL! (Csak páratlan csütörtökön 14:00–14:15 között.)”',
+          'Mögötte homályosan látszik néhány kukásedény, dobozkupac és egy ősi, poros bicikli — most ide biztosan nem jutsz be.'
+        ]
+      }
+    ]
+  },
+  panel_parking: {
+    id: 'panel_parking',
+    name: 'Lakótelepi Parkoló',
+    subtitle: 'Garage-sor, olajfoltok, rozsdás Lada és „Foglalt hely” tábla',
+    recommendedLevels: 'Lv. 2–4',
+    ambientTheme: 'urban',
+    // Seamless 27x11 side-scrolling parking lot (2307x768, panel_parking_trafik.jpg):
+    // Open west sidewalk A (0,8-9) returning to panel_courtyard;
+    // Row 6: walkable lane BEHIND the parked Lada, Golf, and white van (0..20); cols 21-26 Nemzeti Dohánybolt
+    // Row 7: parked cars (Lada 7-10, Golf 13-14, Van 17-20) + trafik kiosk (21-26) with door N at col 24
+    // Rows 8-10: open concrete foreground sidewalk
+    grid: [
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '.....................######',
+      '.......####..##..#######N##',
+      'A.........................#',
+      'A.........................#',
+      '##.......................##'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_courtyard',
+        targetX: 25,
+        targetY: 9,
+        label: 'Vissza a panel előtti térre'
+      },
+      {
+        direction: 'north',
+        targetZone: 'panel_trafik',
+        targetX: 2,
+        targetY: 9,
+        label: 'Belépés a Nemzeti Dohányboltba'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'toltottcigis_toni', weight: 38, minLv: 2, maxLv: 4 },
+      { speciesId: 'repontos_robi', weight: 35, minLv: 2, maxLv: 3 },
+      { speciesId: 'harmonikas_huba', weight: 17, minLv: 3, maxLv: 4 },
+      { speciesId: 'szotyis_sanyi', weight: 10, minLv: 2, maxLv: 3 }
+    ],
+    npcs: [
+      {
+        id: 'parking_pigeon_1',
+        name: 'Parkolóőr Laci-Galamb',
+        role: 'Térfelügyelő · Foglalt hely',
+        x: 14,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú! Látod azt a zöld kocsit a ‘Foglalt hely’ tábla mögött? Reggel óta ferdén áll.”',
+          '„A fehér furgon meg már a múlt tél óta nem mozdult, de a rozsdája naponta növekszik!”'
+        ]
+      }
+    ]
+  },
+  panel_trafik: {
+    id: 'panel_trafik',
+    name: 'Nemzeti Dohánybolt',
+    subtitle: 'Kaparsz egy sorsjegyet, vagy hozol csukát a Blahára? · 18+',
+    recommendedLevels: 'Bolt',
+    ambientTheme: 'panel',
+    // 16x11 interior (1376x768, panel_trafik_interior_1798208803874.jpg):
+    // Left glass door A (0,8-9) returning to panel_parking (24,8);
+    // Checkout counter spans cols 3-11 (row 7 wall), right beverage cooler fridge cols 13-15
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      'A............###',
+      'A.............##',
+      '##............##'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_parking',
+        targetX: 24,
+        targetY: 8,
+        label: 'Vissza a parkolóba'
+      }
+    ],
+    wildTable: [],
+    npcs: [
+      {
+        id: 'trafik_shopkeeper',
+        name: 'Trafikos Pityu',
+        role: 'Eladó · Nemzeti Dohánybolt',
+        x: 9,
+        y: 7,
+        spriteVariant: 'shopkeeper',
+        opensShop: true,
+        dialogue: [
+          '„Csáó tesám! Megjött az áru, csak ne vedd észre a lejárati dátumot.”',
+          '„Sorsjegy, kőbányai, szotyi vagy extra bogyó? Mutatom a készletet!”'
+        ]
+      }
+    ]
+  },
+  panel_playground: {
+    id: 'panel_playground',
+    name: 'Panel Előtti Játszótér',
+    subtitle: 'Rozsdás mászóka, félrecsúszott hinta, homokozó és kijárat a Blaha Lujza Térre',
+    recommendedLevels: 'Lv. 2–4',
+    ambientTheme: 'urban',
+    // Seamless 27x11 side-scrolling playground (2307x768, panel_playground_wide.jpg):
+    // Row 6: central fence gap NN (12-13,6) -> panel_courtyard + yard depth behind props
+    // Rows 7-9: walkable yard & concrete sidewalk across full width
+    // Row 10: south exit D (2-24,10) -> blaha
+    grid: [
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '##..........NN...........##',
+      '##.......................##',
+      '##.......................##',
+      '...........................',
+      '##DDDDDDDDDDDDDDDDDDDDDDD##'
+    ],
+    portals: [
+      {
+        direction: 'north',
+        targetZone: 'panel_courtyard',
+        targetX: 12,
+        targetY: 9,
+        label: 'Vissza a panel előtti térre'
+      },
+      {
+        direction: 'south',
+        targetZone: 'blaha',
+        targetX: 1,
+        targetY: 6,
+        label: 'Tovább a Blaha Lujza Térre'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'szotyis_sanyi', weight: 35, minLv: 2, maxLv: 3 },
+      { speciesId: 'repontos_robi', weight: 32, minLv: 2, maxLv: 3 },
+      { speciesId: 'toltottcigis_toni', weight: 23, minLv: 2, maxLv: 4 },
+      { speciesId: 'harmonikas_huba', weight: 10, minLv: 3, maxLv: 4 }
+    ],
+    npcs: [
+      {
+        id: 'playground_pigeon_1',
+        name: 'Homokozós Misi',
+        role: 'Játszótéri őr · Homokozó',
+        x: 10,
+        y: 8,
+        spriteVariant: 'pigeon',
+        dialogue: [
+          '„Gúú! Ide lent még a hinta is úgy nyikorog, mint a hármas lépcsőház ajtaja.”',
+          '„Menj nyugodtan tovább délre — ott már a Blaha Lujza Tér és a 4-6-os sínek várnak!”'
+        ]
+      }
+    ]
   },
 
   blaha: {
@@ -477,10 +761,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     portals: [
       {
         direction: 'west',
-        targetZone: 'panel_courtyard',
-        targetX: 7,
+        targetZone: 'panel_playground',
+        targetX: 12,
         targetY: 9,
-        label: 'Vissza a panelház előtti térre'
+        label: 'Vissza a panel előtti játszótérre'
       },
       {
         direction: 'north',
@@ -831,6 +1115,10 @@ export const HEAL_CHECKPOINT_LABELS: Record<ZoneId, string> = {
   panel_lift: 'Panelház 2. emelet (Lifttér)',
   panel_lobby: 'Panelház földszint (Termosz)',
   panel_courtyard: 'Panelház előtti tér',
+  panel_storage: 'Szemetes- és értéktároló',
+  panel_parking: 'Lakótelepi parkoló',
+  panel_trafik: 'Nemzeti Dohánybolt (Trafik)',
+  panel_playground: 'Panel előtti játszótér',
   blaha: 'Blaha Lujza Tér (Lángos-Gyógyközpont)',
   kobanya: 'Kőbánya-Alsó (Talponálló Pult)',
   hortobagy: 'Hortobágyi Csárda',
@@ -845,6 +1133,10 @@ export const ZONE_ORDER: ZoneId[] = [
   'panel_lift',
   'panel_lobby',
   'panel_courtyard',
+  'panel_storage',
+  'panel_parking',
+  'panel_trafik',
+  'panel_playground',
   'blaha',
   'kobanya',
   'hortobagy',

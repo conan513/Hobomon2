@@ -1035,7 +1035,7 @@ export function App() {
       soundFx.playCoin();
     }
 
-    if (npc.spriteVariant === 'clue_note') {
+    if (npc.spriteVariant === 'clue_note' && npc.id !== 'storage_locked_gate') {
       soundFx.playMysteryWhistle();
     }
 
@@ -1123,6 +1123,11 @@ export function App() {
         true,
         npc.id
       );
+      return;
+    }
+
+    if (npc.opensShop) {
+      setActiveTab('shop');
     }
   };
 

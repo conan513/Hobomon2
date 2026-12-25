@@ -9,10 +9,12 @@ import {
 import { Checkpoint, CreatureInstance, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, TileKind, ZoneId, ZoneMap } from '../types/game';
 import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
 import {
+  MAP_REF_W,
   MAP_REF_H,
   WORLD_OCCLUDERS,
   polygonToClipPath
 } from '../utils/worldOccluders';
+import { getDepthScale } from '../utils/depthPerspective';
 import { getDailyPanelBeggars } from '../utils/panelBeggars';
 import { soundFx } from '../utils/sound';
 import {
@@ -34,6 +36,7 @@ import {
   PigeonPixelSprite
 } from './PigeonPc';
 import { AtmosphericLightingCanvas, flushCharacterLighting } from './AtmosphericLightingCanvas';
+import { OccluderSeasonLayer, OutdoorSeasonCanvas } from './OutdoorSeasonCanvas';
 import {
   ELEVATOR_CONFIGS,
   ElevatorDoorOverlay,
@@ -125,6 +128,23 @@ function isPanelFloorZone(z: ZoneId): boolean {
 
 function isWidePanelFloor(z: ZoneId): boolean {
   return z === 'panel' || z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
+}
+
+function isPanelExteriorZone(z: ZoneId): boolean {
+  return (
+    z === 'panel_courtyard' ||
+    z === 'panel_storage' ||
+    z === 'panel_parking' ||
+    z === 'panel_playground'
+  );
+}
+
+function isInteriorZone(z: ZoneId): boolean {
+  return z === 'room' || z === 'bathroom' || z === 'panel_trafik';
+}
+
+function isWideScrollingZone(z: ZoneId): boolean {
+  return isWidePanelFloor(z) || isPanelExteriorZone(z);
 }
 
 function isZoomedPanelCam(_z: ZoneId): boolean {
@@ -220,7 +240,11 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel_f3: { x: 2, y: 8 },
   panel_lift: { x: 2, y: 8 },
   panel_lobby: { x: 17, y: 8 },
-  panel_courtyard: { x: 7, y: 6 },
+  panel_courtyard: { x: 12, y: 8 },
+  panel_storage: { x: 24, y: 9 },
+  panel_parking: { x: 2, y: 9 },
+  panel_trafik: { x: 2, y: 9 },
+  panel_playground: { x: 12, y: 8 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
   hortobagy: { x: 7, y: 4 },
@@ -282,6 +306,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const zone = ZONES[zoneId];
   const gridW = zone.grid[0]?.length ?? GRID_W;
   const isWidePanel = isWidePanelFloor(zoneId);
+  const isWideScroll = isWideScrollingZone(zoneId);
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [dir8, setDir8] = useState<HeroDir8>('south-east');
   const [isMoving, setIsMoving] = useState<boolean>(false);
@@ -420,6 +445,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const cameraStageRef = React.useRef<HTMLDivElement | null>(null);
   const playerAvatarRef = React.useRef<HTMLDivElement | null>(null);
+  const playerScaleRef = React.useRef<HTMLDivElement | null>(null);
   const npcTargetsRef = React.useRef<Record<string, HTMLElement | null>>({});
   const posRef = React.useRef<{ x: number; y: number }>({ x: playerX, y: playerY });
   const camPosRef = React.useRef<{ x: number; y: number }>({ x: playerX, y: playerY });
@@ -500,15 +526,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const applyVisualTransforms = useCallback(
     (fx: number, fy: number, zId: ZoneId, camX: number = fx, camY: number = fy, now?: number) => {
+      const depthScale = getDepthScale(zId, fy + 1);
       const avatar = playerAvatarRef.current;
       if (avatar) {
         avatar.style.transform = `translate3d(${fx * 100}%, ${fy * 100}%, 0)`;
         avatar.style.zIndex = String(Math.round((fy + 1) * CELL_REF_H - 2));
       }
+      const scaleNode = playerScaleRef.current;
+      if (scaleNode) {
+        scaleNode.style.transformOrigin = 'center bottom';
+        scaleNode.style.transform = `scale(${depthScale.toFixed(4)})`;
+      }
       const gw = stateRef.current.zoneId === zId ? stateRef.current.zone.grid[0]?.length ?? GRID_W : ZONES[zId].grid[0]?.length ?? GRID_W;
       const stage = cameraStageRef.current;
       let sxPct = ((fx + 0.5) / gw) * 100;
-      let syPct = ((fy - (isZoomedPanelCam(zId) ? 1.15 : isWidePanelFloor(zId) ? 1.85 : 0.35)) / GRID_H) * 100;
+      const baseBubbleLift = isZoomedPanelCam(zId) ? 1.15 : isWidePanelFloor(zId) ? 1.85 : isPanelExteriorZone(zId) ? 1.45 : 0.35;
+      let syPct = ((fy - baseBubbleLift * depthScale) / GRID_H) * 100;
       if (stage) {
         if (isZoomedPanelCam(zId)) {
           const camScale = 1.48;
@@ -521,7 +554,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           stage.style.transform = `scale(${camScale}) translate3d(${tx}%, ${ty}%, 0)`;
           sxPct = camScale * (pxPct + tx);
           syPct = camScale * (((fy - 1.15) / GRID_H) * 100 + ty);
-        } else if (isWidePanelFloor(zId)) {
+        } else if (isWideScrollingZone(zId)) {
           const ratio = PANEL_F4_WORLD_RATIO;
           const viewWInStage = 100 / ratio;
           const minShiftPct = viewWInStage - 100;
@@ -1163,8 +1196,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         const npcX = npc.id === 'panel_pista' ? 17.35 : npc.x;
         const npcY = npc.id === 'panel_pista' ? 8.05 : npc.y;
-        const hitX = npc.id === 'panel_pista' ? 0.95 : 0.56;
-        const hitY = npc.id === 'panel_pista' ? 0.58 : 0.42;
+        const hitX = npc.id === 'panel_pista' ? 0.95 : npc.id === 'trafik_shopkeeper' ? 0.92 : 0.56;
+        const hitY = npc.id === 'panel_pista' ? 0.58 : npc.id === 'trafik_shopkeeper' ? 0.92 : 0.42;
 
         if (Math.abs(fx - npcX) < hitX && Math.abs(fy - npcY) < hitY) {
           // NEVER trap the player inside an NPC: allow moving away if already overlapping!
@@ -1267,6 +1300,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     } else if (s.zoneId === 'bathroom' && fx <= 4.0) {
       soundFx.playSelect();
       setShowMirrorEditor((v) => !v);
+    } else if (s.zoneId === 'panel_trafik' && fx >= 7.2 && fx <= 10.8 && fy <= 8.95) {
+      const trafikos = s.zone.npcs.find((n) => n.id === 'trafik_shopkeeper');
+      if (trafikos) {
+        soundFx.playSelect();
+        s.onInteractNpc(trafikos);
+      }
     }
   }, [handleOpenElevatorPanel]);
 
@@ -1612,8 +1651,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           ref={cameraStageRef}
           className="absolute inset-y-0 left-0 origin-top-left transition-none isolate"
           style={{
-            width: isWidePanel ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
-            willChange: useClosePanelCam || isWidePanel ? 'transform' : 'auto'
+            width: isWideScroll ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
+            willChange: useClosePanelCam || isWideScroll ? 'transform' : 'auto'
           }}
         >
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
@@ -1625,7 +1664,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             style={
-              !isPanelFloorZone(zoneId) && zoneId !== 'room' && zoneId !== 'bathroom'
+              !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId)
                 ? { filter: SEASONS[season].outdoorCssFilter }
                 : undefined
             }
@@ -1642,6 +1681,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           layer="backdrop"
           className="absolute inset-0 w-full h-full z-[3]"
         />
+        {/* Outdoor procedural seasons: spring petals, summer heat haze, autumn leaves, winter snow (strictly BEHIND characters!) */}
+        {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (
+          <OutdoorSeasonCanvas
+            zoneId={zoneId}
+            season={season}
+            gameMinutes={gameMinutes}
+            className="absolute inset-0 w-full h-full z-[4]"
+          />
+        )}
 
         {/* 3D Back Volumetric Light Shafts, Perspective Floor Patches & Carved Cast Shadows (strictly BEHIND hero!) */}
         <AtmosphericLightingCanvas
@@ -1908,6 +1956,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       } else {
                         clickTargetRef.current = { x: 7, y: 8 };
                       }
+                    } else if (
+                      zoneId === 'panel_trafik' &&
+                      x >= 8 &&
+                      x <= 10 &&
+                      y >= 5 &&
+                      y <= 8
+                    ) {
+                      const trafikos = zone.npcs.find((n) => n.id === 'trafik_shopkeeper');
+                      if (trafikos && Math.hypot(posRef.current.x - 9, posRef.current.y - 8) <= 2.4) {
+                        soundFx.playSelect();
+                        onInteractNpc(trafikos);
+                      } else {
+                        clickTargetRef.current = { x: 9, y: 8 };
+                      }
                     } else if (walkable) {
                       clickTargetRef.current = { x, y };
                     } else {
@@ -1922,7 +1984,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   className={`relative flex items-center justify-center p-0 transition-colors duration-150 ${
                     walkable ||
                     getPanelPropThought(zoneId, x, y) ||
-                    (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8)
+                    (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8) ||
+                    (zoneId === 'panel_trafik' && x >= 8 && x <= 10 && y >= 5 && y <= 8)
                       ? 'cursor-pointer'
                       : 'cursor-default'
                   } ${isAdjacent && walkable ? 'hover:bg-amber-200/12' : ''}`}
@@ -2013,19 +2076,59 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           UDVAR
                         </span>
                       )}
-                      {zoneId === 'panel_courtyard' && tile === 'portal_north' && x === 7 && (
+                      {zoneId === 'panel_courtyard' && tile === 'portal_north' && x === 12 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           KAPUALJ
                         </span>
                       )}
-                      {zoneId === 'panel_courtyard' && tile === 'portal_south' && x === 7 && (
+                      {zoneId === 'panel_courtyard' && tile === 'portal_west' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          TÁROLÓ
+                        </span>
+                      )}
+                      {zoneId === 'panel_courtyard' && tile === 'portal_east' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          PARKOLÓ
+                        </span>
+                      )}
+                      {zoneId === 'panel_courtyard' && tile === 'portal_south' && x === 12 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          JÁTSZÓTÉR
+                        </span>
+                      )}
+                      {zoneId === 'panel_storage' && tile === 'portal_east' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          UDVAR
+                        </span>
+                      )}
+                      {zoneId === 'panel_parking' && tile === 'portal_west' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          UDVAR
+                        </span>
+                      )}
+                      {zoneId === 'panel_parking' && tile === 'portal_north' && x === 24 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          TRAFIK
+                        </span>
+                      )}
+                      {zoneId === 'panel_trafik' && tile === 'portal_west' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          PARKOLÓ
+                        </span>
+                      )}
+                      {zoneId === 'panel_playground' && tile === 'portal_north' && x === 12 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          UDVAR
+                        </span>
+                      )}
+                      {zoneId === 'panel_playground' && tile === 'portal_south' && x === 12 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           BLAHA
                         </span>
                       )}
                       {zoneId === 'blaha' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
-                          PANEL
+                          JÁTSZÓTÉR
                         </span>
                       )}
                       {zoneId === 'room' && tile === 'portal_east' && (
@@ -2409,6 +2512,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 width: `${widthPct}%`,
                 height: `${100 / GRID_H}%`,
                 opacity,
+                transformOrigin: 'center bottom',
+                transform: `scale(${getDepthScale(zoneId, npc.y + 1).toFixed(4)})`,
                 transition: transMs
                   ? `left ${transMs}ms linear, top ${transMs}ms linear, opacity ${transMs}ms ease-out`
                   : undefined,
@@ -2423,8 +2528,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 </span>
               )}
               {npc.spriteVariant === 'clue_note' && (
-                <span className="font-pixel text-[10px] text-amber-950 bg-amber-300/95 border border-amber-100 px-1 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.85)] whitespace-nowrap">
-                  NYOM ?
+                <span
+                  className={`font-pixel text-[10px] border px-1 mb-0.5 whitespace-nowrap ${
+                    npc.id === 'storage_locked_gate'
+                      ? 'text-amber-100 bg-red-950/95 border-red-300 shadow-[0_0_10px_rgba(248,113,113,0.75)]'
+                      : 'text-amber-950 bg-amber-300/95 border-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.85)]'
+                  }`}
+                >
+                  {npc.id === 'storage_locked_gate' ? 'ZÁRVA' : 'NYOM ?'}
                 </span>
               )}
               {npc.cryptidEncounter && !caughtCryptidShrines[npc.id] && (
@@ -2437,15 +2548,26 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   !
                 </span>
               )}
-              {useClosePanelCam || isWidePanel ? (
+              {npc.opensShop && (
+                <span className="font-pixel text-[10px] text-emerald-100 bg-emerald-950/95 border border-emerald-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(52,211,153,0.75)] whitespace-nowrap">
+                  BOLT
+                </span>
+              )}
+              {useClosePanelCam || isWidePanel || isPanelExteriorZone(zoneId) || zoneId === 'panel_trafik' ? (
                 <div
                   className="pointer-events-none flex items-end justify-center shrink-0"
                   style={{
                     height:
-                      npc.spriteVariant === 'clue_note'
+                      npc.spriteVariant === 'pigeon'
+                        ? '115%'
+                        : npc.spriteVariant === 'clue_note'
                         ? '135%'
+                        : zoneId === 'panel_trafik'
+                        ? '445%'
                         : isWidePanel
                         ? '440%'
+                        : isPanelExteriorZone(zoneId)
+                        ? '355%'
                         : '215%'
                   }}
                 >
@@ -2462,7 +2584,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   variant={npc.spriteVariant}
                   npcId={npc.id}
                   facing={npcFacing}
-                  size={46}
+                  size={npc.spriteVariant === 'pigeon' ? 38 : 46}
                 />
               )}
             </div>
@@ -2478,8 +2600,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             height: `${100 / GRID_H}%`
           }}
         >
-          <div className="w-full h-full flex items-end justify-center relative pb-0.5">
-            {zoneId === 'room' || zoneId === 'bathroom' || isWidePanel || useClosePanelCam ? (
+          <div
+            ref={playerScaleRef}
+            className="w-full h-full flex items-end justify-center relative pb-0.5 origin-bottom transition-none"
+          >
+            {isInteriorZone(zoneId) || isPanelExteriorZone(zoneId) || isWidePanel || useClosePanelCam ? (
               <div
                 className="pointer-events-none flex items-end justify-center shrink-0"
                 style={{
@@ -2488,6 +2613,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       ? '545%'
                       : zoneId === 'room'
                       ? '540%'
+                      : zoneId === 'panel_trafik'
+                      ? '475%'
+                      : isPanelExteriorZone(zoneId)
+                      ? '365%'
                       : isWidePanel
                       ? '450%'
                       : '215%',
@@ -2524,20 +2653,35 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* 2.5D Foreground Occluder Cutouts (reuses exact background image clipped tightly to each tall object) */}
         {!imgFailed &&
-          WORLD_OCCLUDERS[zoneId].map((occ) => (
-            <div
-              key={occ.id}
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none pixelated brightness-[0.94] contrast-[1.06]"
-              style={{
-                backgroundImage: `url(${OVERWORLD_BACKDROPS[zoneId]})`,
-                backgroundSize: '100% 100%',
-                clipPath: polygonToClipPath(occ.points),
-                opacity: occ.opacity ?? 1,
-                zIndex: Math.round(occ.footY)
-              }}
-            />
-          ))}
+          WORLD_OCCLUDERS[zoneId].map((occ) => {
+            const isOutdoor = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
+            const occZ = Math.round(occ.footY);
+            return (
+              <React.Fragment key={occ.id}>
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none pixelated brightness-[0.94] contrast-[1.06] transition-[filter] duration-500"
+                  style={{
+                    backgroundImage: `url(${OVERWORLD_BACKDROPS[zoneId]})`,
+                    backgroundSize: '100% 100%',
+                    clipPath: polygonToClipPath(occ.points, isPanelExteriorZone(zoneId) ? 2307 : MAP_REF_W),
+                    opacity: occ.opacity ?? 1,
+                    filter: isOutdoor ? SEASONS[season].outdoorCssFilter : undefined,
+                    zIndex: occZ
+                  }}
+                />
+                {isOutdoor && (
+                  <OccluderSeasonLayer
+                    zoneId={zoneId}
+                    occluderId={occ.id}
+                    season={season}
+                    gameMinutes={gameMinutes}
+                    zIndex={occZ}
+                  />
+                )}
+              </React.Fragment>
+            );
+          })}
 
         {/* Uniform ambient vignette applied above background, entities & occluders for seamless blending */}
         <div

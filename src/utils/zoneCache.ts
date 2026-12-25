@@ -44,7 +44,27 @@ const ZONE_TRANSITION_META: Record<ZoneId, ZoneTransitionMeta> = {
   panel_courtyard: {
     code: 'UDVAR',
     title: 'PANELHÁZ ELŐTTI TÉR',
-    subtitle: 'Betonlapok, biciklitároló és út a Blahára'
+    subtitle: 'Kapualj, járdák és út a játszótérre'
+  },
+  panel_storage: {
+    code: 'TÁROLÓ',
+    title: 'SZEMETES & ÉRTÉKTÁROLÓ',
+    subtitle: 'Rozsdás rács és nehéz lakat · Zárva'
+  },
+  panel_parking: {
+    code: 'PARKOLÓ',
+    title: 'LAKÓTELEPI PARKOLÓ',
+    subtitle: 'Garage-sor, olajfoltok és foglalt helyek'
+  },
+  panel_trafik: {
+    code: '18+ TRAFIK',
+    title: 'NEMZETI DOHÁNYBOLT',
+    subtitle: 'Pult, sorsjegyek és hűtött italok'
+  },
+  panel_playground: {
+    code: 'JÁTSZÓ',
+    title: 'PANEL ELŐTTI JÁTSZÓTÉR',
+    subtitle: 'Mászóka, hinta és kijárat a Blahára'
   },
   blaha: {
     code: 'VIII. KER.',
