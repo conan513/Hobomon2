@@ -1,6 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { PlayerAppearance } from '../types/game';
 import { setSpritePoseKey } from '../utils/spriteCache';
+import {
+  HeroDir8,
+  computeHeroAnimFrame,
+  draw16BitHeroFrame,
+  draw16BitHeroMirrorBust,
+  toDir4
+} from './hero16BitSprite';
 
 function hexShade(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
@@ -669,6 +676,7 @@ export const HeroCustomSprite: React.FC<{
   appearance: PlayerAppearance;
   size?: number;
   facing?: 'left' | 'right';
+  dir8?: HeroDir8;
   isMoving?: boolean;
   fullHeight?: boolean;
   disableDropShadow?: boolean;
@@ -676,11 +684,15 @@ export const HeroCustomSprite: React.FC<{
   appearance,
   size = 148,
   facing = 'right',
+  dir8,
   isMoving = false,
   fullHeight = false,
   disableDropShadow = false
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
+
+  const resolvedDir4 = toDir4(resolvedDir8);
 
   useEffect(() => {
     const c = ref.current;
@@ -689,23 +701,14 @@ export const HeroCustomSprite: React.FC<{
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
-    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${facing}|${isMoving ? 1 : 0}`;
-    const computePoseKey = (t: number) => {
-      const bob = Math.round(Math.sin(t * (isMoving ? 11 : 2.9)) * (isMoving ? 1.1 : 0.6));
-      const legSwing = isMoving ? Math.round(Math.sin(t * 11) * 3.5) : 0;
-      const leftLift = isMoving ? Math.max(0, Math.round(Math.sin(t * 11) * 1.8)) : 0;
-      const rightLift = isMoving ? Math.max(0, Math.round(-Math.sin(t * 11) * 1.8)) : 0;
-      const sway = isMoving ? Math.round(Math.sin(t * 11) * 2.4) : Math.round(Math.sin(t * 2.9) * 0.6);
-      const blink = Math.sin(t * 1.35) > 0.96 ? 1 : 0;
-      return `${appKey}|${bob}|${legSwing}|${leftLift}|${rightLift}|${sway}|${blink}`;
-    };
+    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle || 'classic'}|${appearance.bagColor || '#3b82f6'}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${resolvedDir4}|${isMoving ? 1 : 0}`;
 
-    const drawIfChanged = (now: number) => {
+    const drawIfChanged = (now: number, force = false) => {
       const t = now / 1000;
-      const key = computePoseKey(t);
-      if (setSpritePoseKey(c, key)) {
-        drawCustomHero(ctx, appearance, t, 'full', facing, isMoving);
-      }
+      const frame = computeHeroAnimFrame(t, isMoving);
+      const key = `p16|${appKey}|f${frame}`;
+      if (!force && !setSpritePoseKey(c, key)) return;
+      draw16BitHeroFrame(ctx, appearance, resolvedDir4, t, isMoving);
     };
 
     let rafId = 0;
@@ -713,19 +716,19 @@ export const HeroCustomSprite: React.FC<{
       drawIfChanged(now);
       rafId = requestAnimationFrame(render);
     };
-    drawIfChanged(performance.now());
+    drawIfChanged(performance.now(), true);
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [appearance, facing, isMoving]);
+  }, [appearance, resolvedDir4, isMoving]);
 
   return (
     <canvas
       ref={ref}
-      width={48}
-      height={64}
-      style={fullHeight ? undefined : { width: size * 0.75, height: size }}
-      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]'} ${
-        fullHeight ? 'h-full w-auto aspect-[3/4]' : ''
+      width={128}
+      height={128}
+      style={fullHeight ? undefined : { width: size, height: size }}
+      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'} ${
+        fullHeight ? 'h-full w-auto aspect-square' : ''
       }`}
       aria-label={appearance.name}
     />
@@ -745,16 +748,14 @@ export const HeroMirrorPortrait: React.FC<{
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
-    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}`;
-    const drawIfChanged = (now: number) => {
+    const appKey = `${appearance.skinTone}|${appearance.hairColor}|${appearance.hairStyle}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bagStyle || 'classic'}|${appearance.bagColor || '#3b82f6'}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}`;
+
+    const drawIfChanged = (now: number, force = false) => {
       const t = now / 1000;
-      const bob = Math.round(Math.sin(t * 2.9) * 0.6);
-      const sway = Math.round(Math.sin(t * 2.9) * 0.6);
-      const blink = Math.sin(t * 1.35) > 0.96 ? 1 : 0;
-      const key = `bust|${appKey}|${bob}|${sway}|${blink}`;
-      if (setSpritePoseKey(c, key)) {
-        drawCustomHero(ctx, appearance, t, 'bust', 'center');
-      }
+      const frame = computeHeroAnimFrame(t, false);
+      const key = `bust16|${appKey}|f${frame}`;
+      if (!force && !setSpritePoseKey(c, key)) return;
+      draw16BitHeroMirrorBust(ctx, appearance, t);
     };
 
     let rafId = 0;
@@ -762,7 +763,7 @@ export const HeroMirrorPortrait: React.FC<{
       drawIfChanged(now);
       rafId = requestAnimationFrame(render);
     };
-    drawIfChanged(performance.now());
+    drawIfChanged(performance.now(), true);
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
   }, [appearance]);
@@ -770,8 +771,8 @@ export const HeroMirrorPortrait: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={40}
-      height={40}
+      width={80}
+      height={80}
       style={{ width: size, height: size }}
       className="pixelated"
       aria-label="Hős tükörképe"

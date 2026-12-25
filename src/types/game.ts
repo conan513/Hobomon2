@@ -414,6 +414,8 @@ export interface PlayerAppearance {
   hatStyle: 'cap_red' | 'beanie' | 'cap_black' | 'hood' | 'none';
   jacketColor: string;
   pantsColor: string;
+  bagStyle?: 'classic' | 'tactical' | 'satchel' | 'sport' | 'none';
+  bagColor?: string;
   hasGlasses: boolean;
   hasBeard: boolean;
 }
@@ -426,6 +428,8 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   hatStyle: 'cap_red',
   jacketColor: '#2563eb',
   pantsColor: '#1e293b',
+  bagStyle: 'classic',
+  bagColor: '#3b82f6',
   hasGlasses: false,
   hasBeard: false
 };

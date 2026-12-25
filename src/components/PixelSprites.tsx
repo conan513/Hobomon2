@@ -3,6 +3,10 @@ import { CREATURES } from '../data/creatures';
 import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance } from '../types/game';
 import { drawDetailedCreature, hasDetailedSprite } from './DetailedStarters';
 import { drawUniqueSpecies } from './uniqueSprites';
+import { setSpritePoseKey } from '../utils/spriteCache';
+import { PixelBuffer64 } from './detailed/pixel16Bit';
+import { computeNpcAnimState, draw16BitBeggarFrame, draw16BitNpcFrame } from './cast16BitSprites';
+import { renderAtmospheric128 } from './atmosphericGrade';
 
 export type LightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
 
@@ -1386,7 +1390,57 @@ export const PlayerOverworldSprite: React.FC<{
   );
 };
 
-// Animated HD-2D NPC & Cryptid Shrine overworld sprites
+function drawCryptidShrine64(ctx: CanvasRenderingContext2D, t: number) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 64, 64);
+
+  const pulse = Math.sin(t * 3.8);
+  const aura = ctx.createRadialGradient(32, 28, 3, 32, 28, 28);
+  aura.addColorStop(0, `rgba(192, 132, 252, ${(0.48 + pulse * 0.16).toFixed(2)})`);
+  aura.addColorStop(1, 'rgba(192, 132, 252, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(2, 0, 60, 58);
+
+  const pb = new PixelBuffer64(ctx);
+  const stone = { deep: '#0f172a', sh: '#1e293b', base: '#334155', hi: '#64748b', spec: '#94a3b8' };
+  const baseStone = { deep: '#111827', sh: '#1f2937', base: '#475569', hi: '#64748b', spec: '#cbd5e1' };
+  const glowCore = pulse > 0 ? '#22d3ee' : '#c084fc';
+  const glowEdge = pulse > 0 ? '#0284c7' : '#9333ea';
+
+  // Monolith body & stepped pedestal
+  pb.roundRect(14, 49, 36, 11, 2, baseStone, '#0a0d16');
+  pb.roundRect(18, 12, 28, 39, 4, stone, '#0a0d16');
+  pb.rect(20, 14, 2, 35, stone.hi);
+  pb.rect(42, 14, 2, 35, stone.deep);
+
+  // Carved glowing rune pillar
+  pb.rect(27, 19, 10, 24, glowEdge);
+  pb.rect(29, 21, 6, 20, glowCore);
+  pb.rect(31, 23, 2, 16, '#ffffff');
+  pb.rect(25, 29, 14, 3, glowCore);
+  pb.rect(26, 30, 12, 1, '#ffffff');
+
+  // Floating pixel sparkle above peak
+  const sy = 6 + (pulse > 0.25 ? -1 : pulse < -0.25 ? 1 : 0);
+  pb.rect(32, sy - 2, 1, 5, '#fde047');
+  pb.rect(30, sy, 5, 1, '#fde047');
+  pb.set(32, sy, '#ffffff');
+
+  pb.autoOutline('#0a0d16');
+  pb.blitToCanvas();
+}
+
+function drawCryptidShrine128(ctx: CanvasRenderingContext2D, t: number) {
+  const scratch = document.createElement('canvas');
+  scratch.width = 64;
+  scratch.height = 64;
+  const sctx = scratch.getContext('2d');
+  if (!sctx) return;
+  drawCryptidShrine64(sctx, t);
+  renderAtmospheric128(scratch, ctx, { saturation: 0.72, grain: 7, warmRim: false });
+}
+
+// Animated 128x128 atmospheric indie-pixel NPC & Cryptid Shrine overworld sprites
 export const NpcOverworldSprite: React.FC<{
   variant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note';
   size?: number;
@@ -1400,75 +1454,39 @@ export const NpcOverworldSprite: React.FC<{
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
 
-    let rafId = 0;
-    const render = (now: number) => {
-      const t = now / 1000;
-      ctx.clearRect(0, 0, 24, 24);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (variant === 'clue_note') {
-        const pulse = Math.sin(t * 4.2);
-        const aura = ctx.createRadialGradient(12, 13, 1, 12, 13, 11);
-        aura.addColorStop(0, `rgba(251, 191, 36, ${0.42 + pulse * 0.16})`);
-        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
-        ctx.fillStyle = aura;
-        ctx.fillRect(0, 0, 24, 24);
-
-        // Crumpled glowing note paper + brass whistle
-        ctx.fillStyle = 'rgba(0,0,0,0.45)';
-        ctx.fillRect(5, 19, 14, 2);
-        outlineRect(ctx, 6, 9, 10, 9, '#fef3c7', '#1e1b18', '#ffffff', '#eab308');
-        px(ctx, 8, 11, 6, 1, '#92400e');
-        px(ctx, 8, 13, 5, 1, '#78350f');
-        px(ctx, 8, 15, 3, 1, '#b91c1c');
-        // Tiny suspicious brass whistle beside it
-        outlineRect(ctx, 14, 15, 5, 3, '#f59e0b', '#1e1b18', '#fef08a', '#92400e');
-        drawSparkle(ctx, 12, 5 + Math.round(pulse), 1, '#fde047');
-      } else if (variant === 'cryptid_shrine') {
-        const pulse = Math.sin(t * 3.8);
-        const aura = ctx.createRadialGradient(12, 10, 1, 12, 10, 12);
-        aura.addColorStop(0, `rgba(192, 132, 252, ${0.5 + pulse * 0.2})`);
-        aura.addColorStop(1, 'rgba(192, 132, 252, 0)');
-        ctx.fillStyle = aura;
-        ctx.fillRect(0, 0, 24, 24);
-
-        // Ancient glowing rune monolith
-        outlineRect(ctx, 6, 3, 12, 17, '#334155', '#0f172a', '#64748b', '#1e293b');
-        outlineRect(ctx, 4, 18, 16, 4, '#475569', '#0f172a', '#94a3b8');
-        px(ctx, 10, 6, 4, 9, pulse > 0 ? '#22d3ee' : '#c084fc');
-        px(ctx, 11, 7, 2, 7, '#ffffff');
-        drawSparkle(ctx, 12, 2 + Math.round(pulse), 1, '#fde047');
-      } else {
-        const bob = Math.round(Math.sin(t * 3 + (variant.length)) * 0.55);
-        const coat =
-          variant === 'prof'
-            ? '#f8fafc'
-            : variant === 'inspector'
-            ? '#4338ca'
-            : variant === 'shopkeeper'
-            ? '#b45309'
-            : '#15803d';
-        const hat =
-          variant === 'prof'
-            ? '#94a3b8'
-            : variant === 'inspector'
-            ? '#1e1b4b'
-            : variant === 'shopkeeper'
-            ? '#166534'
-            : '#d97706';
-
-        ctx.fillStyle = 'rgba(0,0,0,0.48)';
-        ctx.fillRect(6, 20, 12, 3);
-
-        outlineRect(ctx, 8, 16, 3, 4, '#1e293b', '#0f172a');
-        outlineRect(ctx, 13, 16, 3, 4, '#1e293b', '#0f172a');
-        outlineRect(ctx, 7, 10 + bob, 10, 7, coat, '#0f172a', hexShade(coat, 1.25), hexShade(coat, 0.72));
-        px(ctx, 11, 11 + bob, 2, 2, '#facc15');
-        outlineRect(ctx, 8, 4 + bob, 8, 6, '#f4bfa1', '#0f172a', '#ffd5b8', '#d99a7c');
-        px(ctx, 10, 6 + bob, 2, 2, '#0f172a');
-        px(ctx, 14, 6 + bob, 2, 2, '#0f172a');
-        outlineRect(ctx, 7, 1 + bob, 10, 3, hat, '#0f172a', hexShade(hat, 1.3));
+    const drawFrame = (t: number) => {
+      if (variant === 'cryptid_shrine') {
+        const pulseStep = Math.round((Math.sin(t * 3.8) + 1) * 2);
+        if (!setSpritePoseKey(c, `npc128|shrine|${pulseStep}`)) return;
+        drawCryptidShrine128(ctx, t);
+        return;
       }
+      if (variant === 'clue_note') {
+        const fl = Math.sin(t * 3.1) > 0.2 ? -1 : 0;
+        const sp = Math.sin(t * 5) > 0.25 ? 1 : 0;
+        if (!setSpritePoseKey(c, `npc16|clue|${fl}|${sp}`)) return;
+        draw16BitNpcFrame(ctx, 'clue_note', undefined, 'right', t);
+        return;
+      }
+      const { frame, propTick } = computeNpcAnimState(t);
+      if (!setSpritePoseKey(c, `npc16|${variant}|${frame}|${propTick}`)) return;
+      draw16BitNpcFrame(ctx, variant, undefined, 'right', t);
+    };
 
+    if (prefersReduced) {
+      drawFrame(0.4);
+      return;
+    }
+
+    let rafId = 0;
+    drawFrame(performance.now() / 1000);
+    const render = (now: number) => {
+      drawFrame(now / 1000);
       rafId = requestAnimationFrame(render);
     };
 
@@ -1479,10 +1497,10 @@ export const NpcOverworldSprite: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={24}
-      height={24}
+      width={128}
+      height={128}
       style={{ width: size, height: size }}
-      className="pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+      className="pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.48)]"
     />
   );
 };
@@ -1826,7 +1844,6 @@ export const PanelHangoutZoneSprite: React.FC<{
   hideCardboard = false
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const actionStartRef = useRef<number>(0);
 
   const resolvedAction: BeggarSpriteAction = action
     ? action
@@ -1837,10 +1854,6 @@ export const PanelHangoutZoneSprite: React.FC<{
     : 'idle';
 
   const resolvedDir: 'left' | 'right' = action ? actionDir : ambushDir;
-
-  useEffect(() => {
-    actionStartRef.current = performance.now();
-  }, [resolvedAction]);
 
   useEffect(() => {
     const c = ref.current;
@@ -1854,647 +1867,32 @@ export const PanelHangoutZoneSprite: React.FC<{
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const W = 72;
-    const H = 64;
-    const OUT = '#111622';
-    const seed = pose !== undefined ? Math.abs(pose) % 4 : Math.abs(variantSeed) % 4;
-    const pal = getBeggarPalette(seed);
-    const phase = variantSeed * 1.37;
+    const seed = variantSeed;
+    const poseIdx = pose ?? variantSeed;
+    const isRun = resolvedAction === 'flee' || resolvedAction === 'walk_happy';
 
-    const drawTrap = (
-      x0: number,
-      x1: number,
-      y0: number,
-      y1: number,
-      bx0: number,
-      bx1: number,
-      color: string
-    ) => {
-      ctx.fillStyle = color;
-      for (let y = y0; y <= y1; y++) {
-        const k = y1 === y0 ? 0 : (y - y0) / (y1 - y0);
-        const lx = Math.round(x0 + (bx0 - x0) * k);
-        const rx = Math.round(x1 + (bx1 - x1) * k);
-        ctx.fillRect(lx, y, Math.max(1, rx - lx), 1);
-      }
+    const drawFrame = (t: number) => {
+      const slot = isRun
+        ? Math.floor(t * (resolvedAction === 'flee' ? 12 : 9.5)) % 8
+        : Math.floor(t * 4.0 + (seed % 7) * 0.3) % 16;
+      const tick = Math.floor(t * 4 + (seed % 5)) % 4;
+      const key = `beg16|${seed}|${poseIdx}|${resolvedAction}|${resolvedDir}|${slot}|${tick}|${
+        hideCardboard ? 1 : 0
+      }`;
+      if (!setSpritePoseKey(c, key)) return;
+      draw16BitBeggarFrame(ctx, seed, poseIdx, resolvedAction, resolvedDir, t, hideCardboard);
     };
 
-    // Draws a chunky oversized hooded head matching HdNpcSprite's ~16x14 head scale with deep shadow void
-    const drawHoodHead = (
-      hx: number,
-      hy: number,
-      hoodMain: string,
-      hoodDark: string,
-      hoodRim: string,
-      leanDir: -1 | 0 | 1,
-      eyeGlint: boolean
-    ) => {
-      // Soft head drop shadow on wall behind
-      ctx.fillStyle = 'rgba(4, 6, 10, 0.34)';
-      ctx.fillRect(hx - 2, hy + 1, 20, 17);
-
-      // Oversized hood shell with thick dark outline
-      outlineRect(ctx, hx, hy + 2, 16, 15, hoodMain, OUT, hoodRim, hoodDark);
-      outlineRect(ctx, hx + 2, hy, 12, 3, hoodMain, OUT, hoodRim);
-      // Hood cowl drape down sides
-      px(ctx, hx - 1, hy + 6, 2, 10, OUT);
-      px(ctx, hx + 15, hy + 6, 2, 10, OUT);
-      px(ctx, hx, hy + 6, 2, 10, hoodDark);
-      px(ctx, hx + 14, hy + 6, 2, 10, hoodDark);
-      // Deep shadow cowl rim
-      px(ctx, hx + 1, hy + 1, 14, 1, hoodRim);
-
-      // Pitch-black hood cavity hiding the face completely
-      const off = leanDir * 1;
-      px(ctx, hx + 3 + off, hy + 4, 10, 11, '#040509');
-      px(ctx, hx + 4 + off, hy + 3, 8, 12, '#040509');
-      px(ctx, hx + 3 + off, hy + 4, 10, 2, '#0a0d14');
-
-      // Rare faint warm amber glint deep inside shadow cavity
-      if (eyeGlint) {
-        px(ctx, hx + 5 + off, hy + 9, 1, 1, '#fcd34d');
-        px(ctx, hx + 10 + off, hy + 9, 1, 1, '#fcd34d');
-      }
-    };
-
-    const drawCardboardBase = () => {
-      // Dusty floor contact grime
-      drawTrap(5, 67, 45, 63, 1, 71, 'rgba(8, 10, 14, 0.30)');
-      // Main flattened cardboard sheets
-      drawTrap(11, 44, 46, 61, 6, 44, '#755032');
-      drawTrap(12, 43, 46, 47, 11, 43, '#996d46');
-      drawTrap(11, 44, 53, 54, 9, 44, '#5c3c22');
-      drawTrap(34, 61, 47, 61, 35, 66, '#6e492c');
-      drawTrap(35, 60, 47, 48, 35, 60, '#8f633e');
-      drawTrap(34, 61, 54, 55, 35, 63, '#54361f');
-      // Subtle corrugation crease lines
-      ctx.fillStyle = 'rgba(42, 26, 14, 0.28)';
-      for (let x = 14; x < 42; x += 6) ctx.fillRect(x, 48, 1, 12);
-      for (let x = 38; x < 60; x += 6) ctx.fillRect(x, 49, 1, 11);
-      // Duct tape strip across seam
-      drawTrap(33, 37, 46, 60, 32, 36, '#9d7c54');
-    };
-
-    const drawEmptyMatProps = () => {
-      // Crumpled personal mat/blanket left behind for the rest of the day
-      drawTrap(13, 50, 47, 60, 9, 54, pal.blanketMain);
-      drawTrap(14, 49, 47, 49, 13, 49, pal.blanketHi);
-      if (seed === 0) {
-        ctx.fillStyle = 'rgba(28, 12, 16, 0.36)';
-        ctx.fillRect(19, 49, 2, 10);
-        ctx.fillRect(30, 49, 2, 10);
-        ctx.fillRect(12, 54, 34, 1);
-      } else {
-        // Subtle rumpled fold shadow where they jumped up from
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-        ctx.fillRect(20, 52, 18, 2);
-        ctx.fillRect(24, 55, 14, 1);
-      }
-      // Leftover tipped empty bottle & stub
-      px(ctx, 51, 56, 7, 3, '#1e5b34');
-      px(ctx, 58, 57, 3, 1, '#3a8c56');
-      px(ctx, 53, 56, 3, 1, '#86efac');
-      px(ctx, 43, 59, 6, 2, '#5c3318');
-      px(ctx, 49, 59, 2, 1, '#b45309');
-      // Cold extinguished cig stub
-      px(ctx, 24, 60, 3, 1, '#94a3b8');
-      px(ctx, 27, 60, 2, 1, '#475569');
-      // Tiny scattered szotyi / crumbs
-      const crumbs: [number, number][] = [
-        [27, 58],
-        [31, 59],
-        [36, 57],
-        [21, 59]
-      ];
-      for (const [cx, cy] of crumbs) px(ctx, cx, cy, 1, 1, '#d6ccb8');
-    };
+    if (prefersReduced || resolvedAction === 'empty_mat') {
+      drawFrame(0.4);
+      return;
+    }
 
     let rafId = 0;
+    drawFrame(performance.now() / 1000);
     const render = (now: number) => {
-      const t = prefersReduced ? 0.5 : now / 1000;
-      const elapsed = prefersReduced ? 0.45 : Math.max(0, (now - actionStartRef.current) / 1000);
-      ctx.clearRect(0, 0, W, H);
-
-      if (!hideCardboard) {
-        drawCardboardBase();
-      }
-
-      if (resolvedAction === 'empty_mat') {
-        drawEmptyMatProps();
-        return;
-      }
-
-      if (resolvedAction === 'knockedOut') {
-        // Legacy knocked-out pose (kept unused for fallback compatibility)
-        const breathY = prefersReduced ? 0 : Math.sin(t * 1.1 + phase) > 0.45 ? -1 : 0;
-        drawTrap(12, 58, 47, 61, 8, 63, pal.blanketMain);
-        px(ctx, 10, 54, 52, 6, 'rgba(0,0,0,0.48)');
-        outlineRect(ctx, 41, 49, 17, 7, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, 44, 52, 16, 6, '#18202c', OUT, '#2d3748', '#0c1118');
-        outlineRect(ctx, 56, 47, 6, 8, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, 58, 52, 6, 7, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, 21, 46 + breathY, 23, 12, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        outlineRect(ctx, 28, 55, 11, 5, pal.coatDark, OUT, pal.coatRim);
-        px(ctx, 37, 57, 4, 3, '#8f7561');
-        outlineRect(ctx, 10, 44 + breathY, 14, 13, pal.hoodMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, 11, 47 + breathY, 8, 7, '#05070b');
-        if (!prefersReduced) rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      if (resolvedAction === 'startled') {
-        // Comic startled leap off the mat after losing the fight!
-        const dir = resolvedDir === 'left' ? -1 : 1;
-        const hopP = Math.min(1, elapsed / 0.28);
-        const hopY = Math.sin(hopP * Math.PI) * (prefersReduced ? 0 : 9);
-        const shiver = prefersReduced ? 0 : Math.sin(t * 58) > 0 ? 1 : -1;
-        const bx = 26 + shiver;
-        const by = Math.round(52 - hopY);
-
-        // Ground shadow + dust puff burst
-        px(ctx, 20, 53, 32, 5, 'rgba(0,0,0,0.44)');
-        if (elapsed < 0.6) {
-          const da = Math.max(0, 1 - elapsed / 0.6) * 0.72;
-          ctx.fillStyle = `rgba(226, 232, 240, ${da.toFixed(2)})`;
-          const sp = Math.round(elapsed * 22);
-          ctx.fillRect(19 - sp, 51, 5, 4);
-          ctx.fillRect(48 + sp, 51, 5, 4);
-        }
-
-        // Shaking bent legs
-        outlineRect(ctx, bx - 2, by - 13, 8, 12, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx + 14, by - 13, 8, 12, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx - 4, by - 3, 9, 5, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, bx + 14, by - 3, 9, 5, '#18181b', OUT, '#52525b');
-
-        // Arms thrown up in panic!
-        outlineRect(ctx, bx - 8, by - 40, 7, 15, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx - 8, by - 44, 5, 4, '#c7a48a');
-        outlineRect(ctx, bx + 21, by - 40, 7, 15, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 22, by - 44, 5, 4, '#c7a48a');
-
-        // Torso
-        outlineRect(ctx, bx, by - 34, 20, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 8, by - 33, 4, 20, pal.coatDark);
-        px(ctx, bx + 3, by - 34, 14, 3, '#3b2f2a');
-
-        // Hood snapped up with HUGE startled white eyes & flying sweat drops!
-        drawHoodHead(bx + 2, by - 49, pal.hoodMain, pal.hoodDark, '#e2e8f0', dir, false);
-        px(ctx, bx + 5 + dir, by - 42, 4, 4, '#f8fafc');
-        px(ctx, bx + 11 + dir, by - 42, 4, 4, '#f8fafc');
-        px(ctx, bx + 7 + dir, by - 41, 1, 2, '#0f172a');
-        px(ctx, bx + 12 + dir, by - 41, 1, 2, '#0f172a');
-
-        // Flying cartoon sweat drops
-        px(ctx, bx + 20, by - 50, 2, 4, '#38bdf8');
-        px(ctx, bx - 2, by - 49, 2, 4, '#38bdf8');
-        if (!prefersReduced) rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      if (resolvedAction === 'flee' || resolvedAction === 'walk_happy') {
-        const isHappyWalk = resolvedAction === 'walk_happy';
-        // Frantic cartoon sprint when defeated, calm happy jog after bro-fist capture!
-        const dir = resolvedDir === 'left' ? -1 : 1;
-        const cycle = prefersReduced ? 0.25 : t * (isHappyWalk ? 9.5 : 18);
-        const stride = Math.sin(cycle);
-        const bounce = Math.abs(Math.cos(cycle)) * (prefersReduced ? 0 : isHappyWalk ? 2 : 4);
-        const by = Math.round(52 - bounce);
-
-        ctx.save();
-        if (dir < 0) {
-          ctx.translate(W, 0);
-          ctx.scale(-1, 1);
-        }
-
-        const bx = 26;
-        // Ground oval shadow
-        px(ctx, 18, 53, 34, 4, 'rgba(0,0,0,0.40)');
-
-        // Trailing dust puffs behind running boots (only on frantic flee)
-        if (!isHappyWalk) {
-          for (let i = 0; i < 3; i++) {
-            const p = (t * 4.5 + i * 0.33) % 1;
-            const dx = Math.round(20 - p * 18);
-            const dy = Math.round(50 - p * 7 + Math.sin(t * 14 + i) * 1.5);
-            const sz = Math.max(2, Math.round((1 - p) * 6));
-            ctx.fillStyle = `rgba(226, 232, 240, ${((1 - p) * 0.72).toFixed(2)})`;
-            ctx.fillRect(dx, dy, sz, Math.max(2, sz - 1));
-          }
-        }
-
-        // Back leg swinging out
-        const legA = Math.round(stride * (isHappyWalk ? 5 : 9));
-        const legB = -legA;
-        outlineRect(ctx, bx + 4 + legB, by - 14, 7, 13, '#17202c', OUT, '#334155', '#0b1017');
-        outlineRect(ctx, bx + 3 + legB, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-
-        // Back arm swinging
-        const armSwing = Math.round(stride * (isHappyWalk ? 4 : 8));
-        outlineRect(ctx, bx + 1 - armSwing, by - 30, 8, 6, pal.coatDark, OUT, pal.coatRim);
-        px(ctx, bx + (armSwing < 0 ? 8 : -2) - armSwing, by - 29, 4, 4, '#b8987e');
-
-        // Front leg driving forward
-        outlineRect(ctx, bx + 10 + legA, by - 14, 7, 13, '#1f2937', OUT, '#475569', '#0f172a');
-        outlineRect(ctx, bx + 10 + legA, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-
-        // Forward-leaning torso + flapping coat tail behind on flee
-        if (!isHappyWalk) {
-          outlineRect(ctx, bx - 4, by - 22, 9, 10, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
-        }
-        outlineRect(ctx, bx + 2, by - 34, 19, 21, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 11, by - 33, 3, 19, pal.coatDark);
-        px(ctx, bx + 5, by - 34, 14, 3, '#3b2f2a');
-
-        // Front arm swinging forward
-        outlineRect(ctx, bx + 13 + armSwing, by - 29, 10, 6, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 22 + armSwing, by - 29, 4, 5, '#c7a48a');
-
-        // Hooded head: panicked white eyes on flee, warm squinting eyes on walk_happy!
-        drawHoodHead(
-          bx + (isHappyWalk ? 4 : 7),
-          by - 49,
-          pal.hoodMain,
-          pal.hoodDark,
-          isHappyWalk ? '#fde68a' : pal.hoodRim,
-          1,
-          false
-        );
-        if (isHappyWalk) {
-          px(ctx, bx + 9, by - 40, 1, 1, '#fef08a');
-          px(ctx, bx + 10, by - 41, 2, 1, '#fef08a');
-          px(ctx, bx + 12, by - 40, 1, 1, '#fef08a');
-          px(ctx, bx + 14, by - 40, 1, 1, '#fef08a');
-          px(ctx, bx + 15, by - 41, 2, 1, '#fef08a');
-          px(ctx, bx + 17, by - 40, 1, 1, '#fef08a');
-        } else {
-          px(ctx, bx + 12, by - 41, 3, 3, '#f8fafc');
-          px(ctx, bx + 17, by - 41, 3, 3, '#f8fafc');
-          px(ctx, bx + 14, by - 40, 1, 2, '#0f172a');
-          px(ctx, bx + 19, by - 40, 1, 2, '#0f172a');
-
-          // Motion speed lines & flying sweat drops behind hood
-          const lineY = Math.round(by - 44 + (Math.sin(t * 28) > 0 ? 1 : -1));
-          ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
-          ctx.fillRect(bx - 12, lineY, 10, 1);
-          ctx.fillRect(bx - 16, lineY + 12, 12, 1);
-          ctx.fillRect(bx - 10, lineY + 24, 8, 1);
-          px(ctx, bx + 2, by - 47, 3, 2, '#38bdf8');
-          px(ctx, bx - 3, by - 43, 2, 2, '#7dd3fc');
-        }
-
-        ctx.restore();
-        if (!prefersReduced) rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      if (
-        resolvedAction === 'befriend_raise' ||
-        resolvedAction === 'befriend_dap' ||
-        resolvedAction === 'befriend_wave'
-      ) {
-        // Upright friendly beggar for the post-capture bro fist / handshake / goodbye wave!
-        const dir = resolvedDir === 'left' ? -1 : 1;
-        const bobHappy = prefersReduced
-          ? 0
-          : resolvedAction === 'befriend_dap'
-          ? Math.round(Math.abs(Math.sin(t * 14)) * -3)
-          : Math.round(Math.sin(t * 6.5) * 1.5);
-        const by = 52 + bobHappy;
-
-        ctx.save();
-        if (dir < 0) {
-          ctx.translate(W, 0);
-          ctx.scale(-1, 1);
-        }
-
-        const bx = 26;
-        // Shadow
-        px(ctx, 18, 53, 32, 5, 'rgba(0,0,0,0.42)');
-
-        // Relaxed friendly standing legs
-        outlineRect(ctx, bx + 1, by - 14, 8, 13, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx + 12, by - 14, 8, 13, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, bx + 12, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-
-        // Back arm relaxed
-        outlineRect(ctx, bx - 5, by - 31, 6, 14, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx - 4, by - 18, 4, 3, '#b8987e');
-
-        // Torso
-        outlineRect(ctx, bx, by - 35, 21, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 9, by - 34, 3, 20, pal.coatDark);
-        px(ctx, bx + 4, by - 35, 13, 3, '#3b2f2a');
-
-        // Right arm gesture depending on sub-phase
-        if (resolvedAction === 'befriend_raise') {
-          // Raising hand / fist cheerfully to meet player!
-          const lift = Math.round(Math.min(1, elapsed / 0.25) * 4);
-          outlineRect(ctx, bx + 18, by - 32 - lift, 11, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-          px(ctx, bx + 28, by - 33 - lift, 5, 6, '#c7a48a');
-        } else if (resolvedAction === 'befriend_dap') {
-          // Extended bro-fist right at chest height!
-          outlineRect(ctx, bx + 18, by - 31, 18, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-          outlineRect(ctx, bx + 34, by - 32, 6, 8, '#c7a48a', OUT, '#e5c8b3', '#9a7a62');
-          // Subtle golden respect aura
-          ctx.fillStyle = `rgba(251, 191, 36, ${(0.22 + 0.14 * Math.sin(t * 16)).toFixed(2)})`;
-          ctx.fillRect(bx - 4, by - 51, 30, 46);
-        } else {
-          // Friendly high goodbye wave!
-          const wave = Math.sin(t * 16) > 0 ? 1 : -1;
-          outlineRect(ctx, bx + 18, by - 43, 7, 15, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-          px(ctx, bx + 19 + wave, by - 48, 6, 6, '#c7a48a');
-          px(ctx, bx + 18 + wave, by - 50, 2, 2, '#c7a48a');
-          px(ctx, bx + 21 + wave, by - 50, 2, 2, '#c7a48a');
-          px(ctx, bx + 24 + wave, by - 50, 2, 2, '#c7a48a');
-        }
-
-        // Upright hood with warm happy squinting eyes (^ ^)!
-        drawHoodHead(bx + 3, by - 50, pal.hoodMain, pal.hoodDark, '#fde68a', 1, false);
-        // Happy inverted-V eyes
-        px(ctx, bx + 7, by - 41, 1, 1, '#fef08a');
-        px(ctx, bx + 8, by - 42, 2, 1, '#fef08a');
-        px(ctx, bx + 10, by - 41, 1, 1, '#fef08a');
-
-        px(ctx, bx + 13, by - 41, 1, 1, '#fef08a');
-        px(ctx, bx + 14, by - 42, 2, 1, '#fef08a');
-        px(ctx, bx + 16, by - 41, 1, 1, '#fef08a');
-
-        // Little warm grin pixel under hood shadow
-        px(ctx, bx + 9, by - 37, 5, 1, '#fcd34d');
-
-        ctx.restore();
-        if (!prefersReduced) rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      if (resolvedAction === 'ambush') {
-        // Explosive leap-up & lunge animation right off the cardboard!
-        const dir = resolvedDir === 'left' ? -1 : 1;
-        const jumpP = Math.min(1, elapsed / 0.34);
-        // Parabolic upward spring arc (jumps up sharply off cardboard then slams forward)
-        const jumpArc = Math.sin(jumpP * Math.PI) * (prefersReduced ? 0 : 8);
-        const lungeX = dir * Math.round(Math.min(1, elapsed / 0.28) * 5);
-        const shake = elapsed > 0.28 && !prefersReduced ? (Math.sin(t * 48) > 0 ? 1 : -1) : 0;
-        const bx = 26 + lungeX + shake;
-        const by = Math.round(52 - jumpArc);
-
-        // Shock dust puffs bursting sideways off the empty cardboard!
-        if (elapsed < 0.75) {
-          const da = Math.max(0, 1 - elapsed / 0.75) * 0.68;
-          ctx.fillStyle = `rgba(214, 211, 209, ${da.toFixed(2)})`;
-          const spread = Math.round(elapsed * 26);
-          ctx.fillRect(22 - spread, 52, 6, 4);
-          ctx.fillRect(18 - spread, 50, 4, 3);
-          ctx.fillRect(46 + spread, 52, 6, 4);
-          ctx.fillRect(51 + spread, 49, 4, 3);
-        }
-
-        // Dark ominous ground shadow below leaping figure
-        px(ctx, 18 + lungeX, 53, 36, 5, 'rgba(0,0,0,0.52)');
-        // Faint crimson threat aura behind the sprung hooded figure
-        ctx.fillStyle = `rgba(239, 68, 68, ${(0.18 + 0.1 * Math.sin(t * 22)).toFixed(2)})`;
-        ctx.fillRect(bx - 6, by - 46, 32, 42);
-
-        // Wide aggressive lunging legs & boots
-        outlineRect(ctx, bx - 4, by - 14, 8, 13, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx + 16, by - 16, 8, 15, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, bx - 7, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, bx + 16, by - 3, 10, 5, '#18181b', OUT, '#52525b');
-
-        // Back arm swinging fiercely
-        outlineRect(ctx, dir > 0 ? bx - 8 : bx + 20, by - 31, 8, 14, pal.coatDark, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, dir > 0 ? bx - 7 : bx + 22, by - 19, 5, 4, '#b8987e');
-
-        // Menacing broad standing/leaning coat torso
-        outlineRect(ctx, bx - 1, by - 35, 22, 22, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, bx + 8, by - 34, 4, 20, pal.coatDark);
-        px(ctx, bx + 3, by - 35, 14, 3, '#3b2f2a');
-
-        // Forward lunging grabbing arm reaching straight at the player!
-        const armX = dir > 0 ? bx + 18 : bx - 17;
-        outlineRect(ctx, armX, by - 33, 18, 7, pal.coatMain, OUT, pal.coatRim, pal.coatDark);
-        px(ctx, dir > 0 ? armX + 16 : armX - 3, by - 33, 5, 6, '#c7a48a');
-        // Clenched claw-like fingers
-        px(ctx, dir > 0 ? armX + 20 : armX - 4, by - 34, 2, 2, '#9a806b');
-        px(ctx, dir > 0 ? armX + 20 : armX - 4, by - 28, 2, 2, '#9a806b');
-
-        // Upright oversized hood snapped up toward player with blazing crimson-amber eyes!
-        drawHoodHead(bx + 2, by - 50, pal.hoodMain, pal.hoodDark, '#f87171', dir, false);
-        const eyeOff = dir * 1;
-        px(ctx, bx + 5 + eyeOff, by - 42, 4, 3, '#dc2626');
-        px(ctx, bx + 12 + eyeOff, by - 42, 4, 3, '#dc2626');
-        px(ctx, bx + 6 + eyeOff, by - 41, 2, 1, '#fef08a');
-        px(ctx, bx + 13 + eyeOff, by - 41, 2, 1, '#fef08a');
-
-        if (!prefersReduced) {
-          rafId = requestAnimationFrame(render);
-        }
-        return;
-      }
-
-      const bob = prefersReduced ? 0 : Math.sin(t * 1.55 + phase) > 0.35 ? 1 : 0;
-      const shiverX = prefersReduced ? 0 : Math.sin(t * 10.5 + phase) > 0.92 ? 1 : 0;
-      const blinkGlint = !prefersReduced && Math.sin(t * 2.1 + phase) > 0.78;
-
-      let emberX = 48;
-      let emberY = 58;
-
-      if (seed === 0) {
-        // POSE 0: Seated leaning beggar facing slightly right, extending dented tin begging cup!
-        // Burgundy plaid blanket under & beside him
-        drawTrap(12, 41, 47, 60, 8, 40, '#5e2930');
-        drawTrap(13, 40, 47, 49, 12, 40, '#7d3b43');
-        ctx.fillStyle = 'rgba(28, 12, 16, 0.40)';
-        ctx.fillRect(17, 49, 2, 10);
-        ctx.fillRect(28, 49, 2, 10);
-        ctx.fillRect(11, 54, 27, 1);
-        ctx.fillStyle = 'rgba(218, 184, 142, 0.22)';
-        ctx.fillRect(22, 49, 1, 10);
-        // Empty wine & beer bottles on cardboard right side
-        px(ctx, 51, 56, 7, 3, '#1e5b34');
-        px(ctx, 58, 57, 3, 1, '#3a8c56');
-        px(ctx, 53, 56, 3, 1, '#86efac');
-        px(ctx, 43, 59, 6, 2, '#5c3318');
-        px(ctx, 49, 59, 2, 1, '#b45309');
-
-        // Soft wall shadow behind seated body
-        ctx.fillStyle = 'rgba(4, 6, 10, 0.36)';
-        ctx.fillRect(16, 22, 27, 32);
-        // Contact shadow under seated hips & boots
-        px(ctx, 16, 51, 31, 5, 'rgba(0,0,0,0.44)');
-
-        // Extended right leg stretched slightly forward across blanket
-        outlineRect(ctx, 30, 42, 15, 7, '#272f38', OUT, '#475569', '#161b21');
-        outlineRect(ctx, 42, 46, 8, 5, '#18181b', OUT, '#52525b');
-        // Left leg bent upright at knee
-        outlineRect(ctx, 18, 36, 9, 14, '#2d3748', OUT, '#4b5563', '#171c24');
-        outlineRect(ctx, 15, 48, 9, 5, '#18181b', OUT, '#52525b');
-
-        // Hunched heavy charcoal coat torso
-        outlineRect(ctx, 18, 24 + bob, 20, 19, '#2f363d', OUT, '#646e78', '#1c2026');
-        // Dark worn front lapel & scarf seam
-        px(ctx, 27, 25 + bob, 3, 17, '#1c2026');
-        px(ctx, 22, 24 + bob, 12, 3, '#3b2f2a');
-        px(ctx, 18, 25 + bob, 1, 16, 'rgba(255,214,138,0.28)');
-
-        // Left arm resting on raised knee
-        outlineRect(ctx, 14, 27 + bob, 6, 12, '#282e35', OUT, '#525b66', '#181c21');
-        px(ctx, 15, 38 + bob, 4, 3, '#9a806b');
-
-        // Outstretched right arm holding a dented tin begging cup!
-        const cupBounce = prefersReduced ? 0 : Math.sin(t * 2.5 + phase) > 0.68 ? -1 : 0;
-        outlineRect(ctx, 37, 27 + bob, 13, 6, '#282e35', OUT, '#525b66', '#181c21');
-        px(ctx, 49, 28 + bob, 4, 4, '#b8987e');
-        outlineRect(ctx, 51, 25 + bob + cupBounce, 7, 8, '#64748b', OUT, '#e2e8f0', '#334155');
-        px(ctx, 52, 26 + bob + cupBounce, 5, 2, '#1e293b');
-        if (!prefersReduced && Math.sin(t * 4.8 + phase) > 0.45) {
-          px(ctx, 54, 24 + bob + cupBounce, 2, 1, '#fde68a');
-        }
-
-        // Oversized deep hooded head hiding face completely
-        drawHoodHead(20, 9 + bob, '#252b31', '#161a1f', '#5c6670', 1, false);
-        emberX = 40;
-        emberY = 58;
-      } else if (seed === 1) {
-        // POSE 1: Classic deep "guggoló" (panel squat!) hooded silhouette holding glowing cigarette!
-        const sx = shiverX;
-        // Olive army blanket + fluttering newspaper + szotyi
-        drawTrap(17, 56, 47, 60, 13, 61, '#445042');
-        drawTrap(18, 55, 47, 49, 17, 55, '#5e6d5a');
-        const flutter = !prefersReduced && Math.sin(t * 2.1 + phase) > 0.65 ? -1 : 0;
-        px(ctx, 47, 51 + flutter, 10, 6, '#c2c7cc');
-        px(ctx, 48, 51 + flutter, 8, 1, '#e2e8f0');
-        px(ctx, 49, 53 + flutter, 6, 1, '#475569');
-        const seeds: [number, number][] = [[27, 58], [30, 59], [34, 58], [37, 60], [23, 59], [41, 58]];
-        for (const [pxx, pyy] of seeds) px(ctx, pxx, pyy, 1, 1, '#d6ccb8');
-
-        // Bulging dark grocery bag propped beside him
-        outlineRect(ctx, 9, 39, 11, 13, '#1e293b', OUT, '#475569', '#0f172a');
-        px(ctx, 12, 37, 5, 2, '#334155');
-
-        // Wall shadow behind squat silhouette
-        ctx.fillStyle = 'rgba(4, 6, 10, 0.36)';
-        ctx.fillRect(21, 21, 28, 33);
-        px(ctx, 18, 52, 32, 5, 'rgba(0,0,0,0.46)');
-
-        // Planted heels & chunky boots wide apart in classic squat
-        outlineRect(ctx, 20 + sx, 48, 9, 5, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, 37 + sx, 48, 9, 5, '#18181b', OUT, '#52525b');
-
-        // Bent shins tucked behind wide squat knees
-        outlineRect(ctx, 22 + sx, 33, 8, 16, '#1f2937', OUT, '#374151', '#0f172a');
-        outlineRect(ctx, 36 + sx, 33, 8, 16, '#1f2937', OUT, '#374151', '#0f172a');
-
-        // Hunched olive track jacket torso low between knees
-        outlineRect(ctx, 24 + sx, 25 + bob, 18, 17, '#465240', OUT, '#708066', '#2a3327');
-        // Retro tracksuit side stripes!
-        px(ctx, 26 + sx, 26 + bob, 1, 15, '#cbd5e1');
-        px(ctx, 39 + sx, 26 + bob, 1, 15, '#cbd5e1');
-        px(ctx, 32 + sx, 26 + bob, 2, 15, '#2b3328');
-
-        // Knees bulging forward in front of torso
-        outlineRect(ctx, 20 + sx, 31 + bob, 10, 8, '#293545', OUT, '#475569', '#111827');
-        outlineRect(ctx, 36 + sx, 31 + bob, 10, 8, '#293545', OUT, '#475569', '#111827');
-
-        // Elbows braced heavily on top of knees
-        outlineRect(ctx, 19 + sx, 28 + bob, 6, 7, '#3d4738', OUT, '#697860', '#242b21');
-        outlineRect(ctx, 41 + sx, 28 + bob, 6, 7, '#3d4738', OUT, '#697860', '#242b21');
-        // Forearms meeting loosely toward center + right hand holding glowing cigarette!
-        px(ctx, 24 + sx, 31 + bob, 7, 3, '#3d4738');
-        px(ctx, 35 + sx, 31 + bob, 7, 3, '#3d4738');
-        px(ctx, 30 + sx, 31 + bob, 5, 3, '#9a806b');
-        px(ctx, 42 + sx, 29 + bob, 4, 3, '#9a806b');
-        // Lit cigarette in hand!
-        px(ctx, 46 + sx, 30 + bob, 4, 1, '#f8fafc');
-
-        // Oversized thick dark hood slumped low over knees
-        drawHoodHead(25 + sx, 11 + bob, '#322d28', '#1d1916', '#6b6259', 0, false);
-        emberX = 50 + sx;
-        emberY = 30 + bob;
-      } else if (seed === 2) {
-        // POSE 2: Side-profile hunched sleeper/lurker hugging knees tightly against wall/backpack!
-        // Navy sleeping bag & REpont PET bottles
-        drawTrap(24, 61, 47, 60, 22, 65, '#243a4d');
-        drawTrap(25, 60, 47, 49, 25, 60, '#385770');
-        px(ctx, 12, 55, 6, 3, 'rgba(186,230,253,0.72)');
-        px(ctx, 18, 56, 2, 1, '#2563eb');
-        px(ctx, 14, 59, 7, 2, 'rgba(148,163,184,0.65)');
-        px(ctx, 21, 59, 2, 1, '#dc2626');
-        // Tin ashtray
-        px(ctx, 18, 51, 6, 3, '#475569');
-        px(ctx, 19, 52, 4, 1, '#1e293b');
-
-        // Bulky worn backpack resting behind him against wall
-        outlineRect(ctx, 48, 30, 12, 22, '#3b2f24', OUT, '#63503e', '#241c15');
-        px(ctx, 50, 38, 8, 2, '#1f1812');
-
-        // Wall shadow behind side-profile silhouette
-        ctx.fillStyle = 'rgba(4, 6, 10, 0.36)';
-        ctx.fillRect(22, 19, 28, 34);
-        px(ctx, 20, 51, 30, 5, 'rgba(0,0,0,0.46)');
-
-        // Back curved navy winter coat leaning against backpack
-        outlineRect(ctx, 30, 24 + bob, 19, 22, '#233142', OUT, '#526985', '#141d28');
-        // Dark knit scarf collar
-        px(ctx, 30, 23 + bob, 16, 4, '#2c2524');
-
-        // Tightly drawn-up knee & tucked boot in side profile
-        outlineRect(ctx, 20, 31, 13, 18, '#1a2533', OUT, '#3a506b', '#0e1620');
-        outlineRect(ctx, 15, 48, 10, 5, '#18181b', OUT, '#52525b');
-        // Forearm wrapped securely around drawn-up knee
-        outlineRect(ctx, 22, 34 + bob, 14, 5, '#2b3d52', OUT, '#526985', '#16212e');
-        px(ctx, 19, 35 + bob, 4, 3, '#8f7561');
-
-        // Deep bowed hood looking left toward the elevator (with rare faint amber glint!)
-        drawHoodHead(27, 10 + bob, '#1b2633', '#101720', '#4d6580', -1, blinkGlint);
-        emberX = 21;
-        emberY = 51;
-      } else {
-        // POSE 3: Half-slumped side-leaning lounger propped on one arm
-        drawTrap(14, 58, 47, 60, 10, 62, '#3d3b32');
-        ctx.fillStyle = 'rgba(4, 6, 10, 0.36)';
-        ctx.fillRect(20, 23, 30, 30);
-        px(ctx, 18, 51, 34, 5, 'rgba(0,0,0,0.44)');
-
-        // Stretched legs diagonally right
-        outlineRect(ctx, 33, 44, 18, 6, '#272f38', OUT, '#475569', '#161b21');
-        outlineRect(ctx, 49, 46, 8, 5, '#18181b', OUT, '#52525b');
-        outlineRect(ctx, 26, 39, 10, 12, '#2d3748', OUT, '#4b5563', '#171c24');
-
-        // Leaning torso propped on left arm
-        outlineRect(ctx, 22, 26 + bob, 19, 18, '#3b372f', OUT, '#696254', '#211f1a');
-        outlineRect(ctx, 15, 34 + bob, 8, 17, '#332f28', OUT, '#5c5548', '#1c1a16');
-        px(ctx, 15, 50 + bob, 5, 3, '#9a806b');
-        drawHoodHead(22, 11 + bob, '#2e2b24', '#1a1814', '#635c4e', 1, false);
-        emberX = 48;
-        emberY = 58;
-      }
-
-      // Softly pulsing orange cigarette ember
-      px(ctx, emberX - 2, emberY, 2, 1, '#e2e8f0');
-      const glowPulse = 0.55 + 0.45 * Math.sin(t * 4.5 + phase);
-      ctx.fillStyle = `rgba(251, 146, 60, ${glowPulse.toFixed(2)})`;
-      ctx.fillRect(emberX, emberY, 1, 1);
-      ctx.fillStyle = `rgba(255, 160, 72, ${(glowPulse * 0.28).toFixed(2)})`;
-      ctx.fillRect(emberX - 1, emberY - 1, 3, 3);
-
-      // Gentle drifting cigarette smoke rising above ember
-      for (let i = 0; i < 4; i++) {
-        const life = (t * 0.46 + i * 0.25 + phase * 0.1) % 1;
-        const sy = Math.round(emberY - 2 - life * 24);
-        const sx = Math.round(emberX + Math.sin(t * 1.8 + i * 2.1 + phase) * (1 + life * 2.6));
-        const a = Math.sin(life * Math.PI) * 0.38;
-        if (sy >= 0 && a > 0.02) {
-          ctx.fillStyle = `rgba(226, 232, 240, ${a.toFixed(3)})`;
-          ctx.fillRect(sx, sy, life > 0.55 ? 2 : 1, 1);
-        }
-      }
-
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(render);
-      }
+      drawFrame(now / 1000);
+      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
@@ -2504,9 +1902,9 @@ export const PanelHangoutZoneSprite: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={72}
-      height={64}
-      className="h-full w-auto pixelated pointer-events-none select-none"
+      width={128}
+      height={128}
+      className="h-full w-auto aspect-square pixelated pointer-events-none select-none"
       aria-hidden="true"
     />
   );

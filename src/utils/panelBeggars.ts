@@ -13,7 +13,7 @@ export interface DailyPanelBeggar {
 // Curated wall-side hallway columns known to sit clear of doors, elevator, and stairwells.
 // Every candidate is STILL strictly re-validated against the live zone grid, portals, NPCs,
 // and minimum pairwise separation so two beggars can never overlap each other, an NPC, or a door.
-const WEST_CANDIDATES = [10, 9];
+const WEST_CANDIDATES = [12, 13];
 const EAST_CANDIDATES = [20, 22, 21];
 
 // Explicit structural keep-out zones on the 4th-floor backdrop (in grid columns):

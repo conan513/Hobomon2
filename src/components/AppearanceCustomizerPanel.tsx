@@ -7,6 +7,7 @@ export const SKIN_SWATCHES = ['#f9d5be', '#f1be9e', '#dea079', '#b87650', '#7e4a
 export const HAIR_SWATCHES = ['#2a1b14', '#4a2e1d', '#8c5328', '#d6a44e', '#64748b'];
 export const JACKET_SWATCHES = ['#2563eb', '#dc2626', '#0f766e', '#7c3aed', '#d97706', '#334155'];
 export const PANTS_SWATCHES = ['#1e293b', '#334155', '#1d4ed8', '#3f3f46', '#57534e'];
+export const BAG_SWATCHES = ['#3b82f6', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#334155'];
 
 export const HAIR_STYLES: { id: PlayerAppearance['hairStyle']; label: string }[] = [
   { id: 'messy', label: 'Kócos' },
@@ -21,6 +22,14 @@ export const HAT_STYLES: { id: PlayerAppearance['hatStyle']; label: string }[] =
   { id: 'cap_black', label: 'Fekete sildes' },
   { id: 'beanie', label: 'Sapka' },
   { id: 'hood', label: 'Kapucni' },
+  { id: 'none', label: 'Nincs' }
+];
+
+export const BAG_STYLES: { id: NonNullable<PlayerAppearance['bagStyle']>; label: string }[] = [
+  { id: 'classic', label: 'Hátizsák' },
+  { id: 'tactical', label: 'Taktikai' },
+  { id: 'satchel', label: 'Oldaltáska' },
+  { id: 'sport', label: 'Sportzsák' },
   { id: 'none', label: 'Nincs' }
 ];
 
@@ -52,6 +61,8 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
       hatStyle: pick(HAT_STYLES).id,
       jacketColor: pick(JACKET_SWATCHES),
       pantsColor: pick(PANTS_SWATCHES),
+      bagStyle: pick(BAG_STYLES).id,
+      bagColor: pick(BAG_SWATCHES),
       hasGlasses: Math.random() < 0.35,
       hasBeard: Math.random() < 0.4
     });
@@ -279,6 +290,50 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+            <span className="text-slate-400">Táska</span>
+            <div className="flex flex-wrap gap-1">
+              {BAG_STYLES.map((bg) => (
+                <button
+                  key={bg.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    patch({ bagStyle: bg.id });
+                  }}
+                  className={`px-2 py-1 border text-[11px] transition-colors ${
+                    (appearance.bagStyle || 'classic') === bg.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  {bg.label}
+                </button>
+              ))}
+            </div>
+            {(appearance.bagStyle || 'classic') !== 'none' && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {BAG_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={`Táska szín ${hex}`}
+                    onClick={() => {
+                      soundFx.playSelect();
+                      patch({ bagColor: hex });
+                    }}
+                    className={`w-6 h-6 border transition-transform ${
+                      (appearance.bagColor || '#3b82f6') === hex
+                        ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
+                        : 'border-slate-700'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

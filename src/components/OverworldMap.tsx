@@ -42,13 +42,13 @@ import {
 } from './ElevatorSystem';
 import { HdNpcSprite } from './HdNpcSprites';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
+import { HeroDir8, dir8FromVector } from './hero16BitSprite';
 import {
   BeggarSpriteAction,
   BroFistBurstCanvas,
   EncounterPropSprite,
   NpcOverworldSprite,
-  PanelHangoutZoneSprite,
-  PlayerOverworldSprite
+  PanelHangoutZoneSprite
 } from './PixelSprites';
 
 interface OverworldMapProps {
@@ -207,6 +207,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const gridW = zone.grid[0]?.length ?? GRID_W;
   const isWidePanel = zoneId === 'panel';
   const [facing, setFacing] = useState<'left' | 'right'>('right');
+  const [dir8, setDir8] = useState<HeroDir8>('south-east');
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
   const [internalMirrorEditor, setInternalMirrorEditor] = useState<boolean>(false);
@@ -347,6 +348,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const npcBumpCooldownRef = React.useRef<number>(0);
   const isMovingRef = React.useRef<boolean>(false);
   const facingRef = React.useRef<'left' | 'right'>(facing);
+  const dir8Ref = React.useRef<HeroDir8>(dir8);
   const heldStackRef = React.useRef<Array<'up' | 'down' | 'left' | 'right'>>([]);
   const portalLockRef = React.useRef<boolean>(false);
   const stateRef = React.useRef({
@@ -474,6 +476,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     } else {
       facingRef.current = 'left';
       setFacing('left');
+      dir8Ref.current = 'west';
+      setDir8('west');
     }
     applyVisualTransforms(playerX, playerY, zoneId, playerX, playerY);
   }, [zoneId, applyVisualTransforms]);
@@ -600,6 +604,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       const faceToBeggar: 'left' | 'right' = heroOnLeft ? 'right' : 'left';
       facingRef.current = faceToBeggar;
       setFacing(faceToBeggar);
+      const d8: HeroDir8 = heroOnLeft ? 'east' : 'west';
+      dir8Ref.current = d8;
+      setDir8(d8);
       applyVisualTransforms(targetHeroX, targetHeroY, zoneId, targetHeroX, targetHeroY);
 
       setBeggarAnim({
@@ -1045,6 +1052,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         } else if (mx > 0.001 && facingRef.current !== 'right') {
           facingRef.current = 'right';
           setFacing('right');
+        }
+        const nextDir8 = dir8FromVector(mx, my, dir8Ref.current);
+        if (nextDir8 !== dir8Ref.current) {
+          dir8Ref.current = nextDir8;
+          setDir8(nextDir8);
         }
 
         let nx = posRef.current.x;
@@ -2139,17 +2151,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 <HeroCustomSprite
                   appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
                   facing={facing}
+                  dir8={dir8}
                   isMoving={isMoving}
                   fullHeight
                   disableDropShadow
                 />
               </div>
             ) : (
-              <PlayerOverworldSprite
-                size={54}
-                isMoving={isMoving}
+              <HeroCustomSprite
+                appearance={playerAppearance || DEFAULT_PLAYER_APPEARANCE}
+                size={60}
                 facing={facing}
-                appearance={playerAppearance}
+                dir8={dir8}
+                isMoving={isMoving}
               />
             )}
           </div>

@@ -134,8 +134,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     recommendedLevels: 'Lv. 2 (Bevezető)',
     ambientTheme: 'panel',
     // Seamless 27x11 side-scrolling corridor (2308x768, ~1.68x viewport):
-    // West segment: hero door A (1,8), radiator & notice board (3-5), neighbor door (6-8), mailboxes & fire-hose cabinet (9-13)
-    // Seam pilaster (col 13-14): Lépcsőházi Laci (13,8)
+    // West segment: hero door A (1,8), radiator & notice board (3-5), neighbor door (6-8): Lépcsőházi Laci (7,8), mailboxes & fire-hose cabinet (9-13)
     // East segment: elevator (17-19), fuse cabinet & house-rules notice, radiator (22-23), descending stairwell E to f3 (25,8)
     grid: [
       '###########################',
@@ -176,7 +175,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_laci',
         name: 'Lépcsőházi Laci',
         role: 'Szomszéd · Alapok',
-        x: 13,
+        x: 7,
         y: 8,
         spriteVariant: 'villager',
         dialogue: [

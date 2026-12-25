@@ -13,6 +13,7 @@ import {
   pick,
   px
 } from './detailedUtils';
+import { GLOVE_DARK, PixelBuffer64, Ramp4, SKIN_WARM } from './pixel16Bit';
 
 export function drawDetailed1to10(speciesId: string, d: DetailedDrawContext): boolean {
   const { ctx, t, isShiny, highlighted, animState } = d;
@@ -28,72 +29,132 @@ export function drawDetailed1to10(speciesId: string, d: DetailedDrawContext): bo
 
   switch (speciesId) {
     case 'flakonos_feri': {
-      // #1 Flakonos Feri — blue striped tracksuit, knit purple beanie, sloshing 2L Koccintós PET
-      const jacket = pick(isShiny, '#2b4fa8', '#0d9488');
-      const jacketHi = pick(isShiny, '#6090f0', '#5eead4');
-      const jacketSh = pick(isShiny, '#1b2f69', '#115e59');
-      const hat = pick(isShiny, '#6e2366', '#b45309');
-      const hatHi = pick(isShiny, '#b84da8', '#fcd34d');
-      const hatSh = pick(isShiny, '#3c1138', '#78350f');
-      const wine = pick(isShiny, '#8f1d38', '#0ea5e9');
-      const wineHi = pick(isShiny, '#e11d48', '#7dd3fc');
-      const wineSh = pick(isShiny, '#4c0519', '#0369a1');
+      // #1 Flakonos Feri — 16-bit sculpted tracksuit trainer with ribbed knit beanie & sloshing 2L Koccintós PET
+      const jacket: Ramp4 = isShiny
+        ? { deep: '#064e3b', sh: '#0f766e', base: '#14b8a6', hi: '#5eead4', spec: '#ccfbf1' }
+        : { deep: '#172554', sh: '#1e3a8a', base: '#2563eb', hi: '#60a5fa', spec: '#bfdbfe' };
+      const pants: Ramp4 = isShiny
+        ? { deep: '#134e4a', sh: '#115e59', base: '#0f766e', hi: '#2dd4bf' }
+        : { deep: '#172038', sh: '#243252', base: '#334670', hi: '#536d9e' };
+      const hat: Ramp4 = isShiny
+        ? { deep: '#451a03', sh: '#92400e', base: '#d97706', hi: '#fbbf24', spec: '#fef3c7' }
+        : { deep: '#2e1042', sh: '#581c87', base: '#7e22ce', hi: '#c084fc', spec: '#f3e8ff' };
+      const hair: Ramp4 = isShiny
+        ? { deep: '#1e293b', sh: '#475569', base: '#94a3b8', hi: '#e2e8f0' }
+        : { deep: '#3b1d12', sh: '#5c2c1c', base: '#854229', hi: '#b86842' };
+      const shoeUp: Ramp4 = isShiny
+        ? { deep: '#042f2e', sh: '#0f766e', base: '#0d9488', hi: '#5eead4' }
+        : { deep: '#172554', sh: '#1d4ed8', base: '#2563eb', hi: '#60a5fa' };
+      const wine: Ramp4 = isShiny
+        ? { deep: '#0c4a6e', sh: '#0284c7', base: '#0ea5e9', hi: '#7dd3fc', spec: '#e0f2fe' }
+        : { deep: '#4c0519', sh: '#881337', base: '#be123c', hi: '#fb7185', spec: '#ffe4e6' };
+      const labelGold: Ramp4 = { deep: '#78350f', sh: '#b45309', base: '#eab308', hi: '#fde047', spec: '#fef9c3' };
+      const shirt: Ramp4 = { deep: '#94a3b8', sh: '#cbd5e1', base: '#e2e8f0', hi: '#ffffff' };
 
-      drawGroundShadow(ctx, 30, 59, 17);
-      drawLegsAndBoots(ctx, 19 + hitShift, 49, jacketSh, jacket, '#27303f', '#64748b', Math.round(Math.sin(t * 3.1)));
+      drawGroundShadow(ctx, 28, 59.5, 16);
+      if (isShiny) drawAura(ctx, 30, 32, 26, 'rgba(94,234,212,0.18)', 'rgba(94,234,212,0)');
 
-      // Tracksuit torso
-      outlineRect(ctx, 16 + hitShift, 31 + bob, 25, 20, jacket, OUT, jacketHi, jacketSh);
-      px(ctx, 27 + hitShift, 32 + bob, 4, 18, '#e2e8f0');
-      px(ctx, 28 + hitShift, 32 + bob, 2, 18, '#94a3b8');
-      px(ctx, 18 + hitShift, 33 + bob, 2, 16, '#f1f5f9');
-      px(ctx, 21 + hitShift, 33 + bob, 1, 16, '#cbd5e1');
-      px(ctx, 36 + hitShift, 33 + bob, 2, 16, '#f1f5f9');
-      px(ctx, 16 + hitShift, 32 + bob, 1, 16, rim);
-
-      // Left arm
-      outlineRect(ctx, 10 + hitShift, 34 + bob, 7, 13, jacket, OUT, jacketHi, jacketSh);
-      px(ctx, 11 + hitShift, 35 + bob, 2, 10, '#f1f5f9');
-      outlineRect(ctx, 11 + hitShift, 46 + bob, 6, 4, '#e8ae8f', OUT, '#ffd2b8');
-
-      // Collars & head
-      outlineRect(ctx, 20 + hitShift, 28 + bob, 6, 4, jacketSh, OUT, jacketHi);
-      outlineRect(ctx, 31 + hitShift, 28 + bob, 6, 4, jacketSh, OUT, jacketHi);
-      outlineRect(ctx, 24 + hitShift, 25 + bob, 9, 4, '#d49878', OUT);
-      outlineRect(ctx, 19 + hitShift, 12 + bob, 19, 15, '#f0b899', OUT, '#ffd8be', '#c7886b');
-      outlineRect(ctx, 16 + hitShift, 18 + bob, 3, 4, '#e3a585', OUT);
-      outlineRect(ctx, 38 + hitShift, 18 + bob, 3, 4, '#e3a585', OUT);
-      px(ctx, 27 + hitShift, 20 + bob, 4, 3, '#df8f74');
-      px(ctx, 21 + hitShift, 21 + bob, 3, 2, 'rgba(220,100,90,0.4)');
-      px(ctx, 33 + hitShift, 21 + bob, 3, 2, 'rgba(220,100,90,0.4)');
-      for (let sx = 20; sx < 37; sx += 2) px(ctx, sx + hitShift, 24 + bob, 1, 2, '#5c3c2e');
-      px(ctx, 25 + hitShift, 23 + bob, 7, 2, '#6b2727');
-      px(ctx, 26 + hitShift, 23 + bob, 5, 1, '#f8fafc');
-      drawExpressiveEyes(ctx, 22 + hitShift, 30 + hitShift, 16 + bob, blink, '#3b2419', '#1e293b', animState === 'lunge');
-
-      // Knit beanie
-      outlineRect(ctx, 17 + hitShift, 5 + bob, 23, 8, hat, OUT, hatHi, hatSh);
-      px(ctx, 16 + hitShift, 10 + bob, 25, 3, hatSh);
-      for (let rx = 18; rx < 39; rx += 3) px(ctx, rx + hitShift, 10 + bob, 1, 3, hat);
-      outlineRect(ctx, 26 + hitShift, 1 + bob, 5, 4, hat, OUT, hatHi);
-      px(ctx, 18 + hitShift, 6 + bob, 3, 2, rim);
-
-      // Sloshing 2L Koccintós PET bottle
+      const pb = new PixelBuffer64(ctx);
+      const cx = 27 + hitShift;
+      const step = Math.round(Math.sin(t * 3.1) * 0.7);
       const bSway = Math.round(Math.sin(t * 4.5) * (animState === 'lunge' ? 2.2 : 0.9));
-      outlineRect(ctx, 40 + lunge, 33 + bob, 6, 11, jacket, OUT, jacketHi);
-      outlineRect(ctx, 43 + lunge, 22 + bob + bSway, 12, 23, wine, OUT, wineHi, wineSh);
-      outlineRect(ctx, 46 + lunge, 17 + bob + bSway, 6, 5, wineHi, OUT, '#fda4af');
-      outlineRect(ctx, 47 + lunge, 14 + bob + bSway, 4, 3, '#f8fafc', OUT, '#ffffff');
-      const slosh = Math.sin(t * 6) > 0 ? 1 : 0;
-      px(ctx, 45 + lunge, 27 + bob + bSway + slosh, 8, 2, '#fda4af');
-      px(ctx, 45 + lunge, 24 + bob + bSway, 2, 17, 'rgba(255,255,255,0.45)');
-      outlineRect(ctx, 43 + lunge, 32 + bob + bSway, 12, 6, '#facc15', OUT, '#fef08a', '#ca8a04');
-      px(ctx, 45 + lunge, 34 + bob + bSway, 8, 2, '#7f1d1d');
-      outlineRect(ctx, 41 + lunge, 37 + bob + bSway, 6, 4, '#f0b899', OUT, '#ffd8be');
-      if (animState === 'lunge') {
-        px(ctx, 49 + lunge, 9 + bob, 3, 3, wineHi);
-        px(ctx, 54 + lunge, 12 + bob, 2, 2, '#fef08a');
+
+      // Baggy cuffed tracksuit legs & chunky 16-bit sneakers
+      pb.roundRect(cx - 10, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.roundRect(cx + 2, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.rect(cx - 9, 45, 2, 7, '#f1f5f9');
+      pb.rect(cx + 7, 45, 2, 7, '#f1f5f9');
+      pb.drawChunkyShoe(cx - 6, 59 - Math.max(0, step), shoeUp, hat, '#f1f5f9', '#facc15');
+      pb.drawChunkyShoe(cx + 6, 59 - Math.max(0, -step), shoeUp, hat, '#f1f5f9', '#facc15');
+
+      // Sculpted layered tracksuit torso over white tee + belt/zipper
+      pb.roundRect(cx - 11, 29 + bob, 22, 17, 4, jacket, '#0b0e17');
+      pb.roundRect(cx - 4, 30 + bob, 8, 15, 1, shirt, '#334155');
+      // Adidas-style chest stripes & gold zipper pull
+      pb.rect(cx - 9, 31 + bob, 2, 13, '#f8fafc');
+      pb.rect(cx + 7, 31 + bob, 2, 13, '#f8fafc');
+      pb.rect(cx - 1, 31 + bob, 2, 14, '#94a3b8');
+      pb.rect(cx - 10, 42 + bob, 20, 2, jacket.deep);
+      pb.rect(cx - 1, 41 + bob, 2, 2, '#facc15');
+      // Warm rim lighting along left shoulder
+      pb.rect(cx - 10, 30 + bob, 1, 12, rim);
+
+      // Left arm & chunky fingerless glove
+      pb.roundRect(cx - 16, 31 + bob, 6, 12, 3, jacket, '#0b0e17');
+      pb.rect(cx - 14, 32 + bob, 2, 9, '#f1f5f9');
+      pb.drawGlovedHand(cx - 13, 44 + bob, SKIN_WARM, GLOVE_DARK);
+
+      // Right arm reaching out to grip 2L PET bottle
+      pb.roundRect(cx + 10, 31 + bob, 7, 10, 3, jacket, '#0b0e17');
+      pb.rect(cx + 13, 32 + bob, 2, 7, '#f1f5f9');
+
+      // Raised collar framing neck
+      pb.roundRect(cx - 8, 26 + bob, 16, 5, 2, jacket, '#0b0e17');
+      pb.rect(cx - 4, 26 + bob, 8, 3, SKIN_WARM.sh);
+
+      // Spiky messy brown hair tufts fanning out wide (exact hero silhouette vibe!)
+      pb.tuft(cx - 17, 20 + bob, cx - 9, 15 + bob, cx - 10, 23 + bob, hair.base, hair.hi);
+      pb.tuft(cx - 15, 24 + bob, cx - 8, 19 + bob, cx - 7, 26 + bob, hair.sh);
+      pb.tuft(cx + 17, 20 + bob, cx + 9, 15 + bob, cx + 10, 23 + bob, hair.base, hair.hi);
+      pb.tuft(cx + 15, 24 + bob, cx + 8, 19 + bob, cx + 7, 26 + bob, hair.sh);
+
+      // Sculpted rounded 16-bit head, ears, warm blush & cocky toothy grin
+      pb.ellipse(cx - 10, 20 + bob, 2.6, 3.0, SKIN_WARM, '#0b0e17');
+      pb.ellipse(cx + 10, 20 + bob, 2.6, 3.0, SKIN_WARM, '#0b0e17');
+      pb.ellipse(cx, 19.5 + bob, 9.8, 8.6, SKIN_WARM, '#0b0e17');
+      // Subtle warm cheeks, nose shadow & stubble grin
+      pb.rect(cx - 7, 22 + bob, 3, 2, '#f08d76', 130);
+      pb.rect(cx + 4, 22 + bob, 3, 2, '#f08d76', 130);
+      pb.rect(cx - 1, 21 + bob, 2, 2, SKIN_WARM.sh);
+      for (let sx = cx - 5; sx <= cx + 5; sx += 2) pb.set(sx, 26 + bob, hair.deep, 170);
+      pb.rect(cx - 3, 24 + bob, 6, 2, '#7f1d1d');
+      pb.rect(cx - 2, 24 + bob, 4, 1, '#ffffff');
+      pb.drawAnimeEyes(
+        cx - 7,
+        cx + 2,
+        16 + bob,
+        isShiny ? '#0d9488' : '#b45309',
+        isShiny ? '#115e59' : '#451a03',
+        hair.deep,
+        { blink, angry: animState === 'lunge' }
+      );
+
+      // Thick rounded ribbed purple knit beanie with chunky pom-pom
+      pb.ellipse(cx, 10.5 + bob, 11.4, 7.2, hat, '#0b0e17');
+      pb.roundRect(cx - 12, 11 + bob, 24, 5, 2, hat, '#0b0e17');
+      for (let rx = cx - 9; rx <= cx + 9; rx += 3) {
+        pb.rect(rx, 12 + bob, 1, 3, hat.deep);
+        pb.rect(rx + 1, 12 + bob, 1, 3, hat.hi);
       }
+      pb.ellipse(cx, 3.6 + bob, 3.4, 2.8, hat, '#0b0e17');
+      pb.set(cx - 1, 2 + bob, hat.spec ?? '#ffffff');
+      pb.rect(cx - 9, 6 + bob, 3, 2, rim);
+
+      // Huge glossy 2L Koccintós PET bottle sloshing with animated ruby wine!
+      const bx = 48 + lunge;
+      const by = 32 + bob + bSway;
+      pb.roundRect(bx - 6, by - 12, 12, 25, 4, wine, '#0b0e17');
+      pb.ellipse(bx, by - 11, 5.4, 4.2, wine, '#0b0e17');
+      pb.roundRect(bx - 3, by - 17, 6, 4, 1, shirt, '#0b0e17');
+      // Animated sloshing wine wave & plastic glass highlight
+      const slosh = Math.sin(t * 6.2) > 0 ? 1 : 0;
+      pb.rect(bx - 5, by - 8 + slosh, 10, 2, wine.hi);
+      pb.rect(bx - 4, by - 9, 2, 19, wine.spec ?? '#ffffff', 165);
+      pb.set(bx - 3, by - 12, '#ffffff');
+      // Iconic curved golden Koccintós label
+      pb.roundRect(bx - 6, by - 2, 12, 7, 1, labelGold, '#0b0e17');
+      pb.rect(bx - 4, by + 1, 8, 2, '#991b1b');
+      pb.set(bx - 2, by + 1, '#fef08a');
+      // Chunky fingerless hand wrapped around bottle
+      pb.drawGlovedHand(bx - 6, by + 6, SKIN_WARM, GLOVE_DARK);
+
+      if (animState === 'lunge') {
+        pb.ellipse(bx + 2, by - 20, 2.2, 2.2, wine);
+        pb.set(bx + 6, by - 16, '#fef08a');
+      }
+
+      pb.autoOutline('#090b12');
+      pb.blitToCanvas();
       return true;
     }
 
@@ -145,55 +206,114 @@ export function drawDetailed1to10(speciesId: string, d: DetailedDrawContext): bo
     }
 
     case 'szotyis_sanyi': {
-      // #3 Szotyis Sanyi — retro windbreaker, baseball cap, seed bag, flying szotyi shells
-      const jacket = pick(isShiny, '#1e6e58', '#6d28d9');
-      const jacketHi = pick(isShiny, '#34d399', '#c4b5fd');
-      const jacketSh = pick(isShiny, '#0f3d30', '#4c1d95');
-      const cap = pick(isShiny, '#b45309', '#be123c');
-      const capHi = pick(isShiny, '#fbbf24', '#fda4af');
+      // #3 Szotyis Sanyi — 16-bit sculpted retro windbreaker, amber baseball cap, bulging szotyi bag & flying seeds
+      const jacket: Ramp4 = isShiny
+        ? { deep: '#2e1065', sh: '#5b21b6', base: '#7c3aed', hi: '#c4b5fd', spec: '#ede9fe' }
+        : { deep: '#064e3b', sh: '#0f766e', base: '#10b981', hi: '#6ee7b7', spec: '#d1fae5' };
+      const cap: Ramp4 = isShiny
+        ? { deep: '#4c0519', sh: '#9f1239', base: '#e11d48', hi: '#fb7185', spec: '#ffe4e6' }
+        : { deep: '#78350f', sh: '#c2410c', base: '#ea580c', hi: '#fb923c', spec: '#fed7aa' };
+      const brim: Ramp4 = { deep: '#172038', sh: '#2b3c60', base: '#3d5685', hi: '#6c8ec2' };
+      const pants: Ramp4 = isShiny
+        ? { deep: '#1e1b4b', sh: '#312e81', base: '#4338ca', hi: '#818cf8' }
+        : { deep: '#172038', sh: '#263452', base: '#36486e', hi: '#5a73a3' };
+      const hair: Ramp4 = isShiny
+        ? { deep: '#27272a', sh: '#52525b', base: '#a1a1aa', hi: '#e4e4e7' }
+        : { deep: '#3b1d12', sh: '#63301c', base: '#8c4628', hi: '#c27046' };
+      const bagGold: Ramp4 = { deep: '#78350f', sh: '#b45309', base: '#f59e0b', hi: '#fde047', spec: '#fef9c3' };
+      const shoeUp: Ramp4 = isShiny
+        ? { deep: '#4c0519', sh: '#9f1239', base: '#e11d48', hi: '#fb7185' }
+        : { deep: '#78350f', sh: '#c2410c', base: '#ea580c', hi: '#fdba74' };
 
-      drawGroundShadow(ctx, 31, 59, 17);
-      drawLegsAndBoots(ctx, 20 + hitShift, 49, '#334155', '#64748b', '#1e293b', '#94a3b8', Math.round(Math.cos(t * 4)));
+      drawGroundShadow(ctx, 30, 59.5, 16);
+      if (isShiny) drawAura(ctx, 31, 32, 26, 'rgba(196,181,253,0.18)', 'rgba(196,181,253,0)');
 
-      // Windbreaker torso
-      outlineRect(ctx, 16 + hitShift, 31 + bob, 26, 20, jacket, OUT, jacketHi, jacketSh);
-      px(ctx, 16 + hitShift, 31 + bob, 26, 5, '#eab308');
-      px(ctx, 17 + hitShift, 32 + bob, 24, 2, '#fef08a');
-      px(ctx, 29 + hitShift, 36 + bob, 2, 14, jacketSh);
-      outlineRect(ctx, 21 + hitShift, 39 + bob, 6, 4, jacketSh, OUT);
-      px(ctx, 16 + hitShift, 32 + bob, 1, 17, rim);
+      const pb = new PixelBuffer64(ctx);
+      const cx = 30 + hitShift;
+      const step = Math.round(Math.cos(t * 4.0) * 0.8);
+      const flick = Math.round(Math.sin(t * 8.5) * (animState === 'lunge' ? 2.6 : 1.3));
 
-      // Left arm cradling bright yellow Szotyi bag
-      outlineRect(ctx, 8 + hitShift, 35 + bob, 13, 15, '#f59e0b', OUT, '#fde047', '#b45309');
-      px(ctx, 10 + hitShift, 38 + bob, 9, 7, '#1e293b');
-      px(ctx, 12 + hitShift, 40 + bob, 5, 3, '#facc15');
-      outlineRect(ctx, 17 + hitShift, 44 + bob, 5, 4, '#e8ae8f', OUT);
+      // Cuffed shorts & chunky sneakers
+      pb.roundRect(cx - 10, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.roundRect(cx + 2, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.rect(cx - 9, 50, 7, 2, pants.hi);
+      pb.rect(cx + 3, 50, 7, 2, pants.hi);
+      pb.drawChunkyShoe(cx - 6, 59 - Math.max(0, step), shoeUp, brim, '#f8fafc', '#facc15');
+      pb.drawChunkyShoe(cx + 6, 59 - Math.max(0, -step), shoeUp, brim, '#f8fafc', '#facc15');
 
-      // Face + smirk with seed shell
-      outlineRect(ctx, 19 + hitShift, 12 + bob, 19, 16, '#eab292', OUT, '#ffd4b8', '#be8164');
-      px(ctx, 24 + hitShift, 23 + bob, 8, 2, '#78350f');
-      px(ctx, 25 + hitShift, 23 + bob, 6, 1, '#ffffff');
-      px(ctx, 32 + hitShift, 23 + bob, 3, 1, '#fef08a');
-      drawExpressiveEyes(ctx, 21 + hitShift, 30 + hitShift, 17 + bob, blink, '#3b2419', '#0f172a', animState === 'lunge');
+      // Sculpted retro windbreaker with bold golden V-chest band & silver belt buckle
+      pb.roundRect(cx - 11, 29 + bob, 22, 17, 4, jacket, '#0b0e17');
+      pb.rect(cx - 10, 31 + bob, 20, 4, '#eab308');
+      pb.rect(cx - 9, 31 + bob, 18, 2, '#fef08a');
+      pb.rect(cx - 10, 42 + bob, 20, 2, '#451a03');
+      pb.roundRect(cx - 2, 41 + bob, 4, 3, 0, { deep: '#475569', sh: '#94a3b8', base: '#e2e8f0', hi: '#ffffff' });
+      pb.rect(cx - 1, 35 + bob, 2, 6, jacket.deep);
+      pb.rect(cx - 10, 30 + bob, 1, 11, rim);
 
-      // Baseball cap
-      outlineRect(ctx, 17 + hitShift, 5 + bob, 23, 8, cap, OUT, capHi, '#78350f');
-      px(ctx, 23 + hitShift, 6 + bob, 9, 5, '#fef3c7');
-      px(ctx, 27 + hitShift, 7 + bob, 2, 3, '#dc2626');
-      outlineRect(ctx, 27 + hitShift, 11 + bob, 18, 3, '#78350f', OUT, '#d97706');
+      // Right flicking arm & fingerless glove
+      pb.roundRect(cx + 10, 30 + bob, 6, 10, 3, jacket, '#0b0e17');
+      pb.rect(cx + 10, 36 + bob, 6, 2, '#f8fafc');
+      pb.drawGlovedHand(cx + 15 + lunge, 27 + bob + flick, SKIN_WARM, GLOVE_DARK);
 
-      // Flicking hand & flying szotyi shells
-      const flick = Math.round(Math.sin(t * 8) * (animState === 'lunge' ? 2.5 : 1.2));
-      outlineRect(ctx, 40 + lunge, 32 + bob, 6, 11, jacket, OUT, jacketHi);
-      outlineRect(ctx, 42 + lunge, 26 + bob + flick, 6, 5, '#eab292', OUT, '#ffd4b8');
+      // Bulging rounded bright-yellow Szotyi bag hugged by left arm
+      pb.ellipse(cx - 14, 41 + bob, 8.2, 8.8, bagGold, '#0b0e17');
+      pb.roundRect(cx - 20, 32 + bob, 12, 4, 1, bagGold, '#0b0e17');
+      pb.roundRect(cx - 18, 37 + bob, 8, 6, 1, { deep: '#090b12', sh: '#111827', base: '#1e293b', hi: '#334155' });
+      pb.rect(cx - 16, 39 + bob, 4, 2, '#fde047');
+      pb.drawGlovedHand(cx - 10, 43 + bob, SKIN_WARM, GLOVE_DARK);
+
+      // Collar
+      pb.roundRect(cx - 8, 26 + bob, 16, 5, 2, jacket, '#0b0e17');
+      pb.rect(cx - 4, 26 + bob, 8, 3, SKIN_WARM.sh);
+
+      // Spiky flaring 16-bit hair tufts
+      pb.tuft(cx - 17, 19 + bob, cx - 8, 14 + bob, cx - 9, 22 + bob, hair.base, hair.hi);
+      pb.tuft(cx - 15, 24 + bob, cx - 8, 19 + bob, cx - 8, 25 + bob, hair.sh);
+      pb.tuft(cx + 16, 19 + bob, cx + 8, 14 + bob, cx + 9, 22 + bob, hair.base, hair.hi);
+
+      // Rounded expressive face + cocky smirk with sunflower seed shell!
+      pb.ellipse(cx - 10, 20 + bob, 2.5, 3.0, SKIN_WARM, '#0b0e17');
+      pb.ellipse(cx + 10, 20 + bob, 2.5, 3.0, SKIN_WARM, '#0b0e17');
+      pb.ellipse(cx, 19.5 + bob, 9.6, 8.5, SKIN_WARM, '#0b0e17');
+      pb.rect(cx - 7, 22 + bob, 3, 2, '#f08d76', 120);
+      pb.rect(cx + 4, 22 + bob, 3, 2, '#f08d76', 120);
+      pb.rect(cx - 1, 21 + bob, 2, 2, SKIN_WARM.sh);
+      pb.rect(cx - 3, 24 + bob, 7, 2, '#7c2d12');
+      pb.rect(cx - 2, 24 + bob, 5, 1, '#ffffff');
+      // Sunflower seed sticking out corner of mouth
+      pb.rect(cx + 4, 24 + bob, 4, 2, '#0f172a');
+      pb.rect(cx + 5, 24 + bob, 2, 1, '#fef08a');
+      pb.drawAnimeEyes(
+        cx - 7,
+        cx + 2,
+        16 + bob,
+        isShiny ? '#9333ea' : '#0284c7',
+        isShiny ? '#581c87' : '#0c4a6e',
+        hair.deep,
+        { blink, angry: animState === 'lunge' }
+      );
+
+      // Rounded 16-bit baseball cap with white crest patch & curved forward-right brim
+      pb.ellipse(cx, 10.5 + bob, 11.4, 7.6, cap, '#0b0e17');
+      pb.roundRect(cx - 11, 10 + bob, 22, 4, 2, brim, '#0b0e17');
+      pb.ellipse(cx + 5.2, 12.6 + bob, 9.2, 2.8, brim, '#0b0e17');
+      pb.roundRect(cx - 2, 5 + bob, 6, 4, 1, { deep: '#cbd5e1', sh: '#e2e8f0', base: '#f8fafc', hi: '#ffffff' }, '#0b0e17');
+      pb.rect(cx, 6 + bob, 2, 2, '#dc2626');
+      pb.rect(cx - 9, 6 + bob, 3, 2, rim);
+
+      // Animated spinning striped szotyi shells flying outward!
       const count = animState === 'lunge' ? 4 : 3;
       for (let s = 0; s < count; s++) {
         const prog = (t * (animState === 'lunge' ? 2.6 : 1.5) + s * 0.28) % 1;
-        const sx = 37 + lunge + prog * 23;
-        const sy = 21 + bob - Math.sin(prog * Math.PI) * 12 + s * 2.5;
-        px(ctx, sx, sy, 3, 2, '#1e293b');
-        px(ctx, sx + 1, sy, 1, 2, '#fef08a');
+        const sx = cx + 8 + lunge + prog * 21;
+        const sy = 23 + bob - Math.sin(prog * Math.PI) * 14 + s * 2.4;
+        pb.rect(sx, sy, 3, 2, '#0f172a');
+        pb.set(sx + 1, sy, '#fef08a');
+        pb.set(sx + 1, sy + 1, '#ffffff');
       }
+
+      pb.autoOutline('#090b12');
+      pb.blitToCanvas();
       return true;
     }
 
@@ -246,48 +366,102 @@ export function drawDetailed1to10(speciesId: string, d: DetailedDrawContext): bo
     }
 
     case 'aluljaro_arpi': {
-      // #5 Aluljáró Árpi — charcoal hoodie, swaying crimson scarf, shaking golden coin cup
-      const hood = pick(isShiny, '#334155', '#312e81');
-      const hoodHi = pick(isShiny, '#64748b', '#818cf8');
-      const hoodSh = pick(isShiny, '#1e293b', '#1e1b4b');
-      const scarf = pick(isShiny, '#9f1239', '#059669');
-      const scarfHi = pick(isShiny, '#fb7185', '#6ee7b7');
+      // #5 Aluljáró Árpi — 16-bit sculpted charcoal hoodie, swaying crimson scarf & shaking golden coin cup
+      const hood: Ramp4 = isShiny
+        ? { deep: '#1e1b4b', sh: '#312e81', base: '#4f46e5', hi: '#818cf8', spec: '#e0e7ff' }
+        : { deep: '#0f172a', sh: '#1e293b', base: '#334155', hi: '#64748b', spec: '#cbd5e1' };
+      const hoodInner: Ramp4 = { deep: '#060911', sh: '#0f172a', base: '#1e293b', hi: '#334155' };
+      const scarf: Ramp4 = isShiny
+        ? { deep: '#064e3b', sh: '#047857', base: '#10b981', hi: '#6ee7b7', spec: '#d1fae5' }
+        : { deep: '#4c0519', sh: '#881337', base: '#be123c', hi: '#fb7185', spec: '#ffe4e6' };
+      const pants: Ramp4 = { deep: '#0f1626', sh: '#1e2a40', base: '#2c3d59', hi: '#4e658a' };
+      const goldCup: Ramp4 = { deep: '#78350f', sh: '#b45309', base: '#eab308', hi: '#fde047', spec: '#ffffff' };
+      const shoeUp: Ramp4 = isShiny
+        ? { deep: '#064e3b', sh: '#047857', base: '#059669', hi: '#6ee7b7' }
+        : { deep: '#0f172a', sh: '#1e293b', base: '#334155', hi: '#64748b' };
 
-      drawGroundShadow(ctx, 30, 59, 18);
-      drawLegsAndBoots(ctx, 19 + hitShift, 50, '#1e293b', '#475569', '#0f172a', '#64748b', 0, 5);
+      drawGroundShadow(ctx, 29, 59.5, 16);
+      if (isShiny) drawAura(ctx, 30, 32, 26, 'rgba(110,231,183,0.18)', 'rgba(110,231,183,0)');
 
-      outlineRect(ctx, 15 + hitShift, 29 + bob, 27, 22, hood, OUT, hoodHi, hoodSh);
-      outlineRect(ctx, 14 + hitShift, 8 + bob, 29, 23, '#475569', OUT, '#94a3b8', hoodSh);
-      px(ctx, 14 + hitShift, 9 + bob, 1, 21, rim);
-
-      // Draped wool scarf with swaying tail
-      outlineRect(ctx, 18 + hitShift, 27 + bob, 21, 5, scarf, OUT, scarfHi, '#4c0519');
-      const tailWave = Math.round(Math.sin(t * 4) * 1.8);
-      outlineRect(ctx, 21 + hitShift + tailWave, 32 + bob, 6, 12, scarf, OUT, scarfHi, '#4c0519');
-      px(ctx, 21 + hitShift + tailWave, 42 + bob, 6, 2, '#fda4af');
-      outlineRect(ctx, 21 + hitShift, 44 + bob, 15, 7, hoodSh, OUT, '#475569');
-
-      // Face inside cozy hood
-      outlineRect(ctx, 20 + hitShift, 13 + bob, 17, 14, '#e8b394', OUT, '#ffd5bc', '#b87d60');
-      px(ctx, 20 + hitShift, 13 + bob, 17, 2, '#b87d60');
-      drawExpressiveEyes(ctx, 22 + hitShift, 30 + hitShift, 17 + bob, blink, '#3b2419', '#0f172a');
-      px(ctx, 27 + hitShift, 21 + bob, 4, 2, '#d48870');
-      for (let sx = 22; sx < 36; sx += 2) px(ctx, sx + hitShift, 25 + bob, 1, 2, '#5c3c2e');
-
-      // Left arm
-      outlineRect(ctx, 9 + hitShift, 34 + bob, 7, 13, hood, OUT, hoodHi);
-      outlineRect(ctx, 10 + hitShift, 46 + bob, 5, 4, '#475569', OUT);
-
-      // Shaking golden coin cup & jumping coins
+      const pb = new PixelBuffer64(ctx);
+      const cx = 27 + hitShift;
+      const tailWave = Math.round(Math.sin(t * 4.2) * 1.9);
       const shakeX = Math.round(Math.sin(t * 13) * (animState === 'lunge' ? 2.5 : 1.3));
       const shakeY = Math.round(Math.cos(t * 13) * 0.9);
-      outlineRect(ctx, 40 + lunge, 33 + bob, 7, 11, hood, OUT, hoodHi);
-      outlineRect(ctx, 42 + lunge + shakeX, 25 + bob + shakeY, 13, 13, '#d97706', OUT, '#fde047', '#92400e');
-      px(ctx, 43 + lunge + shakeX, 25 + bob + shakeY, 11, 2, '#fef08a');
+
+      // Cuffed slate jeans & dark chunky boots
+      pb.roundRect(cx - 10, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.roundRect(cx + 2, 44, 8, 9, 2, pants, '#0b0e17');
+      pb.drawChunkyShoe(cx - 6, 59, shoeUp, scarf, '#cbd5e1', '#facc15');
+      pb.drawChunkyShoe(cx + 6, 59, shoeUp, scarf, '#cbd5e1', '#facc15');
+
+      // Bulky layered hoodie torso & rounded kangaroo pocket
+      pb.roundRect(cx - 12, 28 + bob, 24, 18, 5, hood, '#0b0e17');
+      pb.roundRect(cx - 7, 39 + bob, 14, 6, 2, hoodInner, '#0b0e17');
+      pb.rect(cx - 11, 29 + bob, 1, 13, rim);
+
+      // Left arm & chunky fingerless glove
+      pb.roundRect(cx - 16, 31 + bob, 6, 12, 3, hood, '#0b0e17');
+      pb.drawGlovedHand(cx - 13, 44 + bob, SKIN_WARM, GLOVE_DARK);
+
+      // Right arm reaching out holding the coin cup
+      pb.roundRect(cx + 10, 31 + bob, 7, 10, 3, hood, '#0b0e17');
+
+      // Oversized sculpted cozy rounded hood framing face
+      pb.ellipse(cx, 18 + bob, 13.5, 13.0, hood, '#0b0e17');
+      pb.ellipse(cx, 19.2 + bob, 10.6, 9.6, hoodInner, '#0b0e17');
+      // Rim highlight across hood crest
+      pb.rect(cx - 8, 7 + bob, 4, 2, hood.spec ?? '#cbd5e1');
+      pb.rect(cx - 11, 12 + bob, 2, 6, rim);
+
+      // Warm face inside hood + sleepy-cool expressive anime eyes & subtle stubble
+      pb.ellipse(cx, 20.5 + bob, 8.6, 7.6, SKIN_WARM, '#0b0e17');
+      // Soft hood cast shadow over forehead
+      pb.rect(cx - 7, 14 + bob, 14, 2, SKIN_WARM.sh);
+      pb.rect(cx - 1, 22 + bob, 2, 2, SKIN_WARM.sh);
+      for (let sx = cx - 5; sx <= cx + 5; sx += 2) pb.set(sx, 26 + bob, '#3f2c24', 185);
+      pb.rect(cx - 3, 25 + bob, 6, 1, '#7c3f34');
+      pb.drawAnimeEyes(
+        cx - 6,
+        cx + 2,
+        17 + bob,
+        isShiny ? '#10b981' : '#64748b',
+        isShiny ? '#064e3b' : '#1e293b',
+        '#1e293b',
+        { blink, sleepy: animState !== 'lunge', angry: animState === 'lunge' }
+      );
+
+      // Thick draped crimson wool scarf + striped swaying tail
+      pb.roundRect(cx - 11, 26 + bob, 22, 6, 3, scarf, '#0b0e17');
+      pb.roundRect(cx - 6 + tailWave, 31 + bob, 6, 13, 2, scarf, '#0b0e17');
+      pb.rect(cx - 5 + tailWave, 39 + bob, 4, 2, '#fda4af');
+      pb.rect(cx - 5 + tailWave, 42 + bob, 4, 1, '#fef08a');
+      pb.rect(cx - 8, 27 + bob, 5, 1, scarf.hi);
+
+      // Gleaming rounded golden coin cup & animated bouncing forint coins!
+      const cupX = 48 + lunge + shakeX;
+      const cupY = 33 + bob + shakeY;
+      pb.roundRect(cupX - 6, cupY - 6, 12, 13, 3, goldCup, '#0b0e17');
+      pb.ellipse(cupX, cupY - 5, 5.6, 2.2, { deep: '#451a03', sh: '#78350f', base: '#fde047', hi: '#ffffff' }, '#0b0e17');
+      pb.rect(cupX - 4, cupY - 2, 2, 7, '#ffffff', 160);
+      pb.drawGlovedHand(cupX - 5, cupY + 5, SKIN_WARM, GLOVE_DARK);
+
       const jump1 = Math.abs(Math.sin(t * 8.5)) * (animState === 'lunge' ? 12 : 8);
       const jump2 = Math.abs(Math.cos(t * 10)) * 7;
-      outlineRect(ctx, 43 + lunge + shakeX, 19 + bob - jump1, 4, 4, '#facc15', OUT, '#ffffff');
-      outlineRect(ctx, 49 + lunge + shakeX, 21 + bob - jump2, 4, 4, '#cbd5e1', OUT, '#ffffff');
+      pb.ellipse(cupX - 2, 22 + bob - jump1, 2.4, 2.4, goldCup, '#0b0e17');
+      pb.set(cupX - 3, 21 + bob - jump1, '#ffffff');
+      pb.ellipse(
+        cupX + 3,
+        24 + bob - jump2,
+        2.3,
+        2.3,
+        { deep: '#475569', sh: '#94a3b8', base: '#cbd5e1', hi: '#ffffff' },
+        '#0b0e17'
+      );
+      pb.set(cupX + 2, 23 + bob - jump2, '#ffffff');
+
+      pb.autoOutline('#090b12');
+      pb.blitToCanvas();
       return true;
     }
 

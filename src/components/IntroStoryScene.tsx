@@ -14,6 +14,7 @@ import {
 } from './HeroSprites';
 import { BaitItemSprite } from './PixelSprites';
 import { DualTypeBadges } from './TypeBadge';
+import { BAG_STYLES, BAG_SWATCHES } from './AppearanceCustomizerPanel';
 
 interface IntroStorySceneProps {
   initialAppearance?: PlayerAppearance;
@@ -229,6 +230,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       hatStyle: pick(HAT_STYLES).id,
       jacketColor: pick(JACKET_SWATCHES),
       pantsColor: pick(PANTS_SWATCHES),
+      bagStyle: pick(BAG_STYLES).id,
+      bagColor: pick(BAG_SWATCHES),
       hasGlasses: Math.random() > 0.65,
       hasBeard: Math.random() > 0.65
     }));
@@ -1043,6 +1046,50 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     ))}
                   </div>
                 </div>
+              </div>
+
+              <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                <span className="text-slate-400">Táska</span>
+                <div className="flex flex-wrap gap-1">
+                  {BAG_STYLES.map((bg) => (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playSelect();
+                        setAppearance((p) => ({ ...p, bagStyle: bg.id }));
+                      }}
+                      className={`px-2 py-1 border text-[11px] transition-colors ${
+                        (appearance.bagStyle || 'classic') === bg.id
+                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                          : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                      }`}
+                    >
+                      {bg.label}
+                    </button>
+                  ))}
+                </div>
+                {(appearance.bagStyle || 'classic') !== 'none' && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {BAG_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Táska szín ${hex}`}
+                        onClick={() => {
+                          soundFx.playSelect();
+                          setAppearance((p) => ({ ...p, bagColor: hex }));
+                        }}
+                        className={`w-6 h-6 border transition-transform ${
+                          (appearance.bagColor || '#3b82f6') === hex
+                            ? 'border-amber-300 scale-110 ring-1 ring-amber-300'
+                            : 'border-slate-700'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>
