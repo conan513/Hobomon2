@@ -76,14 +76,14 @@ export const ELEVATOR_CONFIGS: Record<PanelFloorId, ElevatorFloorConfig> = {
     floorIndex: 0,
     shortCode: 'F',
     label: 'Földszint',
-    subtitle: 'Kapualj & kijárat a Blahára',
-    spawnX: 2,
-    spawnY: 4,
-    door: { left: 12.4, top: 15.2, width: 6.1, height: 22.8 },
-    indicator: { left: 13.4, top: 9.8, width: 4.2, height: 2.9 },
-    button: { left: 22.6, top: 24.6 },
-    interactX: 2.0,
-    interactY: 4.0
+    subtitle: 'Kapualj & kijárat az udvarra',
+    spawnX: 17,
+    spawnY: 8,
+    door: { left: 62.6, top: 32.0, width: 7.05, height: 44.1 },
+    indicator: { left: 64.7, top: 22.8, width: 2.86, height: 3.6 },
+    button: { left: 71.97, top: 51.8 },
+    interactX: 17.85,
+    interactY: 8.2
   }
 };
 

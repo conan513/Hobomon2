@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CREATURES, STARTER_IDS } from '../data/creatures';
-import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance } from '../types/game';
+import {
+  DEFAULT_PLAYER_APPEARANCE,
+  DEFAULT_PLAYER_BACKSTORY,
+  HeroGender,
+  PlayerAppearance,
+  PlayerBackstory
+} from '../types/game';
 import { PANEL_INTRO_BACKDROPS } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
 import { DEFAULT_SEASON, START_GAME_MINUTES } from '../utils/timeOfDay';
 import { MirrorCustomizerModal } from './AppearanceCustomizerPanel';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
+import { BusWindowMotionCanvas } from './BusWindowMotionCanvas';
 import { DetailedStarterSprite } from './DetailedStarters';
 import {
   HeroCustomSprite,
@@ -16,11 +23,24 @@ import { DualTypeBadges } from './TypeBadge';
 
 interface IntroStorySceneProps {
   initialAppearance?: PlayerAppearance;
-  onComplete: (starterSpeciesId: string, appearance: PlayerAppearance) => void;
+  initialBackstory?: PlayerBackstory;
+  onComplete: (
+    starterSpeciesId: string,
+    appearance: PlayerAppearance,
+    backstory: PlayerBackstory
+  ) => void;
   onBackToTitle: () => void;
 }
 
 type IntroBeat =
+  | 'bus_birth'
+  | 'bus_kindergarten'
+  | 'bus_rival'
+  | 'bus_school'
+  | 'bus_career_check'
+  | 'bus_career_detail'
+  | 'bus_outro'
+  | 'doorway_dark'
   | 'bedroom_sleep'
   | 'bedroom_shout'
   | 'bedroom_gear'
@@ -32,6 +52,14 @@ type IntroBeat =
   | 'bathroom_recruit';
 
 const BEAT_ORDER: IntroBeat[] = [
+  'bus_birth',
+  'bus_kindergarten',
+  'bus_rival',
+  'bus_school',
+  'bus_career_check',
+  'bus_career_detail',
+  'bus_outro',
+  'doorway_dark',
   'bedroom_sleep',
   'bedroom_shout',
   'bedroom_gear',
@@ -75,6 +103,7 @@ const SILHOUETTE_APPEARANCE: PlayerAppearance = {
 
 export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   initialAppearance,
+  initialBackstory,
   onComplete,
   onBackToTitle
 }) => {
@@ -82,6 +111,30 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const [appearance, setAppearance] = useState<PlayerAppearance>(
     initialAppearance || DEFAULT_PLAYER_APPEARANCE
   );
+  const [backstory, setBackstory] = useState<PlayerBackstory>(
+    initialBackstory || DEFAULT_PLAYER_BACKSTORY
+  );
+  const [birthInput, setBirthInput] = useState<string>(
+    initialBackstory?.birthYear || ''
+  );
+  const [rivalInput, setRivalInput] = useState<string>(
+    initialBackstory?.rivalName || ''
+  );
+  const [schoolInput, setSchoolInput] = useState<string>(
+    initialBackstory?.schoolName || ''
+  );
+  const [professionInput, setProfessionInput] = useState<string>(
+    initialBackstory?.profession || ''
+  );
+  const [workplaceInput, setWorkplaceInput] = useState<string>(
+    initialBackstory?.workplaceName || ''
+  );
+  const [positionInput, setPositionInput] = useState<string>(
+    initialBackstory?.jobPosition || ''
+  );
+  const [busFadeToBed, setBusFadeToBed] = useState<boolean>(false);
+  const [sleepTransition, setSleepTransition] = useState<'idle' | 'closing' | 'opening'>('idle');
+  const [doorStep, setDoorStep] = useState<number>(0);
   const [hasRevealedSelf, setHasRevealedSelf] = useState<boolean>(false);
   const [mirrorModalOpen, setMirrorModalOpen] = useState<boolean>(false);
   const [selectedStarter, setSelectedStarter] = useState<string>(STARTER_IDS[0]);
@@ -107,6 +160,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const timersRef = useRef<number[]>([]);
 
   const beat = BEAT_ORDER[beatIndex];
+  const isBus =
+    beat === 'bus_birth' ||
+    beat === 'bus_kindergarten' ||
+    beat === 'bus_rival' ||
+    beat === 'bus_school' ||
+    beat === 'bus_career_check' ||
+    beat === 'bus_career_detail' ||
+    beat === 'bus_outro';
+  const isDoorway = beat === 'doorway_dark';
   const isBathroom =
     beat === 'bathroom_enter' ||
     beat === 'bathroom_mirror' ||
@@ -135,17 +197,31 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   useEffect(() => {
     clearTimers();
-    if (beat === 'bedroom_shout') {
+    if (beat === 'doorway_dark') {
       setThoughtBubble(null);
-      soundFx.playShout();
+      setDoorStep(0);
+      timersRef.current.push(
+        window.setTimeout(() => {
+          setDoorStep(1);
+          soundFx.playKeysJingle();
+        }, 180),
+        window.setTimeout(() => {
+          setDoorStep(2);
+          soundFx.playDoorOpen();
+        }, 1350),
+        window.setTimeout(() => {
+          setDoorStep(3);
+          soundFx.playDoorClose();
+        }, 2650)
+      );
+    } else if (beat === 'bedroom_shout') {
+      setThoughtBubble(null);
       setShoutStep(1);
       timersRef.current.push(
         window.setTimeout(() => {
-          soundFx.playAlert();
           setShoutStep(2);
         }, 650),
         window.setTimeout(() => {
-          soundFx.playShout();
           setShoutStep(3);
         }, 1400)
       );
@@ -159,33 +235,31 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         // Step 1: swing legs off the side of the bed while leaning forward
         window.setTimeout(() => {
           setGearWalkStep(1);
-          soundFx.playStep();
         }, 420),
         // Step 2: drop clumsily onto the rug beside the bed
         window.setTimeout(() => {
           setGearWalkStep(2);
-          soundFx.playWobble();
         }, 980),
         // Step 3: slowly straighten back up and turn left toward the nightstand
         window.setTimeout(() => {
           setGearWalkStep(3);
-          soundFx.playStep();
         }, 1480),
-        // Step 4: shuffle left to the nightstand
+        // Step 4: swap to standing hero mounted cleanly at bedside (30%) so CSS transition starts from 30%
         window.setTimeout(() => {
           setGearWalkStep(4);
-          setIsHeroWalking(true);
-          soundFx.playStep();
+          setIsHeroWalking(false);
         }, 1900),
-        window.setTimeout(() => soundFx.playStep(), 2280),
-        window.setTimeout(() => soundFx.playStep(), 2660),
-        // Step 5: arrive at the nightstand and pick up apró & cigi
+        // Step 5: smoothly walk left from 30% to the nightstand (16%)
         window.setTimeout(() => {
           setGearWalkStep(5);
+          setIsHeroWalking(true);
+        }, 1960),
+        // Step 6: arrive at the nightstand and pick up apró & cigi
+        window.setTimeout(() => {
+          setGearWalkStep(6);
           setIsHeroWalking(false);
-          soundFx.playCoin();
           triggerBurst(0.085, 0.72, '#fde047');
-        }, 3060)
+        }, 3120)
       );
     } else if (beat === 'bedroom_to_bath') {
       // Walk from the nightstand (16%) across the room to the new bathroom entrance under the right window (78.1%)
@@ -196,13 +270,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         window.setTimeout(() => {
           setBathDoorWalkStep(1);
           setIsHeroWalking(true);
-          soundFx.playStep();
         }, 80),
-        window.setTimeout(() => soundFx.playStep(), 440),
-        window.setTimeout(() => soundFx.playStep(), 800),
-        window.setTimeout(() => soundFx.playStep(), 1160),
-        window.setTimeout(() => soundFx.playStep(), 1520),
-        window.setTimeout(() => soundFx.playStep(), 1880),
         window.setTimeout(() => {
           setBathDoorWalkStep(2);
           setIsHeroWalking(false);
@@ -224,12 +292,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         window.setTimeout(() => {
           setBathWalkStep(1);
           setIsHeroWalking(true);
-          soundFx.playStep();
           showThought(BATHROOM_THOUGHTS[0]);
         }, 220),
-        window.setTimeout(() => soundFx.playStep(), 620),
-        window.setTimeout(() => soundFx.playStep(), 1020),
-        window.setTimeout(() => soundFx.playStep(), 1420),
         // Brief pause passing the bathtub/shower curtain with 2nd thought
         window.setTimeout(() => {
           setBathWalkStep(2);
@@ -240,10 +304,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         window.setTimeout(() => {
           setBathWalkStep(3);
           setIsHeroWalking(true);
-          soundFx.playStep();
         }, 3250),
-        window.setTimeout(() => soundFx.playStep(), 3650),
-        window.setTimeout(() => soundFx.playStep(), 4050),
         // Stop in front of the mirror with 3rd thought
         window.setTimeout(() => {
           setBathWalkStep(4);
@@ -266,19 +327,16 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       }
     } else if (beat === 'bathroom_noise') {
       setThoughtBubble(null);
-      soundFx.playAlert();
       setNoiseStep(1);
       setIsHeroWalking(true);
       timersRef.current.push(
         window.setTimeout(() => setIsHeroWalking(false), 680),
         window.setTimeout(() => {
-          soundFx.playMysteryWhistle();
           setNoiseStep(2);
-        }, 750),
+        }, 900),
         window.setTimeout(() => {
-          soundFx.playSelect();
           setNoiseStep(3);
-        }, 1500)
+        }, 1750)
       );
     } else if (beat === 'bathroom_reveal') {
       setThoughtBubble(null);
@@ -289,7 +347,6 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     } else if (beat === 'bathroom_recruit') {
       setThoughtBubble(null);
       setTossActive(true);
-      soundFx.playThrow();
       const targetX =
         selectedStarter === STARTER_IDS[0]
           ? 0.391
@@ -297,10 +354,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           ? 0.487
           : 0.584;
       timersRef.current.push(
-        window.setTimeout(() => soundFx.playWobble(), 340),
         window.setTimeout(() => {
           setTossActive(false);
-          soundFx.playCaptureSuccess();
           triggerBurst(targetX, 0.54, '#fde047');
         }, 680)
       );
@@ -313,15 +368,108 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     name: app.name.trim() || DEFAULT_PLAYER_APPEARANCE.name
   });
 
+  const cleanBackstory = (bs: PlayerBackstory): PlayerBackstory => ({
+    birthYear: bs.birthYear.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear,
+    gender: bs.gender,
+    rivalName: bs.rivalName.trim() || DEFAULT_PLAYER_BACKSTORY.rivalName,
+    schoolName: bs.schoolName.trim() || DEFAULT_PLAYER_BACKSTORY.schoolName,
+    profession: bs.profession.trim() || DEFAULT_PLAYER_BACKSTORY.profession,
+    worksInField: bs.worksInField,
+    workplaceName: bs.workplaceName.trim() || DEFAULT_PLAYER_BACKSTORY.workplaceName,
+    jobPosition: bs.worksInField
+      ? undefined
+      : bs.jobPosition?.trim() || DEFAULT_PLAYER_BACKSTORY.jobPosition
+  });
+
+  const fadeToBeat = (targetBeat: IntroBeat) => {
+    setBusFadeToBed(true);
+    window.setTimeout(() => {
+      setBeatIndex(BEAT_ORDER.indexOf(targetBeat));
+      window.setTimeout(() => setBusFadeToBed(false), 120);
+    }, 340);
+  };
+
+  const transitionFromBusToDoorway = () => {
+    fadeToBeat('doorway_dark');
+  };
+
+  const transitionFromBusToBedroom = () => {
+    fadeToBeat('bedroom_sleep');
+  };
+
+  const transitionFromDoorwayToBedroom = () => {
+    if (sleepTransition !== 'idle') return;
+    clearTimers();
+    soundFx.playBedCollapse();
+    setSleepTransition('closing');
+    window.setTimeout(() => {
+      setBeatIndex(BEAT_ORDER.indexOf('bedroom_sleep'));
+      setSleepTransition('opening');
+      window.setTimeout(() => {
+        setSleepTransition('idle');
+      }, 1150);
+    }, 920);
+  };
+
+  const commitCurrentBusStepAndAdvance = () => {
+    if (beat === 'bus_birth') {
+      const val = birthInput.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear;
+      setBirthInput(val);
+      setBackstory((prev) => ({ ...prev, birthYear: val }));
+      setBeatIndex(BEAT_ORDER.indexOf('bus_kindergarten'));
+      return;
+    }
+    if (beat === 'bus_rival') {
+      const val = rivalInput.trim() || DEFAULT_PLAYER_BACKSTORY.rivalName;
+      setRivalInput(val);
+      setBackstory((prev) => ({ ...prev, rivalName: val }));
+      setBeatIndex(BEAT_ORDER.indexOf('bus_school'));
+      return;
+    }
+    if (beat === 'bus_school') {
+      const schoolVal = schoolInput.trim() || DEFAULT_PLAYER_BACKSTORY.schoolName;
+      const profVal = professionInput.trim() || DEFAULT_PLAYER_BACKSTORY.profession;
+      setSchoolInput(schoolVal);
+      setProfessionInput(profVal);
+      setBackstory((prev) => ({ ...prev, schoolName: schoolVal, profession: profVal }));
+      setBeatIndex(BEAT_ORDER.indexOf('bus_career_check'));
+      return;
+    }
+    if (beat === 'bus_career_detail') {
+      const wpVal = workplaceInput.trim() || DEFAULT_PLAYER_BACKSTORY.workplaceName;
+      const posVal = positionInput.trim() || DEFAULT_PLAYER_BACKSTORY.jobPosition || 'dolgozó';
+      setWorkplaceInput(wpVal);
+      setPositionInput(posVal);
+      setBackstory((prev) => ({
+        ...prev,
+        workplaceName: wpVal,
+        jobPosition: prev.worksInField ? undefined : posVal
+      }));
+      setBeatIndex(BEAT_ORDER.indexOf('bus_outro'));
+      return;
+    }
+    if (beat === 'bus_outro') {
+      transitionFromBusToDoorway();
+    }
+  };
+
+  const handleChooseGender = (gender: HeroGender) => {
+    setBackstory((prev) => ({ ...prev, gender }));
+    setBeatIndex(BEAT_ORDER.indexOf('bus_rival'));
+  };
+
+  const handleChooseCareerMatch = (worksInField: boolean) => {
+    setBackstory((prev) => ({ ...prev, worksInField }));
+    setBeatIndex(BEAT_ORDER.indexOf('bus_career_detail'));
+  };
+
   const openMirrorCustomizer = () => {
-    soundFx.playSelect();
     setThoughtBubble(null);
     setHasRevealedSelf(true);
     setMirrorModalOpen(true);
   };
 
   const closeMirrorCustomizer = () => {
-    soundFx.playSelect();
     setMirrorModalOpen(false);
     setHasRevealedSelf(true);
     setThoughtBubble(null);
@@ -333,9 +481,34 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const advanceBeat = () => {
     if (mirrorModalOpen) return;
     if (beat === 'bathroom_reveal') return;
+    if (
+      beat === 'bus_kindergarten' ||
+      beat === 'bus_career_check'
+    ) {
+      return;
+    }
+    if (
+      beat === 'bus_birth' ||
+      beat === 'bus_rival' ||
+      beat === 'bus_school' ||
+      beat === 'bus_career_detail' ||
+      beat === 'bus_outro'
+    ) {
+      commitCurrentBusStepAndAdvance();
+      return;
+    }
+    if (beat === 'doorway_dark') {
+      if (sleepTransition !== 'idle') return;
+      if (doorStep < 3) {
+        clearTimers();
+        setDoorStep(3);
+        return;
+      }
+      transitionFromDoorwayToBedroom();
+      return;
+    }
     if (beat === 'bathroom_enter') {
       clearTimers();
-      soundFx.playSelect();
       setBathFadeIn(false);
       setIsHeroWalking(false);
       setBathWalkStep(4);
@@ -347,13 +520,11 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       return;
     }
     if (beat === 'bathroom_noise') {
-      soundFx.playCurtainSlide();
       setBeatIndex(BEAT_ORDER.indexOf('bathroom_reveal'));
       return;
     }
-    soundFx.playSelect();
     if (beat === 'bathroom_recruit') {
-      onComplete(selectedStarter, cleanAppearance(appearance));
+      onComplete(selectedStarter, cleanAppearance(appearance), cleanBackstory(backstory));
       return;
     }
     setBeatIndex((i) => Math.min(BEAT_ORDER.length - 1, i + 1));
@@ -388,17 +559,28 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const handleOpenCurtain = () => {
     if (beat !== 'bathroom_noise') return;
-    soundFx.playCurtainSlide();
     setBeatIndex(BEAT_ORDER.indexOf('bathroom_reveal'));
   };
 
   const handlePickStarter = () => {
-    soundFx.playSelect();
     setBeatIndex(BEAT_ORDER.indexOf('bathroom_recruit'));
   };
 
+  const skipToBedroom = () => {
+    clearTimers();
+    setBackstory((prev) => cleanBackstory({
+      ...prev,
+      birthYear: birthInput.trim() || prev.birthYear,
+      rivalName: rivalInput.trim() || prev.rivalName,
+      schoolName: schoolInput.trim() || prev.schoolName,
+      profession: professionInput.trim() || prev.profession,
+      workplaceName: workplaceInput.trim() || prev.workplaceName,
+      jobPosition: positionInput.trim() || prev.jobPosition
+    }));
+    transitionFromBusToBedroom();
+  };
+
   const skipToBathroom = () => {
-    soundFx.playSelect();
     clearTimers();
     setBeatIndex(BEAT_ORDER.indexOf('bathroom_enter'));
   };
@@ -408,7 +590,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       return [
         // Warm highlight at the nightstand while picking up coins & cigi
         ...(beat === 'bedroom_gear'
-          ? [{ xPct: 0.08, yPct: 0.69, radius: 190, color: '255, 204, 118', intensity: gearWalkStep >= 5 ? 0.36 : 0.24 }]
+          ? [{ xPct: 0.08, yPct: 0.69, radius: 190, color: '255, 204, 118', intensity: gearWalkStep >= 6 ? 0.36 : 0.24 }]
           : []),
         // Red alarm clock pulse
         {
@@ -473,8 +655,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       return {
         left: '27.5%',
         top: '66.5%',
-        legsDeg: -86,
-        torsoDeg: -86,
+        legsDeg: -90,
+        torsoDeg: -90,
         facing: 'right' as const,
         transition: 'left 340ms ease-out, top 340ms ease-out',
         limbTransition: 'transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1)'
@@ -484,8 +666,8 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       return {
         left: '27.5%',
         top: '66.5%',
-        legsDeg: -86,
-        torsoDeg: -4,
+        legsDeg: -90,
+        torsoDeg: 2,
         facing: 'right' as const,
         transition: 'left 340ms ease-out, top 340ms ease-out',
         limbTransition: 'transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1)'
@@ -496,7 +678,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       return {
         left: '27.5%',
         top: '66.5%',
-        legsDeg: -86,
+        legsDeg: -90,
         torsoDeg: 14,
         facing: 'right' as const,
         transition: 'left 380ms ease-in-out, top 380ms ease-in-out',
@@ -541,7 +723,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const bedroomHeroPlacement = (() => {
     if (beat === 'bedroom_gear') {
-      if (gearWalkStep === 4) {
+      if (gearWalkStep === 5) {
         return {
           left: '16%',
           bottom: '6%',
@@ -550,7 +732,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           transition: 'left 1150ms linear, bottom 1150ms linear'
         };
       }
-      if (gearWalkStep >= 5) {
+      if (gearWalkStep >= 6) {
         return {
           left: '16%',
           bottom: '6%',
@@ -627,9 +809,66 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     ? appearance.name.trim() || 'Hősünk'
     : 'Hősünk';
 
+  const safeBirth = backstory.birthYear.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear;
+  const safeRival = backstory.rivalName.trim() || DEFAULT_PLAYER_BACKSTORY.rivalName;
+  const safeSchool = backstory.schoolName.trim() || DEFAULT_PLAYER_BACKSTORY.schoolName;
+  const safeProf = backstory.profession.trim() || DEFAULT_PLAYER_BACKSTORY.profession;
+  const safeWork = backstory.workplaceName.trim() || DEFAULT_PLAYER_BACKSTORY.workplaceName;
+  const safePos = backstory.jobPosition?.trim() || DEFAULT_PLAYER_BACKSTORY.jobPosition || 'dolgozó';
+
   const storyCopy: Partial<
     Record<IntroBeat, { speaker: string; role: string; text: string }>
   > = {
+    bus_birth: {
+      speaker: 'Hősünk',
+      role: '02:14 · Éjszakai busz',
+      text: 'Kattog az éjszakai busz a sötét sugárúton… Kint már alig ég valami, bent meg csak hallgatag sziluettek zötyögnek velem. Állok a kapaszkodónál, és azon jár az eszem, hogyan is jutottam idáig. Minden még akkor kezdődött, amikor megszülettem…'
+    },
+    bus_kindergarten: {
+      speaker: 'Hősünk',
+      role: `${safeBirth} · Óvodás évek`,
+      text: `Szóval ${safeBirth}… még az oviban esett le, milyen is vagyok valójában, és ki is vagyok én. A homokozóban még minden olyan egyszerűnek tűnt.`
+    },
+    bus_rival: {
+      speaker: 'Hősünk',
+      role: 'Általános iskola · Rivális',
+      text: `Aztán jött a suli. Ott lett egy igazán jó barátom, aki egyben az állandó riválisom is volt — ${
+        backstory.gender === 'lány' ? 'lányként' : 'srácként'
+      } is mindig mindenben versenyeztünk: ki ér be előbb, kié a jobb jegy, ki bírja tovább!`
+    },
+    bus_school: {
+      speaker: 'Hősünk',
+      role: `Középiskola · ${safeRival} emléke`,
+      text: `${safeRival} mellett sosem unatkoztam… De aztán elváltak útjaink, én pedig belevágtam a továbbtanulásba. Milyen iskolába is jártam, és mit tanultam?`
+    },
+    bus_career_check: {
+      speaker: 'Hősünk',
+      role: safeSchool,
+      text: `Miután kijártam a(z) ${safeSchool} padjait mint ${safeProf}, eljött a nagy kérdés: sikerült-e egyáltalán a szakmámban elhelyezkednem?`
+    },
+    bus_career_detail: backstory.worksInField
+      ? {
+          speaker: 'Hősünk',
+          role: 'Szakmában dolgozik',
+          text: `Valami csoda folytán tényleg ${safeProf}ként kaptam melót! Végre nem volt hiába a sok tanulás… Hol is dolgozom most?`
+        }
+      : {
+          speaker: 'Hősünk',
+          role: 'Más irány',
+          text: `Hát persze, hogy nem ${safeProf}ként kötöttem ki… Mint majdnem mindenki, én is egészen más irányba sodródtam. Milyen cégnél és milyen pozícióban is vagyok most?`
+        },
+    bus_outro: {
+      speaker: 'Hősünk',
+      role: '02:38 · Panel megálló',
+      text: backstory.worksInField
+        ? `${safeBirth} óta hosszú utat jártam be. Néha még eszembe jut ${safeRival} és a régi sulis versenyek… Ma meg már a(z) ${safeWork} falai közt tolom ${safeProf}ként. Mindjárt itt a megállóm a panelnél — csak haza akarok érni és aludni egyet.`
+        : `${safeBirth} óta hosszú utat jártam be. Néha még eszembe jut ${safeRival} és a régi sulis versenyek… ${safeProf}nak tanultam a(z) ${safeSchool} suliban, aztán mégis a(z) ${safeWork} cégnél kötöttem ki mint ${safePos}. Mindjárt itt a megállóm a panelnél — csak haza akarok érni és aludni egyet.`
+    },
+    doorway_dark: {
+      speaker: 'Hősünk',
+      role: '02:43 · Sötét előszoba',
+      text: '„Túl fáradt vagyok, már nem is érdekel… ma büdösen fogok lefeküdni.”'
+    },
     bedroom_sleep: {
       speaker: 'Narrátor',
       role: '02:47 · Panel hálószoba',
@@ -699,87 +938,410 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         }`}
       >
         {/* HD-2D Pixel Backdrop */}
-        <img
-          src={isBathroom ? PANEL_INTRO_BACKDROPS.bathroom : PANEL_INTRO_BACKDROPS.bedroom}
-          alt={
-            isBathroom
-              ? 'Panel lakás fürdőszoba tükörrel és káddal'
-              : 'Panel lakás hálószoba éjszaka'
-          }
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
-        />
+        {isBus ? (
+          <div className="absolute inset-0 animate-bus-ride z-[10]">
+            <BusWindowMotionCanvas className="absolute inset-0 w-full h-full z-[4]" />
+            <img
+              src={PANEL_INTRO_BACKDROPS.bus}
+              alt="Sötét éjszakai busz belseje utas-sziluettekkel"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.86] contrast-[1.08] z-[10]"
+            />
 
-        {/* Exact same 6-layer Atmospheric Lighting Pipeline as OverworldMap */}
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          layer="backdrop"
-          className="absolute inset-0 w-full h-full z-[3]"
-        />
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
-          layer="beams_back"
-          className="absolute inset-0 w-full h-full"
-        />
+            {/* Subtle passing amber sodium streetlight sheen across the bus interior */}
+            <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none z-[12]">
+              <div
+                className="absolute -inset-y-8 w-[18%] mix-blend-screen animate-bus-lamp-sweep"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.11) 45%, rgba(245,158,11,0.16) 55%, transparent 100%)'
+                }}
+              />
+              <div
+                className="absolute -inset-y-8 w-[11%] mix-blend-screen animate-bus-lamp-sweep"
+                style={{
+                  animationDelay: '-2.3s',
+                  animationDuration: '3.9s',
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(255,214,120,0.09) 50%, transparent 100%)'
+                }}
+              />
+            </div>
 
-        {/* Uniform ambient vignette matching OverworldMap */}
+            {/* Subtle flickering warm ceiling strip wash */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[34%] pointer-events-none z-[14] mix-blend-screen animate-bus-ceiling-flicker"
+              style={{
+                background:
+                  'radial-gradient(ellipse 62% 75% at 50% 0%, rgba(255,220,160,0.38) 0%, transparent 72%)'
+              }}
+            />
+
+            {/* Deep moody darkness vignette so only human silhouettes read clearly */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none z-[18]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 76% 68% at 50% 45%, rgba(7,10,17,0.08) 0%, rgba(5,8,15,0.62) 78%, rgba(2,4,9,0.88) 100%)'
+              }}
+            />
+
+            {/* Hero standing silhouette inside the bus aisle facing the foreground grab pole */}
+            <div
+              className="absolute pointer-events-none flex items-end justify-center z-[26]"
+              style={{
+                left: '48.2%',
+                bottom: '10%',
+                height: '62%',
+                transform: 'translateX(-50%)',
+                filter:
+                  'brightness(0) saturate(0) drop-shadow(1.5px 0 0 rgba(245,176,79,0.52)) drop-shadow(-1.5px 0 0 rgba(125,180,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.28))'
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute bottom-[3%] left-1/2 -translate-x-1/2 w-[38%] h-[5%] rounded-full bg-black/75 blur-[3px]"
+              />
+              <HeroCustomSprite
+                appearance={SILHOUETTE_APPEARANCE}
+                facing="left"
+                isMoving={false}
+                fullHeight
+                disableDropShadow
+                hideGroundShadow
+              />
+            </div>
+
+            {/* Reaching silhouette arm, wrist & curled fingers locked pixel-for-pixel around the vertical grab pole (x=561..578) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1376 768"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none z-[28]"
+            >
+              {/* Warm amber sodium rim-light along upper arm & forearm */}
+              <path
+                d="M 642 421 L 606 435 L 579 386"
+                fill="none"
+                stroke="rgba(245,176,79,0.64)"
+                strokeWidth="22"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                transform="translate(0,-1.5)"
+              />
+              {/* Main solid silhouette upper arm -> bent elbow -> forearm */}
+              <path
+                d="M 642 421 L 606 435 L 579 386"
+                fill="none"
+                stroke="#050507"
+                strokeWidth="20"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Faint cool aisle backlight along underside of sleeve */}
+              <path
+                d="M 636 430 L 604 443 L 580 395"
+                fill="none"
+                stroke="rgba(125,180,255,0.22)"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Wrist & palm hugging the right side of the steel pole */}
+              <rect x="572" y="374" width="14" height="25" rx="5" fill="#050507" />
+              {/* Subtle thumb knuckle along upper-right edge */}
+              <rect
+                x="575"
+                y="369"
+                width="9"
+                height="6"
+                rx="3"
+                fill="#050507"
+                stroke="rgba(245,176,79,0.48)"
+                strokeWidth="0.9"
+              />
+              {/* Four curled fingers wrapping across the FRONT of the steel pole (x=561..578) */}
+              <rect
+                x="559"
+                y="374"
+                width="20"
+                height="5.2"
+                rx="2.6"
+                fill="#050507"
+                stroke="rgba(245,176,79,0.58)"
+                strokeWidth="0.9"
+              />
+              <rect
+                x="558"
+                y="380.2"
+                width="21"
+                height="5.2"
+                rx="2.6"
+                fill="#050507"
+                stroke="rgba(245,176,79,0.5)"
+                strokeWidth="0.8"
+              />
+              <rect
+                x="558"
+                y="386.4"
+                width="21"
+                height="5.2"
+                rx="2.6"
+                fill="#050507"
+                stroke="rgba(245,176,79,0.42)"
+                strokeWidth="0.7"
+              />
+              <rect
+                x="559"
+                y="392.6"
+                width="19"
+                height="5"
+                rx="2.5"
+                fill="#050507"
+                stroke="rgba(245,176,79,0.34)"
+                strokeWidth="0.6"
+              />
+            </svg>
+          </div>
+        ) : !isDoorway ? (
+          <img
+            src={
+              isBathroom
+                ? PANEL_INTRO_BACKDROPS.bathroom
+                : PANEL_INTRO_BACKDROPS.bedroom
+            }
+            alt={
+              isBathroom
+                ? 'Panel lakás fürdőszoba tükörrel és káddal'
+                : 'Panel lakás hálószoba éjszaka'
+            }
+            referrerPolicy="no-referrer"
+            className={`absolute inset-0 w-full h-full object-fill pixelated ${
+              !isBathroom && sleepTransition === 'opening'
+                ? 'animate-bedroom-wake-zoom'
+                : 'brightness-[0.94] contrast-[1.06]'
+            }`}
+          />
+        ) : null}
+
+        {/* === PITCH-BLACK DOORWAY SCENE (keys jingle -> door open -> door close) === */}
+        {isDoorway && (
+          <div className="absolute inset-0 bg-[#020408] z-[20] flex items-center justify-center overflow-hidden">
+            {/* Subtle warm hallway light slit opening & closing */}
+            <div
+              aria-hidden="true"
+              className="relative h-[78%] transition-all ease-out pointer-events-none"
+              style={{
+                width: doorStep === 2 ? 'clamp(22px, 6.5vw, 84px)' : '0px',
+                opacity: doorStep === 2 ? 0.92 : 0,
+                transitionDuration: doorStep === 2 ? '680ms' : '240ms',
+                background:
+                  'linear-gradient(180deg, rgba(251,191,36,0.16) 0%, rgba(245,158,11,0.52) 48%, rgba(180,83,9,0.22) 100%)',
+                boxShadow:
+                  doorStep === 2
+                    ? '0 0 60px 18px rgba(245, 158, 11, 0.24), inset 0 0 24px rgba(255, 232, 170, 0.4)'
+                    : 'none'
+              }}
+            />
+            {/* Faint spill on the dark hallway floor when the door swings open */}
+            <div
+              aria-hidden="true"
+              className="absolute bottom-[8%] left-1/2 -translate-x-1/2 h-[14%] rounded-full pointer-events-none transition-all ease-out"
+              style={{
+                width: doorStep === 2 ? '34%' : '0%',
+                opacity: doorStep === 2 ? 0.5 : 0,
+                transitionDuration: doorStep === 2 ? '680ms' : '240ms',
+                background:
+                  'radial-gradient(ellipse at center, rgba(245,158,11,0.34) 0%, rgba(245,158,11,0) 72%)'
+              }}
+            />
+            {/* Atmospheric sound caption cues in the dark */}
+            <div className="absolute inset-x-0 top-[44%] flex justify-center pointer-events-none px-4">
+              {doorStep === 1 && (
+                <span className="font-pixel text-xs sm:text-sm tracking-[0.14em] text-amber-200/75 animate-pulse">
+                  * kulcszörgés *
+                </span>
+              )}
+              {doorStep === 2 && (
+                <span className="font-pixel text-xs sm:text-sm tracking-[0.14em] text-amber-200/85 animate-intro-pop">
+                  * ajtó nyílik *
+                </span>
+              )}
+              {doorStep === 3 && (
+                <span className="font-pixel text-xs sm:text-sm tracking-[0.14em] text-slate-400/75">
+                  * ajtó bezáródik *
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* === NIGHT BUS PROGRESS DOTS === */}
+        {isBus && (
+          <>
+
+            {/* Subtle top progress indicator for monologue steps */}
+            <div
+              aria-hidden="true"
+              className="absolute top-3.5 left-4 z-[2050] flex items-center gap-1.5"
+            >
+              {BEAT_ORDER.slice(0, 7).map((bId, idx) => (
+                <span
+                  key={bId}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    idx === beatIndex
+                      ? 'w-6 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]'
+                      : idx < beatIndex
+                      ? 'w-2 bg-amber-400/55'
+                      : 'w-2 bg-slate-600/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Exact same 6-layer Atmospheric Lighting Pipeline as OverworldMap (bedroom & bathroom) */}
+        {!isBus && !isDoorway && (
+          <>
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              layer="backdrop"
+              className="absolute inset-0 w-full h-full z-[3]"
+            />
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
+              layer="beams_back"
+              className="absolute inset-0 w-full h-full"
+            />
+
+            {/* Uniform ambient vignette matching OverworldMap */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/45 pointer-events-none"
+              style={{ zIndex: 1100 }}
+            />
+
+            {/* Dynamic Lamps, Hero Rim/Backlight, Cast Shadows, Bursts & Vignette */}
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
+              dynamicLights={dynamicLights}
+              burstTrigger={burstTrigger}
+              layer="foreground"
+              className="absolute inset-0 w-full h-full z-[1200]"
+            />
+
+            {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts */}
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
+              layer="beams"
+              className="absolute inset-0 w-full h-full"
+            />
+
+            {/* Full-Scene Global Illumination: chromatic color grade + window bounce */}
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              layer="gi_color"
+              className="absolute inset-0 w-full h-full"
+            />
+            <AtmosphericLightingCanvas
+              theme="panel"
+              zoneId={isBathroom ? 'bathroom' : 'room'}
+              gameMinutes={START_GAME_MINUTES}
+              season={DEFAULT_SEASON}
+              layer="gi_bounce"
+              className="absolute inset-0 w-full h-full"
+            />
+          </>
+        )}
+
+        {/* Brief dark fade transition between night bus and doorway */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/45 pointer-events-none"
-          style={{ zIndex: 1100 }}
+          className={`absolute inset-0 bg-[#05070d] pointer-events-none z-[2200] transition-opacity duration-300 ${
+            busFadeToBed ? 'opacity-100' : 'opacity-0'
+          }`}
         />
 
-        {/* Dynamic Lamps, Hero Rim/Backlight, Cast Shadows, Bursts & Vignette */}
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
-          dynamicLights={dynamicLights}
-          burstTrigger={burstTrigger}
-          layer="foreground"
-          className="absolute inset-0 w-full h-full z-[1200]"
-        />
-
-        {/* Dedicated Screen-Blended Luminous Volumetric Window Shafts */}
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          playerTargetRef={isArticulatedBedPose ? undefined : heroRef}
-          layer="beams"
-          className="absolute inset-0 w-full h-full"
-        />
-
-        {/* Full-Scene Global Illumination: chromatic color grade + window bounce */}
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          layer="gi_color"
-          className="absolute inset-0 w-full h-full"
-        />
-        <AtmosphericLightingCanvas
-          theme="panel"
-          zoneId={isBathroom ? 'bathroom' : 'room'}
-          gameMinutes={START_GAME_MINUTES}
-          season={DEFAULT_SEASON}
-          layer="gi_bounce"
-          className="absolute inset-0 w-full h-full"
-        />
+        {/* Cinematic sleepy eyelid-blink transition from dark doorway to bedroom */}
+        {sleepTransition !== 'idle' && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none z-[2300] overflow-hidden"
+          >
+            {/* Top eyelid */}
+            <div
+              className={`absolute inset-x-0 top-0 h-[54%] bg-[#020408] shadow-[0_18px_40px_#020408] ${
+                sleepTransition === 'closing'
+                  ? 'animate-sleep-lid-close-top'
+                  : 'animate-sleep-lid-open-top'
+              }`}
+              style={{ borderBottomLeftRadius: '50% 18px', borderBottomRightRadius: '50% 18px' }}
+            />
+            {/* Bottom eyelid */}
+            <div
+              className={`absolute inset-x-0 bottom-0 h-[54%] bg-[#020408] shadow-[0_-18px_40px_#020408] ${
+                sleepTransition === 'closing'
+                  ? 'animate-sleep-lid-close-bottom'
+                  : 'animate-sleep-lid-open-bottom'
+              }`}
+              style={{ borderTopLeftRadius: '50% 18px', borderTopRightRadius: '50% 18px' }}
+            />
+            {/* Subtle sodium-amber bedroom light bloom as eyes open */}
+            {sleepTransition === 'opening' && (
+              <div
+                className="absolute inset-0 animate-sleep-amber-pulse mix-blend-screen"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 68% 54% at 62% 38%, rgba(251,191,36,0.52) 0%, rgba(245,158,11,0.16) 46%, transparent 78%)'
+                }}
+              />
+            )}
+            {/* Floating pixel Zs drifting up while stumbling into bed */}
+            {sleepTransition === 'closing' && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="font-pixel text-amber-200/85 text-xl tracking-widest animate-sleepy-z-drift">
+                  Z
+                </span>
+                <span
+                  className="font-pixel text-amber-100/75 text-base tracking-widest animate-sleepy-z-drift ml-3 mt-6"
+                  style={{ animationDelay: '0.26s' }}
+                >
+                  z
+                </span>
+                <span
+                  className="font-pixel text-slate-300/65 text-xs tracking-widest animate-sleepy-z-drift ml-2 mt-10"
+                  style={{ animationDelay: '0.48s' }}
+                >
+                  z…
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* === BEDROOM ELEMENTS === */}
-        {!isBathroom && (
+        {!isBus && !isDoorway && !isBathroom && (
           <>
             {beat === 'bedroom_shout' && (
               <>
@@ -819,7 +1381,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             )}
 
             {/* Coins & cigarettes resting on the nightstand before pickup */}
-            {beat === 'bedroom_gear' && gearWalkStep < 5 && (
+            {beat === 'bedroom_gear' && gearWalkStep < 6 && (
               <div
                 className="absolute z-[1340] flex items-center gap-0.5 pointer-events-none animate-pulse"
                 style={{ left: '5.5%', top: '70.5%' }}
@@ -829,7 +1391,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </div>
             )}
 
-            {beat === 'bedroom_gear' && gearWalkStep >= 5 && (
+            {beat === 'bedroom_gear' && gearWalkStep >= 6 && (
               <div
                 className="absolute z-[1350] flex items-center gap-3 px-3 py-2 bg-slate-950/85 border border-amber-400/80 shadow-xl animate-intro-float pointer-events-none"
                 style={{ left: '7.5%', bottom: '35%' }}
@@ -893,24 +1455,36 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     zIndex: 30
                   }}
                 >
-                  {/* Smooth rounded hip bridge so bending never creates a sharp step or notch */}
+                  {/* Flush rounded spine-to-hip bridge aligned with pelvis center (50%, 62%) and mattress edge */}
                   <div
                     aria-hidden="true"
-                    className="absolute rounded-full bg-black"
+                    className="absolute bg-black"
                     style={{
-                      left: '48%',
-                      top: '62.5%',
-                      width: '12.5%',
-                      height: '12.5%',
-                      transform: 'translate(-50%, -50%)'
+                      left: '41.2%',
+                      top: '55.5%',
+                      width: '17.5%',
+                      height: '12.2%',
+                      borderRadius:
+                        articulatedPose.legsDeg < -20
+                          ? '18% 28% 22% 48%'
+                          : '45%',
+                      opacity: articulatedPose.legsDeg < -20 ? 1 : 0.9,
+                      transform:
+                        articulatedPose.legsDeg < -20 && articulatedPose.torsoDeg < -45
+                          ? 'rotate(-90deg)'
+                          : 'none',
+                      transformOrigin: '50% 53%'
                     }}
                   />
-                  {/* Legs swing from lying flat (-86deg) down onto the rug (0deg) */}
+                  {/* Legs swing from lying flat (-90deg) down onto the rug (0deg); clip stray back-edge spike while seated */}
                   <div
                     className="absolute inset-0"
                     style={{
-                      clipPath: 'inset(62.5% 0% 0% 0%)',
-                      transformOrigin: '48% 62.5%',
+                      clipPath:
+                        articulatedPose.legsDeg < -20
+                          ? 'inset(60% 0% 0% 44%)'
+                          : 'inset(59% 0% 0% 0%)',
+                      transformOrigin: '50% 62%',
                       transform: `rotate(${articulatedPose.legsDeg}deg)`,
                       transition: articulatedPose.limbTransition
                     }}
@@ -924,12 +1498,12 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       hideGroundShadow
                     />
                   </div>
-                  {/* Upper body pivots cleanly around the exact hip joint (48%, 62.5%) */}
+                  {/* Upper body pivots cleanly around true spine/pelvis center (50%, 62%) overlapping into hip socket */}
                   <div
                     className="absolute inset-0"
                     style={{
-                      clipPath: 'inset(0% 0% 37.5% 0%)',
-                      transformOrigin: '48% 62.5%',
+                      clipPath: 'inset(0% 0% 35% 0%)',
+                      transformOrigin: '50% 62%',
                       transform: `rotate(${articulatedPose.torsoDeg}deg)`,
                       transition: articulatedPose.limbTransition
                     }}
@@ -1059,7 +1633,6 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       disabled={beat !== 'bathroom_reveal'}
                       onClick={() => {
                         if (beat === 'bathroom_reveal') {
-                          soundFx.playSelect();
                           setSelectedStarter(slot.id);
                         }
                       }}
@@ -1332,7 +1905,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         {/* Minimal Unobtrusive Top-Right Corner Controls (no header bar or separate frame!) */}
         {!mirrorModalOpen && (
           <div className="absolute top-3 right-3 z-[2050] flex items-center gap-2">
-            {beatIndex < BEAT_ORDER.indexOf('bathroom_enter') && (
+            {isBus ? (
+              <button
+                type="button"
+                onClick={skipToBedroom}
+                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-amber-400/45 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Szobába ▶
+              </button>
+            ) : beatIndex < BEAT_ORDER.indexOf('bathroom_enter') ? (
               <button
                 type="button"
                 onClick={skipToBathroom}
@@ -1340,7 +1921,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               >
                 Átugrás ▶
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               onClick={onBackToTitle}
@@ -1372,7 +1953,6 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   key={id}
                   type="button"
                   onClick={() => {
-                    soundFx.playSelect();
                     setSelectedStarter(id);
                   }}
                   className={`p-2.5 border text-left transition-colors flex flex-col gap-1 backdrop-blur-sm cursor-pointer ${
@@ -1405,7 +1985,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         )}
 
         {/* Exact Same In-Viewport RPG Dialogue Box as OverworldMap! */}
-        {activeCopy && !mirrorModalOpen && (
+        {activeCopy && !mirrorModalOpen && sleepTransition === 'idle' && (!isDoorway || doorStep >= 3) && (
           <div className="absolute bottom-3 left-3 sm:left-8 right-3 sm:right-8 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-3.5 sm:p-4 shadow-2xl backdrop-blur-sm">
             <div className="flex items-baseline justify-between gap-2 mb-1">
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
@@ -1413,56 +1993,292 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </span>
               <span className="text-xs text-slate-600">{activeCopy.role}</span>
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <p className="text-sm sm:text-base font-medium leading-relaxed flex-1">
+            <div className="flex flex-col gap-3">
+              <p className="text-sm sm:text-base font-medium leading-relaxed">
                 {activeCopy.text}
               </p>
-              <div className="shrink-0 flex justify-end">
-                {beat === 'bathroom_mirror' ? (
-                  <button
-                    type="button"
-                    onClick={openMirrorCustomizer}
-                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+
+              {/* Interactive Bus Monologue Prompts */}
+              {beat === 'bus_birth' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitCurrentBusStepAndAdvance();
+                  }}
+                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-slate-300/80"
+                >
+                  <label
+                    htmlFor="intro-birth"
+                    className="text-xs font-semibold text-slate-700 shrink-0"
                   >
-                    Tükörbe nézek ▶
-                  </button>
-                ) : beat === 'bathroom_noise' ? (
+                    Mikor születtél?
+                  </label>
+                  <input
+                    id="intro-birth"
+                    type="text"
+                    value={birthInput}
+                    onChange={(e) => setBirthInput(e.target.value)}
+                    placeholder="pl. 1998 vagy 1998. 05. 12."
+                    autoFocus
+                    className="flex-1 px-3 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                  />
                   <button
-                    type="button"
-                    onClick={handleOpenCurtain}
-                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Zuhanyfüggöny elhúzása ▶
-                  </button>
-                ) : beat === 'bathroom_reveal' ? (
-                  <button
-                    type="button"
-                    onClick={handlePickStarter}
-                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Aprót adok neki: {chosenSpecies.name} ▶
-                  </button>
-                ) : beat === 'bathroom_recruit' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playSelect();
-                      onComplete(selectedStarter, cleanAppearance(appearance));
-                    }}
-                    className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Indulás! ▶
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={advanceBeat}
+                    type="submit"
                     className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Tovább ▶
                   </button>
+                </form>
+              )}
+
+              {beat === 'bus_kindergarten' && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-300/80">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Fiú vagy lány vagy?
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleChooseGender('fiú')}
+                      className={`px-5 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
+                        backstory.gender === 'fiú'
+                          ? 'bg-sky-700 text-white border-slate-900'
+                          : 'bg-white hover:bg-sky-50 text-slate-900 border-slate-500'
+                      }`}
+                    >
+                      Fiú
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChooseGender('lány')}
+                      className={`px-5 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
+                        backstory.gender === 'lány'
+                          ? 'bg-rose-700 text-white border-slate-900'
+                          : 'bg-white hover:bg-rose-50 text-slate-900 border-slate-500'
+                      }`}
+                    >
+                      Lány
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {beat === 'bus_rival' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitCurrentBusStepAndAdvance();
+                  }}
+                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-slate-300/80"
+                >
+                  <label
+                    htmlFor="intro-rival"
+                    className="text-xs font-semibold text-slate-700 shrink-0"
+                  >
+                    Mi volt a barátod / riválisod neve?
+                  </label>
+                  <input
+                    id="intro-rival"
+                    type="text"
+                    value={rivalInput}
+                    onChange={(e) => setRivalInput(e.target.value)}
+                    placeholder="pl. Bence, Tomi, Anna…"
+                    autoFocus
+                    className="flex-1 px-3 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Tovább ▶
+                  </button>
+                </form>
+              )}
+
+              {beat === 'bus_school' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitCurrentBusStepAndAdvance();
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 pt-1 border-t border-slate-300/80 items-end"
+                >
+                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                    Milyen iskolába jártál?
+                    <input
+                      type="text"
+                      value={schoolInput}
+                      onChange={(e) => setSchoolInput(e.target.value)}
+                      placeholder="pl. Kandó Technikum"
+                      autoFocus
+                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                    Mit tanultál?
+                    <input
+                      type="text"
+                      value={professionInput}
+                      onChange={(e) => setProfessionInput(e.target.value)}
+                      placeholder="pl. villanyszerelő, informatikus…"
+                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer h-[38px]"
+                  >
+                    Tovább ▶
+                  </button>
+                </form>
+              )}
+
+              {beat === 'bus_career_check' && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-300/80">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Sikerült a szakmában elhelyezkedni?
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleChooseCareerMatch(true)}
+                      className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer"
+                    >
+                      Igen, a szakmámban
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChooseCareerMatch(false)}
+                      className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer"
+                    >
+                      Nem, máshol dolgozom
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {beat === 'bus_career_detail' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitCurrentBusStepAndAdvance();
+                  }}
+                  className={`grid grid-cols-1 gap-2 pt-1 border-t border-slate-300/80 items-end ${
+                    backstory.worksInField
+                      ? 'sm:grid-cols-[1fr_auto]'
+                      : 'sm:grid-cols-[1fr_1fr_auto]'
+                  }`}
+                >
+                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                    {backstory.worksInField
+                      ? 'Mi a munkahelyed neve?'
+                      : 'Milyen cégnél dolgozol?'}
+                    <input
+                      type="text"
+                      value={workplaceInput}
+                      onChange={(e) => setWorkplaceInput(e.target.value)}
+                      placeholder={
+                        backstory.worksInField
+                          ? 'pl. Fővárosi Művek Zrt.'
+                          : 'pl. GyorsLogisztika Kft.'
+                      }
+                      autoFocus
+                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                    />
+                  </label>
+                  {!backstory.worksInField && (
+                    <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                      Milyen pozícióban?
+                      <input
+                        type="text"
+                        value={positionInput}
+                        onChange={(e) => setPositionInput(e.target.value)}
+                        placeholder="pl. raktáros, ügyfélszolgálatos…"
+                        className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                      />
+                    </label>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer h-[38px]"
+                  >
+                    Tovább ▶
+                  </button>
+                </form>
+              )}
+
+              {beat !== 'bus_birth' &&
+                beat !== 'bus_kindergarten' &&
+                beat !== 'bus_rival' &&
+                beat !== 'bus_school' &&
+                beat !== 'bus_career_check' &&
+                beat !== 'bus_career_detail' && (
+                  <div className="flex justify-end">
+                    {beat === 'bus_outro' ? (
+                      <button
+                        type="button"
+                        onClick={commitCurrentBusStepAndAdvance}
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Hazáig a panelhez ▶
+                      </button>
+                    ) : beat === 'doorway_dark' ? (
+                      <button
+                        type="button"
+                        onClick={advanceBeat}
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Ágyba ▶
+                      </button>
+                    ) : beat === 'bathroom_mirror' ? (
+                      <button
+                        type="button"
+                        onClick={openMirrorCustomizer}
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Tükörbe nézek ▶
+                      </button>
+                    ) : beat === 'bathroom_noise' ? (
+                      <button
+                        type="button"
+                        onClick={handleOpenCurtain}
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Zuhanyfüggöny elhúzása ▶
+                      </button>
+                    ) : beat === 'bathroom_reveal' ? (
+                      <button
+                        type="button"
+                        onClick={handlePickStarter}
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Aprót adok neki: {chosenSpecies.name} ▶
+                      </button>
+                    ) : beat === 'bathroom_recruit' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onComplete(
+                            selectedStarter,
+                            cleanAppearance(appearance),
+                            cleanBackstory(backstory)
+                          );
+                        }}
+                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Indulás! ▶
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={advanceBeat}
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Tovább ▶
+                      </button>
+                    )}
+                  </div>
                 )}
-              </div>
             </div>
           </div>
         )}

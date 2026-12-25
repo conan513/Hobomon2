@@ -10,6 +10,7 @@ import {
   HeartPulse,
   HelpCircle,
   Home,
+  IdCard,
   Leaf,
   Map as MapIcon,
   Moon,
@@ -31,7 +32,7 @@ import {
   X
 } from 'lucide-react';
 import { ZONE_ORDER, ZONES } from '../data/maps';
-import { ActiveTab, Checkpoint, CreatureInstance, ZoneId } from '../types/game';
+import { ActiveTab, Checkpoint, CreatureInstance, PlayerBackstory, ZoneId } from '../types/game';
 import {
   DEFAULT_SEASON,
   SEASONS,
@@ -49,13 +50,14 @@ const SHORT_ZONE_LABELS: Record<ZoneId, string> = {
   panel_f3: '3. em',
   panel_lift: '2. em · Lift',
   panel_lobby: 'Földszint',
+  panel_courtyard: 'Udvar',
   blaha: 'Blaha',
   kobanya: 'Kőbánya',
   hortobagy: 'Hortobágy',
   matra_balaton: 'Mátra–Balaton'
 };
 
-type PhoneScreen = 'home' | 'travel' | 'clock';
+type PhoneScreen = 'home' | 'travel' | 'clock' | 'profile';
 
 interface GamePhoneDrawerProps {
   open: boolean;
@@ -75,6 +77,8 @@ interface GamePhoneDrawerProps {
   muted: boolean;
   showDpad: boolean;
   showLegend: boolean;
+  playerName?: string;
+  playerBackstory?: PlayerBackstory;
   onClose: () => void;
   onSelectTab: (tab: ActiveTab) => void;
   onTravelZone: (zId: ZoneId) => void;
@@ -172,6 +176,8 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   muted,
   showDpad,
   showLegend,
+  playerName,
+  playerBackstory,
   onClose,
   onSelectTab,
   onTravelZone,
@@ -472,14 +478,26 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                       {leadCreature.currentHp}/{leadCreature.maxHp}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2.5 mt-1 text-[10px] font-mono-num text-slate-300">
-                    <span>
-                      Dex <strong className="text-emerald-400">{totalCaught}/{totalSpecies}</strong>
-                    </span>
-                    <span>
-                      Csali <strong className="text-white">{totalBaits}</strong>
-                    </span>
-                    {hasShinyCharm && <span className="text-amber-300">★ 25%</span>}
+                  <div className="flex items-center justify-between gap-2 mt-1 text-[10px] font-mono-num text-slate-300">
+                    <div className="flex items-center gap-2.5">
+                      <span>
+                        Dex <strong className="text-emerald-400">{totalCaught}/{totalSpecies}</strong>
+                      </span>
+                      <span>
+                        Csali <strong className="text-white">{totalBaits}</strong>
+                      </span>
+                      {hasShinyCharm && <span className="text-amber-300">★ 25%</span>}
+                    </div>
+                    {playerBackstory && (
+                      <button
+                        type="button"
+                        onClick={() => setScreen('profile')}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-400/35 border border-amber-400/45 text-[9px] font-semibold text-amber-200 cursor-pointer shrink-0"
+                      >
+                        <IdCard className="w-3 h-3" />
+                        Személyi
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -719,6 +737,66 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                     <div className="text-[9px] text-slate-300 truncate">{pj.label}</div>
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {screen === 'profile' && playerBackstory && (
+            <div className="p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setScreen('home')}
+                  className="flex items-center gap-0.5 text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Főképernyő
+                </button>
+                <span className="font-pixel text-xs text-white flex items-center gap-1">
+                  <IdCard className="w-3.5 h-3.5 text-amber-300" />
+                  Személyi & Múlt
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-950/58 border border-amber-400/35 space-y-2 text-xs">
+                <div className="flex items-baseline justify-between border-b border-white/10 pb-1.5">
+                  <span className="font-pixel text-sm text-amber-300">
+                    {playerName || 'Hősünk'}
+                  </span>
+                  <span className="text-[10px] font-mono-num text-slate-300 capitalize">
+                    {playerBackstory.gender} · szül. {playerBackstory.birthYear}
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-[11px] leading-snug">
+                  <div>
+                    <span className="text-slate-400">Régi barát / rivális: </span>
+                    <strong className="text-white">{playerBackstory.rivalName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Iskola: </span>
+                    <strong className="text-white">{playerBackstory.schoolName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Tanult szakma: </span>
+                    <strong className="text-white">{playerBackstory.profession}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Szakmában dolgozik: </span>
+                    <strong className={playerBackstory.worksInField ? 'text-emerald-300' : 'text-amber-200'}>
+                      {playerBackstory.worksInField ? 'Igen' : 'Nem'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Munkahely: </span>
+                    <strong className="text-white">{playerBackstory.workplaceName}</strong>
+                  </div>
+                  {!playerBackstory.worksInField && playerBackstory.jobPosition && (
+                    <div>
+                      <span className="text-slate-400">Pozíció: </span>
+                      <strong className="text-white">{playerBackstory.jobPosition}</strong>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

@@ -342,6 +342,137 @@
   animation: zone-bar-pulse 1.05s steps(10, end) infinite;
 }
 
+@keyframes bus-ride {
+  0%, 100% { transform: scale(1.02) translateY(0px); }
+  22% { transform: scale(1.02) translateY(-1.8px); }
+  48% { transform: scale(1.02) translateY(1px); }
+  68% { transform: scale(1.02) translateY(-2.4px); }
+  84% { transform: scale(1.02) translateY(0.8px); }
+}
+
+@keyframes bus-hero-sway {
+  0%, 100% { transform: translateX(-50%) rotate(0deg) translateY(0px); }
+  28% { transform: translateX(-50%) rotate(-1.3deg) translateY(-1px); }
+  62% { transform: translateX(-50%) rotate(1.4deg) translateY(1px); }
+  85% { transform: translateX(-50%) rotate(-0.6deg) translateY(-0.5px); }
+}
+
+@keyframes bus-lamp-sweep {
+  0% { transform: translateX(120%) skewX(-18deg); opacity: 0; }
+  12% { opacity: 0.42; }
+  55% { opacity: 0.28; }
+  100% { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes bus-ceiling-flicker {
+  0%, 100% { opacity: 0.14; }
+  42% { opacity: 0.18; }
+  44% { opacity: 0.05; }
+  46% { opacity: 0.16; }
+  82% { opacity: 0.12; }
+  84% { opacity: 0.07; }
+}
+
+.animate-bus-ride {
+  animation: bus-ride 3.2s ease-in-out infinite;
+}
+
+.animate-bus-hero-sway {
+  animation: bus-hero-sway 4.1s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.animate-bus-lamp-sweep {
+  animation: bus-lamp-sweep 4.6s linear infinite;
+}
+
+.animate-bus-ceiling-flicker {
+  animation: bus-ceiling-flicker 6.5s ease-in-out infinite;
+}
+
+@keyframes sleepy-z-drift {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 12px) scale(0.8);
+  }
+  28% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -44px) scale(1.25);
+  }
+}
+
+@keyframes bedroom-wake-zoom {
+  0% {
+    transform: scale(1.065);
+    filter: brightness(0.32) blur(4px);
+  }
+  45% {
+    transform: scale(1.028);
+    filter: brightness(0.76) blur(1.4px);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(0.94) contrast(1.06) blur(0px);
+  }
+}
+
+@keyframes sleep-lid-close-top {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(0%); }
+}
+
+@keyframes sleep-lid-close-bottom {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(0%); }
+}
+
+@keyframes sleep-lid-open-top {
+  0% { transform: translateY(0%); }
+  100% { transform: translateY(-100%); }
+}
+
+@keyframes sleep-lid-open-bottom {
+  0% { transform: translateY(0%); }
+  100% { transform: translateY(100%); }
+}
+
+@keyframes sleep-amber-pulse {
+  0% { opacity: 0; }
+  45% { opacity: 0.42; }
+  100% { opacity: 0; }
+}
+
+.animate-sleepy-z-drift {
+  animation: sleepy-z-drift 1.25s ease-out forwards;
+}
+
+.animate-bedroom-wake-zoom {
+  animation: bedroom-wake-zoom 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sleep-lid-close-top {
+  animation: sleep-lid-close-top 0.65s cubic-bezier(0.55, 0, 0.78, 0.4) forwards;
+}
+
+.animate-sleep-lid-close-bottom {
+  animation: sleep-lid-close-bottom 0.65s cubic-bezier(0.55, 0, 0.78, 0.4) forwards;
+}
+
+.animate-sleep-lid-open-top {
+  animation: sleep-lid-open-top 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sleep-lid-open-bottom {
+  animation: sleep-lid-open-bottom 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sleep-amber-pulse {
+  animation: sleep-amber-pulse 1.15s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -368,7 +499,18 @@
   .animate-zone-curtain-in,
   .animate-zone-curtain-out,
   .animate-zone-card-in,
-  .animate-zone-bar-pulse {
+  .animate-zone-bar-pulse,
+  .animate-bus-ride,
+  .animate-bus-hero-sway,
+  .animate-bus-lamp-sweep,
+  .animate-bus-ceiling-flicker,
+  .animate-sleepy-z-drift,
+  .animate-bedroom-wake-zoom,
+  .animate-sleep-lid-close-top,
+  .animate-sleep-lid-close-bottom,
+  .animate-sleep-lid-open-top,
+  .animate-sleep-lid-open-bottom,
+  .animate-sleep-amber-pulse {
     animation: none;
   }
 }

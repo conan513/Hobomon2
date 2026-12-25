@@ -39,7 +39,12 @@ const ZONE_TRANSITION_META: Record<ZoneId, ZoneTransitionMeta> = {
   panel_lobby: {
     code: 'FSZT.',
     title: 'PANEL ELŐTÉR',
-    subtitle: 'Kapualj és kijárat a Blahára'
+    subtitle: 'Kapualj és kijárat az udvarra'
+  },
+  panel_courtyard: {
+    code: 'UDVAR',
+    title: 'PANELHÁZ ELŐTTI TÉR',
+    subtitle: 'Betonlapok, biciklitároló és út a Blahára'
   },
   blaha: {
     code: 'VIII. KER.',

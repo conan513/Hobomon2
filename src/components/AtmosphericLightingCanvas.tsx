@@ -1309,11 +1309,17 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               ? [{ xPct: 0.062, yPct: 0.628, radius: 135, color: '255, 196, 108', intensity: 0.34 }]
               : curZoneId === 'bathroom'
               ? [{ xPct: 0.242, yPct: 0.305, radius: 145, color: '255, 206, 128', intensity: 0.32 }]
-              : curZoneId === 'panel' || curZoneId === 'panel_f3' || curZoneId === 'panel_lift'
+              : curZoneId === 'panel' || curZoneId === 'panel_f3' || curZoneId === 'panel_lift' || curZoneId === 'panel_lobby'
               ? [
                   { xPct: 0.1664, yPct: 0.264, radius: 160, color: '255, 196, 108', intensity: 0.36 },
                   { xPct: 0.5701, yPct: 0.264, radius: 160, color: '255, 196, 108', intensity: 0.36 },
                   { xPct: 0.948, yPct: 0.193, radius: 155, color: '255, 192, 102', intensity: 0.34 }
+                ]
+              : curZoneId === 'panel_courtyard'
+              ? [
+                  { xPct: 0.1446, yPct: 0.2266, radius: 175, color: '255, 198, 108', intensity: 0.36 },
+                  { xPct: 0.5, yPct: 0.312, radius: 145, color: '255, 206, 120', intensity: 0.34 },
+                  { xPct: 0.8903, yPct: 0.2266, radius: 175, color: '255, 198, 108', intensity: 0.36 }
                 ]
               : config.lamps;
 

@@ -218,6 +218,250 @@ class ChiptuneAudio {
     this.tone(110, 0.14, 0, 'sawtooth', 0.11);
   }
 
+  public playKeysJingle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // Realistic brass key bunch clinks (tiny inharmonic metallic rings + crisp micro-bursts)
+    const now = ctx.currentTime;
+    const hits = [
+      { t: 0.0, freqs: [3420, 4870, 6190], v: 0.032 },
+      { t: 0.09, freqs: [3910, 5420, 6810], v: 0.038 },
+      { t: 0.16, freqs: [2980, 4410, 5780], v: 0.026 },
+      { t: 0.28, freqs: [3640, 5120, 6450], v: 0.042 },
+      { t: 0.37, freqs: [4180, 5890, 7120], v: 0.034 },
+      { t: 0.51, freqs: [3260, 4690, 5940], v: 0.038 },
+      { t: 0.62, freqs: [3790, 5340, 6680], v: 0.022 }
+    ];
+
+    hits.forEach((h) => {
+      h.freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now + h.t);
+        const dur = 0.08 + idx * 0.025;
+        g.gain.setValueAtTime(0.0001, now + h.t);
+        g.gain.linearRampToValueAtTime(h.v / (idx + 1), now + h.t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + h.t + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + h.t);
+        osc.stop(now + h.t + dur + 0.01);
+      });
+
+      // Tiny metallic scrape transient
+      const nDur = 0.028;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 4200;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(h.v * 1.1, now + h.t);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + h.t + nDur);
+      src.connect(hp);
+      hp.connect(ng);
+      ng.connect(ctx.destination);
+      src.start(now + h.t);
+    });
+  }
+
+  public playDoorOpen() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Key turn / deadbolt metallic click
+    const clickBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.045), ctx.sampleRate);
+    const cd = clickBuf.getChannelData(0);
+    for (let i = 0; i < cd.length; i++) {
+      cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (cd.length * 0.22));
+    }
+    const click = ctx.createBufferSource();
+    click.buffer = clickBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1650;
+    bp.Q.value = 1.4;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.16, now);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    click.connect(bp);
+    bp.connect(cg);
+    cg.connect(ctx.destination);
+    click.start(now);
+
+    // 2. Latch body thump
+    const latch = ctx.createOscillator();
+    const lg = ctx.createGain();
+    latch.type = 'sine';
+    latch.frequency.setValueAtTime(165, now + 0.08);
+    latch.frequency.exponentialRampToValueAtTime(68, now + 0.16);
+    lg.gain.setValueAtTime(0.11, now + 0.08);
+    lg.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+    latch.connect(lg);
+    lg.connect(ctx.destination);
+    latch.start(now + 0.08);
+    latch.stop(now + 0.18);
+
+    // 3. Soft old wooden door creak sweeping open
+    const creakDur = 0.58;
+    const creakBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * creakDur), ctx.sampleRate);
+    const crd = creakBuf.getChannelData(0);
+    for (let i = 0; i < crd.length; i++) {
+      const env = Math.sin((i / crd.length) * Math.PI);
+      const pulse = 0.55 + 0.45 * Math.sin(i * 0.032);
+      crd[i] = (Math.random() * 2 - 1) * env * pulse;
+    }
+    const creak = ctx.createBufferSource();
+    creak.buffer = creakBuf;
+    const cFilter = ctx.createBiquadFilter();
+    cFilter.type = 'bandpass';
+    cFilter.frequency.setValueAtTime(420, now + 0.22);
+    cFilter.frequency.linearRampToValueAtTime(690, now + 0.22 + creakDur * 0.55);
+    cFilter.frequency.linearRampToValueAtTime(510, now + 0.22 + creakDur);
+    cFilter.Q.value = 6.5;
+    const creakG = ctx.createGain();
+    creakG.gain.setValueAtTime(0.0001, now + 0.22);
+    creakG.gain.linearRampToValueAtTime(0.12, now + 0.34);
+    creakG.gain.exponentialRampToValueAtTime(0.0001, now + 0.22 + creakDur);
+    creak.connect(cFilter);
+    cFilter.connect(creakG);
+    creakG.connect(ctx.destination);
+    creak.start(now + 0.22);
+  }
+
+  public playDoorClose() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Solid heavy wooden door thud
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(98, now);
+    thud.frequency.exponentialRampToValueAtTime(36, now + 0.19);
+    tg.gain.setValueAtTime(0.26, now);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    thud.connect(tg);
+    tg.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.24);
+
+    // 2. Low-frequency wood impact noise
+    const nDur = 0.14;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.2));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 460;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.22, now);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + nDur);
+    noise.connect(lp);
+    lp.connect(ng);
+    ng.connect(ctx.destination);
+    noise.start(now);
+
+    // 3. Final crisp latch click settling in the frame
+    const lBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.032), ctx.sampleRate);
+    const ld = lBuf.getChannelData(0);
+    for (let i = 0; i < ld.length; i++) {
+      ld[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ld.length * 0.25));
+    }
+    const lClick = ctx.createBufferSource();
+    lClick.buffer = lBuf;
+    const lbp = ctx.createBiquadFilter();
+    lbp.type = 'bandpass';
+    lbp.frequency.value = 1950;
+    lbp.Q.value = 1.6;
+    const lcg = ctx.createGain();
+    lcg.gain.setValueAtTime(0.14, now + 0.09);
+    lcg.gain.exponentialRampToValueAtTime(0.0001, now + 0.125);
+    lClick.connect(lbp);
+    lbp.connect(lcg);
+    lcg.connect(ctx.destination);
+    lClick.start(now + 0.09);
+  }
+
+  public playBedCollapse() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Three slow tired muffled footsteps shuffling down the dark hallway
+    const stepTimes = [0.0, 0.34, 0.66];
+    stepTimes.forEach((st, idx) => {
+      const dur = 0.095;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.28));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 260 + idx * 20;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.11, now + st);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + st + dur);
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(ctx.destination);
+      src.start(now + st);
+    });
+
+    // 2. Soft low-frequency mattress / pillow collapse thump
+    const tBed = now + 0.94;
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(84, tBed);
+    thump.frequency.exponentialRampToValueAtTime(34, tBed + 0.28);
+    tg.gain.setValueAtTime(0.2, tBed);
+    tg.gain.exponentialRampToValueAtTime(0.0001, tBed + 0.32);
+    thump.connect(tg);
+    tg.connect(ctx.destination);
+    thump.start(tBed);
+    thump.stop(tBed + 0.34);
+
+    // 3. Soft fabric rustle / sighing blanket settle
+    const rDur = 0.38;
+    const rBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * rDur), ctx.sampleRate);
+    const rd = rBuf.getChannelData(0);
+    for (let i = 0; i < rd.length; i++) {
+      const env = Math.sin((i / rd.length) * Math.PI);
+      rd[i] = (Math.random() * 2 - 1) * env;
+    }
+    const rustle = ctx.createBufferSource();
+    rustle.buffer = rBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420, tBed + 0.04);
+    bp.frequency.exponentialRampToValueAtTime(210, tBed + 0.04 + rDur);
+    bp.Q.value = 1.2;
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.075, tBed + 0.04);
+    rg.gain.exponentialRampToValueAtTime(0.0001, tBed + 0.04 + rDur);
+    rustle.connect(bp);
+    bp.connect(rg);
+    rg.connect(ctx.destination);
+    rustle.start(tBed + 0.04);
+  }
+
   public playPigeonCoo() {
     // Soft comic pigeon "brr-ruu-kuu"
     this.tone(360, 0.07, 0, 'sine', 0.055);

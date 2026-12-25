@@ -300,6 +300,7 @@ export type ZoneId =
   | 'panel_f3'
   | 'panel_lift'
   | 'panel_lobby'
+  | 'panel_courtyard'
   | 'blaha'
   | 'kobanya'
   | 'hortobagy'
@@ -434,4 +435,28 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   hasGlasses: false,
   hasBeard: false,
   expression: 'gentle'
+};
+
+export type HeroGender = 'fiú' | 'lány';
+
+export interface PlayerBackstory {
+  birthYear: string;
+  gender: HeroGender;
+  rivalName: string;
+  schoolName: string;
+  profession: string;
+  worksInField: boolean;
+  workplaceName: string;
+  jobPosition?: string;
+}
+
+export const DEFAULT_PLAYER_BACKSTORY: PlayerBackstory = {
+  birthYear: '1998',
+  gender: 'fiú',
+  rivalName: 'Bence',
+  schoolName: 'Petőfi Sándor Technikum',
+  profession: 'villanyszerelő',
+  worksInField: false,
+  workplaceName: 'GyorsLogisztika Kft.',
+  jobPosition: 'raktáros'
 };

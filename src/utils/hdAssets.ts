@@ -7,6 +7,7 @@ import panelBathroom from '../assets/images/panel_bathroom_wc_1798197375439.jpg'
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
 import panelEntranceAlley from '../assets/images/panel_entrance_alley_hd2d_1798141535709.jpg';
+import nightBusInterior from '../assets/images/night_bus_cutout.png';
 // 4th floor panorama (2307x768) unified to a single central vanishing point (VP_x=1153.5, VP_y=270)
 // with numbered doors (17/18), IV. EM. pillar sign, plant shelf, framed print, no mailboxes, and zero baked lamp halos.
 import panelF4Panorama from '../assets/images/panel_f4_panorama_new.jpg';
@@ -16,7 +17,10 @@ import panelF3Panorama from '../assets/images/panel_f3_panorama_new.jpg';
 // 2nd floor panorama (2307x768) matching the 4th & 3rd floor perspective & lighting pipeline:
 // UP stairs left, door 9, plant shelf + crates, II.EM. pillar, elevator, warning box, stacked crates, barricaded right stairs.
 import panelF2Panorama from '../assets/images/panel_f2_panorama_new.jpg';
-import topdownPanelLobby from '../assets/images/panel_lobby_nolight_1798194173142.jpg';
+// Ground floor panorama (2307x768) matching the 4th, 3rd & 2nd floor perspective & lighting pipeline:
+// barricaded left stairs, notice board & radiator, steel mailboxes, thermos concierge desk, FSZT. pillar, elevator, trash bin & plant, open street door.
+import panelLobbyPanorama from '../assets/images/panel_lobby_panorama_new.jpg';
+import panelCourtyardTopdown from '../assets/images/panel_courtyard_floorstyle_final.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
 import topdownHortobagy from '../assets/images/topdown_hortobagy_map_1798121216675.jpg';
@@ -29,6 +33,7 @@ export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
 export const PANEL_F4_WORLD_RATIO = 2307 / 1376; // 1.6766x viewport width (27x11 corridor)
 
 export const PANEL_INTRO_BACKDROPS = {
+  bus: nightBusInterior,
   bedroom: panelBedroomNight,
   bathroom: panelBathroom,
   entrance: panelEntranceAlley
@@ -51,7 +56,8 @@ export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   panel: panelF4Panorama,
   panel_f3: panelF3Panorama,
   panel_lift: panelF2Panorama,
-  panel_lobby: topdownPanelLobby,
+  panel_lobby: panelLobbyPanorama,
+  panel_courtyard: panelCourtyardTopdown,
   blaha: topdownBlaha,
   kobanya: topdownKobanya,
   hortobagy: topdownHortobagy,

@@ -29,11 +29,13 @@ import {
   CreatureInstance,
   CsovidexRecord,
   DEFAULT_PLAYER_APPEARANCE,
+  DEFAULT_PLAYER_BACKSTORY,
   MapNpc,
   NatureId,
   PendingAmbush,
   PendingBeggarResolution,
   PlayerAppearance,
+  PlayerBackstory,
   ZoneId
 } from './types/game';
 import {
@@ -75,6 +77,7 @@ interface SavedGameData {
   caughtCryptidShrines: Record<string, boolean>;
   stepsSinceRepont: number;
   playerAppearance?: PlayerAppearance;
+  playerBackstory?: PlayerBackstory;
   lastCheckpoint?: Checkpoint;
   elevatorFloor?: PanelFloorId;
   gameMinutes?: number;
@@ -117,6 +120,7 @@ export function App() {
   const existingSave = loadSavedGame();
 
   const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
+  const [introSessionKey, setIntroSessionKey] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [muted, setMuted] = useState<boolean>(false);
   const [bagOpen, setBagOpen] = useState<boolean>(false);
@@ -185,6 +189,9 @@ export function App() {
   );
   const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(
     existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE
+  );
+  const [playerBackstory, setPlayerBackstory] = useState<PlayerBackstory>(
+    existingSave?.playerBackstory || DEFAULT_PLAYER_BACKSTORY
   );
   const [elevatorFloor, setElevatorFloor] = useState<PanelFloorId>(
     existingSave?.elevatorFloor &&
@@ -513,6 +520,7 @@ export function App() {
       caughtCryptidShrines,
       stepsSinceRepont,
       playerAppearance,
+      playerBackstory,
       lastCheckpoint,
       elevatorFloor,
       gameMinutes,
@@ -540,6 +548,7 @@ export function App() {
     caughtCryptidShrines,
     stepsSinceRepont,
     playerAppearance,
+    playerBackstory,
     lastCheckpoint,
     elevatorFloor,
     gameMinutes,
@@ -591,9 +600,84 @@ export function App() {
     });
   };
 
-  const handleStartNewGame = (starterId: string, appearance?: PlayerAppearance) => {
-    const chosenAppearance = appearance || DEFAULT_PLAYER_APPEARANCE;
+  const resetAllGameState = () => {
+    try {
+      window.localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+
+    clearZoneTransitionTimers();
+    if (transitionSwapTimerRef.current !== null) {
+      window.clearTimeout(transitionSwapTimerRef.current);
+      transitionSwapTimerRef.current = null;
+    }
+    if (transitionEndTimerRef.current !== null) {
+      window.clearTimeout(transitionEndTimerRef.current);
+      transitionEndTimerRef.current = null;
+    }
+    zoneTransitionRef.current = false;
+    zoneTransitionTokenRef.current += 1;
+    pendingAmbushBattleRef.current = null;
+    activeBeggarRef.current = null;
+    ambushCooldownRef.current = null;
+
+    setActiveTab('map');
+    setBagOpen(false);
+    setShowLegend(false);
+    setShowMirrorEditor(false);
+    setGameMinutes(START_GAME_MINUTES);
+    setGameDay(1);
+    setKnockedOutBeggars({});
+    setSeason(DEFAULT_SEASON);
+    setTimePaused(false);
+    setZoneId('panel');
+    setPlayerX(2);
+    setPlayerY(8);
+    setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
+    setForint(1400);
+    setParty([]);
+    setStorage([]);
+    setInventory({ ...DEFAULT_INVENTORY });
+    setCsovidex({});
+    setDefeatedTrainers({});
+    setClaimedGifts({});
+    setCaughtCryptidShrines({});
+    setStepsSinceRepont(10);
+    setPlayerAppearance({ ...DEFAULT_PLAYER_APPEARANCE });
+    setPlayerBackstory({ ...DEFAULT_PLAYER_BACKSTORY });
+    setElevatorFloor('panel_lift');
+    setPendingPistaExit(false);
+    setPigeonEventDone(false);
+    setPigeonIntroPending(false);
+    setActiveDialogue(null);
+    setActiveBattle(null);
+    setActiveShrineId(null);
+    setPendingAmbush(null);
+    setPendingBeggarResolution(null);
+    setBattleTransition(null);
+    setZoneTransition(null);
+    setStatusBanner(
+      'Sétálj a bokros aluljáró-mezőkre vad Csövimonokért, vagy beszélj Professzor Tibi bácsival!'
+    );
+  };
+
+  const handleStartNewGame = (
+    starterId: string,
+    appearance?: PlayerAppearance,
+    backstory?: PlayerBackstory
+  ) => {
+    resetAllGameState();
+
+    const chosenAppearance = appearance
+      ? { ...appearance }
+      : { ...DEFAULT_PLAYER_APPEARANCE };
+    const chosenBackstory = backstory
+      ? { ...backstory }
+      : { ...DEFAULT_PLAYER_BACKSTORY };
     setPlayerAppearance(chosenAppearance);
+    setPlayerBackstory(chosenBackstory);
+
     const starter = createCreatureInstance(starterId, 5, {
       caughtWithItemId: 'apropenz',
       caughtZone: 'Panelház Fürdőszoba'
@@ -612,26 +696,8 @@ export function App() {
     setZoneId('bathroom');
     setPlayerX(4);
     setPlayerY(9);
-    setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
-    setForint(1400);
     setParty([starter]);
-    setStorage([]);
-    setInventory({ ...DEFAULT_INVENTORY });
     setCsovidex(initialDex);
-    setDefeatedTrainers({});
-    setClaimedGifts({});
-    setCaughtCryptidShrines({});
-    setStepsSinceRepont(10);
-    setElevatorFloor('panel_lift');
-    setPendingPistaExit(false);
-    setPigeonEventDone(false);
-    setPigeonIntroPending(false);
-    setGameMinutes(START_GAME_MINUTES);
-    setSeason(DEFAULT_SEASON);
-    setTimePaused(false);
-    setActiveDialogue(null);
-    setActiveBattle(null);
-    setActiveTab('map');
     setScreenMode('game');
     setStatusBanner(
       starter.isShiny
@@ -641,15 +707,7 @@ export function App() {
   };
 
   const handleResetGame = () => {
-    try {
-      window.localStorage.removeItem(SAVE_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-    setKnockedOutBeggars({});
-    setGameDay(1);
-    setLastCheckpoint(DEFAULT_BEDROOM_CHECKPOINT);
-    setParty([]);
+    resetAllGameState();
     setScreenMode('title');
   };
 
@@ -1277,7 +1335,9 @@ export function App() {
   if (screenMode === 'intro') {
     return (
       <IntroStoryScene
-        initialAppearance={playerAppearance}
+        key={introSessionKey}
+        initialAppearance={DEFAULT_PLAYER_APPEARANCE}
+        initialBackstory={DEFAULT_PLAYER_BACKSTORY}
         onComplete={handleStartNewGame}
         onBackToTitle={() => setScreenMode('title')}
       />
@@ -1289,7 +1349,11 @@ export function App() {
       <TitleStarterScreen
         hasSavedGame={party.length > 0}
         onContinueGame={() => setScreenMode('game')}
-        onStartIntroStory={() => setScreenMode('intro')}
+        onStartIntroStory={() => {
+          resetAllGameState();
+          setIntroSessionKey((k) => k + 1);
+          setScreenMode('intro');
+        }}
       />
     );
   }
@@ -1545,6 +1609,8 @@ export function App() {
             muted={muted}
             showDpad={showDpad}
             showLegend={showLegend}
+            playerName={playerAppearance.name}
+            playerBackstory={playerBackstory}
             onClose={() => setBagOpen(false)}
             onSelectTab={(tab) => {
               soundFx.playSelect();

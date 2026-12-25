@@ -124,11 +124,11 @@ function isPanelFloorZone(z: ZoneId): boolean {
 }
 
 function isWidePanelFloor(z: ZoneId): boolean {
-  return z === 'panel' || z === 'panel_f3' || z === 'panel_lift';
+  return z === 'panel' || z === 'panel_f3' || z === 'panel_lift' || z === 'panel_lobby';
 }
 
-function isZoomedPanelCam(z: ZoneId): boolean {
-  return z === 'panel_lobby';
+function isZoomedPanelCam(_z: ZoneId): boolean {
+  return false;
 }
 
 function findNearestExitPortal(
@@ -219,7 +219,8 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel: { x: 2, y: 8 },
   panel_f3: { x: 2, y: 8 },
   panel_lift: { x: 2, y: 8 },
-  panel_lobby: { x: 2, y: 4 },
+  panel_lobby: { x: 17, y: 8 },
+  panel_courtyard: { x: 7, y: 6 },
   blaha: { x: 6, y: 5 },
   kobanya: { x: 6, y: 7 },
   hortobagy: { x: 7, y: 4 },
@@ -1365,10 +1366,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             const ch = s.zone.grid[tileY]?.[tileX] || '.';
             const tile: TileKind = charToTile(ch);
 
-            // Elevator doors on panel_lift (E) & panel_lobby (A) open the interactive Lift Control Panel / Call button
+            // Elevator doors on panel_lift (E) open the interactive Lift Control Panel
             const isElevatorTile =
-              (s.zoneId === 'panel_lift' && tile === 'portal_east') ||
-              (s.zoneId === 'panel_lobby' && tile === 'portal_west');
+              s.zoneId === 'panel_lift' && tile === 'portal_east';
 
             if (isElevatorTile) {
               clickTargetRef.current = null;
@@ -1981,8 +1981,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     tile === 'portal_south' ||
                     tile === 'portal_east' ||
                     tile === 'portal_west') &&
-                    !(zoneId === 'panel_lift' && tile === 'portal_east') &&
-                    !(zoneId === 'panel_lobby' && tile === 'portal_west') && (
+                    !(zoneId === 'panel_lift' && tile === 'portal_east') && (
                     <div className="flex flex-col items-center pointer-events-none">
                       {zoneId === 'panel' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
@@ -2009,9 +2008,24 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           3. EM
                         </span>
                       )}
-                      {zoneId === 'panel_lobby' && tile === 'portal_east' && y === 6 && (
+                      {zoneId === 'panel_lobby' && tile === 'portal_east' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          UDVAR
+                        </span>
+                      )}
+                      {zoneId === 'panel_courtyard' && tile === 'portal_north' && x === 7 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          KAPUALJ
+                        </span>
+                      )}
+                      {zoneId === 'panel_courtyard' && tile === 'portal_south' && x === 7 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           BLAHA
+                        </span>
+                      )}
+                      {zoneId === 'blaha' && tile === 'portal_west' && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
+                          PANEL
                         </span>
                       )}
                       {zoneId === 'room' && tile === 'portal_east' && (

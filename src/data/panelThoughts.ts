@@ -21,7 +21,10 @@ export type PanelThoughtTopic =
   | 'f3Utility'
   | 'f3FireHose'
   | 'f2Clutter'
-  | 'f2Utility';
+  | 'f2Utility'
+  | 'mailboxesLobby'
+  | 'thermosLobby'
+  | 'trashLobby';
 
 export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
   lockedElevator: [
@@ -144,6 +147,19 @@ export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
     '„A földszinti faliújság fele elázott reklámújság, másik fele tartozási lista.”',
     '„‚A kaput kérjük becsukni!’ — miközben az ajtóbehúzó hat éve lóg a levegőben.”',
     '„‚Jövő héten gázóra-leolvasás 8:00 és 17:00 között.’ — vagyis vedd ki a szabadságod!”'
+  ],
+  mailboxesLobby: [
+    '„Háromszáz postaláda, egyiken sincs rendes zár, mindegyikből sárga csekk lóg ki.”',
+    '„A ‚NEM KÉREK REKLÁMÚJSÁGOT!’ matrica láthatóan csak kihívás a szórólaposoknak.”',
+    '„A 17-es fiók ajtaja két csavarral lóg — de a gázszámla valahogy mindig betalál.”'
+  ],
+  thermosLobby: [
+    '„Valaki itt hagyott egy meleg teával teli termoszt… az életmentő csoda a lépcsőházban.”',
+    '„Csipkebogyó, három kanál cukor és pesti túlélőösztön.”'
+  ],
+  trashLobby: [
+    '„Tömve van szórólappal, pedig tíz perce ürítették ki.”',
+    '„Minden panelház természetes ökoszisztémája: faliújság → postaláda → szórólapos kuka.”'
   ]
 };
 
@@ -184,9 +200,14 @@ export function getPanelPropThought(
     if (x >= 20 && x <= 26 && y >= 6 && y <= 8) return 'barricade';
     if (x >= 24 && x <= 26 && y >= 3 && y <= 5) return 'barricade';
   } else if (zoneId === 'panel_lobby') {
-    if (x >= 10 && x <= 12 && (y === 2 || y === 3 || y === 4)) return 'barricade';
-    if (x >= 7 && x <= 9 && y === 2) return 'noticeBoardLobby';
-    if ((x === 1 || x === 2) && y === 3) return 'lockedElevator';
+    if (x >= 0 && x <= 2 && y >= 2 && y <= 7) return 'barricade';
+    if (x >= 3 && x <= 5 && y >= 4 && y <= 5) return 'noticeBoardLobby';
+    if (x >= 3 && x <= 5 && y >= 6 && y <= 7) return 'radiatorF2';
+    if (x >= 6 && x <= 8 && y >= 3 && y <= 7) return 'mailboxesLobby';
+    if (x >= 11 && x <= 13 && y >= 5 && y <= 7) return 'thermosLobby';
+    if (x >= 16 && x <= 19 && y >= 3 && y <= 7) return 'lockedElevator';
+    if (x >= 20 && x <= 21 && y >= 3 && y <= 5) return 'f2Utility';
+    if (x >= 22 && x <= 24 && y >= 5 && y <= 7) return 'trashLobby';
   }
   return null;
 }

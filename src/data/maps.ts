@@ -290,8 +290,8 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       {
         direction: 'east',
         targetZone: 'panel_lobby',
-        targetX: 2,
-        targetY: 4,
+        targetX: 17,
+        targetY: 8,
         label: 'Lifttel le a földszintre'
       }
     ],
@@ -341,43 +341,34 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
 
   panel_lobby: {
     id: 'panel_lobby',
-    name: 'Panelház · Földszinti Kapualj',
-    subtitle: 'Balra a félig nyitott lift, gőzölgő termosz, eltorlaszolt lépcső és kijárat a Blahára',
+    name: 'Panelház · Földszint (Kapualj)',
+    subtitle: 'Eldeszkázott lépcsőház balra, postaládák, termoszos asztal, lift és kijárat az udvarra',
     recommendedLevels: 'Lv. 2–3 (Kijárat)',
     ambientTheme: 'panel',
-    // Pixel-aligned with panel_lobby_tight_1798147986746.jpg (1376x768, 16x11):
-    // Compact L-shaped ground-floor corridor + right entrance vestibule:
-    // Row 3: half-open glowing elevator UP A (2,3)
-    // Row 4: L-desk vertical wing blocked (4,4), steaming thermos heal checkpoint H (5,4), crates & barricaded stairs blocked (10-15,4)
-    // Row 5: narrow main hallway crossing to right glass entrance door E (12,5)
-    // Rows 6-8: right entrance vestibule (cols 11-12) leading to open double glass doors E (12,5-7) -> Blaha
+    // Seamless 27x11 side-scrolling corridor (2307x768, panel_lobby_panorama_new.jpg):
+    // West: barricaded UP stairwell (0-2), radiator & notice board (3-5), steel mailboxes (6-8)
+    // Center: wooden concierge desk with steaming thermos H (12,8), FSZT. pillar (14)
+    // East: elevator (16-19), electrical box & flyer bin & plant (20-24), open street entrance door E to panel_courtyard (25,8)
     grid: [
-      '################',
-      '################',
-      '################',
-      '##A#############',
-      '#...#H....######',
-      '#......G....E###',
-      '###########.E###',
-      '###########.E###',
-      '###########..###',
-      '################',
-      '################'
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###########################',
+      '###.........H............E#',
+      '##........................#',
+      '#.........................#'
     ],
     portals: [
       {
-        direction: 'west',
-        targetZone: 'panel_lift',
-        targetX: 17,
-        targetY: 8,
-        label: 'Lifttel fel a 2. emeletre'
-      },
-      {
         direction: 'east',
-        targetZone: 'blaha',
-        targetX: 3,
-        targetY: 4,
-        label: 'Kilépés a Blaha Lujza Térre'
+        targetZone: 'panel_courtyard',
+        targetX: 7,
+        targetY: 6,
+        label: 'Kilépés a panel előtti térre'
       }
     ],
     wildTable: [
@@ -390,13 +381,13 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'panel_clue_note',
         name: 'Gyűrött Szórólap & Síp',
         role: 'Gyanús Nyom · Kapualj',
-        x: 9,
-        y: 4,
+        x: 7,
+        y: 8,
         spriteVariant: 'clue_note',
         dialogue: [
-          'A faliújság alá egy ázott, ismeretlen pecsétes cédula szorult: „Szállítsd őket a Blaha alá még ma éjjel. A síp és az édes csalétek mindent elintéz. — K.”',
+          'A postaládák alá egy ázott, ismeretlen pecsétes cédula szorult: „Szállítsd őket a Blaha alá még ma éjjel. A síp és az édes csalétek mindent elintéz. — K.”',
           'Mellette egy rozsdamentes, furcsa síp hever és egy bontatlan Koccintós palack...',
-          'Valaki tudatosan ide csalta a csöveseket a környékre! Gyógyulj meg a meleg termoszasztalnál [GYÓGY], majd lépj ki a fényes ajtón a Blaha Lujza Térre!'
+          'Valaki tudatosan ide csalta a csöveseket a környékre! Gyógyulj meg a meleg termoszasztalnál [GYÓGY], majd lépj ki a nyitott ajtón a panel előtti térre!'
         ],
         givesGiftItem: {
           itemId: 'koccintos',
@@ -405,6 +396,55 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         }
       }
     ]
+  },
+
+  panel_courtyard: {
+    id: 'panel_courtyard',
+    name: 'Panelház Előtti Tér',
+    subtitle: 'Tágas betonlapos udvar, biciklitároló, pad és kijárat a Blaha Lujza Térre',
+    recommendedLevels: 'Lv. 2–4',
+    ambientTheme: 'urban',
+    // Pulled-back front-facing 16x11 courtyard (1376x768, panel_courtyard_floorstyle_final.jpg) — same rules as the floors, zero sky, zero baked lamp halos!
+    // Rows 0-4: panelház ground + lower 1st-floor facade, balconies, barred basement windows
+    // Row 5: bushes/bike rack/bench (0-5), entrance double-door steps NN (7-8), dumpsters (13-15)
+    // Rows 6-9: deep wide open paved courtyard plaza between bike corner/planter and bottom railing posts
+    // Row 10: wrought-iron railings flanking wide open exit SSSSSSSSSSSS (cols 2..13) -> Blaha
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '######.NN....###',
+      '##............##',
+      '................',
+      '................',
+      '#..............#',
+      '##SSSSSSSSSSSS##'
+    ],
+    portals: [
+      {
+        direction: 'north',
+        targetZone: 'panel_lobby',
+        targetX: 24,
+        targetY: 8,
+        label: 'Vissza a földszinti kapualjba'
+      },
+      {
+        direction: 'south',
+        targetZone: 'blaha',
+        targetX: 1,
+        targetY: 6,
+        label: 'Tovább a Blaha Lujza Térre'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'repontos_robi', weight: 38, minLv: 2, maxLv: 3 },
+      { speciesId: 'toltottcigis_toni', weight: 32, minLv: 2, maxLv: 4 },
+      { speciesId: 'szotyis_sanyi', weight: 20, minLv: 2, maxLv: 3 },
+      { speciesId: 'harmonikas_huba', weight: 10, minLv: 3, maxLv: 4 }
+    ],
+    npcs: []
   },
 
   blaha: {
@@ -419,7 +459,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     // Row 2: sidewalk in front of shops (H=4,2, S=6,2, R=10,2)
     // Row 3: side benches/fences, planter box (5,3), tram shelter & bench (9-10,3)
     // Rows 4-5: horizontal yellow tram tracks, East portal at (15,5)
-    // Row 6: planter boxes (4-5,6), open south cobblestone plaza
+    // Row 6: West return portal A at (0,6) -> panel_courtyard, planter boxes (4-5,6), open south cobblestone plaza
     // Rows 7-9: diagonal wrought-iron fences, park benches & bushes
     grid: [
       '################',
@@ -428,13 +468,20 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '#...G#...##.G..#',
       'TTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTTTE',
-      '...G##...G..G...',
+      'A..G##...G..G...',
       '##.G....G..G..##',
       '####.G...G...###',
       '####..G..G..####',
       '################'
     ],
     portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_courtyard',
+        targetX: 7,
+        targetY: 9,
+        label: 'Vissza a panelház előtti térre'
+      },
       {
         direction: 'north',
         targetZone: 'hortobagy',
@@ -783,6 +830,7 @@ export const HEAL_CHECKPOINT_LABELS: Record<ZoneId, string> = {
   panel_f3: 'Panelház 3. emelet (Lépcsőház)',
   panel_lift: 'Panelház 2. emelet (Lifttér)',
   panel_lobby: 'Panelház földszint (Termosz)',
+  panel_courtyard: 'Panelház előtti tér',
   blaha: 'Blaha Lujza Tér (Lángos-Gyógyközpont)',
   kobanya: 'Kőbánya-Alsó (Talponálló Pult)',
   hortobagy: 'Hortobágyi Csárda',
@@ -796,6 +844,7 @@ export const ZONE_ORDER: ZoneId[] = [
   'panel_f3',
   'panel_lift',
   'panel_lobby',
+  'panel_courtyard',
   'blaha',
   'kobanya',
   'hortobagy',

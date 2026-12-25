@@ -356,20 +356,12 @@ export const ZONE_WINDOWS: Partial<Record<ZoneId, ZoneWindowSpec[]>> = {
   ],
   panel_lobby: [
     {
-      id: 'lobby_street_strip',
-      x: 0.805,
-      y: 0.0,
-      w: 0.195,
-      h: 1.0,
-      kind: 'exterior'
-    },
-    {
       id: 'lobby_open_doors',
-      x: 0.798,
-      y: 0.415,
-      w: 0.032,
-      h: 0.405,
-      reachY: 0.84,
+      x: 2127 / 2307,
+      y: 151 / 768,
+      w: 134 / 2307,
+      h: 511 / 768,
+      reachY: 0.94,
       kind: 'doorway'
     }
   ]
