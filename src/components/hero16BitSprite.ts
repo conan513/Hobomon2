@@ -1253,135 +1253,199 @@ function renderHeroFrame(
       return;
     }
 
-    // ---- Hair styles (dramatically distinct male & female silhouettes!) ----
-    if (effectiveHair === 'wavy') {
+    // ---- Hair styles (seamless skull-hugging silhouettes, ZERO inner-ink seams, unique crown & bangs per style!) ----
+    // Note: autoOutline(INK) wraps the final silhouette automatically, so overlapping hair lobes
+    // intentionally omit inner INK borders — only subtle hair.deep/hair.sh depth shading is used.
+    const drawCrownBase = (rx: number, ry: number, offsetY = 0, offsetX = 0) => {
+      pb.ellipse(headX + offsetX, headY + offsetY, rx, ry, hair);
+    };
+
+    const drawSideBackHairCap = () => {
       if (isBack) {
-        pb.roundRect(headX - 11 + hairDx, headY + 1 + hairDy, 22, 17, 5, hair, INK);
-        pb.ellipse(headX - 10 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair, INK);
-        pb.ellipse(headX + 10 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair, INK);
-        pb.rect(headX - 7 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
-        pb.rect(headX + 5 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
-        pb.rect(headX - 3 + hairDx, headY + 6 + hairDy, 6, 1, hair.spec ?? hair.hi);
-        pb.rect(headX - 8 + hairDx, headY + 12 + hairDy, 16, 1, hair.sh);
+        pb.ellipse(headX, headY - 1, 9.2, 6.2, hair);
+      } else if (isSide) {
+        pb.ellipse(headX - 3.6, headY - 1.5, 5.2, 5.0, hair);
+      }
+    };
+
+    if (effectiveHair === 'wavy') {
+      // Soft shoulder-length S-waves hugging the cheekbones and gently flaring at the tips
+      if (isBack) {
+        drawSideBackHairCap();
+        pb.ellipse(headX, headY + 4 + hairDy, 9.8, 8.2, hair);
+        pb.ellipse(headX - 6.8 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair);
+        pb.ellipse(headX + 6.8 + hairDx, headY + 10 + hairDy, 3.6, 5.2, hair);
+        pb.ellipse(headX + hairDx, headY + 11 + hairDy, 4.4, 4.2, hair);
+        // Sculpted wave sheen & deep troughs
+        pb.rect(headX - 7 + hairDx, headY + 2 + hairDy, 2, 10, hair.hi);
+        pb.rect(headX + 5 + hairDx, headY + 2 + hairDy, 2, 10, hair.hi);
+        pb.rect(headX - 5 + hairDx, headY + 6 + hairDy, 10, 1, hair.sh);
+        pb.rect(headX - 4 + hairDx, headY + 11 + hairDy, 8, 1, hair.deep);
       } else if (mode === 'front') {
-        pb.roundRect(headX - 13, headY - 1, 5, 16 + hairDy, 3, hair, INK);
-        pb.roundRect(headX + 8, headY - 1, 5, 16 + hairDy, 3, hair, INK);
-        pb.ellipse(headX - 11, headY + 11 + hairDy, 3.2, 4.0, hair, INK);
-        pb.ellipse(headX + 11, headY + 11 + hairDy, 3.2, 4.0, hair, INK);
-        pb.rect(headX - 11, headY + 2, 1, 10, hair.hi);
-        pb.rect(headX + 10, headY + 2, 1, 10, hair.hi);
+        // Left wave hugging head/ear (no gap!), curving gently outward near shoulder
+        pb.roundRect(headX - 9, headY - 3, 3, 12 + hairDy, 1, hair);
+        pb.ellipse(headX - 8.8, headY + 8.5 + hairDy, 2.5, 4.6, hair);
+        pb.ellipse(headX - 9.8, headY + 11.5 + hairDy, 1.9, 2.4, hair);
+        // Right wave mirror
+        pb.roundRect(headX + 6, headY - 3, 3, 12 + hairDy, 1, hair);
+        pb.ellipse(headX + 8.8, headY + 8.5 + hairDy, 2.5, 4.6, hair);
+        pb.ellipse(headX + 9.8, headY + 11.5 + hairDy, 1.9, 2.4, hair);
+        // Soft S-wave sheen & face-edge shadow (gives clean separation from skin)
+        pb.rect(headX - 7, headY - 1, 1, 9, hair.deep);
+        pb.rect(headX + 6, headY - 1, 1, 9, hair.deep);
+        pb.rect(headX - 9, headY + 1, 1, 8, hair.hi);
+        pb.rect(headX + 8, headY + 1, 1, 8, hair.hi);
+        pb.set(headX - 10, headY + 10 + hairDy, hair.hi);
+        pb.set(headX + 9, headY + 10 + hairDy, hair.hi);
       } else {
-        pb.roundRect(headX - 12 + hairDx, headY - 1 + hairDy, 8, 16, 4, hair, INK);
-        pb.ellipse(headX - 10 + hairDx, headY + 11 + hairDy, 3.6, 4.5, hair, INK);
-        pb.rect(headX - 9 + hairDx, headY + 2 + hairDy, 2, 9, hair.hi);
+        drawSideBackHairCap();
+        pb.roundRect(headX - 9 + hairDx, headY - 2 + hairDy, 6, 13, 3, hair);
+        pb.ellipse(headX - 7.8 + hairDx, headY + 10 + hairDy, 3.2, 4.2, hair);
+        pb.rect(headX - 7 + hairDx, headY + 1 + hairDy, 2, 9, hair.hi);
+        pb.rect(headX - 4 + hairDx, headY + 2 + hairDy, 1, 8, hair.deep);
+      }
+    } else if (effectiveHair === 'long') {
+      // Sleek straight shoulder-to-chest drapes hugging the sides cleanly
+      if (isBack) {
+        drawSideBackHairCap();
+        pb.roundRect(headX - 9 + hairDx, headY - 1 + hairDy, 18, 17, 3, hair);
+        pb.rect(headX - 6 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
+        pb.rect(headX + 4 + hairDx, headY + 3 + hairDy, 2, 11, hair.hi);
+        pb.rect(headX - 1 + hairDx, headY + 4 + hairDy, 2, 11, hair.sh);
+        pb.rect(headX - 8 + hairDx, headY + 14 + hairDy, 16, 1, hair.deep);
+      } else if (mode === 'front') {
+        pb.roundRect(headX - 9, headY - 4, 3, 19 + hairDy, 1, hair);
+        pb.roundRect(headX + 6, headY - 4, 3, 19 + hairDy, 1, hair);
+        pb.rect(headX - 9, headY + 14 + hairDy, 2, 2, hair.sh);
+        pb.rect(headX + 7, headY + 14 + hairDy, 2, 2, hair.sh);
+        // Inner cheek framing shadow + sleek vertical gloss
+        pb.rect(headX - 7, headY - 1, 1, 14, hair.deep);
+        pb.rect(headX + 6, headY - 1, 1, 14, hair.deep);
+        pb.rect(headX - 8, headY + 2, 1, 10, hair.hi);
+        pb.rect(headX + 7, headY + 2, 1, 10, hair.hi);
+      } else {
+        drawSideBackHairCap();
+        pb.roundRect(headX - 8 + hairDx, headY - 2 + hairDy, 5, 17, 2, hair);
+        pb.rect(headX - 7 + hairDx, headY + 2 + hairDy, 1, 11, hair.hi);
+        pb.rect(headX - 4 + hairDx, headY + 1 + hairDy, 1, 13, hair.deep);
       }
     } else if (effectiveHair === 'bob') {
+      // Chic compact chin-length bell bob curving inward neatly at the jaw
       if (isBack) {
-        pb.roundRect(headX - 10 + hairDx, headY + 1 + hairDy, 20, 10, 4, hair, INK);
-        pb.rect(headX - 7 + hairDx, headY + 3 + hairDy, 14, 1, hair.hi);
-        pb.rect(headX - 8 + hairDx, headY + 9 + hairDy, 16, 1, hair.deep);
+        drawSideBackHairCap();
+        pb.roundRect(headX - 9 + hairDx, headY - 2 + hairDy, 18, 10, 4, hair);
+        pb.rect(headX - 7 + hairDx, headY + 2 + hairDy, 14, 1, hair.hi);
+        pb.rect(headX - 7 + hairDx, headY + 7 + hairDy, 14, 1, hair.deep);
       } else if (mode === 'front') {
-        pb.roundRect(headX - 12, headY - 2, 4, 10 + hairDy, 2, hair, INK);
-        pb.roundRect(headX + 8, headY - 2, 4, 10 + hairDy, 2, hair, INK);
-        pb.rect(headX - 11, headY + 1, 1, 6, hair.hi);
-        pb.rect(headX + 9, headY + 1, 1, 6, hair.hi);
+        // Tapered cheek-hugging sides ending tucked inward at chin level (headY + 5)
+        pb.roundRect(headX - 9, headY - 4, 3, 9 + hairDy, 1, hair);
+        pb.roundRect(headX + 6, headY - 4, 3, 9 + hairDy, 1, hair);
+        pb.set(headX - 7, headY + 5 + hairDy, hair.sh);
+        pb.set(headX - 6, headY + 5 + hairDy, hair.deep);
+        pb.set(headX + 6, headY + 5 + hairDy, hair.sh);
+        pb.set(headX + 5, headY + 5 + hairDy, hair.deep);
+        pb.rect(headX - 7, headY - 1, 1, 5, hair.deep);
+        pb.rect(headX + 6, headY - 1, 1, 5, hair.deep);
+        pb.rect(headX - 8, headY, 1, 4, hair.hi);
+        pb.rect(headX + 7, headY, 1, 4, hair.hi);
       } else {
-        pb.roundRect(headX - 10 + hairDx, headY - 1 + hairDy, 7, 10, 3, hair, INK);
-        pb.rect(headX - 8 + hairDx, headY + 1 + hairDy, 2, 6, hair.hi);
+        drawSideBackHairCap();
+        pb.roundRect(headX - 8 + hairDx, headY - 2 + hairDy, 6, 8, 3, hair);
+        pb.rect(headX - 6 + hairDx, headY + 5 + hairDy, 4, 1, hair.deep);
+        pb.rect(headX - 6 + hairDx, headY + hairDy, 2, 4, hair.hi);
       }
     } else if (effectiveHair === 'ponytail') {
       const tieColor = p.bag.base;
+      const tieHi = p.bag.hi;
       if (isBack) {
-        pb.ellipse(headX, headY - 1, 10.0, 5.8, hair, INK);
-        pb.rect(headX - 3, headY - 3 + hairDy, 6, 3, tieColor);
-        pb.roundRect(headX - 4 + hairDx, headY - 1 + hairDy, 8, 15, 4, hair, INK);
-        pb.rect(headX - 1 + hairDx, headY + 2 + hairDy, 2, 9, hair.hi);
+        drawSideBackHairCap();
+        // Centered high scrunchie + lively tapering tail
+        pb.ellipse(headX + hairDx, headY + 4 + hairDy, 3.8, 7.6, hair);
+        pb.rect(headX - 1 + hairDx, headY + 1 + hairDy, 2, 7, hair.hi);
+        pb.rect(headX - 3, headY - 3 + hairDy, 6, 2, tieColor);
+        pb.rect(headX - 2, headY - 3 + hairDy, 3, 1, tieHi);
       } else if (mode === 'front') {
-        // Subtle peeking tail tip over shoulder
-        pb.ellipse(headX + 9, headY + 5 + hairDy, 3.2, 6.2, hair, INK);
-        pb.rect(headX + 8, headY + 2 + hairDy, 1, 5, hair.hi);
+        // Sleek ponytail sweeping clearly out over the right shoulder + tiny side hair-tie peek
+        pb.ellipse(headX + 7.5 + hairDx, headY - 6 + hairDy, 3.2, 3.2, hair);
+        pb.rect(headX + 6, headY - 7 + hairDy, 2, 2, tieColor);
+        pb.ellipse(headX + 9.4 + hairDx, headY + 1 + hairDy, 2.3, 6.2, hair);
+        pb.rect(headX + 9 + hairDx, headY - 2 + hairDy, 1, 6, hair.hi);
+        // Tiny neat wispy sideburn strand on opposite cheek
+        pb.rect(headX - 8, headY - 4, 1, 5, hair.sh);
       } else {
-        pb.ellipse(headX - 4, headY - 1, 5.8, 4.8, hair, INK);
-        pb.rect(headX - 10 + hairDx, headY - 5 + hairDy, 3, 4, tieColor);
-        pb.ellipse(headX - 13 + hairDx, headY + 2 + hairDy, 3.8, 8.2, hair, INK);
-        pb.rect(headX - 13 + hairDx, headY - 2 + hairDy, 1, 8, hair.hi);
+        drawSideBackHairCap();
+        pb.ellipse(headX - 10 + hairDx, headY + 1 + hairDy, 3.2, 7.2, hair);
+        pb.ellipse(headX - 11.5 + hairDx, headY + 6 + hairDy, 1.8, 3.0, hair);
+        pb.rect(headX - 10 + hairDx, headY - 2 + hairDy, 1, 6, hair.hi);
+        pb.rect(headX - 8.5 + hairDx, headY - 5 + hairDy, 3, 3, tieColor);
+        pb.set(headX - 8 + hairDx, headY - 5 + hairDy, tieHi);
       }
     } else if (effectiveHair === 'twin_tails') {
       const tieColor = p.bag.base;
+      const tieHi = p.bag.hi;
       if (isBack) {
-        pb.ellipse(headX, headY - 1, 10.0, 5.6, hair, INK);
-        pb.rect(headX - 12, headY - 3 + hairDy, 3, 3, tieColor);
-        pb.rect(headX + 9, headY - 3 + hairDy, 3, 3, tieColor);
-        pb.ellipse(headX - 13 + hairDx, headY + 6 + hairDy, 3.6, 8.2, hair, INK);
-        pb.ellipse(headX + 13 + hairDx, headY + 6 + hairDy, 3.6, 8.2, hair, INK);
-        pb.rect(headX - 13 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
-        pb.rect(headX + 12 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
+        drawSideBackHairCap();
+        // Anchored high ties right at skull edges + tapered outward-flaring pigtails
+        pb.ellipse(headX - 10 + hairDx, headY + 2 + hairDy, 2.6, 6.4, hair);
+        pb.ellipse(headX + 10 + hairDx, headY + 2 + hairDy, 2.6, 6.4, hair);
+        pb.rect(headX - 10 + hairDx, headY - 1 + hairDy, 1, 5, hair.hi);
+        pb.rect(headX + 9 + hairDx, headY - 1 + hairDy, 1, 5, hair.hi);
+        pb.rect(headX - 10, headY - 5 + hairDy, 3, 2, tieColor);
+        pb.rect(headX + 7, headY - 5 + hairDy, 3, 2, tieColor);
+        pb.set(headX - 9, headY - 5 + hairDy, tieHi);
+        pb.set(headX + 8, headY - 5 + hairDy, tieHi);
       } else if (mode === 'front') {
-        pb.rect(headX - 12, headY - 3 + hairDy, 3, 3, tieColor);
-        pb.rect(headX + 9, headY - 3 + hairDy, 3, 3, tieColor);
-        pb.ellipse(headX - 13, headY + 6 + hairDy, 3.4, 8.0, hair, INK);
-        pb.ellipse(headX + 13, headY + 6 + hairDy, 3.4, 8.0, hair, INK);
-        pb.rect(headX - 13, headY + 2 + hairDy, 1, 6, hair.hi);
-        pb.rect(headX + 12, headY + 2 + hairDy, 1, 6, hair.hi);
+        // Anchored right to the upper skull corners (NO floating gap!)
+        pb.ellipse(headX - 10 + hairDx, headY + 2.5 + hairDy, 2.4, 6.0, hair);
+        pb.ellipse(headX + 10 + hairDx, headY + 2.5 + hairDy, 2.4, 6.0, hair);
+        pb.rect(headX - 10 + hairDx, headY + hairDy, 1, 5, hair.hi);
+        pb.rect(headX + 9 + hairDx, headY + hairDy, 1, 5, hair.hi);
+        // Cute matching hair-ties sitting flush at base of each pigtail
+        pb.rect(headX - 10, headY - 4 + hairDy, 3, 2, tieColor);
+        pb.rect(headX + 7, headY - 4 + hairDy, 3, 2, tieColor);
+        pb.set(headX - 9, headY - 4 + hairDy, tieHi);
+        pb.set(headX + 8, headY - 4 + hairDy, tieHi);
       } else {
-        pb.ellipse(headX - 4, headY - 1, 5.6, 4.8, hair, INK);
-        pb.rect(headX - 9 + hairDx, headY - 3 + hairDy, 3, 3, tieColor);
-        pb.ellipse(headX - 11 + hairDx, headY + 6 + hairDy, 3.6, 8.0, hair, INK);
-        pb.rect(headX - 11 + hairDx, headY + 2 + hairDy, 1, 6, hair.hi);
+        drawSideBackHairCap();
+        pb.ellipse(headX - 9 + hairDx, headY + 2.5 + hairDy, 2.8, 6.4, hair);
+        pb.rect(headX - 9 + hairDx, headY + hairDy, 1, 5, hair.hi);
+        pb.rect(headX - 8 + hairDx, headY - 4 + hairDy, 3, 2, tieColor);
+        pb.set(headX - 7 + hairDx, headY - 4 + hairDy, tieHi);
       }
-    } else if (effectiveHair === 'long') {
-      if (isBack) {
-        pb.roundRect(headX - 10 + hairDx, headY + 1 + hairDy, 20, 16, 4, hair, INK);
-        pb.rect(headX - 7 + hairDx, headY + 4 + hairDy, 2, 11, hair.hi);
-        pb.rect(headX + 4 + hairDx, headY + 4 + hairDy, 2, 11, hair.deep);
-      } else if (mode === 'front') {
-        pb.roundRect(headX - 12, headY - 2, 4, 15 + hairDy, 2, hair, INK);
-        pb.roundRect(headX + 8, headY - 2, 4, 15 + hairDy, 2, hair, INK);
-        pb.rect(headX - 11, headY + 2, 1, 9, hair.hi);
-        pb.rect(headX + 9, headY + 2, 1, 9, hair.hi);
+    } else if (effectiveHair === 'bun') {
+      if (isBack || isSide) {
+        drawSideBackHairCap();
       } else {
-        pb.roundRect(headX - 11 + hairDx, headY - 1 + hairDy, 7, 15, 3, hair, INK);
-        pb.rect(headX - 9 + hairDx, headY + 2 + hairDy, 2, 10, hair.hi);
+        // Two delicate wispy face-framing strands on front view
+        pb.rect(headX - 8, headY - 4, 1, 6, hair.sh);
+        pb.rect(headX + 7, headY - 4, 1, 6, hair.sh);
       }
-    }
-
-    if (effectiveHair === 'messy') {
+    } else if (effectiveHair === 'messy') {
       if (mode === 'front') {
-        pb.tuft(headX - 16, headY - 1 + hairDy, headX - 8, headY - 6, headX - 8, headY + 4, hair.base, hair.hi);
-        pb.tuft(headX - 14, headY + 5 + hairDy, headX - 7, headY - 1, headX - 6, headY + 6, hair.sh);
-        pb.tuft(headX + 16, headY - 1 + hairDy, headX + 8, headY - 6, headX + 8, headY + 4, hair.base, hair.hi);
-        pb.tuft(headX + 14, headY + 5 + hairDy, headX + 7, headY - 1, headX + 6, headY + 6, hair.sh);
+        pb.tuft(headX - 13, headY - 1 + hairDy, headX - 7, headY - 6, headX - 7, headY + 2, hair.base, hair.hi);
+        pb.tuft(headX - 11, headY + 3 + hairDy, headX - 7, headY - 1, headX - 6, headY + 4, hair.sh);
+        pb.tuft(headX + 13, headY - 1 + hairDy, headX + 7, headY - 6, headX + 7, headY + 2, hair.base, hair.hi);
+        pb.tuft(headX + 11, headY + 3 + hairDy, headX + 7, headY - 1, headX + 6, headY + 4, hair.sh);
       } else if (isBack) {
-        pb.tuft(headX - 16, headY - 1 + hairDy, headX - 8, headY - 6, headX - 8, headY + 4, hair.base, hair.hi);
-        pb.tuft(headX + 16, headY - 1 + hairDy, headX + 8, headY - 6, headX + 8, headY + 4, hair.base, hair.hi);
-        pb.ellipse(headX, headY - 1, 10.8, 6.6, hair, INK);
-        pb.tuft(headX - 7, headY + 7 + hairDy, headX - 4, headY + 1, headX - 2, headY + 6, hair.sh);
-        pb.tuft(headX + 7, headY + 7 + hairDy, headX + 4, headY + 1, headX + 2, headY + 6, hair.sh);
+        drawSideBackHairCap();
+        pb.tuft(headX - 13, headY - 1 + hairDy, headX - 7, headY - 6, headX - 7, headY + 2, hair.base, hair.hi);
+        pb.tuft(headX + 13, headY - 1 + hairDy, headX + 7, headY - 6, headX + 7, headY + 2, hair.base, hair.hi);
+        pb.tuft(headX - 6, headY + 6 + hairDy, headX - 3, headY + 1, headX - 1, headY + 5, hair.sh);
+        pb.tuft(headX + 6, headY + 6 + hairDy, headX + 3, headY + 1, headX + 1, headY + 5, hair.sh);
       } else {
-        pb.tuft(headX - 14 + hairDx, headY + hairDy, headX - 5, headY - 5, headX - 5, headY + 4, hair.base, hair.hi);
-        pb.tuft(headX - 12 + hairDx, headY + 6 + hairDy, headX - 4, headY, headX - 4, headY + 6, hair.sh);
+        drawSideBackHairCap();
+        pb.tuft(headX - 12 + hairDx, headY + hairDy, headX - 5, headY - 5, headX - 5, headY + 3, hair.base, hair.hi);
+        pb.tuft(headX - 10 + hairDx, headY + 4 + hairDy, headX - 4, headY, headX - 4, headY + 5, hair.sh);
       }
     } else if (effectiveHair === 'short') {
       if (isBack) {
-        pb.ellipse(headX, headY - 1, 9.8, 5.2, hair, INK);
+        drawSideBackHairCap();
       } else if (isSide) {
-        pb.ellipse(headX - 4, headY - 1, 5.6, 4.6, hair, INK);
+        drawSideBackHairCap();
       } else {
-        pb.rect(headX - 9, headY - 5, 2, 5, hair.base);
-        pb.rect(headX + 7, headY - 5, 2, 5, hair.base);
+        pb.rect(headX - 8, headY - 5, 2, 4, hair.base);
+        pb.rect(headX + 6, headY - 5, 2, 4, hair.base);
       }
-    } else if (effectiveHair === 'long' || effectiveHair === 'bun' || effectiveHair === 'wavy' || effectiveHair === 'bob') {
-      if (isBack) pb.ellipse(headX, headY - 1, 10.0, 5.6, hair, INK);
-      else if (isSide) pb.ellipse(headX - 4, headY - 1, 5.6, 4.8, hair, INK);
-    }
-
-    // Bun/topknot sits prominently with a cute hair-tie band!
-    if (effectiveHair === 'bun') {
-      const bunX = isSide ? headX - 8 + hairDx : headX;
-      const bunY = (isBack ? headY - 9 : headY - 15) + hairDy;
-      pb.rect(bunX - 3, bunY + 2, 6, 2, isFemale ? p.bag.base : '#1e293b'); // hair tie
-      pb.ellipse(bunX, bunY, 4.6, 4.0, hair, INK);
-      pb.set(bunX - 2, bunY - 2, hair.spec ?? hair.hi);
     }
 
     const drawHairCrown = () => {
@@ -1397,51 +1461,143 @@ function renderHeroFrame(
         return;
       }
 
-      const crownY = isBack ? headY - 4.8 : isSide ? headY - 6.0 : headY - 7.1;
-      const crownRx = isSide ? 8.1 : isBack ? 9.4 : isFemale ? 9.4 : 8.8;
-      const crownRy = isBack ? 4.8 : isSide ? 3.6 : isFemale ? 3.4 : 2.7;
-      pb.ellipse(isSide ? headX - 0.5 : headX, crownY, crownRx, crownRy, hair, INK);
-
-      // Subtle styled bangs kept cleanly above eyebrows & eyes
-      if (mode === 'front') {
-        if (effectiveHair === 'messy') {
-          pb.tuft(headX - 8, headY - 6, headX - 5, headY - 6, headX - 7, headY - 3, hair.sh);
+      // Clean seamless head-hugging dome matching the skull radius (ZERO tumor overhang!)
+      if (effectiveHair === 'messy') {
+        drawCrownBase(isSide ? 7.9 : 8.9, isBack ? 4.8 : 3.6, isBack ? -4.8 : -6.2, isSide ? -0.6 : 0);
+        const ty = isBack ? headY - 7 : headY - 7;
+        pb.tuft(headX - 6, ty, headX, ty, headX - 4, ty - 6, hair.base, hair.hi);
+        pb.tuft(headX - 2, ty, headX + 4, ty, headX + 1, ty - 7, hair.base, hair.spec ?? hair.hi);
+        pb.tuft(headX + 3, ty, headX + 8, ty, headX + 7, ty - 5, hair.sh, hair.base);
+        if (mode === 'front') {
+          pb.tuft(headX - 7, headY - 6, headX - 4, headY - 6, headX - 6, headY - 3, hair.sh);
           pb.tuft(headX - 2, headY - 6, headX + 2, headY - 6, headX, headY - 3, hair.base);
-          pb.tuft(headX + 5, headY - 6, headX + 8, headY - 6, headX + 7, headY - 3, hair.sh);
-        } else if (effectiveHair === 'short') {
+          pb.tuft(headX + 4, headY - 6, headX + 7, headY - 6, headX + 6, headY - 3, hair.sh);
+        }
+        return;
+      }
+
+      if (effectiveHair === 'short') {
+        drawCrownBase(isSide ? 7.7 : 8.6, isBack ? 4.6 : 3.1, isBack ? -4.6 : -6.4, isSide ? -0.5 : 0);
+        if (mode === 'front') {
           pb.rect(headX - 6, headY - 6, 12, 1, hair.sh);
           pb.rect(headX - 5, headY - 5, 3, 1, hair.base);
           pb.rect(headX + 2, headY - 5, 3, 1, hair.base);
-        } else if (isFemale) {
-          // Soft swept side-parted feminine bangs
-          pb.rect(headX - 8, headY - 6, 5, 2, hair.base);
-          pb.rect(headX - 7, headY - 4, 2, 1, hair.sh);
-          pb.rect(headX + 3, headY - 6, 5, 2, hair.base);
-          pb.rect(headX + 5, headY - 4, 2, 1, hair.sh);
-          pb.rect(headX - 2, headY - 6, 4, 1, hair.hi);
-        } else {
-          pb.rect(headX - 8, headY - 6, 3, 2, hair.base);
-          pb.rect(headX + 5, headY - 6, 3, 2, hair.base);
         }
-      } else if (isSide && isFemale) {
-        pb.rect(headX + 2, headY - 6, 4, 2, hair.base);
-        pb.set(headX + 4, headY - 4, hair.sh);
+        const sy = isBack ? headY - 7 : headY - 8;
+        pb.rect(headX - 4, sy, 7, 1, hair.hi);
+        pb.rect(headX - 2, sy - 1, 3, 1, hair.spec ?? hair.hi);
+        return;
       }
 
-      if (effectiveHair === 'messy') {
-        const ty = isBack ? headY - 7 : headY - 8;
-        pb.tuft(headX - 6, ty, headX, ty, headX - 4, ty - 7, hair.base, hair.hi);
-        pb.tuft(headX - 2, ty, headX + 4, ty, headX + 1, ty - 8, hair.base, hair.spec ?? hair.hi);
-        pb.tuft(headX + 3, ty, headX + 8, ty, headX + 7, ty - 6, hair.sh, hair.base);
-      } else if (effectiveHair === 'short') {
-        const sy = isBack ? headY - 7 : headY - 8;
-        pb.rect(headX - 5, sy, 8, 1, hair.hi);
-        pb.rect(headX - 3, sy - 1, 4, 1, hair.spec ?? hair.hi);
-      } else {
-        // Glossy anime hair halo highlight
-        pb.rect(headX - 5, isBack ? headY - 7 : headY - 8, isFemale ? 10 : 6, 1, hair.hi);
-        if (isFemale) pb.rect(headX - 3, isBack ? headY - 6 : headY - 9, 4, 1, hair.spec ?? hair.hi);
+      if (effectiveHair === 'bob') {
+        // Crisp smooth rounded bob dome + iconic straight blunt bangs
+        drawCrownBase(isSide ? 8.1 : 9.1, isBack ? 5.0 : 4.1, isBack ? -4.4 : -6.0, isSide ? -0.5 : 0);
+        if (mode === 'front') {
+          pb.rect(headX - 8, headY - 6, 16, 2, hair.base);
+          pb.rect(headX - 7, headY - 4, 5, 1, hair.sh);
+          pb.rect(headX + 2, headY - 4, 5, 1, hair.sh);
+          pb.set(headX - 1, headY - 5, hair.deep);
+          pb.set(headX + 1, headY - 5, hair.deep);
+        } else if (isSide) {
+          pb.rect(headX + 2, headY - 6, 5, 2, hair.base);
+          pb.rect(headX + 3, headY - 4, 3, 1, hair.sh);
+        }
+        pb.rect(headX - 5, isBack ? headY - 6 : headY - 7, 10, 1, hair.hi);
+        pb.rect(headX - 3, isBack ? headY - 7 : headY - 8, 5, 1, hair.spec ?? hair.hi);
+        return;
       }
+
+      if (effectiveHair === 'long') {
+        // Sleek dome with clean center-parted curtain bangs
+        drawCrownBase(isSide ? 8.0 : 8.9, isBack ? 4.8 : 3.9, isBack ? -4.6 : -6.1, isSide ? -0.5 : 0);
+        if (mode === 'front') {
+          pb.rect(headX - 8, headY - 6, 7, 2, hair.base);
+          pb.rect(headX + 1, headY - 6, 7, 2, hair.base);
+          pb.rect(headX - 8, headY - 4, 3, 1, hair.sh);
+          pb.rect(headX + 5, headY - 4, 3, 1, hair.sh);
+          pb.set(headX, headY - 8, hair.deep); // crisp center part line
+          pb.set(headX, headY - 7, hair.deep);
+        } else if (isSide) {
+          pb.rect(headX + 2, headY - 6, 4, 2, hair.base);
+          pb.set(headX + 5, headY - 4, hair.sh);
+        }
+        pb.rect(headX - 5, isBack ? headY - 6 : headY - 7, 4, 1, hair.hi);
+        pb.rect(headX + 1, isBack ? headY - 6 : headY - 7, 4, 1, hair.hi);
+        pb.set(headX - 3, isBack ? headY - 7 : headY - 8, hair.spec ?? hair.hi);
+        pb.set(headX + 2, isBack ? headY - 7 : headY - 8, hair.spec ?? hair.hi);
+        return;
+      }
+
+      if (effectiveHair === 'wavy') {
+        // Soft voluminous S-wave crown with asymmetric swept romantic wave fringe
+        drawCrownBase(isSide ? 8.1 : 9.0, isBack ? 5.0 : 4.2, isBack ? -4.5 : -6.0, isSide ? -0.5 : 0);
+        if (mode === 'front') {
+          // Asymmetric diagonal wave sweeping left-to-right across upper forehead
+          pb.rect(headX - 8, headY - 6, 6, 2, hair.base);
+          pb.rect(headX - 2, headY - 6, 5, 1, hair.hi);
+          pb.rect(headX + 3, headY - 6, 5, 2, hair.base);
+          pb.rect(headX - 7, headY - 4, 3, 1, hair.sh);
+          pb.set(headX - 4, headY - 5, hair.sh);
+          pb.set(headX + 6, headY - 4, hair.sh);
+          pb.set(headX + 7, headY - 4, hair.deep);
+        } else if (isSide) {
+          pb.rect(headX + 1, headY - 6, 5, 2, hair.base);
+          pb.rect(headX + 3, headY - 4, 2, 1, hair.sh);
+        }
+        pb.rect(headX - 6, isBack ? headY - 6 : headY - 8, 5, 1, hair.hi);
+        pb.rect(headX + 1, isBack ? headY - 6 : headY - 7, 4, 1, hair.hi);
+        pb.rect(headX - 4, isBack ? headY - 7 : headY - 9, 3, 1, hair.spec ?? hair.hi);
+        return;
+      }
+
+      if (effectiveHair === 'ponytail') {
+        // Tight sleek pulled-back forehead with one neat side-swept lock
+        drawCrownBase(isSide ? 7.8 : 8.5, isBack ? 4.6 : 3.3, isBack ? -4.6 : -6.2, isSide ? -0.6 : 0);
+        if (mode === 'front') {
+          pb.rect(headX - 7, headY - 6, 4, 1, hair.sh);
+          pb.rect(headX + 2, headY - 6, 5, 2, hair.base);
+          pb.rect(headX + 4, headY - 4, 2, 1, hair.sh);
+        } else if (isSide) {
+          pb.rect(headX + 2, headY - 6, 3, 1, hair.base);
+        }
+        pb.rect(headX - 4, isBack ? headY - 6 : headY - 7, 7, 1, hair.hi);
+        pb.set(headX - 2, isBack ? headY - 7 : headY - 8, hair.spec ?? hair.hi);
+        return;
+      }
+
+      if (effectiveHair === 'bun') {
+        const tieColor = isFemale ? p.bag.base : '#1e293b';
+        const tieHi = isFemale ? p.bag.hi : '#475569';
+        // Sleek smooth updo crown seated tightly with bun rigidly anchored into skull (ZERO floating!)
+        drawCrownBase(isSide ? 7.7 : 8.4, isBack ? 4.5 : 3.1, isBack ? -4.6 : -6.3, isSide ? -0.6 : 0);
+        if (mode === 'front') {
+          pb.rect(headX - 7, headY - 6, 6, 1, hair.sh);
+          pb.rect(headX + 1, headY - 6, 6, 1, hair.sh);
+          pb.set(headX, headY - 7, hair.deep);
+        }
+        pb.rect(headX - 4, isBack ? headY - 6 : headY - 7, 6, 1, hair.hi);
+        // Rigid skull-locked bun (never floats on breathing/walking frames or above hats)
+        const bunX = isSide ? headX - 6 : headX;
+        const bunY = isBack ? headY - 6.0 : isSide ? headY - 8.6 : headY - 10.2;
+        pb.ellipse(bunX, bunY, 4.0, 3.4, hair);
+        pb.rect(bunX - 3, isBack ? bunY + 2 : isSide ? bunY + 1 : bunY + 1, isSide ? 5 : 6, 2, tieColor);
+        pb.rect(bunX - 2, isBack ? bunY + 2 : bunY + 1, 3, 1, tieHi);
+        pb.set(bunX - 1, bunY - 2, hair.spec ?? hair.hi);
+        pb.set(bunX - 2, bunY - 1, hair.hi);
+        return;
+      }
+
+      // twin_tails: cute rounded crown with playful V-split wispy bangs
+      drawCrownBase(isSide ? 7.9 : 8.7, isBack ? 4.6 : 3.7, isBack ? -4.6 : -6.1, isSide ? -0.5 : 0);
+      if (mode === 'front') {
+        pb.tuft(headX - 8, headY - 6, headX - 2, headY - 6, headX - 5, headY - 3, hair.base, hair.hi);
+        pb.tuft(headX + 2, headY - 6, headX + 8, headY - 6, headX + 5, headY - 3, hair.base, hair.hi);
+        pb.rect(headX - 2, headY - 6, 4, 1, hair.sh);
+      } else if (isSide) {
+        pb.rect(headX + 2, headY - 6, 4, 2, hair.base);
+      }
+      pb.rect(headX - 4, isBack ? headY - 6 : headY - 7, 8, 1, hair.hi);
+      pb.rect(headX - 2, isBack ? headY - 7 : headY - 8, 4, 1, hair.spec ?? hair.hi);
     };
 
     // ---- Hat / Headwear (male & female silhouettes!) ----
@@ -2046,13 +2202,13 @@ function renderHeroFrame(
 
     if (!isBack) drawHoodBackdrop(headX, headY, 'front');
 
-    const hidesBackEars =
-      isBack && (effectiveHair === 'long' || effectiveHair === 'wavy' || effectiveHair === 'bob');
-    if (app.hatStyle !== 'hood' && !hidesBackEars) {
+    const hidesSideEars =
+      effectiveHair === 'long' || effectiveHair === 'wavy' || effectiveHair === 'bob';
+    if (app.hatStyle !== 'hood' && !hidesSideEars) {
       pb.ellipse(headX - 9, headY + 1, 2.0, 2.4, p.skin, INK);
       pb.ellipse(headX + 9, headY + 1, 2.0, 2.4, p.skin, INK);
     }
-    if (isBack && app.hatStyle !== 'hood' && app.hasGlasses && !hidesBackEars) {
+    if (isBack && app.hatStyle !== 'hood' && app.hasGlasses && !hidesSideEars) {
       pb.set(headX - 8, headY - 1, '#182030');
       pb.set(headX + 8, headY - 1, '#182030');
     }

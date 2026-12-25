@@ -2054,18 +2054,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 setShowMirrorEditor((v) => !v);
               }}
               aria-label="Külső megváltoztatása a tükörnél"
-              className="absolute z-30 overflow-hidden cursor-pointer flex items-end justify-center border border-amber-200/45 hover:border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.3)] hover:shadow-[0_0_28px_rgba(251,191,36,0.6)] transition-shadow"
+              className="group absolute z-30 overflow-hidden cursor-pointer flex items-end justify-center transition-all"
               style={{
-                left: '13.5%',
-                top: '36.3%',
-                width: '4.6%',
-                height: '16.6%',
-                transform: 'perspective(320px) rotateY(18deg)',
+                left: '13.52%',
+                top: '36.46%',
+                width: '4.51%',
+                height: '17.71%',
+                clipPath: 'polygon(0% 0%, 100% 7.4%, 100% 96.3%, 0% 100%)',
+                filter: 'drop-shadow(0 0 12px rgba(251,191,36,0.3))',
                 background:
-                  'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.72) 100%)'
+                  'linear-gradient(155deg, rgba(255,214,135,0.16) 0%, rgba(15,23,42,0.52) 60%, rgba(30,41,59,0.76) 100%)'
               }}
             >
-              <div className="w-[112%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
+              <div className="w-[116%] shrink-0 aspect-square translate-y-[4%] pointer-events-none [&_canvas]:!w-full [&_canvas]:!h-full">
                 <HeroMirrorPortrait
                   appearance={effectiveAppearance}
                   size={120}
@@ -2079,6 +2080,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     'linear-gradient(125deg, rgba(255,255,255,0.18) 0%, transparent 32%, transparent 66%, rgba(255,255,255,0.08) 100%)'
                 }}
               />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              >
+                <polygon
+                  points="1,1 99,8.1 99,95.6 1,99"
+                  fill="none"
+                  vectorEffect="non-scaling-stroke"
+                  className="stroke-amber-200/55 group-hover:stroke-amber-300 stroke-[1.5] transition-colors"
+                />
+              </svg>
             </button>
             <span
               aria-hidden="true"

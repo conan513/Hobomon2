@@ -54,6 +54,18 @@ class ChiptuneAudio {
     this.tone(660, 0.05, 0, 'square', 0.045);
   }
 
+  public playMenuMove() {
+    this.tone(420, 0.028, 0, 'triangle', 0.032);
+  }
+
+  public playGameStart() {
+    const chord = [392, 494, 587, 784];
+    chord.forEach((n, idx) => {
+      this.tone(n, idx === chord.length - 1 ? 0.28 : 0.09, idx * 0.055, 'triangle', 0.06);
+    });
+    this.tone(196, 0.34, 0, 'sine', 0.055);
+  }
+
   public playEncounter(isLegendary: boolean = false) {
     if (isLegendary) {
       const notes = [220, 277, 330, 440, 330, 440, 554, 659];

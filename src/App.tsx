@@ -6,11 +6,18 @@ import {
 } from './components/BattleTransitionOverlay';
 import { CsovidexView } from './components/CsovidexView';
 import { GamePhoneButton, GamePhoneDrawer } from './components/GamePhone';
+import {
+  GameBootTransitionOverlay,
+  GameBootTransitionState
+} from './components/GameBootTransitionOverlay';
 import { GuideView } from './components/GuideView';
 import { IntroStoryScene } from './components/IntroStoryScene';
 import { OverworldMap, SAFE_SPAWN } from './components/OverworldMap';
 import { PartyAndStorageView } from './components/PartyAndStorageView';
-import { TitleStarterScreen } from './components/TitleStarterScreen';
+import {
+  TitleSaveSummary,
+  TitleStarterScreen
+} from './components/TitleStarterScreen';
 import { TrafikShopView } from './components/TrafikShopView';
 import { PanelFloorId } from './components/ElevatorSystem';
 import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatures';
@@ -48,10 +55,13 @@ import {
   getDailyDistrictEvent
 } from './data/worldEncounters';
 import { getDailyPanelBeggars } from './utils/panelBeggars';
+import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from './utils/hdAssets';
 import { soundFx } from './utils/sound';
 import {
+  getZoneTransitionMeta,
   isZoneCached,
   preloadAdjacentZones,
+  preloadImageAssets,
   preloadRemainingZones,
   preloadZone
 } from './utils/zoneCache';
@@ -127,6 +137,11 @@ export function App() {
   const existingSave = loadSavedGame();
 
   const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
+  const [hasSeenMenuSplash, setHasSeenMenuSplash] = useState<boolean>(false);
+  const [bootTransition, setBootTransition] = useState<GameBootTransitionState | null>(null);
+  const bootTransitionActiveRef = useRef<boolean>(false);
+  const bootTransitionTokenRef = useRef<number>(0);
+  const bootTimersRef = useRef<number[]>([]);
   const [introSessionKey, setIntroSessionKey] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [muted, setMuted] = useState<boolean>(false);
@@ -461,12 +476,153 @@ export function App() {
     }, 700);
   };
 
+  const clearBootTimers = () => {
+    bootTimersRef.current.forEach((id) => window.clearTimeout(id));
+    bootTimersRef.current = [];
+  };
+
+  const scheduleBootTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      bootTimersRef.current = bootTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    bootTimersRef.current.push(id);
+  };
+
+  const startGameWithBootTransition = (mode: 'new' | 'continue') => {
+    if (bootTransitionActiveRef.current) return;
+
+    const token = bootTransitionTokenRef.current + 1;
+    bootTransitionTokenRef.current = token;
+    bootTransitionActiveRef.current = true;
+    clearBootTimers();
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    soundFx.playGameStart();
+
+    const zoneMeta = getZoneTransitionMeta(zoneId);
+    const title = mode === 'new' ? 'Blaha Krónikák' : zoneMeta.title;
+    const subtitle =
+      mode === 'new'
+        ? 'Az éjszakai busz már a Blaha felé tart…'
+        : zoneMeta.subtitle;
+
+    const urlsToPreload =
+      mode === 'new'
+        ? [
+            PANEL_INTRO_BACKDROPS.bus,
+            PANEL_INTRO_BACKDROPS.bedroom,
+            PANEL_INTRO_BACKDROPS.bathroom,
+            PANEL_INTRO_BACKDROPS.entrance,
+            OVERWORLD_BACKDROPS.bathroom,
+            OVERWORLD_BACKDROPS.room
+          ]
+        : [OVERWORLD_BACKDROPS[zoneId]];
+
+    setBootTransition({
+      phase: 'closing',
+      mode,
+      title,
+      subtitle,
+      progress: 0.08
+    });
+
+    let loaded = false;
+    let minElapsed = false;
+    let swapped = false;
+
+    const swapAndReveal = () => {
+      if (swapped || bootTransitionTokenRef.current !== token) return;
+      swapped = true;
+
+      setBootTransition((cur) => (cur ? { ...cur, progress: 1, phase: 'loading' } : cur));
+
+      if (mode === 'new') {
+        resetAllGameState();
+        setIntroSessionKey((k) => k + 1);
+        setScreenMode('intro');
+      } else {
+        setScreenMode('game');
+        preloadAdjacentZones(zoneId);
+      }
+
+      window.requestAnimationFrame(() => {
+        if (bootTransitionTokenRef.current !== token) return;
+        window.requestAnimationFrame(() => {
+          if (bootTransitionTokenRef.current !== token) return;
+          if (prefersReduced) {
+            bootTransitionActiveRef.current = false;
+            setBootTransition(null);
+            return;
+          }
+          scheduleBootTimer(() => {
+            if (bootTransitionTokenRef.current !== token) return;
+            setBootTransition((cur) => (cur ? { ...cur, phase: 'opening' } : cur));
+            scheduleBootTimer(() => {
+              if (bootTransitionTokenRef.current !== token) return;
+              bootTransitionActiveRef.current = false;
+              setBootTransition(null);
+            }, 440);
+          }, 160);
+        });
+      });
+    };
+
+    const tryProceed = () => {
+      if (loaded && minElapsed) {
+        swapAndReveal();
+      }
+    };
+
+    scheduleBootTimer(() => {
+      if (bootTransitionTokenRef.current !== token) return;
+      setBootTransition((cur) =>
+        cur && cur.phase === 'closing' ? { ...cur, phase: 'loading' } : cur
+      );
+    }, 280);
+
+    scheduleBootTimer(() => {
+      minElapsed = true;
+      tryProceed();
+    }, prefersReduced ? 120 : 1150);
+
+    scheduleBootTimer(() => {
+      loaded = true;
+      minElapsed = true;
+      swapAndReveal();
+    }, 5000);
+
+    const loadTasks: Promise<void>[] = [
+      preloadImageAssets(urlsToPreload, (ratio) => {
+        if (bootTransitionTokenRef.current !== token) return;
+        setBootTransition((cur) =>
+          cur ? { ...cur, progress: Math.max(cur.progress, 0.1 + ratio * 0.88) } : cur
+        );
+      })
+    ];
+    if (mode === 'continue') {
+      loadTasks.push(preloadZone(zoneId));
+    }
+
+    void Promise.all(loadTasks).then(() => {
+      loaded = true;
+      tryProceed();
+    });
+  };
+
   useEffect(() => {
     return () => {
       clearBattleTransitionTimers();
       zoneTransitionTokenRef.current += 1;
       clearZoneTransitionTimers();
       zoneTransitionRef.current = false;
+      bootTransitionTokenRef.current += 1;
+      clearBootTimers();
+      bootTransitionActiveRef.current = false;
     };
   }, []);
 
@@ -1460,29 +1616,54 @@ export function App() {
     if (!next) soundFx.playSelect();
   };
 
+  const bootOverlay = bootTransition ? (
+    <GameBootTransitionOverlay state={bootTransition} />
+  ) : null;
+
   if (screenMode === 'intro') {
     return (
-      <IntroStoryScene
-        key={introSessionKey}
-        initialAppearance={DEFAULT_PLAYER_APPEARANCE}
-        initialBackstory={DEFAULT_PLAYER_BACKSTORY}
-        onComplete={handleStartNewGame}
-        onBackToTitle={() => setScreenMode('title')}
-      />
+      <>
+        <IntroStoryScene
+          key={introSessionKey}
+          initialAppearance={DEFAULT_PLAYER_APPEARANCE}
+          initialBackstory={DEFAULT_PLAYER_BACKSTORY}
+          onComplete={handleStartNewGame}
+          onBackToTitle={() => {
+            setHasSeenMenuSplash(true);
+            setScreenMode('title');
+          }}
+        />
+        {bootOverlay}
+      </>
     );
   }
 
   if (screenMode === 'title' || party.length === 0) {
+    const saveSummary: TitleSaveSummary | null =
+      party.length > 0
+        ? {
+            zoneId,
+            zoneTitle: ZONES[zoneId]?.name || getZoneTransitionMeta(zoneId).title,
+            gameDay,
+            gameMinutes,
+            partyCount: party.length
+          }
+        : null;
+
     return (
-      <TitleStarterScreen
-        hasSavedGame={party.length > 0}
-        onContinueGame={() => setScreenMode('game')}
-        onStartIntroStory={() => {
-          resetAllGameState();
-          setIntroSessionKey((k) => k + 1);
-          setScreenMode('intro');
-        }}
-      />
+      <>
+        <TitleStarterScreen
+          hasSavedGame={party.length > 0}
+          saveSummary={saveSummary}
+          muted={muted}
+          skipSplash={hasSeenMenuSplash}
+          onToggleMute={toggleMute}
+          onSplashComplete={() => setHasSeenMenuSplash(true)}
+          onContinueGame={() => startGameWithBootTransition('continue')}
+          onStartIntroStory={() => startGameWithBootTransition('new')}
+        />
+        {bootOverlay}
+      </>
     );
   }
 
@@ -1822,6 +2003,7 @@ export function App() {
           label={battleTransition.accent === 'amber' ? 'KRIPTID!' : 'HARC!'}
         />
       )}
+      {bootOverlay}
     </div>
   );
 }

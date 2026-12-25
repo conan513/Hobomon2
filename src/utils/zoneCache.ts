@@ -174,6 +174,28 @@ export function isZoneCached(zoneId: ZoneId): boolean {
   return allReady;
 }
 
+/** Loads & decodes an arbitrary list of image URLs and reports real progress (0..1). */
+export function preloadImageAssets(
+  urls: string[],
+  onProgress?: (ratio: number, loaded: number, total: number) => void
+): Promise<void> {
+  const unique = Array.from(new Set(urls.filter(Boolean)));
+  if (unique.length === 0) {
+    onProgress?.(1, 0, 0);
+    return Promise.resolve();
+  }
+  let loaded = 0;
+  onProgress?.(0, 0, unique.length);
+  return Promise.all(
+    unique.map((url) =>
+      loadAndDecodeImage(url).then(() => {
+        loaded += 1;
+        onProgress?.(loaded / unique.length, loaded, unique.length);
+      })
+    )
+  ).then(() => undefined);
+}
+
 /** Loads & decodes a zone's images into memory and retains references so room switches never flash blank. */
 export function preloadZone(zoneId: ZoneId): Promise<void> {
   if (isZoneCached(zoneId)) {

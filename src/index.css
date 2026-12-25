@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    --font-pixel: 'Pixelify Sans', monospace;
+    --font-pixel: 'Jersey 25', monospace;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
@@ -16,6 +16,8 @@
 
 .font-pixel {
   font-family: var(--font-pixel);
+  font-weight: 400;
+  letter-spacing: 0.025em;
 }
 
 .font-mono-num {
@@ -485,6 +487,116 @@
   animation: prop-shake 2.4s ease-in-out infinite;
 }
 
+@keyframes menu-bg-drift {
+  0% { transform: scale(1.04) translate3d(0px, 0px, 0); }
+  50% { transform: scale(1.1) translate3d(-1.4%, -0.8%, 0); }
+  100% { transform: scale(1.04) translate3d(0px, 0px, 0); }
+}
+
+@keyframes menu-logo-in {
+  0% { opacity: 0; transform: translateY(14px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes menu-logo-exit {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-14px) scale(1.03); }
+}
+
+@keyframes menu-title-in {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes menu-divider-in {
+  0% { opacity: 0; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes menu-item-in {
+  0% { opacity: 0; transform: translateX(-18px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes menu-cursor-bob {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(4px); }
+}
+
+@keyframes menu-modal-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes boot-curtain-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes boot-curtain-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes boot-crest-pulse {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes boot-tip-in {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.animate-menu-bg-drift {
+  animation: menu-bg-drift 26s ease-in-out infinite;
+}
+
+.animate-menu-logo-in {
+  animation: menu-logo-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-menu-logo-exit {
+  animation: menu-logo-exit 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.animate-menu-title-in {
+  animation: menu-title-in 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-menu-divider-in {
+  animation: menu-divider-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: left center;
+}
+
+.animate-menu-item-in {
+  animation: menu-item-in 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-menu-cursor-bob {
+  animation: menu-cursor-bob 0.9s ease-in-out infinite;
+}
+
+.animate-menu-modal-in {
+  animation: menu-modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-boot-curtain-in {
+  animation: boot-curtain-in 0.28s ease-out both;
+}
+
+.animate-boot-curtain-out {
+  animation: boot-curtain-out 0.42s ease-in both;
+}
+
+.animate-boot-crest-pulse {
+  animation: boot-crest-pulse 1.5s ease-in-out infinite;
+}
+
+.animate-boot-tip-in {
+  animation: boot-tip-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -523,7 +635,19 @@
   .animate-sleep-lid-close-bottom,
   .animate-sleep-lid-open-top,
   .animate-sleep-lid-open-bottom,
-  .animate-sleep-amber-pulse {
+  .animate-sleep-amber-pulse,
+  .animate-menu-bg-drift,
+  .animate-menu-logo-in,
+  .animate-menu-logo-exit,
+  .animate-menu-title-in,
+  .animate-menu-divider-in,
+  .animate-menu-item-in,
+  .animate-menu-cursor-bob,
+  .animate-menu-modal-in,
+  .animate-boot-curtain-in,
+  .animate-boot-curtain-out,
+  .animate-boot-crest-pulse,
+  .animate-boot-tip-in {
     animation: none;
   }
 }

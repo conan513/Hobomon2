@@ -18,6 +18,7 @@ import {
   toGen6ReferenceSpec
 } from '../data/statsAndNatures';
 import { CreatureInstance, CreatureSpecies, NatureId } from '../types/game';
+import { StatHexChart } from './StatHexChart';
 
 interface BaseStatsTableProps {
   species: CreatureSpecies;
@@ -45,6 +46,10 @@ export const BaseStatsTable: React.FC<BaseStatsTableProps> = ({
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="font-pixel text-sm text-amber-300">{title}</h4>
         <span className="text-[11px] text-slate-400">Lv. 100 Min / Max</span>
+      </div>
+
+      <div className="flex justify-center py-1">
+        <StatHexChart stats={base} maxStat={130} size={204} />
       </div>
 
       <div className="border-t border-slate-800 divide-y divide-slate-800/80 text-xs">
@@ -185,6 +190,16 @@ export const CreatureDetailedStats: React.FC<CreatureDetailedStatsProps> = ({
         <span className="text-[10px] font-mono-num text-slate-400">
           {getIvRating(ivTotal)}
         </span>
+      </div>
+
+      <div className="flex justify-center py-1 bg-slate-950/40 border border-slate-800/80">
+        <StatHexChart
+          stats={currentStats}
+          maxStat={Math.max(40, ...STAT_KEYS.map((k) => currentStats[k]))}
+          size={196}
+          boostedStat={effectiveNature.increased}
+          loweredStat={effectiveNature.decreased}
+        />
       </div>
 
       {/* Classic 6-Stat Base / IV / EV / Current Table */}
