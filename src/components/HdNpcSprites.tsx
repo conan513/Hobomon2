@@ -3,15 +3,9 @@ import { MapNpc } from '../types/game';
 import { getNpcAppearance } from '../utils/npcAppearances';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { computeNpcAnimState, draw16BitNpcFrame } from './cast16BitSprites';
+import { isCartoonNpcId, loadCartoonNpc, renderCartoonNpc } from './cartoon/npcCartoonRenderer';
 import { HeroDir8, computeHeroAnimFrame, draw16BitHeroFrame } from './hero16BitSprite';
 import { computePigeonAnimState, drawPigeonNpc128 } from './PigeonSprite';
-
-const DEDICATED_16BIT_NPC_IDS = new Set([
-  'panel_laci',
-  'panel_bela',
-  'panel_jani',
-  'panel_pista'
-]);
 
 export const HdNpcSprite: React.FC<{
   variant: MapNpc['spriteVariant'];
@@ -22,6 +16,10 @@ export const HdNpcSprite: React.FC<{
   fullHeight?: boolean;
   size?: number;
   disableDropShadow?: boolean;
+  npcTileX?: number;
+  npcTileY?: number;
+  playerPosRef?: React.RefObject<{ x: number; y: number }>;
+  trackPlayer?: boolean;
 }> = ({
   variant,
   npcId,
@@ -30,12 +28,16 @@ export const HdNpcSprite: React.FC<{
   isMoving = false,
   fullHeight = false,
   size = 128,
-  disableDropShadow = false
+  disableDropShadow = false,
+  npcTileX,
+  npcTileY,
+  playerPosRef,
+  trackPlayer = true
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const isDedicatedNpc = Boolean(npcId && DEDICATED_16BIT_NPC_IDS.has(npcId));
+  const isCartoonNpc = isCartoonNpcId(npcId);
   const isHumanoid =
-    !isDedicatedNpc &&
+    !isCartoonNpc &&
     (variant === 'prof' ||
       variant === 'inspector' ||
       variant === 'shopkeeper' ||
@@ -53,12 +55,59 @@ export const HdNpcSprite: React.FC<{
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (isCartoonNpc && npcId && isCartoonNpcId(npcId)) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      let cancelled = false;
+      let rafId = 0;
+
+      const getLookDelta = () => {
+        if (!trackPlayer || !playerPosRef?.current || npcTileX === undefined || npcTileY === undefined) {
+          return null;
+        }
+        return {
+          dx: playerPosRef.current.x - npcTileX,
+          dy: playerPosRef.current.y - npcTileY
+        };
+      };
+
+      const drawCartoon = (t: number) => {
+        if (cancelled) return;
+        const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta());
+        if (!ok) {
+          loadCartoonNpc(npcId).then(() => {
+            if (!cancelled) {
+              renderCartoonNpc(ctx, npcId, facing, performance.now() / 1000, disableDropShadow, getLookDelta());
+            }
+          });
+        }
+      };
+
+      drawCartoon(performance.now() / 1000);
+      if (prefersReduced) {
+        return () => {
+          cancelled = true;
+        };
+      }
+
+      const renderLoop = (now: number) => {
+        drawCartoon(now / 1000);
+        rafId = requestAnimationFrame(renderLoop);
+      };
+      rafId = requestAnimationFrame(renderLoop);
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(rafId);
+      };
+    }
+
+    ctx.imageSmoothingEnabled = false;
 
     const drawFrame = (t: number) => {
       if (variant === 'pigeon') {
@@ -102,17 +151,17 @@ export const HdNpcSprite: React.FC<{
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, appearance, disableDropShadow]);
+  }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, isCartoonNpc, appearance, disableDropShadow, npcTileX, npcTileY, playerPosRef, trackPlayer]);
 
   return (
     <canvas
       ref={ref}
-      width={128}
-      height={128}
+      width={isCartoonNpc ? 512 : 128}
+      height={isCartoonNpc ? 512 : 128}
       style={fullHeight ? undefined : { width: size, height: size }}
-      className={`pixelated ${disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'} ${
-        fullHeight ? 'h-full w-auto aspect-square' : ''
-      }`}
+      className={`${isCartoonNpc ? '' : 'pixelated'} ${
+        disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'
+      } ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
       aria-hidden="true"
     />
   );

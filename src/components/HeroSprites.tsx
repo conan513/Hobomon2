@@ -1,13 +1,18 @@
 import React, { useEffect, useRef } from 'react';
 import { PlayerAppearance } from '../types/game';
-import { setSpritePoseKey } from '../utils/spriteCache';
 import {
   HeroDir8,
-  computeHeroAnimFrame,
-  draw16BitHeroFrame,
-  draw16BitHeroMirrorBust,
   toDir4
 } from './hero16BitSprite';
+import {
+  drawCartoonHeroFrame,
+  drawCartoonHeroMirrorBust
+} from './heroCartoonSprite';
+import {
+  HeroLightingTheme,
+  renderHeroCartoonMesh
+} from './heroCartoonMesh';
+import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
 
 function hexShade(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
@@ -679,6 +684,10 @@ export const HeroCustomSprite: React.FC<{
   disableDropShadow?: boolean;
   hideGroundShadow?: boolean;
   silhouette?: boolean;
+  applyWorldLighting?: boolean;
+  rimTheme?: HeroLightingTheme;
+  gameMinutes?: number;
+  season?: SeasonId;
 }> = ({
   appearance,
   size = 148,
@@ -688,7 +697,11 @@ export const HeroCustomSprite: React.FC<{
   fullHeight = false,
   disableDropShadow = false,
   hideGroundShadow = false,
-  silhouette = false
+  silhouette = false,
+  applyWorldLighting = true,
+  rimTheme = 'panel',
+  gameMinutes = START_GAME_MINUTES,
+  season = DEFAULT_SEASON
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
@@ -699,7 +712,8 @@ export const HeroCustomSprite: React.FC<{
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -709,18 +723,33 @@ export const HeroCustomSprite: React.FC<{
     let rafId = 0;
 
     const drawFrame = (t: number) => {
-      const frame = computeHeroAnimFrame(t, prefersReduced ? false : isMoving);
-      const appKey = `${appearance.gender || 'fiú'}|${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bottomStyle || ''}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.hasEarrings ? 1 : 0}|${appearance.hasMakeup ? 1 : 0}|${appearance.expression || 'gentle'}`;
-      const poseKey = `h16|${resolvedDir4}|${isMoving ? 'w' : 'i'}|${hideGroundShadow ? 'ns' : 's'}|${frame}|${appKey}`;
-      if (!setSpritePoseKey(c, poseKey)) return;
-      draw16BitHeroFrame(
+      const animT = prefersReduced ? 0 : t;
+      const animMove = prefersReduced ? false : isMoving;
+      const ok = renderHeroCartoonMesh(
         ctx,
         appearance,
         resolvedDir8,
-        t,
-        prefersReduced ? false : isMoving,
-        hideGroundShadow
+        animT,
+        animMove,
+        'full',
+        hideGroundShadow,
+        {
+          applyWorldLighting,
+          rimTheme,
+          gameMinutes,
+          season
+        }
       );
+      if (!ok) {
+        drawCartoonHeroFrame(
+          ctx,
+          appearance,
+          resolvedDir8,
+          animT,
+          animMove,
+          hideGroundShadow
+        );
+      }
     };
 
     if (prefersReduced) {
@@ -738,7 +767,17 @@ export const HeroCustomSprite: React.FC<{
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [appearance, resolvedDir8, resolvedDir4, isMoving, hideGroundShadow]);
+  }, [
+    appearance,
+    resolvedDir8,
+    resolvedDir4,
+    isMoving,
+    hideGroundShadow,
+    applyWorldLighting,
+    rimTheme,
+    gameMinutes,
+    season
+  ]);
 
   const silhouetteStyle: React.CSSProperties | undefined = silhouette
     ? {
@@ -750,10 +789,10 @@ export const HeroCustomSprite: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={128}
-      height={128}
+      width={768}
+      height={768}
       style={fullHeight ? silhouetteStyle : { width: size, height: size, ...silhouetteStyle }}
-      className={`pixelated transition-[filter] duration-700 ${
+      className={`transition-[filter] duration-700 ${
         disableDropShadow || silhouette ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'
       } ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
       aria-label={silhouette ? 'Hős sziluett' : appearance.name}
@@ -773,14 +812,15 @@ export const HeroMirrorPortrait: React.FC<{
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     let rafId = 0;
     const drawFrame = (t: number) => {
-      const frame = computeHeroAnimFrame(t, false);
-      const appKey = `${appearance.gender || 'fiú'}|${appearance.skinTone}|${appearance.hairStyle}|${appearance.hairColor}|${appearance.hatStyle}|${appearance.jacketColor}|${appearance.pantsColor}|${appearance.bottomStyle || ''}|${appearance.bagStyle}|${appearance.bagColor}|${appearance.hasBeard ? 1 : 0}|${appearance.hasGlasses ? 1 : 0}|${appearance.hasEarrings ? 1 : 0}|${appearance.hasMakeup ? 1 : 0}|${appearance.expression || 'gentle'}`;
-      if (!setSpritePoseKey(c, `h16_bust|${frame}|${appKey}`)) return;
-      draw16BitHeroMirrorBust(ctx, appearance, t);
+      const ok = renderHeroCartoonMesh(ctx, appearance, 'south', t, false, 'bust', true);
+      if (!ok) {
+        drawCartoonHeroMirrorBust(ctx, appearance, t);
+      }
     };
 
     drawFrame(performance.now() / 1000);
@@ -795,8 +835,8 @@ export const HeroMirrorPortrait: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={80}
-      height={80}
+      width={768}
+      height={768}
       style={{
         width: size,
         height: size,
@@ -808,7 +848,7 @@ export const HeroMirrorPortrait: React.FC<{
             }
           : undefined)
       }}
-      className="pixelated transition-[filter,opacity] duration-700"
+      className="transition-[filter,opacity] duration-700"
       aria-label={silhouette ? 'Ismeretlen tükörkép' : 'Hős tükörképe'}
     />
   );

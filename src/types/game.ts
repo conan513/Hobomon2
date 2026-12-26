@@ -485,9 +485,12 @@ export type BagStyleId =
 
 export type BottomStyleId = 'pants' | 'pleated_skirt' | 'skirt' | 'shorts';
 
+export type FaceArchetypeId = 'classic' | 'slim' | 'square' | 'round';
+
 export interface PlayerAppearance {
   name: string;
   gender?: HeroGender;
+  faceArchetype?: FaceArchetypeId;
   skinTone: string;
   hairStyle: HairStyleId;
   hairColor: string;
@@ -507,6 +510,7 @@ export interface PlayerAppearance {
 export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Hősünk',
   gender: 'fiú',
+  faceArchetype: 'classic',
   skinTone: '#f1be9e',
   hairStyle: 'messy',
   hairColor: '#633f28',
@@ -526,6 +530,7 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
 export const DEFAULT_FEMALE_APPEARANCE: PlayerAppearance = {
   name: 'Hősnőnk',
   gender: 'lány',
+  faceArchetype: 'slim',
   skinTone: '#f9d5be',
   hairStyle: 'wavy',
   hairColor: '#5c3322',

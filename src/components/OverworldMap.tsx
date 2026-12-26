@@ -57,6 +57,7 @@ import {
   isPanelFloorId
 } from './ElevatorSystem';
 import { HdNpcSprite } from './HdNpcSprites';
+import { getCartoonNpcNativeFacing, isCartoonNpcId } from './cartoon/npcCartoonRenderer';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import { HeroDir8, dir8FromVector } from './hero16BitSprite';
 import {
@@ -2768,7 +2769,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           let topPct = (npc.y / GRID_H) * 100;
           let widthPct = 100 / gridW;
           let opacity = 1;
-          let npcFacing: 'left' | 'right' = playerX < npc.x ? 'left' : 'right';
+          const isCartoon = isCartoonNpcId(npc.id);
+          let npcFacing: 'left' | 'right' = isCartoon
+            ? getCartoonNpcNativeFacing(npc.id as 'panel_laci' | 'panel_bela' | 'panel_jani' | 'panel_pista')
+            : playerX < npc.x
+            ? 'left'
+            : 'right';
           let transMs = 0;
 
           if (isPista) {
@@ -2872,6 +2878,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     facing={npcFacing}
                     fullHeight
                     disableDropShadow
+                    npcTileX={isPista ? 17.85 : npc.x}
+                    npcTileY={npc.y}
+                    playerPosRef={posRef}
+                    trackPlayer={!(isPista && (pistaPhase === 'walking_left' || pistaPhase === 'walking_up'))}
                   />
                 </div>
               ) : (
@@ -2932,6 +2942,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   isMoving={isMoving}
                   fullHeight
                   disableDropShadow
+                  rimTheme={zone.ambientTheme}
+                  gameMinutes={gameMinutes}
+                  season={season}
                 />
               </div>
             ) : (
@@ -2941,6 +2954,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 facing={facing}
                 dir8={dir8}
                 isMoving={isMoving}
+                rimTheme={zone.ambientTheme}
+                gameMinutes={gameMinutes}
+                season={season}
               />
             )}
           </div>

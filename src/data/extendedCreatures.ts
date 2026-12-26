@@ -135,7 +135,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     evolvesFrom: 'kannas_kazmer',
     evolutionStage: 3,
     moves: ['demizson_ozon', 'borlovag_roham', 'kerites_szaggato', 'nikotin_hullam'],
-    lore: 'Flakonos Feri végső legendás alakja. Hátán egy huszonöt literes fonott demizsont hordoz, amelyből sosem fogy ki a szürkebarát.',
+    lore: 'Szifonos Szabi végső legendás alakja. Hátán egy huszonöt literes fonott demizsont hordoz, amelyből sosem fogy ki a szürkebarát.',
     favoriteDrink: '6 Puttonyos Tokaji Aszú',
     normalPalette: {
       K: '#181425',
@@ -185,7 +185,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     evolvesFrom: 'pirosarany_pista',
     evolutionStage: 3,
     moves: ['hejtenger_lavina', 'napraforgo_zapor', 'erospista_robbanas', 'paprika_szoritas'],
-    lore: 'Szotyis Sanyi csúcsformája. Ha egyet tüsszent a Keleti pályaudvarnál, még Győrben is csípős lesz a halászlé.',
+    lore: 'Bagós Boti csúcsformája. Ha egyet tüsszent a Keleti pályaudvarnál, még Győrben is csípős lesz a halászlé.',
     favoriteDrink: 'Házi Erőspaprikás Pálinka',
     normalPalette: {
       K: '#1a1c2c',
@@ -235,7 +235,7 @@ const STARTER_STAGE3_SPECS: CreatureSpecies[] = [
     evolvesFrom: 'blaha_baroja',
     evolutionStage: 3,
     moves: ['nagykorut_vihar', 'aluljaro_kiraly', 'tokaji_csoda', 'kurtos_spiral'],
-    lore: 'Aluljáró Árpi koronás végformája. Egyetlen csettintéssel késlelteti a villamost és zöldre váltja az összes zebrát.',
+    lore: 'Parázs Pali koronás végformája. Egyetlen csettintéssel késlelteti a villamost és zöldre váltja az összes zebrát.',
     favoriteDrink: 'Zwack Unicum & Tokaji Aszú',
     normalPalette: {
       K: '#111827',

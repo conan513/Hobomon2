@@ -567,8 +567,8 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                         size="xs"
                       />
                     </div>
-                    <div className="py-2 flex justify-center">
-                      <DetailedStarterSprite speciesId={sp.id} size={128} />
+                    <div className="py-1 flex justify-center">
+                      <DetailedStarterSprite speciesId={sp.id} size={156} />
                     </div>
                     <div>
                       <h3 className="font-pixel text-xl text-white">{sp.name}</h3>

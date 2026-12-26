@@ -101,25 +101,6 @@ interface RegisteredRenderer {
   render: (now: number, shared: SharedFrameCtx | null) => void;
 }
 
-interface SceneLightSample {
-  x: number;
-  y: number;
-  radius: number;
-  r: number;
-  g: number;
-  b: number;
-  strength: number;
-  dirX?: number;
-  dirY?: number;
-  isBeam?: boolean;
-  isBacklight?: boolean;
-  winLeft?: number;
-  winRight?: number;
-  winTop?: number;
-  beamMinX?: number;
-  beamMaxX?: number;
-}
-
 const SILHOUETTE_ALPHA_THRESHOLD = 210;
 const SEASONAL_WINDOW_SCALE = 0.5;
 const DAY_SRC_PANES = [
@@ -157,7 +138,6 @@ const WEATHER_PALETTES: Record<SeasonId, string[]> = {
 
 const SHARED_SILHOUETTE_CACHE = new WeakMap<HTMLCanvasElement, SilhouetteBuffers>();
 const INNER_CANVAS_CACHE = new WeakMap<HTMLElement, HTMLCanvasElement>();
-const RGB_PARSE_CACHE = new Map<string, { r: number; g: number; b: number }>();
 const GLOW_SPRITE_CACHE = new Map<string, HTMLCanvasElement>();
 const SEASONAL_WINDOW_CACHE = new Map<SeasonId, HTMLCanvasElement>();
 const activeRenderers = new Set<RegisteredRenderer>();
@@ -234,15 +214,6 @@ const hash2d = (x: number, y: number): number => {
 };
 
 const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
-
-const parseRgbCsv = (csv: string) => {
-  const cached = RGB_PARSE_CACHE.get(csv);
-  if (cached) return cached;
-  const p = csv.split(',');
-  const rgb = { r: Number(p[0]) || 255, g: Number(p[1]) || 220, b: Number(p[2]) || 160 };
-  RGB_PARSE_CACHE.set(csv, rgb);
-  return rgb;
-};
 
 function getGlowSprite(colorCsv: string, size: 24 | 64 = 24): HTMLCanvasElement {
   const key = `${size}|${colorCsv}`;
@@ -416,9 +387,13 @@ export function flushCharacterLighting(nowArg?: number): void {
 
 function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSilhouette | null {
   try {
-    const sw = source.width;
-    const sh = source.height;
-    if (sw <= 0 || sh <= 0) return null;
+    const rawW = source.width;
+    const rawH = source.height;
+    if (rawW <= 0 || rawH <= 0) return null;
+    // Cap silhouette readback buffer at 128px so 256x256 / 512x512 cartoon starters stay 60fps
+    const scale = Math.min(1, 128 / Math.max(rawW, rawH));
+    const sw = Math.max(1, Math.round(rawW * scale));
+    const sh = Math.max(1, Math.round(rawH * scale));
 
     let bufs = SHARED_SILHOUETTE_CACHE.get(source);
     if (!bufs) {
@@ -437,7 +412,7 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     const poseKey = getSpritePoseKey(source) ?? null;
     if (bufs.lastResult && bufs.lastResult.sw === sw && bufs.lastResult.sh === sh) {
-      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 120) {
+      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 32) {
         return bufs.lastResult;
       }
     }
@@ -458,7 +433,7 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
     if (!rctx || !uctx) return null;
 
     rctx.clearRect(0, 0, sw, sh);
-    rctx.drawImage(source, 0, 0);
+    rctx.drawImage(source, 0, 0, sw, sh);
     const sd = rctx.getImageData(0, 0, sw, sh).data;
     if (!bufs.upImg || bufs.upImg.width !== sw || bufs.upImg.height !== sh) {
       bufs.upImg = uctx.createImageData(sw, sh);
@@ -1006,7 +981,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const beamCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const charScratchRef = useRef<HTMLCanvasElement | null>(null);
   const shadowScratchRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const weatherRef = useRef<Particle[]>([]);
@@ -1125,12 +1099,10 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     if (!canvas || !ctx) return;
 
     const beamCanvas = (beamCanvasRef.current ??= makeCanvas(1, 1));
-    const charScratch = (charScratchRef.current ??= makeCanvas(1, 1));
     const shadowScratch = (shadowScratchRef.current ??= makeCanvas(1, 1));
     const bctx = beamCanvas.getContext('2d');
-    const cctx = charScratch.getContext('2d');
     const sctx = shadowScratch.getContext('2d');
-    if (!bctx || !cctx || !sctx) return;
+    if (!bctx || !sctx) return;
 
     const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const renderBeamsBack = layer === 'beams_back';
@@ -1198,7 +1170,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         const frontSil = extractCleanSilhouette(other.spriteCanvas, now);
         if (!frontSil) continue;
         targetCtx.globalCompositeOperation = 'destination-out';
-        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.imageSmoothingEnabled = true;
         targetCtx.drawImage(
           frontSil.upright,
           other.x - destX,
@@ -1301,7 +1273,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         const config = ZONE_LIGHTING[theme];
         const curZoneId = zoneIdRef.current;
         const tod = shared?.tod ?? getTimeOfDayLighting(minutesRef.current, seasonRef.current);
-        const giShadowBase = shared?.giShadowBase ?? computeGiPalette(tod).giShadowBase;
         const isPanelIndoor = theme === 'panel' && Boolean(curZoneId);
         const zoneWindows = curZoneId ? ZONE_WINDOWS[curZoneId] : undefined;
 
@@ -1342,7 +1313,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
           }
         }
 
-        const sceneLights: SceneLightSample[] = [];
         if (renderForeground) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
@@ -1392,12 +1362,10 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                 ]
               : config.lamps;
 
-          const drawLight = (xPct: number, yPct: number, radius: number, color: string, intensity: number, radMult: number, strMult: number) => {
+          const drawLight = (xPct: number, yPct: number, radius: number, color: string, intensity: number) => {
             const lx = xPct * w, ly = yPct * h, rad = radius * (h / 502);
             ctx.globalAlpha = Math.min(1, intensity);
             ctx.drawImage(getGlowSprite(color, 64), lx - rad, ly - rad, rad * 2, rad * 2);
-            const rgb = parseRgbCsv(color);
-            sceneLights.push({ x: lx, y: ly, radius: rad * radMult, r: rgb.r, g: rgb.g, b: rgb.b, strength: Math.min(1, intensity * strMult) });
           };
 
           if (lampScale > 0.01) {
@@ -1408,45 +1376,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                 : theme === 'panel' && curZoneId !== 'room' && curZoneId !== 'bathroom' && curZoneId !== 'panel' && curZoneId !== 'panel_f3' && i === 2
                 ? Math.sin(t * 17.5) > 0.88 ? 0.62 : 0.92 + Math.sin(t * 3.1) * 0.08
                 : 0.93 + Math.sin(t * (2.2 + i * 0.7) + i * 2.1) * 0.07;
-              drawLight(lamp.xPct, lamp.yPct, lamp.radius * (0.96 + flicker * 0.04), lamp.color, lamp.intensity * flicker * lampScale, 2.15, 2.15);
+              drawLight(lamp.xPct, lamp.yPct, lamp.radius * (0.96 + flicker * 0.04), lamp.color, lamp.intensity * flicker * lampScale);
             }
           }
           for (const dl of dynLightsRef.current) {
             const pulse = prefersReduced ? 1 : 0.88 + Math.sin(t * 3.1 + dl.xPct * 12) * 0.12;
-            drawLight(dl.xPct, dl.yPct, dl.radius, dl.color, dl.intensity * pulse, 1.65, 1.7);
+            drawLight(dl.xPct, dl.yPct, dl.radius, dl.color, dl.intensity * pulse);
           }
           ctx.globalAlpha = 1;
           ctx.restore();
-
-          if (isPanelIndoor && zoneWindows) {
-            for (const win of zoneWindows) {
-              if (win.kind === 'exterior' || win.kind === 'bounce') continue;
-              const winX = (win.x + win.w * 0.5) * w, winY = (win.y + win.h * 0.6) * h, winW = win.w * w;
-              const shiftFull = tod.beamSkewX * h * 0.55;
-              if (win.kind === 'doorway') {
-                sceneLights.push({
-                  x: winX, y: winY, radius: w * 0.42, r: tod.beamColor.r, g: tod.beamColor.g, b: tod.beamColor.b,
-                  strength: Math.min(0.95, tod.beamAlpha * 1.05), dirX: 0.94, dirY: -0.2, isBeam: true,
-                  beamMinX: Math.max(0, win.x * w - w * 0.36), beamMaxX: (win.x + win.w) * w + w * 0.04
-                });
-              } else if (tod.beamAlpha > 0.08) {
-                const dx = -tod.beamSkewX * 1.1, dy = -0.82, len = Math.hypot(dx, dy) || 1;
-                sceneLights.push({
-                  x: winX, y: winY, radius: winW * 1.8, r: tod.beamColor.r, g: tod.beamColor.g, b: tod.beamColor.b,
-                  strength: Math.min(1, tod.beamAlpha * 1.18), dirX: dx / len, dirY: dy / len, isBeam: true, isBacklight: true,
-                  winLeft: win.x * w, winRight: (win.x + win.w) * w, winTop: win.y * h,
-                  beamMinX: Math.min(win.x * w, win.x * w + shiftFull) - winW * 0.25,
-                  beamMaxX: Math.max((win.x + win.w) * w, (win.x + win.w) * w + shiftFull) + winW * 0.25
-                });
-              }
-            }
-          } else if (!isPanelIndoor) {
-            const dx = -tod.beamSkewX * 1.05, dy = -0.85, len = Math.hypot(dx, dy) || 1;
-            sceneLights.push({
-              x: w * 0.5, y: 0, radius: w * 2, r: tod.beamColor.r, g: tod.beamColor.g, b: tod.beamColor.b,
-              strength: Math.min(0.85, tod.beamAlpha * 0.85), dirX: dx / len, dirY: dy / len, isBeam: true, beamMinX: -w, beamMaxX: w * 2
-            });
-          }
         }
 
         // === 3D VOLUMETRIC WINDOW SHAFTS ===
@@ -1459,7 +1397,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             sctx.globalCompositeOperation = 'source-over';
             sctx.globalAlpha = 1;
             sctx.clearRect(0, 0, mw, mh);
-            sctx.imageSmoothingEnabled = false;
+            sctx.imageSmoothingEnabled = true;
             sctx.drawImage(sil.upright, 0, 0, mw, mh);
             sctx.globalCompositeOperation = 'source-in';
             const topF = Math.max(0.05, Math.min(0.45, sil.headPxY / sil.sh));
@@ -1657,7 +1595,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                     isDoor ? 0.68 : 0.62 + (1 - depthT) * 0.2
                   );
                   bctx.save();
-                  bctx.imageSmoothingEnabled = false;
+                  bctx.imageSmoothingEnabled = true;
                   bctx.globalAlpha = occ.opacity * (isDoor ? 0.62 - depthT * 0.22 : 0.68 - depthT * 0.32);
                   bctx.drawImage(shadowScratch, 0, 0, mw, mh, ox, oy, ow, oh);
                   bctx.restore();
@@ -1697,125 +1635,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               drawWeatherParticles(ctx, weatherRef.current, wwx, wwy, www, wwh, tod, t, www / 280);
               ctx.restore();
             }
-          }
-        }
-
-        // === UNIFIED MULTI-LIGHT 3D CHARACTER SHADING ===
-        if (renderForeground && sceneLights.length > 0) {
-          for (const occ of occluders) {
-            if (!occ.spriteCanvas) continue;
-            const sil = extractCleanSilhouette(occ.spriteCanvas, now);
-            if (!sil) continue;
-            const { x: ox, y: oy, w: ow, h: oh } = occ;
-            const cx = ox + ow * 0.5, cy = oy + oh * 0.45, halfW = Math.max(8, ow * 0.48), halfH = Math.max(12, oh * 0.48);
-
-            const hits: { lx: number; ly: number; weight: number; r: number; g: number; b: number }[] = [];
-            let netX = 0, netY = 0, totalW = 0, backStr = 0, frontFill = 0;
-
-            for (const sl of sceneLights) {
-              let att = 0, ldx = 0, ldy = -1;
-              if (sl.isBeam && sl.dirX !== undefined && sl.dirY !== undefined) {
-                const dOut = cx < (sl.beamMinX ?? -w) ? (sl.beamMinX ?? -w) - cx : cx > (sl.beamMaxX ?? w * 2) ? cx - (sl.beamMaxX ?? w * 2) : 0;
-                att = Math.max(0, 1 - dOut / Math.max(36, w * 0.16));
-                if (att <= 0.04) continue;
-                ldx = sl.dirX; ldy = sl.dirY;
-                if (sl.isBacklight && sl.winLeft !== undefined && sl.winRight !== undefined && sl.winTop !== undefined && oy + oh > sl.winTop + 12) {
-                  const ww = Math.max(40, sl.winRight - sl.winLeft), pad = ww * 0.18;
-                  const dw = cx < sl.winLeft - pad ? sl.winLeft - pad - cx : cx > sl.winRight + pad ? cx - (sl.winRight + pad) : 0;
-                  backStr = Math.max(backStr, sl.strength * Math.max(0, 1 - dw / (ww * 0.55)));
-                }
-              } else {
-                const dx = sl.x - cx, dy = sl.y - cy, dist = Math.hypot(dx, dy);
-                if (dist >= sl.radius) continue;
-                att = Math.pow(1 - dist / sl.radius, 1.45);
-                if (att <= 0.04) continue;
-                ldx = dist > 1 ? dx / dist : 0; ldy = dist > 1 ? dy / dist : 1;
-                frontFill += sl.strength * att;
-              }
-              const wt = sl.strength * att;
-              hits.push({ lx: ldx, ly: ldy, weight: wt, r: sl.r, g: sl.g, b: sl.b });
-              netX += ldx * wt; netY += ldy * wt; totalW += wt;
-            }
-            if (totalW <= 0.05 || hits.length === 0) continue;
-
-            const pad = 6, sw = Math.ceil(ow + pad * 2), sh = Math.ceil(oh + pad * 2);
-            const destX = Math.floor(ox - pad), destY = Math.floor(oy - pad);
-            const locX = ox - destX, locY = oy - destY, locCx = locX + ow * 0.5, locCy = locY + oh * 0.48;
-            // Downscale offscreen character scratch buffer to <=140px (massive GPU win for giant room/bathroom hero!)
-            const cScale = Math.min(1, 140 / Math.max(sw, sh));
-            const bufW = Math.max(2, Math.ceil(sw * cScale));
-            const bufH = Math.max(2, Math.ceil(sh * cScale));
-            ensureSize(charScratch, bufW, bufH);
-
-            const nLen = Math.hypot(netX, netY) || 1;
-            const avgLx = netX / nLen, avgLy = netY / nLen;
-            const backDark = Math.min(0.42, Math.max(0, backStr - frontFill * 0.55) * 0.54);
-            const shA = Math.min(0.76, 0.28 + totalW * 0.52);
-
-            cctx.setTransform(cScale, 0, 0, cScale, 0, 0);
-            cctx.globalCompositeOperation = 'source-over';
-            cctx.globalAlpha = 1;
-            cctx.clearRect(0, 0, sw, sh);
-
-            if (backDark > 0.02) {
-              const bg = cctx.createRadialGradient(locCx - avgLx * halfW * 0.22, locCy - avgLy * halfH * 0.14, halfW * 0.12, locCx, locCy, Math.max(halfW, halfH) * 1.15);
-              bg.addColorStop(0, `rgba(${giShadowBase},${(backDark * 0.96).toFixed(3)})`);
-              bg.addColorStop(0.65, `rgba(${giShadowBase},${(backDark * 0.72).toFixed(3)})`);
-              bg.addColorStop(1, `rgba(${giShadowBase},${(backDark * 0.34).toFixed(3)})`);
-              cctx.fillStyle = bg; cctx.fillRect(0, 0, sw, sh);
-            }
-            const sg = cctx.createLinearGradient(locCx + avgLx * halfW * 1.05, locCy + avgLy * halfH * 0.95, locCx - avgLx * halfW * 1.05, locCy - avgLy * halfH * 0.95);
-            sg.addColorStop(0, `rgba(${giShadowBase},0)`);
-            sg.addColorStop(0.28, `rgba(${giShadowBase},${(shA * 0.12).toFixed(3)})`);
-            sg.addColorStop(0.55, `rgba(${giShadowBase},${(shA * 0.52).toFixed(3)})`);
-            sg.addColorStop(0.8, `rgba(${giShadowBase},${(shA * 0.86).toFixed(3)})`);
-            sg.addColorStop(1, `rgba(${giShadowBase},${shA.toFixed(3)})`);
-            cctx.fillStyle = sg; cctx.fillRect(0, 0, sw, sh);
-            cctx.globalCompositeOperation = 'destination-in';
-            cctx.imageSmoothingEnabled = false;
-            cctx.drawImage(sil.upright, locX, locY, ow, oh);
-            punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
-            punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
-            cctx.globalCompositeOperation = 'source-over';
-            ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
-
-            hits.sort((a, b) => b.weight - a.weight);
-            const limit = Math.min(2, hits.length);
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < limit; i++) {
-              const hit = hits[i];
-              if (hit.weight < 0.08) continue;
-              const wA = Math.min(0.22, hit.weight * 0.24), rA = Math.min(0.82, hit.weight * 0.9);
-              cctx.globalCompositeOperation = 'source-over';
-              cctx.clearRect(0, 0, sw, sh);
-              cctx.imageSmoothingEnabled = false;
-              cctx.drawImage(sil.upright, locX, locY, ow, oh);
-              cctx.globalCompositeOperation = 'source-in';
-              const wg = cctx.createLinearGradient(locCx + hit.lx * halfW * 1.05, locCy + hit.ly * halfH * 0.95, locCx - hit.lx * halfW * 0.08, locCy - hit.ly * halfH * 0.08);
-              wg.addColorStop(0, `rgba(${hit.r},${hit.g},${hit.b},${wA.toFixed(3)})`);
-              wg.addColorStop(0.5, `rgba(${hit.r},${hit.g},${hit.b},${(wA * 0.22).toFixed(3)})`);
-              wg.addColorStop(1, `rgba(${hit.r},${hit.g},${hit.b},0)`);
-              cctx.fillStyle = wg; cctx.fillRect(0, 0, sw, sh);
-              punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
-              punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
-              ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
-
-              cctx.globalCompositeOperation = 'source-over';
-              cctx.clearRect(0, 0, sw, sh);
-              cctx.drawImage(sil.upright, locX, locY, ow, oh);
-              cctx.globalCompositeOperation = 'destination-out';
-              cctx.drawImage(sil.upright, locX - hit.lx * 2.6, locY - hit.ly * 2.13, ow, oh);
-              cctx.globalCompositeOperation = 'source-in';
-              cctx.fillStyle = `rgba(${Math.min(255, Math.round(hit.r * 0.78 + 56))},${Math.min(255, Math.round(hit.g * 0.78 + 56))},${Math.min(255, Math.round(hit.b * 0.78 + 56))},${rA.toFixed(3)})`;
-              cctx.fillRect(0, 0, sw, sh);
-              punchOutFrontCharacters(cctx, occ, occluders, destX, destY, sw, sh, now);
-              punchOutFrontWorldOccluders(cctx, occ, curZoneId, w, h, destX, destY);
-              ctx.imageSmoothingEnabled = true;
-              ctx.drawImage(charScratch, 0, 0, bufW, bufH, destX, destY, sw, sh);
-            }
-            ctx.restore();
           }
         }
 

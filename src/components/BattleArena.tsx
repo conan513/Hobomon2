@@ -121,6 +121,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   } | null>(null);
 
   const timersRef = useRef<number[]>([]);
+  const playerBattleRef = useRef<HTMLDivElement | null>(null);
+  const enemyBattleTargetsRef = useRef<Record<string, HTMLElement | null>>({});
 
   const schedule = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -760,6 +762,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           theme={ambientTheme}
           gameMinutes={gameMinutes}
           season={season}
+          playerTargetRef={playerBattleRef}
+          npcTargetsRef={enemyBattleTargetsRef}
           burstTrigger={burstTrigger}
           className="absolute inset-0 w-full h-full z-20"
         />
@@ -868,6 +872,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           <div className="relative flex items-end justify-center z-10">
             {enemyAnim !== 'hidden' && (
               <div
+                ref={(el) => {
+                  if (el) enemyBattleTargetsRef.current.enemy = el;
+                  else delete enemyBattleTargetsRef.current.enemy;
+                }}
                 className={
                   enemyAnim === 'lunge'
                     ? 'animate-lunge-left'
@@ -879,11 +887,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <CreatureSprite
                   speciesId={enemyMon.speciesId}
                   isShiny={enemyMon.isShiny}
-                  size={212}
+                  size={256}
                   flipX={true}
                   animState={enemyAnim}
-                  className="!w-[164px] !h-[164px] sm:!w-[208px] sm:!h-[208px] lg:!w-[236px] lg:!h-[236px]"
+                  className="!w-[196px] !h-[196px] sm:!w-[236px] sm:!h-[236px] lg:!w-[264px] lg:!h-[264px]"
                   rimTheme={ambientTheme}
+                  gameMinutes={gameMinutes}
+                  season={season}
+                  applyWorldLighting
                 />
               </div>
             )}
@@ -918,6 +929,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         <div className="absolute left-[10%] sm:left-[15%] lg:left-[19%] bottom-[6%] sm:bottom-[8%] flex flex-col items-center z-10">
           <div className="relative flex items-end justify-center z-10">
             <div
+              ref={playerBattleRef}
               className={
                 playerAnim === 'lunge'
                   ? 'animate-lunge-right'
@@ -929,10 +941,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <CreatureSprite
                 speciesId={playerMon.speciesId}
                 isShiny={playerMon.isShiny}
-                size={232}
+                size={256}
                 animState={playerAnim}
-                className="!w-[178px] !h-[178px] sm:!w-[224px] sm:!h-[224px] lg:!w-[254px] lg:!h-[254px]"
+                className="!w-[208px] !h-[208px] sm:!w-[248px] sm:!h-[248px] lg:!w-[278px] lg:!h-[278px]"
                 rimTheme={ambientTheme}
+                gameMinutes={gameMinutes}
+                season={season}
+                applyWorldLighting
               />
             </div>
           </div>

@@ -124,29 +124,29 @@ const NIGHT_SHOUTS: NightShoutEntry[] = [
 
 const STARTER_REACTIONS: Record<string, { bubble: string; line: string }> = {
   flakonos_feri: {
-    bubble: '„Koccintsunk, főnök!”',
-    line: 'Flakonos Feri vigyorogva kimászik a kádból, zsebre vágja az aprót meg a cigit, és megemeli a kétliteresét: „Na, ez már beszéd! Elég volt az új arcokból — veled megyek rendet tenni!”'
+    bubble: '„Szódás fröccsre fel, főnök!”',
+    line: 'Szifonos Szabi vigyorogva kimászik a kádból, zsebre vágja az aprót meg a cigit, és spriccel egyet a szifonjából: „Na, ez már beszéd! Elég volt az új arcokból — veled megyek rendet tenni!”'
   },
   szotyis_sanyi: {
-    bubble: '„Na végre egy rendes ember!”',
-    line: 'Szotyis Sanyi elégedetten lepattan a kád pereméről, és elkapja a cigit: „Érted két zacskó szotyit is elroppantok — zavarjuk el őket a környékről!”'
+    bubble: '„Na végre, füstöljünk el!”',
+    line: 'Bagós Boti elégedetten lepattan a kád pereméről, pöfékel egyet a pipájából, és elkapja a cigit: „A szotyicsírám érted nő — zavarjuk el őket a környékről!”'
   },
   aluljaro_arpi: {
-    bubble: '„Csörög a pohár, főnök!”',
-    line: 'Aluljáró Árpi meghatottan csörgeti meg a poharát: „Bölcs döntés, testvér! Gyere, takarítsuk ki a lépcsőházat meg az egész környéket!”'
+    bubble: '„Csípjük szét őket, főnök!”',
+    line: 'Parázs Pali felpattintja a vihargyújtóját, és megrázza a csípős szószát: „Bölcs döntés, testvér! Gyere, fűtsünk alá a lépcsőháznak meg az egész környéknek!”'
   }
 };
 
 const STARTER_SARCASM: Record<string, string> = {
-  flakonos_feri: '„Aha, jó, majd a flakon sírja el magát…”',
-  szotyis_sanyi: '„Na persze, majd ha szotyi nélkül maradsz!”',
-  aluljaro_arpi: '„Úgy látszik, én csak dísz vagyok a kádban…”'
+  flakonos_feri: '„Aha, jó, majd a szifon spricceli el a bánatát…”',
+  szotyis_sanyi: '„Na persze, majd ha elfogy a pipadohány!”',
+  aluljaro_arpi: '„Úgy látszik, nekem csak a szikra maradt a kádban…”'
 };
 
 const REVEAL_NERVOUS_BUBBLES: Record<string, string> = {
   flakonos_feri: '„Nyugi!”',
-  szotyis_sanyi: '„Bocs!”',
-  aluljaro_arpi: '„Elbújtunk!”'
+  szotyis_sanyi: '„Pöff…”',
+  aluljaro_arpi: '„Ne égess!”'
 };
 
 const SILHOUETTE_APPEARANCE: PlayerAppearance = {
@@ -238,6 +238,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   const burstIdRef = useRef<number>(1);
   const thoughtIdRef = useRef<number>(1);
   const heroRef = useRef<HTMLDivElement | null>(null);
+  const starterTargetsRef = useRef<Record<string, HTMLElement | null>>({});
   const timersRef = useRef<number[]>([]);
 
   const beat = BEAT_ORDER[beatIndex];
@@ -1239,13 +1240,13 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           }
         : revealDialogueStep === 1
         ? {
-            speaker: 'Flakonos Feri',
+            speaker: 'Szifonos Szabi',
             role: 'Magyarázkodás a kádból',
             text: '„Nyugi, főnök, ne haragudj! Valami elviselhetetlen síp hangja elől bújtunk be a nyitott ablakon — már teljesen az agyunkra ment!”'
           }
         : revealDialogueStep === 2
         ? {
-            speaker: 'Szotyis Sanyi',
+            speaker: 'Bagós Boti',
             role: 'Magyarázkodás a kádból',
             text: '„Amióta az a síp szól, egy csomó idegen csöves lepte el a környéket, és elkezdték kiszorítani a régi helyi arcokat… Muszáj volt elbújnunk!”'
           }
@@ -1257,7 +1258,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           }
         : revealDialogueStep === 4
         ? {
-            speaker: 'Aluljáró Árpi',
+            speaker: 'Parázs Pali',
             role: 'Feltételek',
             text: '„Segíteni? Ingyen már a nap se kel fel, testvér. Némi apróért meg pár szál cigiért viszont simán vállaljuk!”'
           }
@@ -1286,11 +1287,11 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const activeCopy = storyCopy[beat] || null;
 
-  // Relative horizontal slots inside the bathtub clip container (left: 31.8%, width: 33.2%)
+  // Relative horizontal slots inside the open bathtub clip container (left: 33.8%, width: 31.8%)
   const tubStarterSlots = [
-    { id: STARTER_IDS[0], leftPct: '22%', stageLeftPct: '39.1%' },
-    { id: STARTER_IDS[1], leftPct: '51%', stageLeftPct: '48.7%' },
-    { id: STARTER_IDS[2], leftPct: '80%', stageLeftPct: '58.4%' }
+    { id: STARTER_IDS[0], leftPct: '20%', stageLeftPct: '40.2%' },
+    { id: STARTER_IDS[1], leftPct: '50%', stageLeftPct: '49.7%' },
+    { id: STARTER_IDS[2], leftPct: '81%', stageLeftPct: '59.6%' }
   ];
 
   const tossTargetX =
@@ -2137,18 +2138,18 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </span>
             )}
 
-            {/* Bathtub interior clip plane — starters clearly stand INSIDE the enameled tub */}
+            {/* Bathtub interior clip plane — positioned cleanly inside open tub right of folded curtain */}
             <div
               className="absolute z-20 overflow-hidden"
               style={{
-                left: '31.8%',
-                width: '33.2%',
-                top: '29.4%',
+                left: '33.8%',
+                width: '31.8%',
+                top: '12%',
                 bottom: '32.0%'
               }}
             >
               {curtainOpen &&
-                tubStarterSlots.map((slot) => {
+                tubStarterSlots.map((slot, slotIdx) => {
                   const sp = CREATURES[slot.id];
                   const isSelected = selectedStarter === slot.id;
                   const isRecruited = beat === 'bathroom_recruit' && isSelected;
@@ -2165,6 +2166,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   return (
                     <button
                       key={slot.id}
+                      ref={(el) => {
+                        if (el) starterTargetsRef.current[slot.id] = el;
+                        else delete starterTargetsRef.current[slot.id];
+                      }}
                       type="button"
                       disabled={!isChoosingStarter}
                       onClick={() => {
@@ -2172,7 +2177,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                           handleInspectStarter(slot.id);
                         }
                       }}
-                      className={`absolute bottom-[-5%] flex flex-col items-center transition-all duration-700 ${
+                      className={`absolute flex flex-col items-center justify-end transition-all duration-700 ${
                         isChoosingStarter ? 'cursor-pointer' : 'cursor-default'
                       } ${
                         scattered
@@ -2183,21 +2188,29 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       }`}
                       style={{
                         left: slot.leftPct,
-                        width: '35%',
+                        bottom: '-16%',
+                        height: '72%',
+                        aspectRatio: '1 / 1',
+                        zIndex: isHighlighted ? 30 : slotIdx === 1 ? 15 : 20,
                         transform: 'translateX(-50%)'
                       }}
                     >
                       <div
-                        className={`w-full aspect-square transition-transform duration-200 [&_canvas]:!w-full [&_canvas]:!h-full ${
+                        className={`h-full aspect-square transition-transform duration-200 [&_canvas]:!w-full [&_canvas]:!h-full ${
                           isHighlighted
                             ? 'scale-105'
-                            : 'opacity-90 hover:opacity-100'
+                            : 'opacity-95 hover:opacity-100'
                         }`}
                       >
                         <DetailedStarterSprite
                           speciesId={sp.id}
-                          size={160}
+                          size={256}
                           highlighted={isHighlighted}
+                          animState={isRecruited || isSpeaking ? 'happy' : 'idle'}
+                          rimTheme="panel"
+                          gameMinutes={START_GAME_MINUTES}
+                          season={DEFAULT_SEASON}
+                          applyWorldLighting
                         />
                       </div>
                     </button>
@@ -2340,17 +2353,17 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   />
                 ))}
               </div>
-              {/* Retro Hungarian pleated translucent vinyl shower curtain */}
+              {/* Retro Hungarian pleated opaque vinyl shower curtain */}
               <div
                 className="w-full h-full border-x border-b border-slate-900/45 shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
                 style={{
                   backgroundImage: `
                     repeating-linear-gradient(
                       90deg,
-                      rgba(220, 232, 224, 0.90) 0%,
-                      rgba(167, 194, 182, 0.92) 7%,
-                      rgba(118, 146, 136, 0.93) 12%,
-                      rgba(210, 224, 214, 0.90) 17%
+                      rgb(218, 230, 222) 0%,
+                      rgb(167, 194, 182) 7%,
+                      rgb(118, 146, 136) 12%,
+                      rgb(208, 222, 212) 17%
                     ),
                     repeating-linear-gradient(
                       180deg,

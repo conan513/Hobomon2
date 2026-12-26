@@ -1,9 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { CREATURES } from '../data/creatures';
 import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance } from '../types/game';
+import { CartoonStarterMesh } from './CartoonStarterMesh';
+import { hasCartoonStarterRig } from './cartoon/starterRigs';
 import { drawDetailedCreature, hasDetailedSprite } from './DetailedStarters';
 import { drawUniqueSpecies } from './uniqueSprites';
 import { setSpritePoseKey } from '../utils/spriteCache';
+import { SeasonId } from '../utils/timeOfDay';
 import { PixelBuffer64 } from './detailed/pixel16Bit';
 import {
   AMBUSH_VARIATION_COUNT,
@@ -1101,6 +1104,9 @@ interface CreatureSpriteProps {
   rimTheme?: LightingTheme;
   staticFrame?: boolean;
   animState?: 'idle' | 'lunge' | 'hit';
+  gameMinutes?: number;
+  season?: SeasonId;
+  applyWorldLighting?: boolean;
 }
 
 export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
@@ -1112,17 +1118,22 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
   showSparkles = true,
   rimTheme = 'urban',
   staticFrame = false,
-  animState = 'idle'
+  animState = 'idle',
+  gameMinutes,
+  season,
+  applyWorldLighting = false
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animStateRef = useRef<'idle' | 'lunge' | 'hit'>(animState);
   animStateRef.current = animState;
 
   const species = CREATURES[speciesId] || CREATURES.flakonos_feri;
+  const isCartoon = hasCartoonStarterRig(speciesId);
   const useDetailed = hasDetailedSprite(speciesId);
   const res = useDetailed ? 64 : 32;
 
   useEffect(() => {
+    if (isCartoon) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -1160,7 +1171,30 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [speciesId, isShiny, showSparkles, rimTheme, staticFrame, useDetailed]);
+  }, [speciesId, isShiny, showSparkles, rimTheme, staticFrame, useDetailed, isCartoon]);
+
+  if (isCartoon) {
+    return (
+      <div
+        className={`relative inline-flex items-center justify-center select-none ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <CartoonStarterMesh
+          speciesId={speciesId}
+          size={size}
+          isShiny={isShiny && showSparkles}
+          flipX={flipX}
+          staticFrame={staticFrame}
+          animState={animState}
+          rimTheme={rimTheme}
+          gameMinutes={gameMinutes}
+          season={season}
+          applyWorldLighting={applyWorldLighting}
+          className="!w-full !h-full"
+        />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -137,7 +137,7 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
                   'radial-gradient(circle at 50% 62%, rgba(251,191,36,0.22) 0%, rgba(15,23,42,0.95) 68%)'
               }}
             >
-              <DetailedStarterSprite speciesId={sp.id} size={146} highlighted />
+              <DetailedStarterSprite speciesId={sp.id} size={176} highlighted animState="happy" />
             </div>
 
             <div>

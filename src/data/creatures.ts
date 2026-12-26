@@ -18,8 +18,8 @@ export const CREATURES: Record<string, CreatureSpecies> = {
   flakonos_feri: {
     id: 'flakonos_feri',
     dexNumber: 1,
-    name: 'Flakonos Feri',
-    title: 'A Koccintós Apród',
+    name: 'Szifonos Szabi',
+    title: 'A Szikvíz-Spriccelő Legény',
     type: 'Fröccs',
     rarity: 'Kezdő',
     baseHp: 56,
@@ -31,8 +31,8 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 8,
     evolutionStage: 1,
     moves: ['flakon_csapas', 'buszjegy_tarha', 'kobanyai_tuske', 'vedono_korty'],
-    lore: 'Hóna alatt mindig ott lapul egy kétliteres bordó műanyagflakon. Esőben is szárazon tartja a dugót.',
-    favoriteDrink: 'Koccintós Vörös (2L PET)',
+    lore: 'Vízhatlan kék esőkabátban, hullámos halászsapkában és gumicsizmában jár. Krómozott szódásszifonjából jéghideg fröccssugárral oltja el a vitát.',
+    favoriteDrink: 'Nagyfröccs & Hideg Szikvíz',
     normalPalette: {
       K: '#1a1c2c', // outline
       S: '#f4bfa1', // skin
@@ -88,7 +88,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 16,
     evolutionStage: 2,
     moves: ['flakon_csapas', 'kobanyai_tuske', 'kerites_szaggato', 'vedono_korty'],
-    lore: 'Flakonos Feri továbbfejlett alakja. Ötliteres demizson-pajzzsal járja a pesti tereket, lehelete olvasztja a jeges járdát.',
+    lore: 'Szifonos Szabi továbbfejlett alakja. Ötliteres demizson-pajzzsal járja a pesti tereket, lehelete olvasztja a jeges járdát.',
     favoriteDrink: 'Zwack Unicum & Házi Vegyes',
     normalPalette: {
       K: '#181425',
@@ -133,9 +133,10 @@ export const CREATURES: Record<string, CreatureSpecies> = {
   szotyis_sanyi: {
     id: 'szotyis_sanyi',
     dexNumber: 3,
-    name: 'Szotyis Sanyi',
-    title: 'A Padok Mesterlövésze',
+    name: 'Bagós Boti',
+    title: 'A Füstölgő Palánta',
     type: 'Szotyi',
+    secondaryType: 'Dohány',
     rarity: 'Kezdő',
     baseHp: 54,
     baseAtk: 56,
@@ -146,8 +147,8 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 8,
     evolutionStage: 1,
     moves: ['szotyi_sorozat', 'buszjegy_tarha', 'fokhagyma_pajzs', 'harmonika_szolo'],
-    lore: 'Guggolva egyensúlyoz a buszmegálló padján. Másodpercenként négy napraforgómagot tör fel fogsorral, héj nélkül.',
-    favoriteDrink: 'Kőbányai Világos',
+    lore: 'Zöld kapucnijából és sapkájából friss napraforgó-csíra sarjad. Pipájából sűrű lila-zöld dohányfüstöt eregetve és szotyimagot osztogatva védi a paneludvart.',
+    favoriteDrink: 'Sós Szotyi & Pipadohány',
     normalPalette: {
       K: '#1a1c2c',
       S: '#f4bfa1',
@@ -204,7 +205,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 16,
     evolutionStage: 2,
     moves: ['szotyi_sorozat', 'fokhagyma_pajzs', 'pacal_rotyogas', 'harmonika_szolo'],
-    lore: 'Szotyis Sanyi csúcsformája. Óriási Piros Arany tubust visel hátizsákként, puszta jelenléte megpaprikázza a levegőt.',
+    lore: 'Bagós Boti csúcsformája. Óriási Piros Arany tubust visel hátizsákként, puszta jelenléte megpaprikázza a levegőt.',
     favoriteDrink: 'Fütyülős Mézes Barack',
     normalPalette: {
       K: '#1a1c2c',
@@ -247,9 +248,9 @@ export const CREATURES: Record<string, CreatureSpecies> = {
   aluljaro_arpi: {
     id: 'aluljaro_arpi',
     dexNumber: 5,
-    name: 'Aluljáró Árpi',
-    title: 'A 190 Forintos Mágus',
-    type: 'Aluljáró',
+    name: 'Parázs Pali',
+    title: 'A Viharöngyújtós Tűzről Pattant',
+    type: 'Paprika',
     rarity: 'Kezdő',
     baseHp: 58,
     baseAtk: 50,
@@ -260,8 +261,8 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 8,
     evolutionStage: 1,
     moves: ['neon_villanas', 'mozgolepcso_szoritas', 'szanalmas_pillantas', 'vedekezes_allas'],
-    lore: 'Tíz éve gyűjt egyetlen csepeli HÉV-jegyre. Bármilyen irányból érkezel a mozgólépcsőn, már ott áll előtted.',
-    favoriteDrink: 'Házi Töltött Cigi & Kőbányai',
+    lore: 'Lángvörös pufimellényben, paprika-sapkában és folyton égő réz vihargyújtóval járja a várost. Egy szorítás a csípős szószából, és máris lángra kap az aluljáró!',
+    favoriteDrink: 'Erős Pista & Vörösbor',
     normalPalette: {
       K: '#1a1c2c',
       S: '#e8b090',
@@ -318,7 +319,7 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     evolveLevel: 16,
     evolutionStage: 2,
     moves: ['aluljaro_kiraly', 'mozgolepcso_szoritas', 'kurtos_spiral', 'fokhagyma_pajzs'],
-    lore: 'Aluljáró Árpi fejedelmi formája. Aranyozott villamoskapaszkodó-jogart hord, és a Blaha összes galambja neki jelent.',
+    lore: 'Parázs Pali fejedelmi formája. Aranyozott villamoskapaszkodó-jogart hord, és a Blaha összes galambja neki jelent.',
     favoriteDrink: '6 Puttonyos Tokaji Aszú',
     normalPalette: {
       K: '#1a1c2c',

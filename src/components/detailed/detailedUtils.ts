@@ -1,5 +1,5 @@
 export type DetailedLightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
-export type DetailedAnimState = 'idle' | 'lunge' | 'hit';
+export type DetailedAnimState = 'idle' | 'lunge' | 'hit' | 'happy';
 
 export interface DetailedDrawContext {
   ctx: CanvasRenderingContext2D;

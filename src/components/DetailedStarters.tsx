@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
+import { CartoonStarterMesh } from './CartoonStarterMesh';
+import { hasCartoonStarterRig } from './cartoon/starterRigs';
 import { drawDetailed1to10 } from './detailed/detailedDex1to10';
 import { drawDetailed11to20 } from './detailed/detailedDex11to20';
+import { SeasonId } from '../utils/timeOfDay';
 import {
   DETAILED_SPECIES_IDS,
   DetailedAnimState,
@@ -54,6 +57,10 @@ export const DetailedStarterSprite: React.FC<{
   isShiny?: boolean;
   rimTheme?: DetailedLightingTheme;
   animState?: DetailedAnimState;
+  gameMinutes?: number;
+  season?: SeasonId;
+  applyWorldLighting?: boolean;
+  silhouette?: boolean;
   className?: string;
 }> = ({
   speciesId,
@@ -62,13 +69,19 @@ export const DetailedStarterSprite: React.FC<{
   isShiny = false,
   rimTheme = 'panel',
   animState = 'idle',
+  gameMinutes,
+  season,
+  applyWorldLighting = false,
+  silhouette = false,
   className = ''
 }) => {
+  const isCartoon = hasCartoonStarterRig(speciesId);
   const ref = useRef<HTMLCanvasElement | null>(null);
   const animRef = useRef<DetailedAnimState>(animState);
   animRef.current = animState;
 
   useEffect(() => {
+    if (isCartoon) return;
     const c = ref.current;
     if (!c) return;
     const ctx = c.getContext('2d');
@@ -87,7 +100,25 @@ export const DetailedStarterSprite: React.FC<{
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [speciesId, highlighted, isShiny, rimTheme]);
+  }, [speciesId, highlighted, isShiny, rimTheme, isCartoon]);
+
+  if (isCartoon) {
+    return (
+      <CartoonStarterMesh
+        speciesId={speciesId}
+        size={size}
+        highlighted={highlighted}
+        isShiny={isShiny}
+        animState={animState}
+        rimTheme={rimTheme}
+        gameMinutes={gameMinutes}
+        season={season}
+        applyWorldLighting={applyWorldLighting}
+        silhouette={silhouette}
+        className={className}
+      />
+    );
+  }
 
   return (
     <canvas

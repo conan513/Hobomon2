@@ -3,6 +3,7 @@ import { Shuffle } from 'lucide-react';
 import {
   BagStyleId,
   BottomStyleId,
+  FaceArchetypeId,
   HairStyleId,
   HatStyleId,
   HeroGender,
@@ -79,6 +80,13 @@ export const FEMALE_BAG_STYLES: { id: BagStyleId; label: string }[] = [
   { id: 'none', label: 'Nincs' }
 ];
 
+export const FACE_ARCHETYPES: { id: FaceArchetypeId; label: string }[] = [
+  { id: 'classic', label: 'Alap' },
+  { id: 'slim', label: 'Karcsú' },
+  { id: 'square', label: 'Szögletes' },
+  { id: 'round', label: 'Kerek' }
+];
+
 export const EXPRESSION_STYLES: { id: NonNullable<PlayerAppearance['expression']>; label: string }[] = [
   { id: 'gentle', label: 'Kedves' },
   { id: 'determined', label: 'Eltökélt' },
@@ -149,6 +157,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
       onChange({
         ...current,
         gender: 'lány',
+        faceArchetype: pick(FACE_ARCHETYPES).id,
         skinTone: pick(SKIN_SWATCHES),
         hairStyle: pick(FEMALE_HAIR_STYLES).id,
         hairColor: pick(FEMALE_HAIR_SWATCHES),
@@ -169,6 +178,7 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
     onChange({
       ...current,
       gender: 'fiú',
+      faceArchetype: pick(FACE_ARCHETYPES).id,
       skinTone: pick(SKIN_SWATCHES),
       hairStyle: pick(HAIR_STYLES).id,
       hairColor: pick(HAIR_SWATCHES),
@@ -259,6 +269,29 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
                   }`}
                   style={{ backgroundColor: hex }}
                 />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-slate-400">Arcforma</span>
+            <div className="flex flex-wrap gap-1">
+              {FACE_ARCHETYPES.map((fa) => (
+                <button
+                  key={fa.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    patch({ faceArchetype: fa.id });
+                  }}
+                  className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                    (current.faceArchetype || (isFemale ? 'slim' : 'classic')) === fa.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  {fa.label}
+                </button>
               ))}
             </div>
           </div>
