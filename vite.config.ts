@@ -33,6 +33,9 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    define: {
+      global: 'globalThis',
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

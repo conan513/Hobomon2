@@ -27,8 +27,11 @@ export interface ShowdownMoveOption {
   sdMoveId: string;
   /** Localized display name */
   name: string;
-  /** Csövimon type for styling & effectiveness hint */
+  /** Csövimon type derived from Showdown move for styling & effectiveness hint */
   type: CreatureType;
+  category: 'physical' | 'special' | 'status';
+  power: number;
+  accuracy: number | true;
   pp: number;
   maxPp: number;
   disabled: boolean;
@@ -66,6 +69,9 @@ export interface ShowdownSnapshot {
   forceSwitchReason: 'faint' | 'pivot' | null;
   winner: 'player' | 'enemy' | 'draw' | null;
   ended: boolean;
+  formatId: string;
+  lastP1Choice: string | null;
+  lastP2Choice: string | null;
 }
 
 export interface BattleStepEvent {
@@ -96,6 +102,9 @@ export interface TurnExecutionResult {
   snapshot: ShowdownSnapshot;
   defeatedEnemies: number[];
   playerFainted: boolean;
+  rawLog: string[];
+  p1Choice: string | null;
+  p2Choice: string | null;
 }
 
 // === Precomputed Lookup Tables ===
@@ -112,22 +121,22 @@ const LEGACY_MOVE_MAP: Record<string, string> = {
   szotyi_sorozat: 'bulletseed',
   flakon_csapas: 'watergun',
   gyors_bokas: 'quickattack',
-  koccintos_csepp: 'ember',
+  koccintos_csepp: 'acid',
   pimasz_vigyor: 'tailwhip',
-  szanalmas_pillantas: 'growl',
+  szanalmas_pillantas: 'faketears',
   fust_pajzs: 'smokescreen',
   vedekezes_allas: 'irondefense',
-  korty_nyugalom: 'recover',
+  korty_nyugalom: 'lifedew',
   vonalkod_szkenner: 'thunderbolt',
   fustfelho: 'sludgebomb',
-  fokhagyma_pajzs: 'gigadrain',
+  fokhagyma_pajzs: 'drainingkiss',
   piros_arany_csepp: 'ember',
   hajnali_dera: 'powdersnow',
   pult_koppantas: 'karatechop',
   macskako_dobas: 'mudslap',
-  szarny_csattanas: 'quickattack',
+  szarny_csattanas: 'wingattack',
   sorszam_huzas: 'confusion',
-  kuka_harapas: 'bite',
+  kuka_harapas: 'bugbite',
   kavics_zapor: 'rockthrow',
   suttogo_arny: 'lick',
   osi_morgas: 'dragonbreath',
@@ -140,7 +149,7 @@ const LEGACY_MOVE_MAP: Record<string, string> = {
   kobanyai_tuske: 'poweruppunch',
   borlovag_roham: 'aquajet',
   paprika_szoritas: 'firepunch',
-  vedono_korty: 'roost',
+  vedono_korty: 'aquaring',
   megallo_konyokles: 'bodyslam',
   aramszunet_zarlat: 'discharge',
   napraforgo_zapor: 'trailblaze',
@@ -154,7 +163,7 @@ const LEGACY_MOVE_MAP: Record<string, string> = {
   mozgolepcso_szoritas: 'snarl',
   kurtos_spiral: 'dazzlinggleam',
   kerites_szaggato: 'gunkshot',
-  aluljaro_kiraly: 'closecombat',
+  aluljaro_kiraly: 'fierywrath',
   ptk_paragrafus: 'blizzard',
   demizson_ozon: 'hydropump',
   erospista_robbanas: 'flareblitz',
@@ -399,6 +408,10 @@ export class CsovimonShowdownBattle {
   private lastForceSwitchReason: 'faint' | 'pivot' | null = null;
   private activePlayerStartIdx: number;
   private activeEnemyStartIdx: number;
+  private readonly formatId = 'gen9customgame';
+  private lastP1Choice: string | null = null;
+  private lastP2Choice: string | null = null;
+  private initialLogLength = 0;
 
   constructor(
     playerParty: CreatureInstance[],
@@ -438,6 +451,24 @@ export class CsovimonShowdownBattle {
         this.lastKnownHpByToken.set(p.name, p.hp);
       }
     }
+    this.initialLogLength = this.battle.log.length;
+  }
+
+  /** Return all raw Showdown protocol lines emitted so far by @pkmn/sim */
+  public getRawLog(): string[] {
+    return this.battle.log.slice();
+  }
+
+  /** Return the initial turn-0 protocol lines emitted on battle start (switches, abilities, weather) */
+  public getInitialRawLog(): string[] {
+    return this.battle.log.slice(0, this.initialLogLength);
+  }
+
+  /** Parse turn-0 events (such as switch-in abilities or weather) for display in the battle log */
+  public getInitialEvents(): BattleStepEvent[] {
+    return this.parseProtocolLines(this.getInitialRawLog()).filter(
+      (ev) => ev.anim === 'field' || ev.text.includes('képessége') || ev.text.includes('Időjárás')
+    );
   }
 
   private buildSet(mon: CreatureInstance, side: 'player' | 'enemy', origIndex: number): PokemonSet {
@@ -617,15 +648,18 @@ export class CsovimonShowdownBattle {
 
     const beforeLog = this.battle.log.length;
     const p2Choice = this.pickEnemyChoice();
+    const p1Choice = `move ${choiceIndex}`;
+    this.lastP1Choice = p1Choice;
+    this.lastP2Choice = p2Choice;
 
     // Choose player move first, then enemy choice
-    this.battle.choose('p1', `move ${choiceIndex}`);
+    this.battle.choose('p1', p1Choice);
     if (this.battle.sides[1].requestState === 'move' && p2Choice) {
       this.battle.choose('p2', p2Choice);
     }
 
     this.autoResolveEnemySwitches();
-    return this.buildResult(this.battle.log.slice(beforeLog));
+    return this.buildResult(this.battle.log.slice(beforeLog), p1Choice, p2Choice);
   }
 
   /** Submit a player switch to original `partyIdx` */
@@ -647,14 +681,17 @@ export class CsovimonShowdownBattle {
     const beforeLog = this.battle.log.length;
     const p2NeedsChoice = !isForced && this.battle.sides[1].requestState === 'move';
     const p2Choice = p2NeedsChoice ? this.pickEnemyChoice() : null;
+    const p1Choice = `switch ${sdSlotIdx + 1}`;
+    this.lastP1Choice = p1Choice;
+    this.lastP2Choice = p2Choice;
 
-    this.battle.choose('p1', `switch ${sdSlotIdx + 1}`);
+    this.battle.choose('p1', p1Choice);
     if (p2NeedsChoice && p2Choice) {
       this.battle.choose('p2', p2Choice);
     }
 
     this.autoResolveEnemySwitches();
-    return this.buildResult(this.battle.log.slice(beforeLog));
+    return this.buildResult(this.battle.log.slice(beforeLog), p1Choice, p2Choice);
   }
 
   /** Execute a free turn for the enemy (used when player throws a capture bait that fails or uses a heal item) */
@@ -680,6 +717,8 @@ export class CsovimonShowdownBattle {
     const req = this.battle.sides[1].activeRequest as { active?: Array<{ moves?: Array<{ id: string; disabled?: boolean }> }> } | null;
     const reqMove = req?.active?.[0]?.moves?.[moveSlotIdx];
     const chosenMoveId = reqMove?.id || p2mon.moveSlots[0]?.id || 'struggle';
+    this.lastP1Choice = 'item/pass';
+    this.lastP2Choice = p2Choice || `move ${moveSlotIdx + 1}`;
 
     this.battle.sides[0].clearChoice();
     this.battle.sides[1].clearChoice();
@@ -694,7 +733,7 @@ export class CsovimonShowdownBattle {
     this.battle.turnLoop();
 
     this.autoResolveEnemySwitches();
-    return this.buildResult(this.battle.log.slice(beforeLog));
+    return this.buildResult(this.battle.log.slice(beforeLog), this.lastP1Choice, this.lastP2Choice);
   }
 
   /** If the enemy side needs a switch (faint or pivot), automatically send in its next alive Pokémon */
@@ -751,7 +790,11 @@ export class CsovimonShowdownBattle {
     return `move ${validIndices[0]}`;
   }
 
-  private buildResult(rawLines: string[]): TurnExecutionResult {
+  private buildResult(
+    rawLines: string[],
+    p1Choice: string | null = this.lastP1Choice,
+    p2Choice: string | null = this.lastP2Choice
+  ): TurnExecutionResult {
     const events = this.parseProtocolLines(rawLines);
     const snapshot = this.getSnapshot();
     if (snapshot.forceSwitch) {
@@ -761,7 +804,10 @@ export class CsovimonShowdownBattle {
       events,
       snapshot,
       defeatedEnemies: Array.from(this.pendingDefeatedEnemies),
-      playerFainted: this.playerFaintedThisStep
+      playerFainted: this.playerFaintedThisStep,
+      rawLog: rawLines,
+      p1Choice,
+      p2Choice
     };
   }
 
@@ -1330,6 +1376,9 @@ export class CsovimonShowdownBattle {
             sdMoveId: 'recharge',
             name: 'Pihenés / Újratöltés',
             type: 'Átlag',
+            category: 'status',
+            power: 0,
+            accuracy: true,
             pp: 1,
             maxPp: 1,
             disabled: false,
@@ -1344,6 +1393,9 @@ export class CsovimonShowdownBattle {
             sdMoveId: 'struggle',
             name: 'Küszködés',
             type: 'Átlag',
+            category: 'physical',
+            power: 50,
+            accuracy: true,
             pp: 1,
             maxPp: 1,
             disabled: false,
@@ -1354,7 +1406,19 @@ export class CsovimonShowdownBattle {
         const csMoveId = activeMeta?.moveIdBySdId[rm.id] || SD_MOVE_TO_CSOVIMON_MOVE[rm.id] || 'pk_tackle';
         const csMove = MOVES[csMoveId];
         const sdMove = Dex.moves.get(rm.id);
-        const type: CreatureType = csMove?.type || SD_TYPE_TO_CSOVIMON_TYPE[sdMove.type] || 'Átlag';
+        const type: CreatureType =
+          (sdMove.exists ? SD_TYPE_TO_CSOVIMON_TYPE[sdMove.type] : undefined) ||
+          csMove?.type ||
+          'Átlag';
+        const category: 'physical' | 'special' | 'status' = sdMove.exists
+          ? sdMove.category === 'Special'
+            ? 'special'
+            : sdMove.category === 'Physical'
+            ? 'physical'
+            : 'status'
+          : csMove?.category || 'physical';
+        const power = sdMove.exists ? sdMove.basePower : csMove?.power || 0;
+        const accuracy: number | true = sdMove.exists ? sdMove.accuracy : csMove?.accuracy ?? 100;
         const matchingSlot = activeP1?.moveSlots.find((s) => s.id === rm.id);
         const slotMax = matchingSlot?.maxpp ?? rm.maxpp;
         const slotPp = matchingSlot?.pp ?? rm.pp;
@@ -1364,6 +1428,9 @@ export class CsovimonShowdownBattle {
           sdMoveId: rm.id,
           name: csMove?.name || rm.move,
           type,
+          category,
+          power,
+          accuracy,
           pp: Math.max(0, slotPp),
           maxPp: Math.max(1, slotMax),
           disabled: Boolean(rm.disabled)
@@ -1402,7 +1469,10 @@ export class CsovimonShowdownBattle {
       forceSwitch,
       forceSwitchReason: forceSwitch ? (player.fainted ? 'faint' : 'pivot') : null,
       winner,
-      ended: this.battle.ended
+      ended: this.battle.ended,
+      formatId: this.formatId,
+      lastP1Choice: this.lastP1Choice,
+      lastP2Choice: this.lastP2Choice
     };
   }
 }

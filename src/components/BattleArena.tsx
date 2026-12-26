@@ -93,6 +93,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [logText, setLogText] = useState<string>('');
   const [bgFailed, setBgFailed] = useState<boolean>(false);
   const [showTypeChart, setShowTypeChart] = useState<boolean>(false);
+  const [showEngineLog, setShowEngineLog] = useState<boolean>(false);
+  const [engineLogTab, setEngineLogTab] = useState<'events' | 'protocol'>('events');
+  const [speedMode, setSpeedMode] = useState<'1x' | '2x' | 'instant'>('1x');
+  const [copiedProtocol, setCopiedProtocol] = useState<boolean>(false);
+  const [battleHistory, setBattleHistory] = useState<
+    Array<{ turn: number; text: string; kind: 'event' | 'meta' | 'choice' }>
+  >([]);
+  const [rawProtocolLog, setRawProtocolLog] = useState<string[]>(() =>
+    simRef.current ? simRef.current.getInitialRawLog() : []
+  );
 
   // Sprite animation & real-time VFX burst states
   const [playerAnim, setPlayerAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
@@ -154,6 +164,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       soundFx.playShinySparkle();
       triggerBurst(0.75, 0.44, '#fde047');
     }
+    const initEvents = simRef.current ? simRef.current.getInitialEvents() : [];
+    const startMsg =
+      battle.kind === 'trainer'
+        ? `${battle.trainerName} kihívott párbajra! (${enemySpecies.name}, Lv.${enemyMon.level})`
+        : battle.kind === 'cryptid'
+        ? `Legendás kriptid: ${enemySpecies.name} (Lv.${enemyMon.level})`
+        : `Vad ellenfél: ${enemySpecies.name} (Lv.${enemyMon.level})`;
+    setBattleHistory([
+      { turn: 0, text: `@pkmn/sim elindítva (${simSnap.formatId}) — ${startMsg}`, kind: 'meta' },
+      ...initEvents.map((ev) => ({ turn: 0, text: ev.text, kind: 'event' as const }))
+    ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -338,6 +359,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       return;
     }
 
+    const speedFactor = speedMode === 'instant' ? 0 : speedMode === '2x' ? 0.48 : 1;
+
+    if (speedFactor === 0) {
+      const last = events[events.length - 1];
+      setLogText(last.text);
+      if (events.some((ev) => ev.anim === 'faint_enemy')) {
+        setEnemyAnim('hidden');
+      } else if (events.some((ev) => ev.anim === 'switch_enemy')) {
+        setEnemyAnim('idle');
+      }
+      if (last.burst) {
+        triggerBurst(
+          last.burst.side === 'player' ? 0.24 : 0.75,
+          last.burst.side === 'player' ? 0.65 : 0.44,
+          last.burst.color
+        );
+      }
+      if (last.sound === 'hit_super') soundFx.playHit(2);
+      else if (last.sound === 'hit_normal') soundFx.playHit(1);
+      else if (last.sound === 'hit_weak') soundFx.playHit(0.5);
+      else if (last.sound === 'heal') soundFx.playHeal();
+      else if (last.sound === 'escape') soundFx.playEscape();
+      else if (last.sound === 'select') soundFx.playSelect();
+      else if (last.sound === 'faint') soundFx.playEscape();
+      schedule(onComplete, 80);
+      return;
+    }
+
     let elapsed = 0;
     events.forEach((ev) => {
       schedule(() => {
@@ -345,16 +394,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         if (ev.anim === 'lunge_player') {
           setPlayerAnim('lunge');
-          schedule(() => setPlayerAnim('idle'), 280);
+          schedule(() => setPlayerAnim('idle'), Math.round(280 * speedFactor));
         } else if (ev.anim === 'lunge_enemy') {
           setEnemyAnim('lunge');
-          schedule(() => setEnemyAnim('idle'), 280);
+          schedule(() => setEnemyAnim('idle'), Math.round(280 * speedFactor));
         } else if (ev.anim === 'hit_player') {
           setPlayerAnim('hit');
-          schedule(() => setPlayerAnim('idle'), 300);
+          schedule(() => setPlayerAnim('idle'), Math.round(300 * speedFactor));
         } else if (ev.anim === 'hit_enemy') {
           setEnemyAnim('hit');
-          schedule(() => setEnemyAnim('idle'), 300);
+          schedule(() => setEnemyAnim('idle'), Math.round(300 * speedFactor));
         } else if (ev.anim === 'faint_enemy') {
           setEnemyAnim('hidden');
         } else if (ev.anim === 'switch_enemy') {
@@ -377,16 +426,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         else if (ev.sound === 'select') soundFx.playSelect();
         else if (ev.sound === 'faint') soundFx.playEscape();
       }, elapsed);
-      elapsed += ev.delayMs;
+      elapsed += Math.round(ev.delayMs * speedFactor);
     });
 
-    schedule(onComplete, elapsed + 120);
+    schedule(onComplete, elapsed + Math.round(120 * speedFactor));
   };
 
   const finishTurnResult = (result: TurnExecutionResult) => {
     const prevEnemyIdx = enemyIdx;
+    const prevTurnNum = simSnap.turn;
     const { nextParty, nextEnemies } = syncSnapshotToReact(result.snapshot);
     const prevEnemyWasShiny = enemyTeamRef.current[result.snapshot.enemy.activePartyIndex]?.isShiny;
+
+    setRawProtocolLog((prev) => [...prev, ...result.rawLog]);
+    setBattleHistory((prev) => [
+      ...prev,
+      {
+        turn: prevTurnNum,
+        text: `P1: ${result.p1Choice || '—'} · P2: ${result.p2Choice || '—'}`,
+        kind: 'choice'
+      },
+      ...result.events.map((ev) => ({
+        turn: prevTurnNum,
+        text: ev.text,
+        kind: 'event' as const
+      }))
+    ]);
 
     playEventsSequentially(result.events, () => {
       let workingParty = nextParty;
@@ -971,6 +1036,136 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <TypeChartView compact initialType={enemySpecies.type} />
           </div>
         )}
+
+        {/* Optional In-Battle Showdown Engine (@pkmn/sim) Log & Protocol Inspector */}
+        {showEngineLog && (
+          <div className="absolute inset-3 sm:inset-5 z-50 bg-[#0b1019]/96 backdrop-blur-md border-2 border-emerald-400/80 p-3.5 sm:p-4 flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-700">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-pixel text-sm sm:text-base text-emerald-300">
+                  Showdown Engine (@pkmn/sim)
+                </span>
+                <span className="px-1.5 py-0.5 text-[10px] font-mono-num bg-emerald-950/90 border border-emerald-500/60 text-emerald-200">
+                  {simSnap.formatId} · Kör {simSnap.turn} · {simSnap.ended ? 'Vége' : 'Aktív'}
+                </span>
+                <span className="hidden md:inline text-[10px] font-mono-num text-slate-400">
+                  P1: {simSnap.lastP1Choice || '—'} | P2: {simSnap.lastP2Choice || '—'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEngineLogTab('events')}
+                  className={`px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
+                    engineLogTab === 'events'
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-slate-800 text-slate-300 border-slate-600 hover:bg-slate-700'
+                  }`}
+                >
+                  Harcnapló ({battleHistory.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEngineLogTab('protocol')}
+                  className={`px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
+                    engineLogTab === 'protocol'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-200'
+                      : 'bg-slate-800 text-slate-300 border-slate-600 hover:bg-slate-700'
+                  }`}
+                >
+                  Protokoll ({rawProtocolLog.length})
+                </button>
+                {engineLogTab === 'protocol' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const text = rawProtocolLog.join('\n');
+                      navigator.clipboard?.writeText(text).then(() => {
+                        setCopiedProtocol(true);
+                        schedule(() => setCopiedProtocol(false), 1400);
+                      }).catch(() => {});
+                    }}
+                    className="px-2 py-1 text-[11px] bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600"
+                  >
+                    {copiedProtocol ? 'Másolva!' : 'Másolás'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowEngineLog(false)}
+                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-xs font-semibold"
+                >
+                  Bezár
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-300 pb-2 mb-2 border-b border-slate-800 font-mono-num">
+              <span>
+                Időjárás: <strong className="text-amber-200">{simSnap.weatherLabel || 'Tiszta'}</strong>
+              </span>
+              <span>
+                Terep: <strong className="text-emerald-200">{simSnap.terrainLabel || 'Alap'}</strong>
+              </span>
+              <span>
+                Csavaros Tér: <strong className="text-purple-200">{simSnap.trickRoom ? 'AKTÍV' : 'Ki'}</strong>
+              </span>
+              <span>
+                P1 HP: <strong className="text-sky-300">{simSnap.player.hp}/{simSnap.player.maxHp}</strong>
+              </span>
+              <span>
+                P2 HP: <strong className="text-rose-300">{simSnap.enemy.hp}/{simSnap.enemy.maxHp}</strong>
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-1 space-y-1 font-mono-num text-[11px]">
+              {engineLogTab === 'events' ? (
+                battleHistory.length === 0 ? (
+                  <p className="text-slate-400 py-4">Még nincs rögzített esemény ebben a csatában.</p>
+                ) : (
+                  battleHistory.map((entry, idx) => (
+                    <div
+                      key={idx}
+                      className={`px-2 py-1 border-l-2 ${
+                        entry.kind === 'meta'
+                          ? 'bg-emerald-950/35 border-emerald-400 text-emerald-200'
+                          : entry.kind === 'choice'
+                          ? 'bg-slate-800/65 border-amber-400 text-amber-200 mt-2'
+                          : 'bg-slate-900/65 border-slate-600 text-slate-100'
+                      }`}
+                    >
+                      <span className="text-slate-400 mr-2">[K{entry.turn}]</span>
+                      <span className="font-sans">{entry.text}</span>
+                    </div>
+                  ))
+                )
+              ) : (
+                rawProtocolLog.map((line, idx) => {
+                  const colorClass = line.startsWith('|turn|')
+                    ? 'text-amber-300 font-bold bg-amber-950/30'
+                    : line.startsWith('|move|')
+                    ? 'text-sky-300'
+                    : line.startsWith('|-damage|') || line.startsWith('|faint|')
+                    ? 'text-rose-300'
+                    : line.startsWith('|-heal|')
+                    ? 'text-emerald-300'
+                    : line.startsWith('|-supereffective|')
+                    ? 'text-lime-300 font-semibold'
+                    : line.startsWith('|-boost|') || line.startsWith('|-unboost|') || line.startsWith('|-status|')
+                    ? 'text-fuchsia-300'
+                    : line.startsWith('|switch|') || line.startsWith('|drag|')
+                    ? 'text-cyan-200'
+                    : 'text-slate-400';
+                  return (
+                    <div key={idx} className={`px-1.5 py-0.5 whitespace-pre-wrap break-all ${colorClass}`}>
+                      {line}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Command & Dialogue Console */}
@@ -978,24 +1173,56 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {/* Left Dialogue Box */}
         <div className="md:col-span-6 bg-[#f6f1e4] text-slate-900 border-2 border-amber-400/90 p-3.5 flex flex-col justify-between shadow-inner">
           <p className="font-pixel text-sm sm:text-base leading-relaxed">{logText}</p>
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-300 mt-2">
-            <span>
-              {battle.kind === 'trainer'
-                ? `Edző párbaj (${enemyTeam.filter((e) => e.currentHp > 0).length} ellenfél maradt)`
-                : battle.kind === 'cryptid'
-                ? 'Legendás Magyar Kriptid csata'
-                : 'Vad összecsapás'}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-300 mt-2">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span>
+                {battle.kind === 'trainer'
+                  ? `Edző párbaj (${enemyTeam.filter((e) => e.currentHp > 0).length} maradt)`
+                  : battle.kind === 'cryptid'
+                  ? 'Legendás Kriptid csata'
+                  : 'Vad összecsapás'}
+              </span>
+              <span className="px-1.5 py-0.5 bg-slate-900/90 text-emerald-300 font-mono-num text-[10px] font-bold">
+                Kör {simSnap.turn} · @pkmn/sim
+              </span>
               {battle.canCatch && (
-                <span className="ml-2 font-semibold text-amber-800">· Befogható!</span>
+                <span className="font-semibold text-amber-800">· Befogható!</span>
               )}
             </span>
-            <button
-              type="button"
-              onClick={() => setShowTypeChart((v) => !v)}
-              className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-[11px] font-bold transition-colors whitespace-nowrap"
-            >
-              {showTypeChart ? 'Tábla bezár' : 'Típustábla'}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                title="Harc animáció sebessége"
+                onClick={() =>
+                  setSpeedMode((prev) =>
+                    prev === '1x' ? '2x' : prev === '2x' ? 'instant' : '1x'
+                  )
+                }
+                className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-sky-200 font-mono-num text-[11px] font-bold transition-colors whitespace-nowrap"
+              >
+                {speedMode === '1x' ? '1×' : speedMode === '2x' ? '2×' : 'Azonnal'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTypeChart(false);
+                  setShowEngineLog((v) => !v);
+                }}
+                className="px-2.5 py-1 bg-emerald-900 hover:bg-emerald-800 text-emerald-100 font-pixel text-[11px] font-bold transition-colors whitespace-nowrap"
+              >
+                {showEngineLog ? 'Napló bezár' : 'Showdown Napló'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowEngineLog(false);
+                  setShowTypeChart((v) => !v);
+                }}
+                className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-[11px] font-bold transition-colors whitespace-nowrap"
+              >
+                {showTypeChart ? 'Tábla bezár' : 'Típustábla'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1064,9 +1291,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {simSnap.moveOptions.map((opt) => {
                   const move = MOVES[opt.moveId];
                   const eff =
-                    move && move.power > 0
+                    opt.power > 0
                       ? getTypeEffectiveness(
-                          move.type,
+                          opt.type,
                           enemySpecies.type,
                           enemySpecies.secondaryType
                         )
@@ -1094,21 +1321,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <span className="text-amber-300">1 kör újratöltés</span>
                         ) : opt.isStruggle ? (
                           <span className="text-rose-300">Nincs PP — kényszercsapás</span>
-                        ) : move ? (
+                        ) : (
                           <>
                             <span className="text-slate-300">
-                              {move.category === 'status'
+                              {opt.category === 'status'
                                 ? 'Státusz'
-                                : move.category === 'special'
-                                ? `Spec ${move.power}`
-                                : move.power > 0
-                                ? `Fiz ${move.power}`
+                                : opt.category === 'special'
+                                ? `Spec ${opt.power}`
+                                : opt.power > 0
+                                ? `Fiz ${opt.power}`
                                 : 'Gyógyít'}
                             </span>
                             <span className="font-mono-num text-[10px] text-slate-400">
-                              {move.accuracy}%
+                              {opt.accuracy === true ? '—' : `${opt.accuracy}%`}
                             </span>
-                            {move.power > 0 && eff !== 1 && (
+                            {opt.power > 0 && eff !== 1 && (
                               <span
                                 className={`font-mono-num font-bold ${
                                   eff === 0
@@ -1122,7 +1349,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               </span>
                             )}
                           </>
-                        ) : null}
+                        )}
                       </div>
                       {move && (
                         <p className="mt-1 text-[11px] leading-snug text-slate-300/90 line-clamp-2">
