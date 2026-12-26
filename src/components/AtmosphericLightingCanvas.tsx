@@ -115,10 +115,10 @@ const DEFAULT_PANES = [
 ];
 
 const LAYER_STYLES: Partial<Record<LayerMode, React.CSSProperties>> = {
-  gi_bounce: { mixBlendMode: 'screen', zIndex: 1212 },
-  gi_color: { mixBlendMode: 'color', zIndex: 1210 },
-  beams: { mixBlendMode: 'screen', zIndex: 1205 },
-  beams_back: { mixBlendMode: 'screen', zIndex: 4 }
+  gi_bounce: { mixBlendMode: 'screen', opacity: 0.72, zIndex: 1212 },
+  gi_color: { opacity: 0.14, zIndex: 1210 },
+  beams: { mixBlendMode: 'screen', opacity: 0.88, zIndex: 1205 },
+  beams_back: { mixBlendMode: 'screen', opacity: 0.92, zIndex: 4 }
 };
 
 const DUST_PALETTES: Record<string, string[]> = {
@@ -144,14 +144,15 @@ const activeRenderers = new Set<RegisteredRenderer>();
 
 let lastLightingFlushNow = -9999;
 let sharedRafId = 0;
-const IDLE_FRAME_INTERVAL_MS = 33; // ~30fps shared ambient update when idle (60fps on movement via flushCharacterLighting)
+const IDLE_FRAME_INTERVAL_MS = 100; // ~10fps shared ambient update when idle
+const MIN_MOVE_FLUSH_INTERVAL_MS = 42; // ~24fps max while walking (prevents 60-144fps layout/getImageData stalls)
 
 function tickSharedLighting(now: number): void {
   if (activeRenderers.size === 0) {
     sharedRafId = 0;
     return;
   }
-  if (now - lastLightingFlushNow >= IDLE_FRAME_INTERVAL_MS) {
+  if (!document.hidden && now - lastLightingFlushNow >= IDLE_FRAME_INTERVAL_MS) {
     flushCharacterLighting(now);
   }
   sharedRafId = requestAnimationFrame(tickSharedLighting);
@@ -363,9 +364,10 @@ function computeGiPalette(tod: TimeOfDayLighting) {
  * Synchronously renders all active character-lighting layers in depth order
  * sharing ONE layout snapshot, ONE time-of-day lookup, and ONE GI palette per frame.
  */
-export function flushCharacterLighting(nowArg?: number): void {
+export function flushCharacterLighting(nowArg?: number, force = false): void {
   if (activeRenderers.size === 0) return;
   const now = nowArg ?? performance.now();
+  if (!force && now - lastLightingFlushNow < MIN_MOVE_FLUSH_INTERVAL_MS) return;
   lastLightingFlushNow = now;
 
   const sorted = Array.from(activeRenderers).sort((a, b) => a.order - b.order);
@@ -390,8 +392,8 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
     const rawW = source.width;
     const rawH = source.height;
     if (rawW <= 0 || rawH <= 0) return null;
-    // Cap silhouette readback buffer at 128px so 256x256 / 512x512 cartoon starters stay 60fps
-    const scale = Math.min(1, 128 / Math.max(rawW, rawH));
+    // Cap silhouette readback buffer at 64px (4x fewer pixels than 128px, identical for soft cast shadows)
+    const scale = Math.min(1, 64 / Math.max(rawW, rawH));
     const sw = Math.max(1, Math.round(rawW * scale));
     const sh = Math.max(1, Math.round(rawH * scale));
 
@@ -412,7 +414,7 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     const poseKey = getSpritePoseKey(source) ?? null;
     if (bufs.lastResult && bufs.lastResult.sw === sw && bufs.lastResult.sh === sh) {
-      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 32) {
+      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 200) {
         return bufs.lastResult;
       }
     }
@@ -1031,7 +1033,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     if (needDust) {
       const cfg = ZONE_LIGHTING[theme];
       const pal = DUST_PALETTES[cfg.particleType];
-      particlesRef.current = Array.from({ length: layer === 'beams' ? 28 : 26 }, () => ({
+      particlesRef.current = Array.from({ length: layer === 'beams' ? 16 : 16 }, () => ({
         x: Math.random(),
         y: Math.random(),
         vx: (Math.random() - (cfg.particleType === 'city_dust' ? 0.3 : 0.5)) * 0.018,
@@ -1047,7 +1049,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
 
     if (needWeather) {
       const pal = WEATHER_PALETTES[season];
-      const count = season === 'winter' ? 38 : season === 'autumn' ? 20 : 18;
+      const count = season === 'winter' ? 24 : season === 'autumn' ? 14 : 12;
       weatherRef.current = Array.from({ length: count }, () => ({
         x: Math.random(),
         y: Math.random(),
@@ -1115,12 +1117,12 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     const syncSizes = () => {
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
       if (cw <= 0 || ch <= 0) return;
-      // Cap soft foreground/vignette/glow backing buffer at 960px wide so 1080p/1440p/4K screens stay silky fast
-      const fgScale = renderForeground ? Math.min(1, 960 / cw) : Math.min(1, 640 / cw);
+      // Cap soft foreground/vignette/glow backing buffer at 480px wide (low GPU fillrate, visually identical for soft lighting)
+      const fgScale = Math.min(1, 480 / cw);
       const fw = Math.max(1, Math.round(cw * fgScale));
       const fh = Math.max(1, Math.round(ch * fgScale));
       if (canvas.width !== fw || canvas.height !== fh) { canvas.width = fw; canvas.height = fh; }
-      const scale = cw > 640 ? 0.35 : 0.6;
+      const scale = cw > 640 ? 0.25 : 0.4;
       const bw = Math.max(1, Math.round(cw * scale)), bh = Math.max(1, Math.round(ch * scale));
       if (beamCanvas.width !== bw || beamCanvas.height !== bh) { beamCanvas.width = bw; beamCanvas.height = bh; }
       sizeRef.current = { w: cw, h: ch, bw, bh, fgScale };
@@ -1133,6 +1135,8 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     ro.observe(canvas);
 
     let lastTime = performance.now();
+    let backdropCacheCanvas: HTMLCanvasElement | null = null;
+    let backdropCacheKey = '';
 
     const punchOutFrontCharacters = (
       targetCtx: CanvasRenderingContext2D,
@@ -1278,7 +1282,23 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
 
         ctx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
         ctx.clearRect(0, 0, w, h);
-        if (layer === 'both') drawStaticLayer(ctx, w, h, 'backdrop', theme, curZoneId, tod);
+        if (layer === 'both') {
+          const bkKey = `${theme}|${curZoneId ?? ''}|${tod.phaseId}|${tod.season}|${Math.round(tod.outdoorTintAlpha * 100)}|${Math.round(tod.daylightLiftAlpha * 100)}|${canvas.width}x${canvas.height}`;
+          if (!backdropCacheCanvas || backdropCacheKey !== bkKey) {
+            backdropCacheCanvas = backdropCacheCanvas ?? makeCanvas(canvas.width, canvas.height);
+            if (backdropCacheCanvas.width !== canvas.width || backdropCacheCanvas.height !== canvas.height) {
+              backdropCacheCanvas.width = canvas.width;
+              backdropCacheCanvas.height = canvas.height;
+            }
+            const bkCtx = backdropCacheCanvas.getContext('2d');
+            if (bkCtx) {
+              bkCtx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
+              drawStaticLayer(bkCtx, w, h, 'backdrop', theme, curZoneId, tod);
+            }
+            backdropCacheKey = bkKey;
+          }
+          ctx.drawImage(backdropCacheCanvas, 0, 0, w, h);
+        }
 
         const occluders: OccluderBox[] = [];
         const statics = curZoneId ? STATIC_LIGHT_OCCLUDERS[curZoneId] : undefined;
@@ -1418,7 +1438,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             dx: number, dy: number, reach: number, maxAlpha: number, headKeep: number, chestKeep: number
           ) => {
             const { mw, mh } = buildDepthMaskedSil(sil, ow, oh, headKeep, chestKeep);
-            const steps = 5;
+            const steps = 3;
             bctx.save();
             bctx.imageSmoothingEnabled = true;
             for (let s = 1; s <= steps; s++) {

@@ -89,13 +89,17 @@ export const DetailedStarterSprite: React.FC<{
     ctx.imageSmoothingEnabled = false;
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
-      drawDetailedCreature(ctx, speciesId, now / 1000, {
-        highlighted,
-        isShiny,
-        rimTheme,
-        animState: animRef.current
-      });
+      if (!document.hidden && now - lastDraw >= 50) {
+        lastDraw = now;
+        drawDetailedCreature(ctx, speciesId, now / 1000, {
+          highlighted,
+          isShiny,
+          rimTheme,
+          animState: animRef.current
+        });
+      }
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
@@ -126,7 +130,7 @@ export const DetailedStarterSprite: React.FC<{
       width={64}
       height={64}
       style={{ width: size, height: size }}
-      className={`pixelated drop-shadow-[0_8px_14px_rgba(0,0,0,0.62)] ${className}`}
+      className={`pixelated ${className}`}
       aria-label={speciesId}
     />
   );

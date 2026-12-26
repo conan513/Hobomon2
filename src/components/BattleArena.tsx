@@ -805,7 +805,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         )}
 
         {/* ENEMY HUD (Top-Left, HD-2D Frosted Dark-Gold Card) */}
-        <div className="relative z-30 m-3 sm:m-5 w-[258px] sm:w-[308px] bg-slate-950/82 backdrop-blur-md text-slate-100 border border-amber-300/45 p-3 shadow-xl">
+        <div className="relative z-30 m-3 sm:m-5 w-[258px] sm:w-[308px] bg-slate-950/92 text-slate-100 border border-amber-300/45 p-3 shadow-xl">
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
@@ -962,7 +962,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         </div>
 
         {/* PLAYER HUD (Bottom-Right, HD-2D Frosted Dark-Gold Card) */}
-        <div className="absolute right-3 sm:right-5 bottom-3 sm:bottom-4 z-30 w-[252px] sm:w-[292px] bg-slate-950/84 backdrop-blur-md text-slate-100 border border-amber-300/45 p-2.5 sm:p-3 shadow-xl">
+        <div className="absolute right-3 sm:right-5 bottom-3 sm:bottom-4 z-30 w-[252px] sm:w-[292px] bg-slate-950/92 text-slate-100 border border-amber-300/45 p-2.5 sm:p-3 shadow-xl">
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 truncate">
@@ -1030,7 +1030,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         </div>
         {/* Optional In-Battle 18×18 Type Chart Modal */}
         {showTypeChart && (
-          <div className="absolute inset-3 sm:inset-5 z-50 bg-[#0d131d]/96 backdrop-blur-md border-2 border-amber-400/90 p-3.5 sm:p-4 overflow-y-auto shadow-2xl">
+          <div className="absolute inset-3 sm:inset-5 z-50 bg-[#0d131d]/97 border-2 border-amber-400/90 p-3.5 sm:p-4 overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-slate-700">
               <div className="flex items-center gap-2">
                 <span className="font-pixel text-sm sm:text-base text-amber-300">
@@ -1054,7 +1054,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         {/* Optional In-Battle Showdown Engine (@pkmn/sim) Log & Protocol Inspector */}
         {showEngineLog && (
-          <div className="absolute inset-3 sm:inset-5 z-50 bg-[#0b1019]/96 backdrop-blur-md border-2 border-emerald-400/80 p-3.5 sm:p-4 flex flex-col overflow-hidden shadow-2xl">
+          <div className="absolute inset-3 sm:inset-5 z-50 bg-[#0b1019]/97 border-2 border-emerald-400/80 p-3.5 sm:p-4 flex flex-col overflow-hidden shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-700">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-pixel text-sm sm:text-base text-emerald-300">

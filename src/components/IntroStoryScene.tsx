@@ -175,6 +175,23 @@ const SILHOUETTE_FEMALE_APPEARANCE: PlayerAppearance = {
   hasMakeup: false
 };
 
+// Exact night bus stage geometry (1376x768) so the hero's real skeletal arm locks onto the grab pole (x=561..578)
+const BUS_STAGE_W = 1376;
+const BUS_STAGE_H = 768;
+const BUS_HERO_LEFT_PCT = 49.4;
+const BUS_HERO_BOTTOM_PCT = 10;
+const BUS_HERO_HEIGHT_PCT = 62;
+const BUS_POLE_X = 569.5;
+const BUS_POLE_GRIP_Y = 378;
+const BUS_HERO_H_PX = (BUS_HERO_HEIGHT_PCT / 100) * BUS_STAGE_H;
+const BUS_HERO_CENTER_X = (BUS_HERO_LEFT_PCT / 100) * BUS_STAGE_W;
+const BUS_HERO_TOP_Y = (1 - (BUS_HERO_BOTTOM_PCT + BUS_HERO_HEIGHT_PCT) / 100) * BUS_STAGE_H;
+const BUS_GRIP_TARGET = {
+  x: 0.5 + (BUS_POLE_X - BUS_HERO_CENTER_X) / BUS_HERO_H_PX,
+  y: (BUS_POLE_GRIP_Y - BUS_HERO_TOP_Y) / BUS_HERO_H_PX,
+  arm: 'far' as const
+};
+
 export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   initialAppearance,
   initialBackstory,
@@ -1325,19 +1342,19 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             {/* Subtle passing amber sodium streetlight sheen across the bus interior */}
             <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none z-[12]">
               <div
-                className="absolute -inset-y-8 w-[18%] mix-blend-screen animate-bus-lamp-sweep"
+                className="absolute -inset-y-8 w-[18%] animate-bus-lamp-sweep"
                 style={{
                   background:
-                    'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.11) 45%, rgba(245,158,11,0.16) 55%, transparent 100%)'
+                    'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.12) 45%, rgba(245,158,11,0.18) 55%, transparent 100%)'
                 }}
               />
               <div
-                className="absolute -inset-y-8 w-[11%] mix-blend-screen animate-bus-lamp-sweep"
+                className="absolute -inset-y-8 w-[11%] animate-bus-lamp-sweep"
                 style={{
                   animationDelay: '-2.3s',
                   animationDuration: '3.9s',
                   background:
-                    'linear-gradient(90deg, transparent 0%, rgba(255,214,120,0.09) 50%, transparent 100%)'
+                    'linear-gradient(90deg, transparent 0%, rgba(255,214,120,0.10) 50%, transparent 100%)'
                 }}
               />
             </div>
@@ -1345,10 +1362,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             {/* Subtle flickering warm ceiling strip wash */}
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-[34%] pointer-events-none z-[14] mix-blend-screen animate-bus-ceiling-flicker"
+              className="absolute inset-x-0 top-0 h-[34%] pointer-events-none z-[14] animate-bus-ceiling-flicker"
               style={{
                 background:
-                  'radial-gradient(ellipse 62% 75% at 50% 0%, rgba(255,220,160,0.38) 0%, transparent 72%)'
+                  'radial-gradient(ellipse 62% 75% at 50% 0%, rgba(255,220,160,0.34) 0%, transparent 72%)'
               }}
             />
 
@@ -1362,16 +1379,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               }}
             />
 
-            {/* Hero standing silhouette inside the bus aisle facing the foreground grab pole */}
+            {/* Hero standing silhouette inside the bus aisle holding the foreground grab pole with their real skeletal arm */}
             <div
               className="absolute pointer-events-none flex items-end justify-center z-[26]"
               style={{
-                left: '48.2%',
-                bottom: '10%',
-                height: '62%',
+                left: `${BUS_HERO_LEFT_PCT}%`,
+                bottom: `${BUS_HERO_BOTTOM_PCT}%`,
+                height: `${BUS_HERO_HEIGHT_PCT}%`,
                 transform: 'translateX(-50%)',
-                filter:
-                  'brightness(0) saturate(0) drop-shadow(1.5px 0 0 rgba(245,176,79,0.52)) drop-shadow(-1.5px 0 0 rgba(125,180,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.28))'
+                filter: 'brightness(0) saturate(0) drop-shadow(1.5px 0 0 rgba(245,176,79,0.56))'
               }}
             >
               <div
@@ -1385,99 +1401,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                 fullHeight
                 disableDropShadow
                 hideGroundShadow
+                applyWorldLighting={false}
+                gripTarget={BUS_GRIP_TARGET}
               />
             </div>
-
-            {/* Reaching silhouette arm, wrist & curled fingers locked pixel-for-pixel around the vertical grab pole (x=561..578) */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1376 768"
-              preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full pointer-events-none z-[28]"
-            >
-              {/* Warm amber sodium rim-light along upper arm & forearm */}
-              <path
-                d="M 642 421 L 606 435 L 579 386"
-                fill="none"
-                stroke="rgba(245,176,79,0.64)"
-                strokeWidth="22"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                transform="translate(0,-1.5)"
-              />
-              {/* Main solid silhouette upper arm -> bent elbow -> forearm */}
-              <path
-                d="M 642 421 L 606 435 L 579 386"
-                fill="none"
-                stroke="#050507"
-                strokeWidth="20"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              {/* Faint cool aisle backlight along underside of sleeve */}
-              <path
-                d="M 636 430 L 604 443 L 580 395"
-                fill="none"
-                stroke="rgba(125,180,255,0.22)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              {/* Wrist & palm hugging the right side of the steel pole */}
-              <rect x="572" y="374" width="14" height="25" rx="5" fill="#050507" />
-              {/* Subtle thumb knuckle along upper-right edge */}
-              <rect
-                x="575"
-                y="369"
-                width="9"
-                height="6"
-                rx="3"
-                fill="#050507"
-                stroke="rgba(245,176,79,0.48)"
-                strokeWidth="0.9"
-              />
-              {/* Four curled fingers wrapping across the FRONT of the steel pole (x=561..578) */}
-              <rect
-                x="559"
-                y="374"
-                width="20"
-                height="5.2"
-                rx="2.6"
-                fill="#050507"
-                stroke="rgba(245,176,79,0.58)"
-                strokeWidth="0.9"
-              />
-              <rect
-                x="558"
-                y="380.2"
-                width="21"
-                height="5.2"
-                rx="2.6"
-                fill="#050507"
-                stroke="rgba(245,176,79,0.5)"
-                strokeWidth="0.8"
-              />
-              <rect
-                x="558"
-                y="386.4"
-                width="21"
-                height="5.2"
-                rx="2.6"
-                fill="#050507"
-                stroke="rgba(245,176,79,0.42)"
-                strokeWidth="0.7"
-              />
-              <rect
-                x="559"
-                y="392.6"
-                width="19"
-                height="5"
-                rx="2.5"
-                fill="#050507"
-                stroke="rgba(245,176,79,0.34)"
-                strokeWidth="0.6"
-              />
-            </svg>
           </div>
         ) : !isDoorway ? (
           <img
@@ -1684,7 +1611,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             {/* Subtle sodium-amber bedroom light bloom as eyes open */}
             {sleepTransition === 'opening' && (
               <div
-                className="absolute inset-0 animate-sleep-amber-pulse mix-blend-screen"
+                className="absolute inset-0 animate-sleep-amber-pulse"
                 style={{
                   background:
                     'radial-gradient(ellipse 68% 54% at 62% 38%, rgba(251,191,36,0.52) 0%, rgba(245,158,11,0.16) 46%, transparent 78%)'
@@ -1788,7 +1715,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     />
                     {isWave2 && (
                       <div
-                        className="absolute inset-0 mix-blend-screen transition-opacity duration-300"
+                        className="absolute inset-0 transition-opacity duration-300"
                         style={{
                           background:
                             'radial-gradient(ellipse 70% 50% at 50% 50%, rgba(245,158,11,0.16) 0%, transparent 72%)'
@@ -1957,7 +1884,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     transform: 'translate(-50%, -62.5%)',
                     transition: articulatedPose.transition,
                     filter:
-                      'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.68)) drop-shadow(-1px 0 0 rgba(148,197,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.32))',
+                      'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.64))',
                     zIndex: 30
                   }}
                 >
@@ -2002,6 +1929,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       fullHeight
                       disableDropShadow
                       hideGroundShadow
+                      applyWorldLighting={false}
                     />
                   </div>
                   {/* Upper body pivots cleanly around true spine/pelvis center (50%, 62%) overlapping into hip socket */}
@@ -2021,6 +1949,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       fullHeight
                       disableDropShadow
                       hideGroundShadow
+                      applyWorldLighting={false}
                     />
                   </div>
                 </div>
@@ -2532,7 +2461,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               <button
                 type="button"
                 onClick={skipToBedroom}
-                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-amber-400/45 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/88 hover:bg-slate-900/95 border border-amber-400/45 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Szobába ▶
               </button>
@@ -2540,7 +2469,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               <button
                 type="button"
                 onClick={skipToBathroom}
-                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-amber-400/45 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 text-[11px] font-pixel text-amber-200 hover:text-white bg-slate-950/88 hover:bg-slate-900/95 border border-amber-400/45 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Átugrás ▶
               </button>
@@ -2548,7 +2477,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             <button
               type="button"
               onClick={onBackToTitle}
-              className="px-2.5 py-1 text-[11px] font-pixel text-slate-300 hover:text-white bg-slate-950/60 hover:bg-slate-900/85 border border-slate-700/70 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+              className="px-2.5 py-1 text-[11px] font-pixel text-slate-300 hover:text-white bg-slate-950/88 hover:bg-slate-900/95 border border-slate-700/70 transition-colors cursor-pointer whitespace-nowrap"
             >
               Főmenü
             </button>
@@ -2568,7 +2497,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         {/* Compact Top Prompt Banner & Bottom Starter Cards — NO bottom narration box during choice! */}
         {isChoosingStarter && !inspectedStarterId && (
           <>
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1980] pointer-events-none px-4 py-1.5 bg-[#0d1320]/90 border border-amber-400/80 shadow-xl text-center backdrop-blur-sm animate-intro-pop">
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1980] pointer-events-none px-4 py-1.5 bg-[#0d1320]/96 border border-amber-400/80 shadow-xl text-center animate-intro-pop">
               <div className="font-pixel text-lg sm:text-xl leading-none text-amber-300">
                 Válassz kezdő Csövimont!
               </div>
@@ -2589,7 +2518,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                     type="button"
                     onMouseEnter={() => setSelectedStarter(id)}
                     onClick={() => handleInspectStarter(id)}
-                    className={`p-3 border-2 text-left transition-all flex flex-col gap-1 backdrop-blur-sm cursor-pointer ${
+                    className={`p-3 border-2 text-left transition-colors flex flex-col gap-1 cursor-pointer ${
                       active
                         ? 'bg-[#1a2436]/95 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.34)] -translate-y-0.5'
                         : 'bg-[#0e1420]/90 hover:bg-[#162030]/95 border-slate-700/90 hover:border-amber-400/70'
@@ -2642,7 +2571,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
           if (!activeCopy || mirrorModalOpen || isSceneAnimating || isChoosingStarter) return null;
           return (
-          <div className="absolute bottom-3 left-3 sm:left-8 right-3 sm:right-8 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-3.5 sm:p-4 shadow-2xl backdrop-blur-sm animate-intro-pop">
+          <div className="absolute bottom-3 left-3 sm:left-8 right-3 sm:right-8 z-[2000] bg-[#f6f1e4]/98 text-slate-900 border-2 border-amber-400 p-3.5 sm:p-4 shadow-2xl animate-intro-pop">
             <div className="flex items-baseline justify-between gap-2 mb-1">
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
                 {activeCopy.speaker}

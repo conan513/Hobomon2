@@ -1164,9 +1164,13 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
     }
 
     let rafId = 0;
+    let lastDraw = performance.now();
+    drawFrame(lastDraw / 1000);
     const render = (now: number) => {
-      drawFrame(now / 1000);
       rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < 50) return;
+      lastDraw = now;
+      drawFrame(now / 1000);
     };
 
     rafId = requestAnimationFrame(render);
@@ -1205,7 +1209,7 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
         ref={canvasRef}
         width={res}
         height={res}
-        className={`w-full h-full pixelated drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)] ${
+        className={`w-full h-full pixelated ${
           flipX ? '-scale-x-100' : ''
         }`}
         aria-label={`${species.name}${isShiny ? ' (Csillogó Shiny)' : ''}`}
@@ -1318,7 +1322,7 @@ export const BaitItemSprite: React.FC<{ itemId: string; size?: number; className
       width={16}
       height={16}
       style={{ width: size, height: size }}
-      className={`pixelated shrink-0 select-none drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)] ${className}`}
+      className={`pixelated shrink-0 select-none ${className}`}
       aria-hidden="true"
     />
   );
@@ -1348,7 +1352,11 @@ export const PlayerOverworldSprite: React.FC<{
     const hairSh = hexShade(app.hairColor, 0.7);
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
+      rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < 50) return;
+      lastDraw = now;
       const t = now / 1000;
       ctx.clearRect(0, 0, 24, 24);
       const bob = Math.round(Math.sin(t * (isMoving ? 14 : 3.4)) * (isMoving ? 1.2 : 0.6));
@@ -1411,7 +1419,6 @@ export const PlayerOverworldSprite: React.FC<{
       outlineRect(ctx, 17, ly, 4, 4, '#fde047', '#0f172a', '#ffffff', '#f59e0b');
       px(ctx, 18, ly + 1, 2, 2, '#ffffff');
 
-      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
@@ -1424,7 +1431,7 @@ export const PlayerOverworldSprite: React.FC<{
       width={24}
       height={24}
       style={{ width: size, height: size }}
-      className={`pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)] ${
+      className={`pixelated ${
         facing === 'left' ? '-scale-x-100' : ''
       }`}
     />
@@ -1537,10 +1544,13 @@ export const NpcOverworldSprite: React.FC<{
     }
 
     let rafId = 0;
-    drawFrame(performance.now() / 1000);
+    let lastDraw = performance.now();
+    drawFrame(lastDraw / 1000);
     const render = (now: number) => {
-      drawFrame(now / 1000);
       rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < 66) return;
+      lastDraw = now;
+      drawFrame(now / 1000);
     };
 
     rafId = requestAnimationFrame(render);
@@ -1553,7 +1563,7 @@ export const NpcOverworldSprite: React.FC<{
       width={128}
       height={128}
       style={{ width: size, height: size }}
-      className="pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.48)]"
+      className="pixelated"
     />
   );
 };
@@ -1583,7 +1593,13 @@ export const EncounterPropSprite: React.FC<{
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
+      if (!prefersReduced) {
+        rafId = requestAnimationFrame(render);
+      }
+      if (!prefersReduced && (document.hidden || now - lastDraw < 80)) return;
+      lastDraw = now;
       const t = prefersReduced ? 0.4 : now / 1000;
       const seed = variantSeed % 3;
       const phase = (variantSeed * 1.37);
@@ -1790,9 +1806,6 @@ export const EncounterPropSprite: React.FC<{
         ctx.fillRect(fx, fy, 2, 2);
       }
 
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(render);
-      }
     };
 
     rafId = requestAnimationFrame(render);
@@ -1962,10 +1975,13 @@ export const PanelHangoutZoneSprite: React.FC<{
     }
 
     let rafId = 0;
+    let lastDraw = performance.now();
     drawFrame(ambushStartMs);
     const render = (now: number) => {
-      drawFrame(now);
       rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < 50) return;
+      lastDraw = now;
+      drawFrame(now);
     };
 
     rafId = requestAnimationFrame(render);
@@ -2034,8 +2050,14 @@ export const BroFistBurstCanvas: React.FC<{
     };
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
       const elapsed = prefersReduced ? 0.35 : Math.max(0, (now - start) / 1000);
+      if (!prefersReduced && elapsed < 1.1) {
+        rafId = requestAnimationFrame(render);
+      }
+      if (!prefersReduced && (document.hidden || (now - lastDraw < 33 && elapsed < 1.05))) return;
+      lastDraw = now;
       ctx.clearRect(0, 0, W, H);
 
       // Phase 0..0.16s: fast punch-in approach
@@ -2104,9 +2126,6 @@ export const BroFistBurstCanvas: React.FC<{
         }
       }
 
-      if (!prefersReduced && elapsed < 1.1) {
-        rafId = requestAnimationFrame(render);
-      }
     };
 
     rafId = requestAnimationFrame(render);
@@ -2118,7 +2137,7 @@ export const BroFistBurstCanvas: React.FC<{
       ref={ref}
       width={96}
       height={64}
-      className="w-24 sm:w-28 h-auto pixelated pointer-events-none select-none drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]"
+      className="w-24 sm:w-28 h-auto pixelated pointer-events-none select-none"
       aria-hidden="true"
     />
   );

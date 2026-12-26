@@ -1411,7 +1411,7 @@ export const OutdoorSeasonCanvas: React.FC<OutdoorSeasonCanvasProps> = ({
     };
 
     const tick = (now: number) => {
-      if (now - lastDraw >= SEASON_ANIM_INTERVAL_MS) {
+      if (!document.hidden && now - lastDraw >= SEASON_ANIM_INTERVAL_MS) {
         lastDraw = now;
         drawFrame(now);
       }

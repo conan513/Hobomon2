@@ -9,11 +9,21 @@ import { HeroDir4, HeroDir8, toDir4 } from './hero16BitSprite';
 
 export type HeroLightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
 
+export interface HeroGripTarget {
+  /** Target X in normalized rendered canvas space (0..1, after facing mirror). */
+  x: number;
+  /** Target Y in normalized rendered canvas space (0..1). */
+  y: number;
+  /** Which arm should reach for the target ('far' = front/pole-side arm behind torso, 'near' = camera-side arm). */
+  arm?: 'far' | 'near';
+}
+
 export interface HeroLightingOptions {
   applyWorldLighting?: boolean;
   rimTheme?: HeroLightingTheme;
   gameMinutes?: number;
   season?: SeasonId;
+  silhouette?: boolean;
 }
 
 // High-detail Bob's Burgers hero renderer powered by our 5 studio-generated archetype illustrations
@@ -50,11 +60,15 @@ interface EyeAnchor {
 type PolyPt = [number, number];
 
 interface HeroPartCap {
-  type: 'ellipse' | 'poly';
+  type: 'ellipse' | 'poly' | 'capsule';
   cx?: number;
   cy?: number;
   rx?: number;
   ry?: number;
+  x0?: number;
+  y0?: number;
+  x1?: number;
+  y1?: number;
   rot?: number;
   points?: PolyPt[];
   sampleX: number;
@@ -131,9 +145,12 @@ interface BoyRigCfg {
 }
 
 function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
-  const awL = c.armWidthL ?? 0.044;
-  const awR = c.armWidthR ?? 0.036;
-  const thR = c.thighR ?? 0.044;
+  const awL = c.armWidthL ?? 0.025;
+  const awR = c.armWidthR ?? 0.018;
+  const thR = c.thighR ?? 0.035;
+  const armRInnerEdgeTop = Math.min(c.armRInnerTop[0], c.shR[0] - 0.014);
+  const wristRY = c.elR[1] + (c.armRHandBot - c.elR[1]) * 0.56;
+  const wristLY = c.elL[1] + (c.armLHandBot - c.elL[1]) * 0.58;
   const armLClip: PolyPt[] = [
     [c.armLOuterX, c.shL[1] - 0.036],
     [c.shL[0] + 0.022, c.shL[1] - 0.03],
@@ -148,16 +165,16 @@ function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
     [c.armLOuterX, c.armLHandBot]
   ];
   const armRClip: PolyPt[] = [
-    [c.armRInnerTop[0], c.armRInnerTop[1] - 0.036],
-    [c.armROuterX, c.shR[1] - 0.026],
+    [armRInnerEdgeTop, c.armRInnerTop[1] - 0.040],
+    [c.armROuterX, c.shR[1] - 0.028],
     [c.armROuterX, c.elR[1] + 0.016],
-    [c.armRInnerBot[0] - 0.006, c.elR[1] + 0.012]
+    [c.armRInnerBot[0] - 0.012, c.elR[1] + 0.012]
   ];
   const forearmRClip: PolyPt[] = [
-    [c.armRInnerBot[0] - 0.008, c.elR[1] - 0.016],
+    [c.armRInnerBot[0] - 0.014, c.elR[1] - 0.016],
     [c.armROuterX, c.elR[1] - 0.016],
     [c.armROuterX, c.armRHandBot],
-    [c.armRInnerBot[0] - 0.008, c.armRHandBot]
+    [c.armRInnerBot[0] - 0.014, c.armRHandBot]
   ];
   const armLFullCutout: PolyPt[] = [
     [c.armLOuterX, c.shL[1] - 0.03],
@@ -252,7 +269,8 @@ function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
       z: 16,
       clipPoly: armRClip,
       caps: [
-        { type: 'ellipse', cx: c.shR[0], cy: c.shR[1], rx: awR, ry: awR * 1.15, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
+        { type: 'ellipse', cx: c.shR[0], cy: c.shR[1], rx: awR * 0.96, ry: awR * 1.05, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 },
+        { type: 'capsule', x0: c.shR[0], y0: c.shR[1], x1: c.elR[0], y1: c.elR[1], rx: awR * 0.94, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
       ]
     },
     {
@@ -261,7 +279,8 @@ function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
       z: 17,
       clipPoly: forearmRClip,
       caps: [
-        { type: 'ellipse', cx: c.elR[0], cy: c.elR[1], rx: awR * 0.82, ry: awR * 0.86, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
+        { type: 'ellipse', cx: c.elR[0], cy: c.elR[1], rx: awR * 0.88, ry: awR * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 },
+        { type: 'capsule', x0: c.elR[0], y0: c.elR[1], x1: c.elR[0], y1: wristRY, rx: awR * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
       ]
     },
     {
@@ -325,7 +344,8 @@ function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
       z: 34,
       clipPoly: armLClip,
       caps: [
-        { type: 'ellipse', cx: c.shL[0] + 0.004, cy: c.shL[1] + 0.002, rx: awL, ry: awL * 1.15, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
+        { type: 'ellipse', cx: c.shL[0] + 0.002, cy: c.shL[1] + 0.002, rx: awL * 0.96, ry: awL * 1.05, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 },
+        { type: 'capsule', x0: c.shL[0], y0: c.shL[1], x1: c.elL[0], y1: c.elL[1], rx: awL * 0.92, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
       ]
     },
     {
@@ -334,7 +354,8 @@ function makeBoyParts(c: BoyRigCfg): HeroCutoutPart[] {
       z: 36,
       clipPoly: forearmLClip,
       caps: [
-        { type: 'ellipse', cx: c.elL[0], cy: c.elL[1], rx: awL * 0.86, ry: awL * 0.84, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
+        { type: 'ellipse', cx: c.elL[0], cy: c.elL[1], rx: awL * 0.88, ry: awL * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 },
+        { type: 'capsule', x0: c.elL[0], y0: c.elL[1], x1: c.elL[0], y1: wristLY, rx: awL * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
       ]
     }
   ];
@@ -377,8 +398,11 @@ interface GirlRigCfg {
 }
 
 function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
-  const awL = c.armWidthL ?? 0.038;
-  const awR = c.armWidthR ?? 0.032;
+  const awL = c.armWidthL ?? 0.021;
+  const awR = c.armWidthR ?? 0.016;
+  const armRInnerEdgeTop = Math.min(c.armRInnerTop[0], c.shR[0] - 0.012);
+  const wristRY = c.elR[1] + (c.armRHandBot - c.elR[1]) * 0.56;
+  const wristLY = c.elL[1] + (c.armLHandBot - c.elL[1]) * 0.58;
   const armLClip: PolyPt[] = [
     [c.armLOuterX, c.shL[1] - 0.036],
     [c.shL[0] + 0.018, c.shL[1] - 0.028],
@@ -393,16 +417,16 @@ function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
     [c.armLOuterX, c.armLHandBot]
   ];
   const armRClip: PolyPt[] = [
-    [c.armRInnerTop[0], c.armRInnerTop[1] - 0.036],
-    [c.armROuterX, c.shR[1] - 0.024],
+    [armRInnerEdgeTop, c.armRInnerTop[1] - 0.040],
+    [c.armROuterX, c.shR[1] - 0.026],
     [c.armROuterX, c.elR[1] + 0.014],
-    [c.armRInnerBot[0] - 0.006, c.elR[1] + 0.012]
+    [c.armRInnerBot[0] - 0.012, c.elR[1] + 0.012]
   ];
   const forearmRClip: PolyPt[] = [
-    [c.armRInnerBot[0] - 0.008, c.elR[1] - 0.016],
+    [c.armRInnerBot[0] - 0.014, c.elR[1] - 0.016],
     [c.armROuterX, c.elR[1] - 0.016],
     [c.armROuterX, c.armRHandBot],
-    [c.armRInnerBot[0] - 0.008, c.armRHandBot]
+    [c.armRInnerBot[0] - 0.014, c.armRHandBot]
   ];
   const armLFullCutout: PolyPt[] = [
     [c.armLOuterX, c.shL[1] - 0.03],
@@ -466,7 +490,8 @@ function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
       z: 16,
       clipPoly: armRClip,
       caps: [
-        { type: 'ellipse', cx: c.shR[0], cy: c.shR[1], rx: awR, ry: awR * 1.15, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
+        { type: 'ellipse', cx: c.shR[0], cy: c.shR[1], rx: awR * 0.96, ry: awR * 1.05, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 },
+        { type: 'capsule', x0: c.shR[0], y0: c.shR[1], x1: c.elR[0], y1: c.elR[1], rx: awR * 0.94, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
       ]
     },
     {
@@ -475,7 +500,8 @@ function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
       z: 17,
       clipPoly: forearmRClip,
       caps: [
-        { type: 'ellipse', cx: c.elR[0], cy: c.elR[1], rx: awR * 0.82, ry: awR * 0.86, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
+        { type: 'ellipse', cx: c.elR[0], cy: c.elR[1], rx: awR * 0.88, ry: awR * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 },
+        { type: 'capsule', x0: c.elR[0], y0: c.elR[1], x1: c.elR[0], y1: wristRY, rx: awR * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.86 }
       ]
     },
     {
@@ -553,7 +579,8 @@ function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
       z: 34,
       clipPoly: armLClip,
       caps: [
-        { type: 'ellipse', cx: c.shL[0] + 0.004, cy: c.shL[1] + 0.002, rx: awL, ry: awL * 1.15, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
+        { type: 'ellipse', cx: c.shL[0] + 0.002, cy: c.shL[1] + 0.002, rx: awL * 0.96, ry: awL * 1.05, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 },
+        { type: 'capsule', x0: c.shL[0], y0: c.shL[1], x1: c.elL[0], y1: c.elL[1], rx: awL * 0.92, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
       ]
     },
     {
@@ -562,7 +589,8 @@ function makeGirlParts(c: GirlRigCfg): HeroCutoutPart[] {
       z: 36,
       clipPoly: forearmLClip,
       caps: [
-        { type: 'ellipse', cx: c.elL[0], cy: c.elL[1], rx: awL * 0.84, ry: awL * 0.82, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
+        { type: 'ellipse', cx: c.elL[0], cy: c.elL[1], rx: awL * 0.88, ry: awL * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 },
+        { type: 'capsule', x0: c.elL[0], y0: c.elL[1], x1: c.elL[0], y1: wristLY, rx: awL * 0.88, sampleX: c.jacSample[0], sampleY: c.jacSample[1], darken: 0.97 }
       ]
     }
   ];
@@ -590,8 +618,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       { name: 'head', parent: 'spine', restX: 0.505, restY: 0.305, tipX: 0.505, tipY: 0.05, radius: 0.16, sharpness: 2.4, influence: 1.7 },
       { name: 'arm_l', parent: 'spine', restX: 0.422, restY: 0.345, tipX: 0.388, tipY: 0.495, radius: 0.085, sharpness: 2.7, influence: 1.45 },
       { name: 'forearm_l', parent: 'arm_l', restX: 0.388, restY: 0.495, tipX: 0.390, tipY: 0.695, radius: 0.075, sharpness: 2.7, influence: 1.3 },
-      { name: 'arm_r', parent: 'spine', restX: 0.600, restY: 0.375, tipX: 0.622, tipY: 0.495, radius: 0.075, sharpness: 2.8, influence: 1.35 },
-      { name: 'forearm_r', parent: 'arm_r', restX: 0.622, restY: 0.495, tipX: 0.622, tipY: 0.665, radius: 0.068, sharpness: 2.8, influence: 1.2 },
+      { name: 'arm_r', parent: 'spine', restX: 0.580, restY: 0.375, tipX: 0.600, tipY: 0.495, radius: 0.075, sharpness: 2.8, influence: 1.35 },
+      { name: 'forearm_r', parent: 'arm_r', restX: 0.600, restY: 0.495, tipX: 0.602, tipY: 0.665, radius: 0.068, sharpness: 2.8, influence: 1.2 },
       { name: 'leg_l', parent: 'pelvis', restX: 0.465, restY: 0.625, tipX: 0.462, tipY: 0.785, radius: 0.082, sharpness: 2.6, influence: 1.4 },
       { name: 'shin_l', parent: 'leg_l', restX: 0.462, restY: 0.785, tipX: 0.462, tipY: 0.968, radius: 0.078, sharpness: 2.6, influence: 1.35 },
       { name: 'leg_r', parent: 'pelvis', restX: 0.558, restY: 0.625, tipX: 0.562, tipY: 0.780, radius: 0.082, sharpness: 2.6, influence: 1.4 },
@@ -608,11 +636,11 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       armLInnerBot: [0.415, 0.620],
       armLOuterX: 0.34,
       armLHandBot: 0.705,
-      shR: [0.600, 0.375],
-      elR: [0.622, 0.495],
-      armRInnerTop: [0.600, 0.425],
-      armRInnerBot: [0.610, 0.600],
-      armROuterX: 0.67,
+      shR: [0.580, 0.375],
+      elR: [0.600, 0.495],
+      armRInnerTop: [0.568, 0.415],
+      armRInnerBot: [0.582, 0.595],
+      armROuterX: 0.665,
       armRHandBot: 0.675,
       hipY: 0.625,
       hipL: 0.465,
@@ -651,8 +679,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       { name: 'head', parent: 'spine', restX: 0.508, restY: 0.295, tipX: 0.508, tipY: 0.05, radius: 0.16, sharpness: 2.4, influence: 1.7 },
       { name: 'arm_l', parent: 'spine', restX: 0.422, restY: 0.340, tipX: 0.392, tipY: 0.490, radius: 0.085, sharpness: 2.7, influence: 1.45 },
       { name: 'forearm_l', parent: 'arm_l', restX: 0.392, restY: 0.490, tipX: 0.395, tipY: 0.690, radius: 0.075, sharpness: 2.7, influence: 1.3 },
-      { name: 'arm_r', parent: 'spine', restX: 0.596, restY: 0.365, tipX: 0.612, tipY: 0.485, radius: 0.075, sharpness: 2.8, influence: 1.35 },
-      { name: 'forearm_r', parent: 'arm_r', restX: 0.612, restY: 0.485, tipX: 0.615, tipY: 0.655, radius: 0.068, sharpness: 2.8, influence: 1.2 },
+      { name: 'arm_r', parent: 'spine', restX: 0.582, restY: 0.365, tipX: 0.598, tipY: 0.485, radius: 0.075, sharpness: 2.8, influence: 1.35 },
+      { name: 'forearm_r', parent: 'arm_r', restX: 0.598, restY: 0.485, tipX: 0.600, tipY: 0.655, radius: 0.068, sharpness: 2.8, influence: 1.2 },
       { name: 'leg_l', parent: 'pelvis', restX: 0.462, restY: 0.618, tipX: 0.460, tipY: 0.785, radius: 0.082, sharpness: 2.6, influence: 1.4 },
       { name: 'shin_l', parent: 'leg_l', restX: 0.460, restY: 0.785, tipX: 0.460, tipY: 0.970, radius: 0.078, sharpness: 2.6, influence: 1.35 },
       { name: 'leg_r', parent: 'pelvis', restX: 0.552, restY: 0.618, tipX: 0.558, tipY: 0.778, radius: 0.082, sharpness: 2.6, influence: 1.4 },
@@ -669,10 +697,10 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       armLInnerBot: [0.420, 0.615],
       armLOuterX: 0.345,
       armLHandBot: 0.700,
-      shR: [0.596, 0.365],
-      elR: [0.612, 0.485],
-      armRInnerTop: [0.592, 0.415],
-      armRInnerBot: [0.600, 0.595],
+      shR: [0.582, 0.365],
+      elR: [0.598, 0.485],
+      armRInnerTop: [0.565, 0.410],
+      armRInnerBot: [0.578, 0.590],
       armROuterX: 0.66,
       armRHandBot: 0.665,
       hipY: 0.618,
@@ -712,8 +740,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       { name: 'head', parent: 'spine', restX: 0.495, restY: 0.29, tipX: 0.495, tipY: 0.06, radius: 0.165, sharpness: 2.4, influence: 1.7 },
       { name: 'arm_l', parent: 'spine', restX: 0.375, restY: 0.340, tipX: 0.338, tipY: 0.500, radius: 0.095, sharpness: 2.7, influence: 1.45 },
       { name: 'forearm_l', parent: 'arm_l', restX: 0.338, restY: 0.500, tipX: 0.345, tipY: 0.715, radius: 0.082, sharpness: 2.7, influence: 1.3 },
-      { name: 'arm_r', parent: 'spine', restX: 0.640, restY: 0.360, tipX: 0.668, tipY: 0.495, radius: 0.085, sharpness: 2.8, influence: 1.35 },
-      { name: 'forearm_r', parent: 'arm_r', restX: 0.668, restY: 0.495, tipX: 0.668, tipY: 0.680, radius: 0.075, sharpness: 2.8, influence: 1.2 },
+      { name: 'arm_r', parent: 'spine', restX: 0.625, restY: 0.360, tipX: 0.650, tipY: 0.495, radius: 0.085, sharpness: 2.8, influence: 1.35 },
+      { name: 'forearm_r', parent: 'arm_r', restX: 0.650, restY: 0.495, tipX: 0.652, tipY: 0.680, radius: 0.075, sharpness: 2.8, influence: 1.2 },
       { name: 'leg_l', parent: 'pelvis', restX: 0.440, restY: 0.650, tipX: 0.435, tipY: 0.805, radius: 0.095, sharpness: 2.6, influence: 1.4 },
       { name: 'shin_l', parent: 'leg_l', restX: 0.435, restY: 0.805, tipX: 0.435, tipY: 0.968, radius: 0.088, sharpness: 2.6, influence: 1.35 },
       { name: 'leg_r', parent: 'pelvis', restX: 0.578, restY: 0.648, tipX: 0.580, tipY: 0.800, radius: 0.095, sharpness: 2.6, influence: 1.4 },
@@ -730,10 +758,10 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       armLInnerBot: [0.380, 0.630],
       armLOuterX: 0.285,
       armLHandBot: 0.725,
-      shR: [0.640, 0.360],
-      elR: [0.668, 0.495],
-      armRInnerTop: [0.642, 0.425],
-      armRInnerBot: [0.662, 0.605],
+      shR: [0.625, 0.360],
+      elR: [0.650, 0.495],
+      armRInnerTop: [0.610, 0.415],
+      armRInnerBot: [0.630, 0.600],
       armROuterX: 0.725,
       armRHandBot: 0.690,
       hipY: 0.650,
@@ -750,9 +778,9 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       jacSample: [0.445, 0.460],
       panSample: [0.445, 0.755],
       skinSample: [0.500, 0.265],
-      armWidthL: 0.056,
-      armWidthR: 0.042,
-      thighR: 0.056
+      armWidthL: 0.032,
+      armWidthR: 0.022,
+      thighR: 0.044
     })
   },
   girl_slim: {
@@ -776,8 +804,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       { name: 'head', parent: 'spine', restX: 0.505, restY: 0.305, tipX: 0.505, tipY: 0.05, radius: 0.165, sharpness: 2.4, influence: 1.75 },
       { name: 'arm_l', parent: 'spine', restX: 0.438, restY: 0.355, tipX: 0.415, tipY: 0.485, radius: 0.08, sharpness: 2.7, influence: 1.45 },
       { name: 'forearm_l', parent: 'arm_l', restX: 0.415, restY: 0.485, tipX: 0.418, tipY: 0.680, radius: 0.072, sharpness: 2.7, influence: 1.3 },
-      { name: 'arm_r', parent: 'spine', restX: 0.578, restY: 0.365, tipX: 0.592, tipY: 0.485, radius: 0.072, sharpness: 2.8, influence: 1.35 },
-      { name: 'forearm_r', parent: 'arm_r', restX: 0.592, restY: 0.485, tipX: 0.592, tipY: 0.640, radius: 0.064, sharpness: 2.8, influence: 1.2 },
+      { name: 'arm_r', parent: 'spine', restX: 0.560, restY: 0.365, tipX: 0.578, tipY: 0.485, radius: 0.072, sharpness: 2.8, influence: 1.35 },
+      { name: 'forearm_r', parent: 'arm_r', restX: 0.578, restY: 0.485, tipX: 0.582, tipY: 0.640, radius: 0.064, sharpness: 2.8, influence: 1.2 },
       { name: 'skirt', parent: 'pelvis', restX: 0.50, restY: 0.560, tipX: 0.50, tipY: 0.785, radius: 0.16, sharpness: 2.1, influence: 1.0 },
       { name: 'leg_l', parent: 'pelvis', restX: 0.470, restY: 0.625, tipX: 0.470, tipY: 0.795, radius: 0.078, sharpness: 2.6, influence: 1.4 },
       { name: 'shin_l', parent: 'leg_l', restX: 0.470, restY: 0.795, tipX: 0.470, tipY: 0.968, radius: 0.074, sharpness: 2.6, influence: 1.35 },
@@ -795,10 +823,10 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       armLInnerBot: [0.446, 0.595],
       armLOuterX: 0.375,
       armLHandBot: 0.690,
-      shR: [0.578, 0.365],
-      elR: [0.592, 0.485],
-      armRInnerTop: [0.572, 0.420],
-      armRInnerBot: [0.580, 0.575],
+      shR: [0.560, 0.365],
+      elR: [0.578, 0.485],
+      armRInnerTop: [0.548, 0.415],
+      armRInnerBot: [0.562, 0.575],
       armROuterX: 0.635,
       armRHandBot: 0.650,
       skirtTop: 0.555,
@@ -839,8 +867,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       { name: 'head', parent: 'spine', restX: 0.495, restY: 0.295, tipX: 0.495, tipY: 0.05, radius: 0.17, sharpness: 2.4, influence: 1.75 },
       { name: 'arm_l', parent: 'spine', restX: 0.405, restY: 0.350, tipX: 0.376, tipY: 0.485, radius: 0.088, sharpness: 2.7, influence: 1.45 },
       { name: 'forearm_l', parent: 'arm_l', restX: 0.376, restY: 0.485, tipX: 0.382, tipY: 0.680, radius: 0.078, sharpness: 2.7, influence: 1.3 },
-      { name: 'arm_r', parent: 'spine', restX: 0.600, restY: 0.355, tipX: 0.626, tipY: 0.480, radius: 0.08, sharpness: 2.8, influence: 1.35 },
-      { name: 'forearm_r', parent: 'arm_r', restX: 0.626, restY: 0.480, tipX: 0.626, tipY: 0.645, radius: 0.072, sharpness: 2.8, influence: 1.2 },
+      { name: 'arm_r', parent: 'spine', restX: 0.594, restY: 0.355, tipX: 0.615, tipY: 0.480, radius: 0.08, sharpness: 2.8, influence: 1.35 },
+      { name: 'forearm_r', parent: 'arm_r', restX: 0.615, restY: 0.480, tipX: 0.616, tipY: 0.645, radius: 0.072, sharpness: 2.8, influence: 1.2 },
       { name: 'skirt', parent: 'pelvis', restX: 0.50, restY: 0.525, tipX: 0.50, tipY: 0.818, radius: 0.18, sharpness: 2.1, influence: 1.0 },
       { name: 'leg_l', parent: 'pelvis', restX: 0.460, restY: 0.630, tipX: 0.460, tipY: 0.822, radius: 0.088, sharpness: 2.6, influence: 1.4 },
       { name: 'shin_l', parent: 'leg_l', restX: 0.460, restY: 0.822, tipX: 0.460, tipY: 0.968, radius: 0.082, sharpness: 2.6, influence: 1.35 },
@@ -858,10 +886,10 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       armLInnerBot: [0.415, 0.595],
       armLOuterX: 0.335,
       armLHandBot: 0.690,
-      shR: [0.600, 0.355],
-      elR: [0.626, 0.480],
-      armRInnerTop: [0.602, 0.415],
-      armRInnerBot: [0.618, 0.580],
+      shR: [0.594, 0.355],
+      elR: [0.615, 0.480],
+      armRInnerTop: [0.578, 0.410],
+      armRInnerBot: [0.592, 0.580],
       armROuterX: 0.675,
       armRHandBot: 0.655,
       skirtTop: 0.505,
@@ -878,8 +906,8 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
       jacSample: [0.465, 0.445],
       panSample: [0.505, 0.675],
       skinSample: [0.505, 0.270],
-      armWidthL: 0.048,
-      armWidthR: 0.036,
+      armWidthL: 0.027,
+      armWidthR: 0.019,
       legHalfW: 0.028
     })
   }
@@ -1682,7 +1710,9 @@ function cleanPartArtSemantic(
     };
 
     const isLeftArm = partId.endsWith('_l');
-    const seedBiasX = (isLeftArm ? -0.008 : 0.012) * texW;
+    // Keep far-arm seed centered on the sleeve so narrow sleeves are never pushed off-edge into green screen
+    const seedBiasX = isLeftArm ? -0.008 * texW : 0;
+    let handMinY = ch;
     if (isForearm) {
       // 1) Keep ALL genuine hand skin pixels inside the forearm/hand box
       let minSkinY = ch;
@@ -1692,22 +1722,30 @@ function cleanPartArtSemantic(
         for (let x = 0; x < cw; x++) {
           const idx = y * cw + x;
           if (data[idx * 4 + 3] < 24) continue;
-          if (regAt(x, y) === 6) {
+          const rCode = regAt(x, y);
+          const pi = idx * 4;
+          const isWarmEdge = rCode === 0 && data[pi] >= data[pi + 2] + 12 && data[pi] >= data[pi + 1];
+          if (rCode === 6 || isWarmEdge) {
             keep[idx] = 1;
-            if (y < minSkinY) minSkinY = y;
-            sumSkinX += x;
-            skinCount++;
+            if (rCode === 6) {
+              if (y < minSkinY) minSkinY = y;
+              sumSkinX += x;
+              skinCount++;
+            }
           }
         }
       }
-      // 2) Seed jacket flood-fill strictly inside the forearm sleeve & cuff band (biased away from torso seam)
+      handMinY = minSkinY;
+      // 2) Seed jacket flood-fill strictly inside the forearm sleeve & cuff band
       const wristX = (skinCount > 0 ? sumSkinX / skinCount : boneCx) + seedBiasX * 0.5;
       if (bone) {
         const rx = bone.restX * texW - x0 + seedBiasX;
         const ry = bone.restY * texH - y0;
         const sleeveEnd = skinCount > 0 ? minSkinY : (bone.tipY * texH - y0) * 0.72;
-        seedRadius(rx, ry + (sleeveEnd - ry) * 0.25, 8, 3);
-        seedRadius(rx, Math.max(0, ry + (sleeveEnd - ry) * 0.62), 8, 3);
+        for (const ox of [-4, 0, 4]) {
+          seedRadius(rx + ox, ry + (sleeveEnd - ry) * 0.25, 8, 3);
+          seedRadius(rx + ox, Math.max(0, ry + (sleeveEnd - ry) * 0.62), 8, 3);
+        }
       }
       if (skinCount > 0) {
         seedRadius(wristX, Math.max(0, minSkinY - 12), 8, 3);
@@ -1715,13 +1753,15 @@ function cleanPartArtSemantic(
         seedRadius(wristX, Math.max(0, minSkinY - 40), 8, 3);
       }
     } else if (bone) {
-      // Upper arm: seed along the arm centerline biased away from torso seam
+      // Upper arm: seed along the arm centerline with a tiny horizontal sweep to catch narrow far sleeves
       const rx = bone.restX * texW - x0 + seedBiasX;
       const ry = bone.restY * texH - y0;
       const tx = bone.tipX * texW - x0 + seedBiasX;
       const ty = bone.tipY * texH - y0;
       for (const frac of [0.20, 0.44, 0.66, 0.86]) {
-        seedRadius(rx + (tx - rx) * frac, ry + (ty - ry) * frac, 9, 3);
+        for (const ox of [-4, 0, 4]) {
+          seedRadius(rx + (tx - rx) * frac + ox, ry + (ty - ry) * frac, 9, 3);
+        }
       }
     }
 
@@ -1747,9 +1787,9 @@ function cleanPartArtSemantic(
       }
     }
 
-    // Dilate keep by 4px ONLY onto ink (1) and neutral AA edge (0) pixels to preserve crisp cartoon outlines
+    // Dilate keep by 5px ONLY onto ink (1) and neutral AA edge (0) pixels to preserve crisp cartoon outlines & solid hands
     const finalKeep = new Uint8Array(keep);
-    const dilR = 4;
+    const dilR = 5;
     for (let y = 0; y < ch; y++) {
       for (let x = 0; x < cw; x++) {
         const idx = y * cw + x;
@@ -1757,7 +1797,7 @@ function cleanPartArtSemantic(
         const rCode = regAt(x, y);
         if (rCode !== 1 && rCode !== 0) continue;
         // Skip strongly bluish anti-aliased edge pixels so zero denim/skirt fringe remains on hands
-        if (rCode === 0) {
+        if (rCode === 0 && y < handMinY - 4) {
           const pi = idx * 4;
           if (data[pi + 2] - data[pi] > 18 && data[pi + 2] - data[pi + 1] > 6) continue;
         }
@@ -1861,6 +1901,9 @@ function sliceHeroParts(
         if (cap.type === 'ellipse' && cap.cx !== undefined && cap.cy !== undefined && cap.rx !== undefined && cap.ry !== undefined) {
           expand(cap.cx - cap.rx, cap.cy - cap.ry);
           expand(cap.cx + cap.rx, cap.cy + cap.ry);
+        } else if (cap.type === 'capsule' && cap.x0 !== undefined && cap.y0 !== undefined && cap.x1 !== undefined && cap.y1 !== undefined && cap.rx !== undefined) {
+          expand(Math.min(cap.x0, cap.x1) - cap.rx, Math.min(cap.y0, cap.y1) - cap.rx);
+          expand(Math.max(cap.x0, cap.x1) + cap.rx, Math.max(cap.y0, cap.y1) + cap.rx);
         } else if (cap.points) {
           for (const [px, py] of cap.points) expand(px, py);
         }
@@ -1881,7 +1924,7 @@ function sliceHeroParts(
     pctx.imageSmoothingEnabled = true;
     pctx.imageSmoothingQuality = 'high';
 
-    // 1) Paint rounded joint caps & backing patches UNDER the clipped art
+    // 1) Paint rounded joint caps & solid sleeve capsules UNDER the clipped art
     if (def.caps) {
       for (const cap of def.caps) {
         pctx.save();
@@ -1896,6 +1939,14 @@ function sliceHeroParts(
             pctx.lineWidth = Math.max(2.2, w * 0.0042);
             pctx.stroke();
           }
+        } else if (cap.type === 'capsule' && cap.x0 !== undefined && cap.y0 !== undefined && cap.x1 !== undefined && cap.y1 !== undefined && cap.rx !== undefined) {
+          pctx.beginPath();
+          pctx.moveTo(cap.x0 * w - x0, cap.y0 * h - y0);
+          pctx.lineTo(cap.x1 * w - x0, cap.y1 * h - y0);
+          pctx.lineCap = 'round';
+          pctx.lineWidth = cap.rx * 2 * w;
+          pctx.strokeStyle = fill;
+          pctx.stroke();
         } else if (cap.type === 'poly' && cap.points && cap.points.length >= 3) {
           tracePolyPath(pctx, cap.points, x0, y0, w, h);
           pctx.fillStyle = fill;
@@ -2378,7 +2429,7 @@ function applyHeroWorldShading(
   mode: 'full' | 'bust',
   mirrorX = false
 ) {
-  const apply = lighting.applyWorldLighting !== false;
+  const apply = lighting.applyWorldLighting !== false && !lighting.silhouette;
   if (!apply) return;
 
   const strength = mode === 'bust' ? 0.58 : 1.0;
@@ -2507,9 +2558,9 @@ function applyHeroWorldShading(
   compCtx.fillStyle = `rgba(22, 28, 30, ${veilAlpha.toFixed(3)})`;
   compCtx.fillRect(0, 0, W, H);
 
-  // 5) Light overlay grain strictly to unify dynamic accessories with baked bone-locked texture
-  const grain = getHeroGrainPattern(compCtx);
-  if (grain && mode === 'full') {
+  // 5) Light overlay grain strictly to unify dynamic accessories with baked bone-locked texture (skip on small canvases for GPU speed)
+  const grain = W > 420 && mode === 'full' ? getHeroGrainPattern(compCtx) : null;
+  if (grain) {
     compCtx.globalAlpha = 0.07 * strength;
     compCtx.fillStyle = grain;
     compCtx.fillRect(0, 0, W, H);
@@ -2527,7 +2578,8 @@ export function renderHeroCartoonMesh(
   isMoving: boolean,
   mode: 'full' | 'bust',
   hideGroundShadow = false,
-  lighting: HeroLightingOptions = {}
+  lighting: HeroLightingOptions = {},
+  gripTarget?: HeroGripTarget
 ): boolean {
   const { spec, widthScale } = resolveHeroRig(app.gender, app.faceArchetype);
   const base = baseCache.get(spec.key);
@@ -2616,6 +2668,72 @@ export function renderHeroCartoonMesh(
     skinMats[i] = mulMat(worldMats[i], base.invBind[i]);
   }
 
+  // Analytical 2-bone arm IK: keeps the real skeletal hand locked onto a world prop (e.g. night bus grab pole)
+  if (mode === 'full' && gripTarget) {
+    const armName = gripTarget.arm === 'near' ? 'arm_l' : 'arm_r';
+    const forearmName = gripTarget.arm === 'near' ? 'forearm_l' : 'forearm_r';
+    const armIdx = spec.bones.findIndex((b) => b.name === armName);
+    const forearmIdx = spec.bones.findIndex((b) => b.name === forearmName);
+    if (armIdx >= 0 && forearmIdx >= 0) {
+      const parentIdx = base.parentIndices[armIdx];
+      const spineWorld = parentIdx >= 0 ? worldMats[parentIdx] : { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+      const armBone = spec.bones[armIdx];
+      const forearmBone = spec.bones[forearmIdx];
+      const lpArm = base.restLocalPos[armIdx];
+      const lpFore = base.restLocalPos[forearmIdx];
+
+      // Convert rendered canvas space back into unmirrored rig space
+      const signX = mirrorX ? -1 : 1;
+      const tx = 0.5 + (gripTarget.x - 0.5) / (signX * widthScale);
+      const ty = gripTarget.y;
+
+      // Live shoulder pivot in unmirrored rig space (includes idle breathing & sway)
+      const shX = spineWorld.a * lpArm.x + spineWorld.c * lpArm.y + spineWorld.tx;
+      const shY = spineWorld.b * lpArm.x + spineWorld.d * lpArm.y + spineWorld.ty;
+      const spineAng = Math.atan2(spineWorld.b, spineWorld.a);
+
+      // Rest bone lengths & angles (aim palm center at ~80% down forearm bone rather than fingertip edge)
+      const v1x = armBone.tipX - armBone.restX;
+      const v1y = armBone.tipY - armBone.restY;
+      const L1 = Math.hypot(v1x, v1y);
+      const restAng1 = Math.atan2(v1y, v1x);
+
+      const v2x = forearmBone.tipX - forearmBone.restX;
+      const v2y = forearmBone.tipY - forearmBone.restY;
+      const L2 = Math.hypot(v2x, v2y) * 0.80;
+      const restAng2 = Math.atan2(v2y, v2x);
+
+      const dx = tx - shX;
+      const dy = ty - shY;
+      const dist = Math.max(Math.abs(L1 - L2) + 0.005, Math.min(L1 + L2 - 0.002, Math.hypot(dx, dy)));
+      const baseAng = Math.atan2(dy, dx);
+      const cosAlpha = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist);
+      const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+
+      // Bend elbow downward (+alpha when reaching right, -alpha when reaching left)
+      const bendDir = dx >= 0 ? 1 : -1;
+      const worldAng1 = baseAng + bendDir * alpha;
+      const localRot1 = worldAng1 - restAng1 - spineAng;
+
+      const localArm = makePoseMat(lpArm.x, lpArm.y, localRot1, 1, 1);
+      worldMats[armIdx] = mulMat(spineWorld, localArm);
+      skinMats[armIdx] = mulMat(worldMats[armIdx], base.invBind[armIdx]);
+
+      // Exact live elbow pivot after applying IK rotation to upper arm
+      const armWorld = worldMats[armIdx];
+      const elX = armWorld.a * lpFore.x + armWorld.c * lpFore.y + armWorld.tx;
+      const elY = armWorld.b * lpFore.x + armWorld.d * lpFore.y + armWorld.ty;
+      const armWorldAng = Math.atan2(armWorld.b, armWorld.a);
+
+      const worldAng2 = Math.atan2(ty - elY, tx - elX);
+      const localRot2 = worldAng2 - restAng2 - armWorldAng;
+
+      const localFore = makePoseMat(lpFore.x, lpFore.y, localRot2, 1, 1);
+      worldMats[forearmIdx] = mulMat(armWorld, localFore);
+      skinMats[forearmIdx] = mulMat(worldMats[forearmIdx], base.invBind[forearmIdx]);
+    }
+  }
+
   if (mode === 'bust') {
     // Warm vanity mirror glow behind portrait (drawn straight onto ctx so it stays outside shading mask)
     const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.06, W * 0.5, H * 0.5, W * 0.48);
@@ -2678,19 +2796,11 @@ export function renderHeroCartoonMesh(
   }
   compCtx.restore();
 
-  // 3) Apply unified multi-layered form shadows, AO folds, atmospheric lighting & subtle grain
+  // 3) Apply unified multi-layered form shadows, AO folds, atmospheric lighting & subtle grain (skipped in silhouette mode)
   applyHeroWorldShading(compCtx, W, H, spec, lighting, 'full', mirrorX);
 
-  // 4) Blit with subtle wall/depth offset shadow away from the overhead-left light source
-  ctx.save();
-  if (!hideGroundShadow) {
-    ctx.shadowColor = 'rgba(8, 10, 14, 0.34)';
-    ctx.shadowBlur = Math.max(4, W * 0.022);
-    ctx.shadowOffsetX = W * 0.012;
-    ctx.shadowOffsetY = H * 0.008;
-  }
+  // 4) Blit cleanly without expensive per-frame canvas shadowBlur (grounded floor shadows are already drawn beneath feet)
   ctx.drawImage(heroCompCanvas, 0, 0);
-  ctx.restore();
 
   return true;
 }

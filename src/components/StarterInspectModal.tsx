@@ -84,7 +84,7 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
 
   return (
     <div
-      className="absolute inset-0 z-[2100] bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 animate-intro-pop"
+      className="absolute inset-0 z-[2100] bg-slate-950/88 flex items-center justify-center p-2.5 sm:p-5 animate-intro-pop"
       onClick={onClose}
     >
       <div

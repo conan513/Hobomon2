@@ -9,9 +9,11 @@ import {
   drawCartoonHeroMirrorBust
 } from './heroCartoonSprite';
 import {
+  HeroGripTarget,
   HeroLightingTheme,
   renderHeroCartoonMesh
 } from './heroCartoonMesh';
+import { renderHeroDirectional } from './heroDirectionalRenderer';
 import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
 
 function hexShade(hex: string, factor: number): string {
@@ -78,160 +80,164 @@ export const HeroSilhouetteSprite: React.FC<{
     const RIM_SOFT = 'rgba(255, 198, 112, 0.45)';
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
-      const t = now / 1000;
-      ctx.clearRect(0, 0, 48, 64);
+      if (!document.hidden && now - lastDraw >= 50) {
+        lastDraw = now;
+        const t = now / 1000;
+        ctx.clearRect(0, 0, 48, 64);
 
-      if (pose === 'sleeping') {
-        // Horizontal lying silhouette neatly resting on the pillow
-        const br = Math.sin(t * 2.1) * 0.6;
-        // Pillow shadow beneath head
-        px(ctx, 4, 41, 20, 4, 'rgba(0,0,0,0.45)');
-        // Head silhouette tilted gently on pillow
-        px(ctx, 8, 30 + br, 10, 10, BODY);
-        px(ctx, 6, 32 + br, 13, 6, BODY);
-        px(ctx, 10, 29 + br, 7, 2, BODY);
-        // Sculpted messy bedhead strands
-        px(ctx, 5, 30 + br, 4, 3, BODY);
-        px(ctx, 7, 27 + br, 3, 3, BODY);
-        px(ctx, 11, 27 + br, 3, 2, BODY);
-        px(ctx, 14, 28 + br, 2, 2, BODY);
-        // Subtle nose profile facing up-right
-        px(ctx, 18, 34 + br, 2, 2, BODY);
-        // Neck & tucked shoulder silhouette leading under blanket
-        px(ctx, 18, 37 + br, 6, 5, BODY);
-        px(ctx, 22, 34 + br, 16, 8, BODY);
-        px(ctx, 26, 32 + br, 10, 3, BODY);
-        // Warm amber window rim light tracing upper hair, nose & shoulder ridge
-        px(ctx, 10, 28 + br, 6, 1, RIM);
-        px(ctx, 16, 30 + br, 2, 2, RIM);
-        px(ctx, 18, 34 + br, 2, 1, RIM);
-        px(ctx, 24, 32 + br, 11, 1, RIM);
-        px(ctx, 35, 33 + br, 3, 1, RIM_SOFT);
-        // Soft mid-tone volume fold
-        px(ctx, 9, 32 + br, 7, 2, MID);
-        px(ctx, 25, 35 + br, 9, 2, MID);
+        if (pose === 'sleeping') {
+          // Horizontal lying silhouette neatly resting on the pillow
+          const br = Math.sin(t * 2.1) * 0.6;
+          // Pillow shadow beneath head
+          px(ctx, 4, 41, 20, 4, 'rgba(0,0,0,0.45)');
+          // Head silhouette tilted gently on pillow
+          px(ctx, 8, 30 + br, 10, 10, BODY);
+          px(ctx, 6, 32 + br, 13, 6, BODY);
+          px(ctx, 10, 29 + br, 7, 2, BODY);
+          // Sculpted messy bedhead strands
+          px(ctx, 5, 30 + br, 4, 3, BODY);
+          px(ctx, 7, 27 + br, 3, 3, BODY);
+          px(ctx, 11, 27 + br, 3, 2, BODY);
+          px(ctx, 14, 28 + br, 2, 2, BODY);
+          // Subtle nose profile facing up-right
+          px(ctx, 18, 34 + br, 2, 2, BODY);
+          // Neck & tucked shoulder silhouette leading under blanket
+          px(ctx, 18, 37 + br, 6, 5, BODY);
+          px(ctx, 22, 34 + br, 16, 8, BODY);
+          px(ctx, 26, 32 + br, 10, 3, BODY);
+          // Warm amber window rim light tracing upper hair, nose & shoulder ridge
+          px(ctx, 10, 28 + br, 6, 1, RIM);
+          px(ctx, 16, 30 + br, 2, 2, RIM);
+          px(ctx, 18, 34 + br, 2, 1, RIM);
+          px(ctx, 24, 32 + br, 11, 1, RIM);
+          px(ctx, 35, 33 + br, 3, 1, RIM_SOFT);
+          // Soft mid-tone volume fold
+          px(ctx, 9, 32 + br, 7, 2, MID);
+          px(ctx, 25, 35 + br, 9, 2, MID);
 
-        // Rising delicate pixel Z's
-        const z1 = (t * 5) % 12;
-        const z2 = (t * 5 + 6) % 12;
-        const drawZ = (zx: number, zy: number, alpha: number) => {
-          ctx.fillStyle = `rgba(255, 228, 175, ${alpha.toFixed(2)})`;
-          ctx.fillRect(Math.round(zx), Math.round(zy), 4, 1);
-          ctx.fillRect(Math.round(zx + 2), Math.round(zy + 1), 1, 1);
-          ctx.fillRect(Math.round(zx + 1), Math.round(zy + 2), 1, 1);
-          ctx.fillRect(Math.round(zx), Math.round(zy + 3), 4, 1);
-        };
-        drawZ(22 + Math.sin(t * 2) * 1.4, 24 - z1, Math.max(0.15, 0.9 - z1 / 12));
-        drawZ(28 + Math.cos(t * 2) * 1.6, 20 - z2, Math.max(0.1, 0.7 - z2 / 12));
-      } else if (pose === 'waking') {
-        // Dramatic sitting-up silhouette turning head sharply toward the window!
-        const jolt = Math.round(Math.sin(t * 10) * 0.45);
-        // Lower seated hips/blanket blend
-        px(ctx, 13, 46, 24, 10, 'rgba(6,10,18,0.65)');
-        // Curved back & torso leaning slightly forward-right
-        px(ctx, 16, 29 + jolt, 14, 19, BODY);
-        px(ctx, 14, 32 + jolt, 18, 14, BODY);
-        px(ctx, 13, 36 + jolt, 3, 12, BODY); // back curve
-        // Right shoulder & raised arm rubbing head / shielding ears
-        px(ctx, 29, 30 + jolt, 5, 10, BODY);
-        px(ctx, 32, 23 + jolt, 4, 9, BODY);
-        px(ctx, 29, 20 + jolt, 4, 4, BODY); // hand near temple
-        // Left shoulder & bracing hand pressing on mattress
-        px(ctx, 11, 33 + jolt, 5, 11, BODY);
-        px(ctx, 9, 42 + jolt, 4, 6, BODY);
-        // Neck
-        px(ctx, 20, 24 + jolt, 6, 6, BODY);
-        // Sculpted profile head facing right (jaw, nose, brow, chin)
-        px(ctx, 18, 13 + jolt, 11, 11, BODY);
-        px(ctx, 17, 15 + jolt, 13, 7, BODY);
-        px(ctx, 29, 17 + jolt, 3, 2, BODY); // nose profile
-        px(ctx, 28, 21 + jolt, 2, 2, BODY); // chin
-        // Tousled spiky bedhead hair silhouette
-        px(ctx, 16, 12 + jolt, 12, 4, BODY);
-        px(ctx, 14, 14 + jolt, 4, 4, BODY);
-        px(ctx, 17, 9 + jolt, 3, 4, BODY);
-        px(ctx, 21, 10 + jolt, 4, 3, BODY);
-        px(ctx, 25, 11 + jolt, 3, 3, BODY);
-        // Faint dark-amber silhouette eye glint (still a silhouette!)
-        px(ctx, 26, 16 + jolt, 2, 1, 'rgba(255, 224, 150, 0.72)');
-        // Soft internal shadow fold
-        px(ctx, 19, 31 + jolt, 8, 12, MID);
-        px(ctx, 20, 15 + jolt, 5, 4, MID);
-        // Crisp dramatic orange-amber rim light strictly along right (window-facing) edge!
-        px(ctx, 27, 11 + jolt, 2, 2, RIM);
-        px(ctx, 29, 14 + jolt, 1, 3, RIM);
-        px(ctx, 31, 17 + jolt, 1, 2, RIM);
-        px(ctx, 29, 21 + jolt, 1, 2, RIM);
-        px(ctx, 32, 20 + jolt, 1, 3, RIM);
-        px(ctx, 35, 24 + jolt, 1, 8, RIM);
-        px(ctx, 33, 31 + jolt, 1, 10, RIM);
-        px(ctx, 31, 40 + jolt, 1, 6, RIM_SOFT);
-        px(ctx, 21, 10 + jolt, 4, 1, RIM_SOFT);
-      } else {
-        // Full-body standing/walking detailed silhouette!
-        const isWalk = pose === 'walking';
-        const bob = Math.round(Math.sin(t * (isWalk ? 11 : 2.8)) * (isWalk ? 1.2 : 0.6));
-        const swing = isWalk ? Math.round(Math.sin(t * 11) * 4.5) : 0;
+          // Rising delicate pixel Z's
+          const z1 = (t * 5) % 12;
+          const z2 = (t * 5 + 6) % 12;
+          const drawZ = (zx: number, zy: number, alpha: number) => {
+            ctx.fillStyle = `rgba(255, 228, 175, ${alpha.toFixed(2)})`;
+            ctx.fillRect(Math.round(zx), Math.round(zy), 4, 1);
+            ctx.fillRect(Math.round(zx + 2), Math.round(zy + 1), 1, 1);
+            ctx.fillRect(Math.round(zx + 1), Math.round(zy + 2), 1, 1);
+            ctx.fillRect(Math.round(zx), Math.round(zy + 3), 4, 1);
+          };
+          drawZ(22 + Math.sin(t * 2) * 1.4, 24 - z1, Math.max(0.15, 0.9 - z1 / 12));
+          drawZ(28 + Math.cos(t * 2) * 1.6, 20 - z2, Math.max(0.1, 0.7 - z2 / 12));
+        } else if (pose === 'waking') {
+          // Dramatic sitting-up silhouette turning head sharply toward the window!
+          const jolt = Math.round(Math.sin(t * 10) * 0.45);
+          // Lower seated hips/blanket blend
+          px(ctx, 13, 46, 24, 10, 'rgba(6,10,18,0.65)');
+          // Curved back & torso leaning slightly forward-right
+          px(ctx, 16, 29 + jolt, 14, 19, BODY);
+          px(ctx, 14, 32 + jolt, 18, 14, BODY);
+          px(ctx, 13, 36 + jolt, 3, 12, BODY); // back curve
+          // Right shoulder & raised arm rubbing head / shielding ears
+          px(ctx, 29, 30 + jolt, 5, 10, BODY);
+          px(ctx, 32, 23 + jolt, 4, 9, BODY);
+          px(ctx, 29, 20 + jolt, 4, 4, BODY); // hand near temple
+          // Left shoulder & bracing hand pressing on mattress
+          px(ctx, 11, 33 + jolt, 5, 11, BODY);
+          px(ctx, 9, 42 + jolt, 4, 6, BODY);
+          // Neck
+          px(ctx, 20, 24 + jolt, 6, 6, BODY);
+          // Sculpted profile head facing right (jaw, nose, brow, chin)
+          px(ctx, 18, 13 + jolt, 11, 11, BODY);
+          px(ctx, 17, 15 + jolt, 13, 7, BODY);
+          px(ctx, 29, 17 + jolt, 3, 2, BODY); // nose profile
+          px(ctx, 28, 21 + jolt, 2, 2, BODY); // chin
+          // Tousled spiky bedhead hair silhouette
+          px(ctx, 16, 12 + jolt, 12, 4, BODY);
+          px(ctx, 14, 14 + jolt, 4, 4, BODY);
+          px(ctx, 17, 9 + jolt, 3, 4, BODY);
+          px(ctx, 21, 10 + jolt, 4, 3, BODY);
+          px(ctx, 25, 11 + jolt, 3, 3, BODY);
+          // Faint dark-amber silhouette eye glint (still a silhouette!)
+          px(ctx, 26, 16 + jolt, 2, 1, 'rgba(255, 224, 150, 0.72)');
+          // Soft internal shadow fold
+          px(ctx, 19, 31 + jolt, 8, 12, MID);
+          px(ctx, 20, 15 + jolt, 5, 4, MID);
+          // Crisp dramatic orange-amber rim light strictly along right (window-facing) edge!
+          px(ctx, 27, 11 + jolt, 2, 2, RIM);
+          px(ctx, 29, 14 + jolt, 1, 3, RIM);
+          px(ctx, 31, 17 + jolt, 1, 2, RIM);
+          px(ctx, 29, 21 + jolt, 1, 2, RIM);
+          px(ctx, 32, 20 + jolt, 1, 3, RIM);
+          px(ctx, 35, 24 + jolt, 1, 8, RIM);
+          px(ctx, 33, 31 + jolt, 1, 10, RIM);
+          px(ctx, 31, 40 + jolt, 1, 6, RIM_SOFT);
+          px(ctx, 21, 10 + jolt, 4, 1, RIM_SOFT);
+        } else {
+          // Full-body standing/walking detailed silhouette!
+          const isWalk = pose === 'walking';
+          const bob = Math.round(Math.sin(t * (isWalk ? 11 : 2.8)) * (isWalk ? 1.2 : 0.6));
+          const swing = isWalk ? Math.round(Math.sin(t * 11) * 4.5) : 0;
 
-        // Ground shadow ellipse
-        px(ctx, 13, 58, 22, 4, 'rgba(0,0,0,0.48)');
-        px(ctx, 16, 57, 16, 6, 'rgba(0,0,0,0.35)');
+          // Ground shadow ellipse
+          px(ctx, 13, 58, 22, 4, 'rgba(0,0,0,0.48)');
+          px(ctx, 16, 57, 16, 6, 'rgba(0,0,0,0.35)');
 
-        // Back leg
-        px(ctx, 19 - swing, 38 + bob, 6, 12, '#060911');
-        px(ctx, 18 - swing, 48 + bob, 6, 9, '#060911');
-        px(ctx, 17 - swing, 56 + bob, 8, 3, '#060911');
+          // Back leg
+          px(ctx, 19 - swing, 38 + bob, 6, 12, '#060911');
+          px(ctx, 18 - swing, 48 + bob, 6, 9, '#060911');
+          px(ctx, 17 - swing, 56 + bob, 8, 3, '#060911');
 
-        // Front leg (sculpted thigh, knee taper, ankle, boot)
-        px(ctx, 23 + swing, 38 + bob, 6, 11, BODY);
-        px(ctx, 24 + swing, 48 + bob, 5, 9, BODY);
-        px(ctx, 24 + swing, 56 + bob, 8, 3, BODY);
+          // Front leg (sculpted thigh, knee taper, ankle, boot)
+          px(ctx, 23 + swing, 38 + bob, 6, 11, BODY);
+          px(ctx, 24 + swing, 48 + bob, 5, 9, BODY);
+          px(ctx, 24 + swing, 56 + bob, 8, 3, BODY);
 
-        // Coat/jacket tail & backpack silhouette
-        px(ctx, 12, 21 + bob, 5, 13, '#060911'); // subtle backpack contour
-        px(ctx, 15, 20 + bob, 18, 20, BODY); // torso
-        px(ctx, 17, 29 + bob, 14, 10, BODY); // waist taper
-        px(ctx, 14, 34 + bob, 20, 6, BODY); // jacket hem flare
+          // Coat/jacket tail & backpack silhouette
+          px(ctx, 12, 21 + bob, 5, 13, '#060911'); // subtle backpack contour
+          px(ctx, 15, 20 + bob, 18, 20, BODY); // torso
+          px(ctx, 17, 29 + bob, 14, 10, BODY); // waist taper
+          px(ctx, 14, 34 + bob, 20, 6, BODY); // jacket hem flare
 
-        // Back arm
-        px(ctx, 12 + Math.round(swing * 0.7), 22 + bob, 4, 12, '#060911');
-        px(ctx, 12 + Math.round(swing * 0.7), 33 + bob, 4, 4, '#060911');
+          // Back arm
+          px(ctx, 12 + Math.round(swing * 0.7), 22 + bob, 4, 12, '#060911');
+          px(ctx, 12 + Math.round(swing * 0.7), 33 + bob, 4, 4, '#060911');
 
-        // Front arm
-        px(ctx, 30 - Math.round(swing * 0.7), 22 + bob, 4, 11, BODY);
-        px(ctx, 31 - Math.round(swing * 0.7), 32 + bob, 4, 5, BODY);
+          // Front arm
+          px(ctx, 30 - Math.round(swing * 0.7), 22 + bob, 4, 11, BODY);
+          px(ctx, 31 - Math.round(swing * 0.7), 32 + bob, 4, 5, BODY);
 
-        // Collar & neck
-        px(ctx, 19, 17 + bob, 10, 4, BODY);
-        px(ctx, 21, 15 + bob, 6, 4, BODY);
+          // Collar & neck
+          px(ctx, 19, 17 + bob, 10, 4, BODY);
+          px(ctx, 21, 15 + bob, 6, 4, BODY);
 
-        // Head profile with hair & subtle jaw/nose
-        px(ctx, 18, 5 + bob, 11, 11, BODY);
-        px(ctx, 17, 7 + bob, 13, 7, BODY);
-        px(ctx, 29, 9 + bob, 2, 2, BODY); // nose
-        // Swept messy hair silhouette
-        px(ctx, 16, 4 + bob, 13, 4, BODY);
-        px(ctx, 15, 6 + bob, 3, 5, BODY);
-        px(ctx, 18, 2 + bob, 4, 3, BODY);
-        px(ctx, 23, 3 + bob, 4, 2, BODY);
+          // Head profile with hair & subtle jaw/nose
+          px(ctx, 18, 5 + bob, 11, 11, BODY);
+          px(ctx, 17, 7 + bob, 13, 7, BODY);
+          px(ctx, 29, 9 + bob, 2, 2, BODY); // nose
+          // Swept messy hair silhouette
+          px(ctx, 16, 4 + bob, 13, 4, BODY);
+          px(ctx, 15, 6 + bob, 3, 5, BODY);
+          px(ctx, 18, 2 + bob, 4, 3, BODY);
+          px(ctx, 23, 3 + bob, 4, 2, BODY);
 
-        // Subtle cloth folds (dark navy-slate mid-tone)
-        px(ctx, 20, 22 + bob, 7, 13, MID);
-        px(ctx, 25 + swing, 41 + bob, 2, 13, MID);
+          // Subtle cloth folds (dark navy-slate mid-tone)
+          px(ctx, 20, 22 + bob, 7, 13, MID);
+          px(ctx, 25 + swing, 41 + bob, 2, 13, MID);
 
-        // Warm sodium rim-light tracing the right contour!
-        px(ctx, 25, 4 + bob, 3, 1, RIM);
-        px(ctx, 28, 6 + bob, 1, 3, RIM);
-        px(ctx, 30, 9 + bob, 1, 2, RIM);
-        px(ctx, 28, 12 + bob, 1, 3, RIM);
-        px(ctx, 32, 21 + bob, 1, 4, RIM);
-        px(ctx, 34 - Math.round(swing * 0.7), 24 + bob, 1, 11, RIM);
-        px(ctx, 33, 35 + bob, 1, 4, RIM_SOFT);
-        px(ctx, 29 + swing, 39 + bob, 1, 16, RIM_SOFT);
-        px(ctx, 31 + swing, 56 + bob, 1, 2, RIM);
-        // Very subtle cool edge on back shoulder for figure-ground separation
-        px(ctx, 12, 22 + bob, 1, 9, 'rgba(148, 197, 255, 0.25)');
+          // Warm sodium rim-light tracing the right contour!
+          px(ctx, 25, 4 + bob, 3, 1, RIM);
+          px(ctx, 28, 6 + bob, 1, 3, RIM);
+          px(ctx, 30, 9 + bob, 1, 2, RIM);
+          px(ctx, 28, 12 + bob, 1, 3, RIM);
+          px(ctx, 32, 21 + bob, 1, 4, RIM);
+          px(ctx, 34 - Math.round(swing * 0.7), 24 + bob, 1, 11, RIM);
+          px(ctx, 33, 35 + bob, 1, 4, RIM_SOFT);
+          px(ctx, 29 + swing, 39 + bob, 1, 16, RIM_SOFT);
+          px(ctx, 31 + swing, 56 + bob, 1, 2, RIM);
+          // Very subtle cool edge on back shoulder for figure-ground separation
+          px(ctx, 12, 22 + bob, 1, 9, 'rgba(148, 197, 255, 0.25)');
+        }
       }
 
       rafId = requestAnimationFrame(render);
@@ -279,151 +285,155 @@ export const HeroBedSilhouetteSprite: React.FC<{
     const RIM_SOFT = 'rgba(255, 198, 112, 0.42)';
 
     let rafId = 0;
+    let lastDraw = -9999;
     const render = (now: number) => {
-      const t = now / 1000;
-      ctx.clearRect(0, 0, 96, 56);
+      if (!document.hidden && now - lastDraw >= 50) {
+        lastDraw = now;
+        const t = now / 1000;
+        ctx.clearRect(0, 0, 96, 56);
 
-      if (pose === 'sleeping') {
-        const br = Math.sin(t * 2.0) * 0.7;
+        if (pose === 'sleeping') {
+          const br = Math.sin(t * 2.0) * 0.7;
 
-        // Soft organic pillow depression & blanket contact shadows (no harsh rectangular bars)
-        px(ctx, 10, 41, 18, 2, 'rgba(5, 8, 15, 0.36)');
-        px(ctx, 12, 43, 14, 1, 'rgba(5, 8, 15, 0.22)');
-        px(ctx, 28, 44, 56, 3, 'rgba(5, 8, 15, 0.28)');
-        px(ctx, 32, 47, 48, 2, 'rgba(5, 8, 15, 0.16)');
+          // Soft organic pillow depression & blanket contact shadows (no harsh rectangular bars)
+          px(ctx, 10, 41, 18, 2, 'rgba(5, 8, 15, 0.36)');
+          px(ctx, 12, 43, 14, 1, 'rgba(5, 8, 15, 0.22)');
+          px(ctx, 28, 44, 56, 3, 'rgba(5, 8, 15, 0.28)');
+          px(ctx, 32, 47, 48, 2, 'rgba(5, 8, 15, 0.16)');
 
-        // --- Full lying body tucked along the bed under the blanket ---
-        // Blanket-draped lower torso, hips, slightly bent knees & feet toward footboard
-        px(ctx, 31, 35 + br * 0.8, 22, 10, DEEP);
-        px(ctx, 34, 32 + br, 20, 6, BODY);
-        px(ctx, 51, 33 + br * 0.6, 20, 11, DEEP);
-        px(ctx, 54, 29 + br * 0.5, 13, 6, BODY); // bent knee ridge under duvet
-        px(ctx, 56, 28 + br * 0.5, 9, 2, BODY);
-        px(ctx, 69, 36, 16, 9, DEEP); // calves
-        px(ctx, 73, 34, 11, 4, BODY);
-        px(ctx, 82, 30, 6, 12, BODY); // tucked feet upright under duvet end
-        px(ctx, 83, 28, 4, 3, BODY);
-        // Subtle duvet silhouette folds
-        px(ctx, 36, 36 + br * 0.8, 14, 2, MID);
-        px(ctx, 55, 33 + br * 0.5, 10, 2, MID);
-        px(ctx, 72, 37, 9, 2, MID);
+          // --- Full lying body tucked along the bed under the blanket ---
+          // Blanket-draped lower torso, hips, slightly bent knees & feet toward footboard
+          px(ctx, 31, 35 + br * 0.8, 22, 10, DEEP);
+          px(ctx, 34, 32 + br, 20, 6, BODY);
+          px(ctx, 51, 33 + br * 0.6, 20, 11, DEEP);
+          px(ctx, 54, 29 + br * 0.5, 13, 6, BODY); // bent knee ridge under duvet
+          px(ctx, 56, 28 + br * 0.5, 9, 2, BODY);
+          px(ctx, 69, 36, 16, 9, DEEP); // calves
+          px(ctx, 73, 34, 11, 4, BODY);
+          px(ctx, 82, 30, 6, 12, BODY); // tucked feet upright under duvet end
+          px(ctx, 83, 28, 4, 3, BODY);
+          // Subtle duvet silhouette folds
+          px(ctx, 36, 36 + br * 0.8, 14, 2, MID);
+          px(ctx, 55, 33 + br * 0.5, 10, 2, MID);
+          px(ctx, 72, 37, 9, 2, MID);
 
-        // Exposed upper shoulder, chest & bent arm resting over blanket edge
-        px(ctx, 23, 34 + br, 16, 10, BODY);
-        px(ctx, 26, 31 + br, 14, 5, BODY);
-        px(ctx, 29, 30 + br, 9, 2, BODY);
-        // Forearm tucked forward along chest/duvet fold
-        px(ctx, 34, 36 + br, 12, 4, BODY);
-        px(ctx, 43, 35 + br, 5, 4, BODY);
-        px(ctx, 36, 35 + br, 7, 1, MID);
+          // Exposed upper shoulder, chest & bent arm resting over blanket edge
+          px(ctx, 23, 34 + br, 16, 10, BODY);
+          px(ctx, 26, 31 + br, 14, 5, BODY);
+          px(ctx, 29, 30 + br, 9, 2, BODY);
+          // Forearm tucked forward along chest/duvet fold
+          px(ctx, 34, 36 + br, 12, 4, BODY);
+          px(ctx, 43, 35 + br, 5, 4, BODY);
+          px(ctx, 36, 35 + br, 7, 1, MID);
 
-        // Neck & tucked chin resting right into the pillow
-        px(ctx, 20, 36 + br * 0.7, 7, 6, DEEP);
-        px(ctx, 19, 34 + br * 0.7, 6, 4, BODY);
+          // Neck & tucked chin resting right into the pillow
+          px(ctx, 20, 36 + br * 0.7, 7, 6, DEEP);
+          px(ctx, 19, 34 + br * 0.7, 6, 4, BODY);
 
-        // Sculpted sleeping head resting deeply on the pillow
-        px(ctx, 8, 29 + br * 0.5, 13, 12, BODY);
-        px(ctx, 6, 32 + br * 0.5, 16, 7, BODY);
-        px(ctx, 9, 27 + br * 0.5, 10, 3, BODY);
-        // Clean short-hair rounded silhouette (no accessories or spikes)
-        px(ctx, 7, 28 + br * 0.5, 11, 4, BODY);
-        px(ctx, 9, 26 + br * 0.5, 7, 3, BODY);
-        // Profile brow, nose & chin tilted up toward ceiling
-        px(ctx, 21, 31 + br * 0.5, 2, 2, BODY);
-        px(ctx, 22, 33 + br * 0.5, 2, 2, BODY);
-        px(ctx, 10, 32 + br * 0.5, 7, 3, MID);
+          // Sculpted sleeping head resting deeply on the pillow
+          px(ctx, 8, 29 + br * 0.5, 13, 12, BODY);
+          px(ctx, 6, 32 + br * 0.5, 16, 7, BODY);
+          px(ctx, 9, 27 + br * 0.5, 10, 3, BODY);
+          // Clean short-hair rounded silhouette (no accessories or spikes)
+          px(ctx, 7, 28 + br * 0.5, 11, 4, BODY);
+          px(ctx, 9, 26 + br * 0.5, 7, 3, BODY);
+          // Profile brow, nose & chin tilted up toward ceiling
+          px(ctx, 21, 31 + br * 0.5, 2, 2, BODY);
+          px(ctx, 22, 33 + br * 0.5, 2, 2, BODY);
+          px(ctx, 10, 32 + br * 0.5, 7, 3, MID);
 
-        // Warm amber sodium window rim-light tracing the entire sleeping contour!
-        px(ctx, 10, 26 + br * 0.5, 6, 1, RIM_BRIGHT);
-        px(ctx, 16, 27 + br * 0.5, 2, 1, RIM);
-        px(ctx, 20, 29 + br * 0.5, 1, 2, RIM);
-        px(ctx, 22, 32 + br * 0.5, 2, 1, RIM);
-        px(ctx, 29, 30 + br, 9, 1, RIM_BRIGHT);
-        px(ctx, 38, 31 + br, 4, 1, RIM);
-        px(ctx, 43, 33 + br * 0.8, 10, 1, RIM_SOFT);
-        px(ctx, 55, 28 + br * 0.5, 9, 1, RIM_BRIGHT);
-        px(ctx, 64, 29 + br * 0.5, 4, 1, RIM);
-        px(ctx, 73, 34, 9, 1, RIM_SOFT);
-        px(ctx, 83, 28, 4, 1, RIM_BRIGHT);
-        px(ctx, 87, 30, 1, 5, RIM);
-        // Very subtle cool bedside-lamp back-edge separating hair from dark headboard
-        px(ctx, 6, 30 + br * 0.5, 1, 5, 'rgba(255, 212, 130, 0.34)');
+          // Warm amber sodium window rim-light tracing the entire sleeping contour!
+          px(ctx, 10, 26 + br * 0.5, 6, 1, RIM_BRIGHT);
+          px(ctx, 16, 27 + br * 0.5, 2, 1, RIM);
+          px(ctx, 20, 29 + br * 0.5, 1, 2, RIM);
+          px(ctx, 22, 32 + br * 0.5, 2, 1, RIM);
+          px(ctx, 29, 30 + br, 9, 1, RIM_BRIGHT);
+          px(ctx, 38, 31 + br, 4, 1, RIM);
+          px(ctx, 43, 33 + br * 0.8, 10, 1, RIM_SOFT);
+          px(ctx, 55, 28 + br * 0.5, 9, 1, RIM_BRIGHT);
+          px(ctx, 64, 29 + br * 0.5, 4, 1, RIM);
+          px(ctx, 73, 34, 9, 1, RIM_SOFT);
+          px(ctx, 83, 28, 4, 1, RIM_BRIGHT);
+          px(ctx, 87, 30, 1, 5, RIM);
+          // Very subtle cool bedside-lamp back-edge separating hair from dark headboard
+          px(ctx, 6, 30 + br * 0.5, 1, 5, 'rgba(255, 212, 130, 0.34)');
 
-        // Floating delicate pixel Z's rising above head
-        const z1 = (t * 4.5) % 14;
-        const z2 = (t * 4.5 + 7) % 14;
-        const drawZ = (zx: number, zy: number, alpha: number) => {
-          ctx.fillStyle = `rgba(255, 228, 175, ${alpha.toFixed(2)})`;
-          ctx.fillRect(Math.round(zx), Math.round(zy), 5, 1);
-          ctx.fillRect(Math.round(zx + 3), Math.round(zy + 1), 1, 1);
-          ctx.fillRect(Math.round(zx + 2), Math.round(zy + 2), 1, 1);
-          ctx.fillRect(Math.round(zx + 1), Math.round(zy + 3), 1, 1);
-          ctx.fillRect(Math.round(zx), Math.round(zy + 4), 5, 1);
-        };
-        drawZ(22 + Math.sin(t * 2) * 1.8, 18 - z1, Math.max(0.1, 0.88 - z1 / 14));
-        drawZ(30 + Math.cos(t * 1.8) * 2.0, 15 - z2, Math.max(0.1, 0.68 - z2 / 14));
-      } else {
-        // WAKING: Dramatic full-bed silhouette bolted upright in bed, legs stretching to footboard!
-        const jolt = Math.round(Math.sin(t * 10) * 0.45);
+          // Floating delicate pixel Z's rising above head
+          const z1 = (t * 4.5) % 14;
+          const z2 = (t * 4.5 + 7) % 14;
+          const drawZ = (zx: number, zy: number, alpha: number) => {
+            ctx.fillStyle = `rgba(255, 228, 175, ${alpha.toFixed(2)})`;
+            ctx.fillRect(Math.round(zx), Math.round(zy), 5, 1);
+            ctx.fillRect(Math.round(zx + 3), Math.round(zy + 1), 1, 1);
+            ctx.fillRect(Math.round(zx + 2), Math.round(zy + 2), 1, 1);
+            ctx.fillRect(Math.round(zx + 1), Math.round(zy + 3), 1, 1);
+            ctx.fillRect(Math.round(zx), Math.round(zy + 4), 5, 1);
+          };
+          drawZ(22 + Math.sin(t * 2) * 1.8, 18 - z1, Math.max(0.1, 0.88 - z1 / 14));
+          drawZ(30 + Math.cos(t * 1.8) * 2.0, 15 - z2, Math.max(0.1, 0.68 - z2 / 14));
+        } else {
+          // WAKING: Dramatic full-bed silhouette bolted upright in bed, legs stretching to footboard!
+          const jolt = Math.round(Math.sin(t * 10) * 0.45);
 
-        // Soft curved bed contact shadows
-        px(ctx, 10, 44, 74, 4, 'rgba(5, 8, 15, 0.32)');
-        px(ctx, 14, 47, 66, 2, 'rgba(5, 8, 15, 0.18)');
+          // Soft curved bed contact shadows
+          px(ctx, 10, 44, 74, 4, 'rgba(5, 8, 15, 0.32)');
+          px(ctx, 14, 47, 66, 2, 'rgba(5, 8, 15, 0.18)');
 
-        // Legs stretching forward under the rumpled duvet right to footboard
-        px(ctx, 32, 34, 24, 12, DEEP);
-        px(ctx, 36, 30, 19, 6, BODY); // pulled-up knees
-        px(ctx, 38, 28, 13, 3, BODY);
-        px(ctx, 54, 35, 18, 10, DEEP);
-        px(ctx, 58, 33, 13, 4, BODY);
-        px(ctx, 70, 36, 15, 9, DEEP);
-        px(ctx, 81, 30, 6, 13, BODY); // feet under sheet end
-        px(ctx, 82, 28, 4, 3, BODY);
-        px(ctx, 40, 31, 11, 2, MID);
-        px(ctx, 60, 35, 9, 2, MID);
+          // Legs stretching forward under the rumpled duvet right to footboard
+          px(ctx, 32, 34, 24, 12, DEEP);
+          px(ctx, 36, 30, 19, 6, BODY); // pulled-up knees
+          px(ctx, 38, 28, 13, 3, BODY);
+          px(ctx, 54, 35, 18, 10, DEEP);
+          px(ctx, 58, 33, 13, 4, BODY);
+          px(ctx, 70, 36, 15, 9, DEEP);
+          px(ctx, 81, 30, 6, 13, BODY); // feet under sheet end
+          px(ctx, 82, 28, 4, 3, BODY);
+          px(ctx, 40, 31, 11, 2, MID);
+          px(ctx, 60, 35, 9, 2, MID);
 
-        // Seated back & torso bolted upright against headboard/pillow
-        px(ctx, 13, 21 + jolt, 19, 24, BODY);
-        px(ctx, 11, 24 + jolt, 22, 18, BODY);
-        px(ctx, 12, 38, 23, 8, DEEP); // hip/duvet lap junction
-        // Bracing left arm pressing onto mattress behind hip
-        px(ctx, 8, 26 + jolt, 5, 14, DEEP);
-        px(ctx, 7, 38, 5, 6, DEEP);
-        // Raised right arm rubbing forehead / shielding ears from shouting outside!
-        px(ctx, 29, 22 + jolt, 6, 10, BODY);
-        px(ctx, 33, 14 + jolt, 5, 10, BODY);
-        px(ctx, 28, 10 + jolt, 6, 5, BODY); // hand near brow/hair
-        // Neck
-        px(ctx, 18, 16 + jolt, 8, 6, BODY);
-        // Detailed head profile looking sharply right toward window
-        px(ctx, 15, 4 + jolt, 13, 13, BODY);
-        px(ctx, 14, 7 + jolt, 15, 8, BODY);
-        px(ctx, 28, 8 + jolt, 3, 2, BODY); // nose
-        px(ctx, 27, 12 + jolt, 2, 2, BODY); // chin
-        // Clean short-hair rounded silhouette (no accessories or spikes)
-        px(ctx, 15, 3 + jolt, 12, 4, BODY);
-        px(ctx, 17, 2 + jolt, 8, 2, BODY);
-        px(ctx, 13, 5 + jolt, 3, 6, BODY);
-        // Silhouette amber glint eye
-        px(ctx, 25, 8 + jolt, 2, 1, 'rgba(255, 228, 160, 0.85)');
-        // Internal cloth fold mid-tones
-        px(ctx, 17, 24 + jolt, 10, 13, MID);
-        px(ctx, 17, 7 + jolt, 6, 5, MID);
+          // Seated back & torso bolted upright against headboard/pillow
+          px(ctx, 13, 21 + jolt, 19, 24, BODY);
+          px(ctx, 11, 24 + jolt, 22, 18, BODY);
+          px(ctx, 12, 38, 23, 8, DEEP); // hip/duvet lap junction
+          // Bracing left arm pressing onto mattress behind hip
+          px(ctx, 8, 26 + jolt, 5, 14, DEEP);
+          px(ctx, 7, 38, 5, 6, DEEP);
+          // Raised right arm rubbing forehead / shielding ears from shouting outside!
+          px(ctx, 29, 22 + jolt, 6, 10, BODY);
+          px(ctx, 33, 14 + jolt, 5, 10, BODY);
+          px(ctx, 28, 10 + jolt, 6, 5, BODY); // hand near brow/hair
+          // Neck
+          px(ctx, 18, 16 + jolt, 8, 6, BODY);
+          // Detailed head profile looking sharply right toward window
+          px(ctx, 15, 4 + jolt, 13, 13, BODY);
+          px(ctx, 14, 7 + jolt, 15, 8, BODY);
+          px(ctx, 28, 8 + jolt, 3, 2, BODY); // nose
+          px(ctx, 27, 12 + jolt, 2, 2, BODY); // chin
+          // Clean short-hair rounded silhouette (no accessories or spikes)
+          px(ctx, 15, 3 + jolt, 12, 4, BODY);
+          px(ctx, 17, 2 + jolt, 8, 2, BODY);
+          px(ctx, 13, 5 + jolt, 3, 6, BODY);
+          // Silhouette amber glint eye
+          px(ctx, 25, 8 + jolt, 2, 1, 'rgba(255, 228, 160, 0.85)');
+          // Internal cloth fold mid-tones
+          px(ctx, 17, 24 + jolt, 10, 13, MID);
+          px(ctx, 17, 7 + jolt, 6, 5, MID);
 
-        // Crisp warm sodium rim light along right (window-facing) silhouette edges!
-        px(ctx, 24, 2 + jolt, 2, 1, RIM_BRIGHT);
-        px(ctx, 26, 3 + jolt, 2, 2, RIM);
-        px(ctx, 29, 6 + jolt, 1, 2, RIM);
-        px(ctx, 31, 8 + jolt, 1, 2, RIM_BRIGHT);
-        px(ctx, 33, 10 + jolt, 1, 4, RIM);
-        px(ctx, 37, 14 + jolt, 1, 10, RIM_BRIGHT);
-        px(ctx, 34, 24 + jolt, 1, 7, RIM);
-        px(ctx, 39, 28, 12, 1, RIM_BRIGHT);
-        px(ctx, 51, 29, 4, 1, RIM);
-        px(ctx, 59, 33, 11, 1, RIM_SOFT);
-        px(ctx, 82, 28, 4, 1, RIM_BRIGHT);
-        px(ctx, 86, 30, 1, 5, RIM);
-        px(ctx, 11, 24 + jolt, 1, 9, 'rgba(255, 208, 126, 0.3)');
+          // Crisp warm sodium rim light along right (window-facing) silhouette edges!
+          px(ctx, 24, 2 + jolt, 2, 1, RIM_BRIGHT);
+          px(ctx, 26, 3 + jolt, 2, 2, RIM);
+          px(ctx, 29, 6 + jolt, 1, 2, RIM);
+          px(ctx, 31, 8 + jolt, 1, 2, RIM_BRIGHT);
+          px(ctx, 33, 10 + jolt, 1, 4, RIM);
+          px(ctx, 37, 14 + jolt, 1, 10, RIM_BRIGHT);
+          px(ctx, 34, 24 + jolt, 1, 7, RIM);
+          px(ctx, 39, 28, 12, 1, RIM_BRIGHT);
+          px(ctx, 51, 29, 4, 1, RIM);
+          px(ctx, 59, 33, 11, 1, RIM_SOFT);
+          px(ctx, 82, 28, 4, 1, RIM_BRIGHT);
+          px(ctx, 86, 30, 1, 5, RIM);
+          px(ctx, 11, 24 + jolt, 1, 9, 'rgba(255, 208, 126, 0.3)');
+        }
       }
 
       rafId = requestAnimationFrame(render);
@@ -688,6 +698,7 @@ export const HeroCustomSprite: React.FC<{
   rimTheme?: HeroLightingTheme;
   gameMinutes?: number;
   season?: SeasonId;
+  gripTarget?: HeroGripTarget;
 }> = ({
   appearance,
   size = 148,
@@ -701,7 +712,8 @@ export const HeroCustomSprite: React.FC<{
   applyWorldLighting = true,
   rimTheme = 'panel',
   gameMinutes = START_GAME_MINUTES,
-  season = DEFAULT_SEASON
+  season = DEFAULT_SEASON,
+  gripTarget
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
@@ -725,21 +737,43 @@ export const HeroCustomSprite: React.FC<{
     const drawFrame = (t: number) => {
       const animT = prefersReduced ? 0 : t;
       const animMove = prefersReduced ? false : isMoving;
-      const ok = renderHeroCartoonMesh(
-        ctx,
-        appearance,
-        resolvedDir8,
-        animT,
-        animMove,
-        'full',
-        hideGroundShadow,
-        {
-          applyWorldLighting,
-          rimTheme,
-          gameMinutes,
-          season
-        }
-      );
+      let ok = false;
+      if (!silhouette && !gripTarget) {
+        ok = renderHeroDirectional(
+          ctx,
+          appearance,
+          resolvedDir8,
+          animT,
+          animMove,
+          'full',
+          hideGroundShadow,
+          {
+            applyWorldLighting,
+            rimTheme,
+            gameMinutes,
+            season
+          }
+        );
+      }
+      if (!ok) {
+        ok = renderHeroCartoonMesh(
+          ctx,
+          appearance,
+          resolvedDir8,
+          animT,
+          animMove,
+          'full',
+          hideGroundShadow,
+          {
+            applyWorldLighting,
+            rimTheme,
+            gameMinutes,
+            season,
+            silhouette
+          },
+          gripTarget
+        );
+      }
       if (!ok) {
         drawCartoonHeroFrame(
           ctx,
@@ -757,10 +791,14 @@ export const HeroCustomSprite: React.FC<{
       return;
     }
 
-    drawFrame(performance.now() / 1000);
+    const intervalMs = isMoving ? 42 : 50; // ~24fps moving, 20fps idle
+    let lastDraw = performance.now();
+    drawFrame(lastDraw / 1000);
     const render = (now: number) => {
-      drawFrame(now / 1000);
       rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < intervalMs) return;
+      lastDraw = now;
+      drawFrame(now / 1000);
     };
     rafId = requestAnimationFrame(render);
 
@@ -776,25 +814,26 @@ export const HeroCustomSprite: React.FC<{
     applyWorldLighting,
     rimTheme,
     gameMinutes,
-    season
+    season,
+    silhouette,
+    gripTarget
   ]);
 
   const silhouetteStyle: React.CSSProperties | undefined = silhouette
     ? {
-        filter:
-          'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.68)) drop-shadow(-1px 0 0 rgba(148,197,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.32))'
+        filter: 'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.58))'
       }
     : undefined;
+
+  const canvasRes = fullHeight ? 384 : 256;
 
   return (
     <canvas
       ref={ref}
-      width={768}
-      height={768}
+      width={canvasRes}
+      height={canvasRes}
       style={fullHeight ? silhouetteStyle : { width: size, height: size, ...silhouetteStyle }}
-      className={`transition-[filter] duration-700 ${
-        disableDropShadow || silhouette ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'
-      } ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
+      className={fullHeight ? 'h-full w-auto aspect-square' : ''}
       aria-label={silhouette ? 'Hős sziluett' : appearance.name}
     />
   );
@@ -817,33 +856,46 @@ export const HeroMirrorPortrait: React.FC<{
 
     let rafId = 0;
     const drawFrame = (t: number) => {
-      const ok = renderHeroCartoonMesh(ctx, appearance, 'south', t, false, 'bust', true);
+      let ok = false;
+      if (!silhouette) {
+        ok = renderHeroDirectional(ctx, appearance, 'south', t, false, 'bust', true, {
+          applyWorldLighting: false
+        });
+      }
+      if (!ok) {
+        ok = renderHeroCartoonMesh(ctx, appearance, 'south', t, false, 'bust', true, {
+          silhouette
+        });
+      }
       if (!ok) {
         drawCartoonHeroMirrorBust(ctx, appearance, t);
       }
     };
 
-    drawFrame(performance.now() / 1000);
+    let lastDraw = performance.now();
+    drawFrame(lastDraw / 1000);
     const render = (now: number) => {
-      drawFrame(now / 1000);
+      if (!document.hidden && now - lastDraw >= 50) {
+        lastDraw = now;
+        drawFrame(now / 1000);
+      }
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [appearance]);
+  }, [appearance, silhouette]);
 
   return (
     <canvas
       ref={ref}
-      width={768}
-      height={768}
+      width={256}
+      height={256}
       style={{
         width: size,
         height: size,
         ...(silhouette
           ? {
-              filter:
-                'brightness(0) saturate(0) drop-shadow(0 0 3px rgba(245,176,79,0.45))',
+              filter: 'brightness(0) saturate(0) drop-shadow(0 0 2px rgba(245,176,79,0.45))',
               opacity: 0.88
             }
           : undefined)

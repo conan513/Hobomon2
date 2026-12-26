@@ -318,7 +318,7 @@ export const ElevatorPanelModal: React.FC<ElevatorPanelModalProps> = ({
 
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+      className="absolute inset-0 flex items-center justify-center bg-slate-950/82 p-4"
       style={{ zIndex: 2200 }}
       onClick={(e) => {
         if (e.target === e.currentTarget && !isTravelling) onClose();

@@ -26,9 +26,9 @@ interface RainStreak {
   alpha: number;
 }
 
-// Logical 16:9 matching night_bus_cutout.png (1376x768)
-const W = 1376;
-const H = 768;
+// Half-resolution 16:9 backing buffer (688x384 = 4x fewer pixels than 1376x768) stretched smoothly behind the pixel-cutout bus window
+const W = 688;
+const H = 384;
 // True one-point vanishing point aligned with the real windshield road
 const VP_X = W * 0.642;
 const VP_Y = H * 0.482;
@@ -88,10 +88,33 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
     const rain: RainStreak[] = Array.from({ length: 68 }, (_, i) => ({
       x: hash01(i, 9, 1) * W,
       y: hash01(i, 2, 7) * H * 0.72,
-      len: 14 + hash01(i, 4, 8) * 20,
-      speed: 520 + hash01(i, 3, 5) * 420,
+      len: 7 + hash01(i, 4, 8) * 10,
+      speed: 260 + hash01(i, 3, 5) * 210,
       alpha: 0.15 + hash01(i, 6, 2) * 0.22
     }));
+
+    // Pre-build static background gradients once instead of allocating per frame
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+    skyGrad.addColorStop(0.0, '#04070f');
+    skyGrad.addColorStop(0.42, '#0b1120');
+    skyGrad.addColorStop(0.68, '#1d1925');
+    skyGrad.addColorStop(0.76, '#17131a');
+    skyGrad.addColorStop(1.0, '#090a10');
+
+    const haze = ctx.createRadialGradient(VP_X, VP_Y + 3, 4, VP_X, VP_Y + 6, 145);
+    haze.addColorStop(0, 'rgba(255, 165, 65, 0.28)');
+    haze.addColorStop(0.45, 'rgba(180, 95, 35, 0.14)');
+    haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+    const roadGrad = ctx.createLinearGradient(0, VP_Y + 23, 0, VP_Y + 2);
+    roadGrad.addColorStop(0, 'rgba(255, 148, 48, 0.2)');
+    roadGrad.addColorStop(0.65, 'rgba(255, 168, 72, 0.08)');
+    roadGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+    const glassTint = ctx.createLinearGradient(0, 0, 0, H);
+    glassTint.addColorStop(0, 'rgba(8, 12, 24, 0.26)');
+    glassTint.addColorStop(0.5, 'rgba(12, 18, 34, 0.12)');
+    glassTint.addColorStop(1, 'rgba(6, 9, 18, 0.30)');
 
     let rafId = 0;
     let lastTs = performance.now();
@@ -116,20 +139,10 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
       ctx.clearRect(0, 0, W, H);
 
       // 1. Dark late-night rainy Budapest sky + wet asphalt horizon
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
-      skyGrad.addColorStop(0.0, '#04070f');
-      skyGrad.addColorStop(0.42, '#0b1120');
-      skyGrad.addColorStop(0.68, '#1d1925');
-      skyGrad.addColorStop(0.76, '#17131a');
-      skyGrad.addColorStop(1.0, '#090a10');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, H);
 
       // Subtle horizon orange city glow ahead through the windshield
-      const haze = ctx.createRadialGradient(VP_X, VP_Y + 6, 8, VP_X, VP_Y + 12, 290);
-      haze.addColorStop(0, 'rgba(255, 165, 65, 0.28)');
-      haze.addColorStop(0.45, 'rgba(180, 95, 35, 0.14)');
-      haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = haze;
       ctx.fillRect(0, 0, W, H);
 
@@ -141,7 +154,7 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
         const z2 = z1 + 0.065;
         const p1y = VP_Y + 0.055 * (H / z1) * 0.28;
         const p2y = VP_Y + 0.055 * (H / z2) * 0.28;
-        ctx.lineWidth = Math.max(1, 2.8 * (1 - z1));
+        ctx.lineWidth = Math.max(0.8, 1.4 * (1 - z1));
         ctx.beginPath();
         ctx.moveTo(VP_X, p1y);
         ctx.lineTo(VP_X, p2y);
@@ -179,7 +192,7 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
         ctx.fill();
 
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
         ctx.moveTo(x1, yTop1);
         ctx.lineTo(x2, yTop2);
@@ -216,12 +229,8 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
       }
 
       // 4. Wet curb + amber sodium reflection wash along the road plane
-      const roadGrad = ctx.createLinearGradient(0, VP_Y + 46, 0, VP_Y + 4);
-      roadGrad.addColorStop(0, 'rgba(255, 148, 48, 0.2)');
-      roadGrad.addColorStop(0.65, 'rgba(255, 168, 72, 0.08)');
-      roadGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = roadGrad;
-      ctx.fillRect(0, VP_Y + 4, W, H * 0.26);
+      ctx.fillRect(0, VP_Y + 2, W, H * 0.26);
 
       // 5. Passing sodium streetlamps rushing outward from vanishing point
       const sortedLamps = [...lamps].sort((a, b) => b.z - a.z);
@@ -233,15 +242,15 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
         const headY = VP_Y - (0.145 + l.heightOffset) * H * s;
 
         ctx.strokeStyle = 'rgba(18, 22, 34, 0.88)';
-        ctx.lineWidth = Math.max(1.2, 3.8 * s * 0.45);
+        ctx.lineWidth = Math.max(0.8, 1.9 * s * 0.45);
         ctx.beginPath();
         ctx.moveTo(poleX, baseY);
-        ctx.lineTo(poleX, headY + 4 * s);
+        ctx.lineTo(poleX, headY + 2 * s);
         ctx.lineTo(lampHeadX, headY);
         ctx.stroke();
 
-        const haloR = Math.max(10, 46 * s * 0.72);
-        const halo = ctx.createRadialGradient(lampHeadX, headY, 1, lampHeadX, headY, haloR);
+        const haloR = Math.max(5, 23 * s * 0.72);
+        const halo = ctx.createRadialGradient(lampHeadX, headY, 0.5, lampHeadX, headY, haloR);
         halo.addColorStop(0, 'rgba(255, 240, 185, 0.96)');
         halo.addColorStop(0.24, 'rgba(255, 168, 56, 0.66)');
         halo.addColorStop(0.65, 'rgba(245, 118, 24, 0.20)');
@@ -253,11 +262,11 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
 
         if (l.z < 0.34) {
           const streakAlpha = (1 - l.z / 0.34) * 0.56;
-          const streakLen = (1 - l.z / 0.34) * 124 * s * 0.45;
+          const streakLen = (1 - l.z / 0.34) * 62 * s * 0.45;
           const sg = ctx.createLinearGradient(
             lampHeadX - l.side * streakLen,
             headY,
-            lampHeadX + l.side * 12,
+            lampHeadX + l.side * 6,
             headY
           );
           sg.addColorStop(0, 'rgba(255, 168, 56, 0)');
@@ -266,15 +275,15 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
           ctx.fillStyle = sg;
           ctx.fillRect(
             Math.min(lampHeadX, lampHeadX - l.side * streakLen),
-            headY - 4,
-            Math.abs(streakLen) + 12,
-            8
+            headY - 2,
+            Math.abs(streakLen) + 6,
+            4
           );
         }
 
-        const reflY = Math.min(H * 0.67, baseY - 2);
-        const reflR = Math.max(8, 38 * s * 0.55);
-        const refl = ctx.createRadialGradient(lampHeadX, reflY, 1, lampHeadX, reflY, reflR);
+        const reflY = Math.min(H * 0.67, baseY - 1);
+        const reflR = Math.max(4, 19 * s * 0.55);
+        const refl = ctx.createRadialGradient(lampHeadX, reflY, 0.5, lampHeadX, reflY, reflR);
         refl.addColorStop(0, 'rgba(255, 158, 52, 0.36)');
         refl.addColorStop(1, 'rgba(255, 120, 24, 0)');
         ctx.fillStyle = refl;
@@ -285,13 +294,13 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
 
       // 6. Diagonal rain streaks sweeping across the night windows
       ctx.strokeStyle = 'rgba(200, 222, 255, 0.30)';
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 0.7;
       for (const r of rain) {
         r.x -= dt * r.speed * (prefersReduced ? 0 : 0.32);
         r.y += dt * r.speed * (prefersReduced ? 0 : 0.82);
-        if (r.y > H * 0.72 || r.x < -40) {
-          r.y = -20 - Math.random() * 140;
-          r.x = Math.random() * (W + 120);
+        if (r.y > H * 0.72 || r.x < -20) {
+          r.y = -10 - Math.random() * 70;
+          r.x = Math.random() * (W + 60);
         }
         ctx.globalAlpha = r.alpha;
         ctx.beginPath();
@@ -302,18 +311,18 @@ export const BusWindowMotionCanvas: React.FC<BusWindowMotionCanvasProps> = ({
       ctx.globalAlpha = 1;
 
       // 7. Subtle rainy glass tint behind the real pixel-cutout bus interior
-      const glassTint = ctx.createLinearGradient(0, 0, 0, H);
-      glassTint.addColorStop(0, 'rgba(8, 12, 24, 0.26)');
-      glassTint.addColorStop(0.5, 'rgba(12, 18, 34, 0.12)');
-      glassTint.addColorStop(1, 'rgba(6, 9, 18, 0.30)');
       ctx.fillStyle = glassTint;
       ctx.fillRect(0, 0, W, H);
     };
 
+    let lastDraw = 0;
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      renderFrame(dt);
+      if (!document.hidden && now - lastDraw >= 33) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        lastDraw = now;
+        renderFrame(dt);
+      }
       if (!prefersReduced) {
         rafId = window.requestAnimationFrame(tick);
       }

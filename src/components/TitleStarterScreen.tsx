@@ -6,7 +6,6 @@ import { soundFx } from '../utils/sound';
 import { formatGameClock } from '../utils/timeOfDay';
 import { preloadImageAssets } from '../utils/zoneCache';
 import { ZoneId } from '../types/game';
-import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { DetailedStarterSprite } from './DetailedStarters';
 import { CsovimonCrest } from './GameBootTransitionOverlay';
 import { DualTypeBadges } from './TypeBadge';
@@ -250,7 +249,9 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
         }`}
         style={{
           background:
-            'radial-gradient(circle at 72% 42%, #241d2e 0%, #101624 55%, #070a11 100%)'
+            'radial-gradient(circle at 72% 42%, #241d2e 0%, #101624 55%, #070a11 100%)',
+          transform: 'translateZ(0)',
+          contain: 'strict'
         }}
       >
         {!imgFailed && (
@@ -259,12 +260,17 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
             alt="Blaha Lujza tér alkonyatkor"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover pixelated animate-menu-bg-drift"
+            className="w-full h-full object-cover pixelated"
           />
         )}
-        <AtmosphericLightingCanvas
-          theme="urban"
-          className="absolute inset-0 w-full h-full z-10 pointer-events-none"
+        {/* Static CSS twilight atmosphere replacing live fullscreen canvas for 0% idle GPU load */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-10 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 46% 52% at 76% 36%, rgba(255,184,96,0.18) 0%, rgba(255,148,58,0.06) 45%, transparent 75%), radial-gradient(ellipse 65% 60% at 50% 45%, transparent 40%, rgba(6,9,16,0.52) 100%)'
+          }}
         />
         {/* Measured scrim so left menu stack has strong readability while the square shines on the right */}
         <div
@@ -272,24 +278,17 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
           className="absolute inset-0 z-20 pointer-events-none"
           style={{
             background:
-              'linear-gradient(95deg, rgba(6,9,16,0.92) 0%, rgba(7,11,20,0.78) 38%, rgba(7,11,20,0.28) 72%, rgba(6,9,16,0.52) 100%)'
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 z-20 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(6,9,16,0.45) 0%, rgba(6,9,16,0) 24%, rgba(6,9,16,0) 76%, rgba(6,9,16,0.72) 100%)'
+              'linear-gradient(95deg, rgba(6,9,16,0.92) 0%, rgba(7,11,20,0.78) 38%, rgba(7,11,20,0.28) 72%, rgba(6,9,16,0.52) 100%), linear-gradient(180deg, rgba(6,9,16,0.45) 0%, rgba(6,9,16,0) 24%, rgba(6,9,16,0) 76%, rgba(6,9,16,0.72) 100%)'
           }}
         />
         {/* Very subtle CRT scanlines for cohesive HD-2D atmosphere */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 z-20 pointer-events-none opacity-[0.07]"
+          className="absolute inset-0 z-20 pointer-events-none opacity-[0.06]"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(0deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 4px)'
+              'linear-gradient(to bottom, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 4px)',
+            backgroundSize: '100% 4px'
           }}
         />
       </div>
@@ -317,10 +316,11 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
               style={{ animationDelay: '60ms' }}
             >
               <div className="flex items-center gap-4 sm:gap-5 mb-3">
-                <CsovimonCrest className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 drop-shadow-[0_4px_16px_rgba(245,185,66,0.28)]" />
+                <CsovimonCrest className="w-12 h-12 sm:w-14 sm:h-14 shrink-0" />
                 <div>
                   <h1
-                    className="font-pixel text-5xl sm:text-6xl lg:text-7xl leading-none text-[#f9f4e8] tracking-wide drop-shadow-[0_4px_0_rgba(0,0,0,0.85)]"
+                    className="font-pixel text-5xl sm:text-6xl lg:text-7xl leading-none text-[#f9f4e8] tracking-wide"
+                    style={{ textShadow: '0 4px 0 rgba(0,0,0,0.85)' }}
                   >
                     Csövimon
                   </h1>
@@ -335,7 +335,8 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
               />
 
               <p
-                className="font-pixel text-lg sm:text-xl text-amber-300/95 tracking-[0.22em] uppercase drop-shadow-[0_2px_0_rgba(0,0,0,0.8)]"
+                className="font-pixel text-lg sm:text-xl text-amber-300/95 tracking-[0.22em] uppercase"
+                style={{ textShadow: '0 2px 0 rgba(0,0,0,0.8)' }}
               >
                 Blaha Krónikák
               </p>
@@ -367,7 +368,7 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                       }}
                       onFocus={() => setSelectedIndex(idx)}
                       onClick={() => handleTriggerAction(item.id)}
-                      className={`group w-full min-h-[46px] flex items-center gap-3.5 py-2 pr-5 pl-2 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer ${
+                      className={`group w-full min-h-[46px] flex items-center gap-3.5 py-2 pr-5 pl-2 text-left transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer ${
                         isSelected
                           ? 'text-amber-200 translate-x-1.5'
                           : 'text-slate-200/85 hover:text-amber-100'
@@ -375,15 +376,18 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                     >
                       <span
                         aria-hidden="true"
-                        className={`font-pixel text-xl w-5 shrink-0 flex items-center justify-center transition-opacity duration-150 ${
+                        className={`font-pixel text-xl w-5 shrink-0 flex items-center justify-center transition-opacity duration-100 ${
                           isSelected
-                            ? 'opacity-100 text-amber-400 animate-menu-cursor-bob'
+                            ? 'opacity-100 text-amber-400'
                             : 'opacity-0'
                         }`}
                       >
                         ▸
                       </span>
-                      <span className="font-pixel text-2xl sm:text-[28px] leading-tight tracking-wide drop-shadow-[0_2px_0_rgba(0,0,0,0.9)] whitespace-nowrap">
+                      <span
+                        className="font-pixel text-2xl sm:text-[28px] leading-tight tracking-wide whitespace-nowrap"
+                        style={{ textShadow: '0 2px 0 rgba(0,0,0,0.9)' }}
+                      >
                         {item.label}
                       </span>
                     </button>
@@ -445,8 +449,11 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
           />
 
           <div className="relative z-10 flex flex-col items-center text-center animate-menu-logo-in">
-            <CsovimonCrest className="w-20 h-20 sm:w-24 sm:h-24 mb-6 drop-shadow-[0_0_28px_rgba(245,185,66,0.32)]" />
-            <h1 className="font-pixel text-5xl sm:text-6xl text-[#f9f4e8] tracking-[0.06em] drop-shadow-[0_4px_0_rgba(0,0,0,0.9)]">
+            <CsovimonCrest className="w-20 h-20 sm:w-24 sm:h-24 mb-6" />
+            <h1
+              className="font-pixel text-5xl sm:text-6xl text-[#f9f4e8] tracking-[0.06em]"
+              style={{ textShadow: '0 4px 0 rgba(0,0,0,0.9)' }}
+            >
               Csövimon
             </h1>
             <div className="mt-3 w-44 sm:w-56 h-[2px] bg-gradient-to-r from-transparent via-amber-400/90 to-transparent" />
@@ -471,7 +478,7 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-new-title"
-          className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-slate-950/88 flex items-center justify-center p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -520,7 +527,7 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="starters-modal-title"
-          className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-slate-950/88 flex items-center justify-center p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -591,7 +598,7 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="controls-modal-title"
-          className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-slate-950/88 flex items-center justify-center p-4"
           onClick={() => setActiveModal(null)}
         >
           <div

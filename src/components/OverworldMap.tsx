@@ -738,15 +738,17 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           stage.style.transform = 'none';
         }
       }
-      const anchor = thoughtAnchorRef.current;
-      if (anchor) {
-        const clampedX = Math.max(17, Math.min(83, sxPct));
-        const clampedY = Math.max(24, Math.min(84, syPct));
-        anchor.style.left = `${clampedX}%`;
-        anchor.style.top = `${clampedY}%`;
-        if (thoughtTailRef.current) {
-          const tailOffsetPct = Math.max(-36, Math.min(36, (sxPct - clampedX) * 2.2));
-          thoughtTailRef.current.style.transform = `translateX(${tailOffsetPct}%)`;
+      if (thoughtActiveRef.current) {
+        const anchor = thoughtAnchorRef.current;
+        if (anchor) {
+          const clampedX = Math.max(17, Math.min(83, sxPct));
+          const clampedY = Math.max(24, Math.min(84, syPct));
+          anchor.style.left = `${clampedX}%`;
+          anchor.style.top = `${clampedY}%`;
+          if (thoughtTailRef.current) {
+            const tailOffsetPct = Math.max(-36, Math.min(36, (sxPct - clampedX) * 2.2));
+            thoughtTailRef.current.style.transform = `translateX(${tailOffsetPct}%)`;
+          }
         }
       }
       flushCharacterLighting(now);
@@ -1586,6 +1588,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     let lastTs = performance.now();
 
     const tick = (now: number) => {
+      if (document.hidden) {
+        lastTs = now;
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1601,10 +1608,18 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         if (held.includes('up')) my -= 1;
         if (held.includes('down')) my += 1;
 
+        const zoneMoveSpeed = isInteriorZone(s.zoneId)
+          ? 3.1
+          : isWidePanelFloor(s.zoneId)
+          ? 3.35
+          : isPanelExteriorZone(s.zoneId)
+          ? 3.4
+          : MOVE_SPEED;
+
         if (mx !== 0 || my !== 0) {
           const len = Math.hypot(mx, my);
-          mx = (mx / len) * MOVE_SPEED * dt;
-          my = (my / len) * MOVE_SPEED * dt;
+          mx = (mx / len) * zoneMoveSpeed * dt;
+          my = (my / len) * zoneMoveSpeed * dt;
         } else if (clickTargetRef.current) {
           const dx = clickTargetRef.current.x - posRef.current.x;
           const dy = clickTargetRef.current.y - posRef.current.y;
@@ -1612,7 +1627,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           if (dist < 0.08) {
             clickTargetRef.current = null;
           } else {
-            const step = Math.min(dist, MOVE_SPEED * dt);
+            const step = Math.min(dist, zoneMoveSpeed * dt);
             mx = (dx / dist) * step;
             my = (dy / dist) * step;
           }
@@ -1620,6 +1635,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       }
 
       const movingNow = mx !== 0 || my !== 0;
+      let playerMovedThisFrame = false;
       if (movingNow) {
         if (mx < -0.001 && facingRef.current !== 'left') {
           facingRef.current = 'left';
@@ -1650,14 +1666,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           Math.abs(nx - posRef.current.x) > 0.0005 || Math.abs(ny - posRef.current.y) > 0.0005;
 
         if (actuallyMoved) {
+          playerMovedThisFrame = true;
           posRef.current = { x: nx, y: ny };
           if (thoughtActiveRef.current && now - thoughtShownAtRef.current >= 3000) {
             thoughtActiveRef.current = false;
             setThoughtBubble(null);
           }
 
+          const stepInterval =
+            isInteriorZone(s.zoneId) || isWidePanelFloor(s.zoneId) || isPanelExteriorZone(s.zoneId)
+              ? 0.34
+              : 0.3;
           stepSfxAccRef.current += dt;
-          if (stepSfxAccRef.current >= 0.28) {
+          if (stepSfxAccRef.current >= stepInterval) {
             stepSfxAccRef.current = 0;
             soundFx.playStep();
           }
@@ -1765,23 +1786,29 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       const dxCam = posRef.current.x - camPosRef.current.x;
       const dyCam = posRef.current.y - camPosRef.current.y;
       const camDist = Math.hypot(dxCam, dyCam);
+      let cameraMovedThisFrame = false;
       if (camDist > 0.0015) {
+        cameraMovedThisFrame = true;
         const alpha = 1 - Math.exp(-11 * dt);
         camPosRef.current = {
           x: camPosRef.current.x + dxCam * alpha,
           y: camPosRef.current.y + dyCam * alpha
         };
       } else if (camDist > 0) {
+        cameraMovedThisFrame = true;
         camPosRef.current = { x: posRef.current.x, y: posRef.current.y };
       }
-      applyVisualTransforms(
-        posRef.current.x,
-        posRef.current.y,
-        s.zoneId,
-        camPosRef.current.x,
-        camPosRef.current.y,
-        now
-      );
+      // Only update DOM transforms & force immediate lighting flush when player or camera actually moves
+      if (playerMovedThisFrame || cameraMovedThisFrame) {
+        applyVisualTransforms(
+          posRef.current.x,
+          posRef.current.y,
+          s.zoneId,
+          camPosRef.current.x,
+          camPosRef.current.y,
+          now
+        );
+      }
 
       rafId = window.requestAnimationFrame(tick);
     };
@@ -1931,7 +1958,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           className="absolute inset-y-0 left-0 origin-top-left transition-none isolate"
           style={{
             width: isWideScroll ? `${(PANEL_F4_WORLD_RATIO * 100).toFixed(4)}%` : '100%',
-            willChange: useClosePanelCam || isWideScroll ? 'transform' : 'auto'
+            willChange: useClosePanelCam || isWideScroll ? 'transform' : 'auto',
+            contain: 'layout paint'
           }}
         >
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
@@ -1947,7 +1975,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 ? { filter: SEASONS[season].outdoorCssFilter }
                 : undefined
             }
-            className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06] transition-[filter] duration-500"
+            className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
           />
         )}
 
@@ -3253,7 +3281,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* Quick Non-Combat Passerby Micro-Event Modal */}
         {activeMicroEvent && (
-          <div className="fixed inset-0 z-[1700] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[1700] bg-black/75 flex items-center justify-center p-4">
             <div className="w-full max-w-sm bg-slate-950/96 border-2 border-emerald-400/80 shadow-2xl p-4 text-left animate-thought-pop">
               <div className="font-pixel text-xs text-emerald-300 mb-1">
                 {activeMicroEvent.propTitle}
@@ -3295,7 +3323,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {toastText && !pendingAmbush && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
             aria-live="polite"
-            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/88 backdrop-blur-sm border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/94 border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
           >
             {toastText}
           </div>
@@ -3303,7 +3331,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* Optional Floating Touch D-Pad (Bottom-Left inside viewport, toggled from Bag) */}
         {showDpad && (
-          <div className="absolute bottom-3 left-3 z-[1500] bg-slate-950/82 backdrop-blur-md border border-slate-600/80 p-2 shadow-xl">
+          <div className="absolute bottom-3 left-3 z-[1500] bg-slate-950/92 border border-slate-600/80 p-2 shadow-xl">
             <div className="grid grid-cols-3 gap-1 w-28">
               <div />
               <button
@@ -3367,7 +3395,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* Optional Compact Legend Popover (toggled from Bag) */}
         {showLegend && (
-          <div className="fixed bottom-20 right-4 z-[1550] w-72 bg-slate-950/92 backdrop-blur-md border border-slate-600/85 p-3.5 text-xs text-slate-200 space-y-1.5 shadow-2xl">
+          <div className="fixed bottom-20 right-4 z-[1550] w-72 bg-slate-950/96 border border-slate-600/85 p-3.5 text-xs text-slate-200 space-y-1.5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-1">
               <span className="font-pixel text-xs text-amber-300">Világ Jelmagyarázat</span>
               <button
@@ -3461,7 +3489,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* In-Viewport RPG Dialogue Box */}
         {activeDialogue && (
-          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2000] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl backdrop-blur-sm">
+          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2000] bg-[#f6f1e4]/98 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl">
             <div className="flex items-baseline justify-between gap-2 mb-1">
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
                 {activeDialogue.speaker}
@@ -3491,7 +3519,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         )}
         {/* Pigeon Window-Crash Cutscene RPG Dialogue Box */}
         {zoneId === 'room' && pigeonPhase === 'dialogue' && (
-          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2050] bg-[#f6f1e4]/96 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl backdrop-blur-sm">
+          <div className="absolute bottom-3 left-3 sm:left-8 right-20 sm:right-24 z-[2050] bg-[#f6f1e4]/98 text-slate-900 border-2 border-amber-400 p-4 shadow-2xl">
             <div className="flex items-baseline justify-between gap-2 mb-1">
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
                 {pigeonDialogueLines[pigeonLineIdx]?.speaker}
@@ -3563,7 +3591,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              className="fixed bottom-4 left-4 z-[2100] w-[min(410px,calc(100vw-6rem))] bg-[#0e0708]/95 backdrop-blur-md border-2 border-red-500/75 p-3.5 shadow-[0_0_28px_rgba(255,48,38,0.28)] text-slate-100 space-y-3"
+              className="fixed bottom-4 left-4 z-[2100] w-[min(410px,calc(100vw-6rem))] bg-[#0e0708]/97 border-2 border-red-500/75 p-3.5 shadow-[0_0_28px_rgba(255,48,38,0.28)] text-slate-100 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 border-b border-red-900/60 pb-2">
                 <div className="flex items-baseline gap-2.5 min-w-0">

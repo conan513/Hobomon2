@@ -219,8 +219,12 @@ export const PigeonPixelSprite: React.FC<{
     };
 
     let rafId = 0;
+    let lastDraw = -9999;
 
     const render = (now: number) => {
+      rafId = requestAnimationFrame(render);
+      if (document.hidden || now - lastDraw < 50) return;
+      lastDraw = now;
       const t = now / 1000;
       const poseRate = mode === 'perched' ? 10 : 20;
       setSpritePoseKey(c, `pigeon:${mode}:${flipX ? 'L' : 'R'}:${Math.floor(t * poseRate)}`);
@@ -545,7 +549,6 @@ export const PigeonPixelSprite: React.FC<{
         }
       }
 
-      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
@@ -1090,7 +1093,7 @@ export const PigeonPcModal: React.FC<PigeonPcModalProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-[2200] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[2200] bg-slate-950/88 flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Postagalamb PC Raktár"

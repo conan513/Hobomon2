@@ -624,7 +624,7 @@ export const MirrorCustomizerModal: React.FC<MirrorCustomizerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[2200] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[2200] bg-slate-950/88 flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}

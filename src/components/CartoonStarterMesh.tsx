@@ -87,10 +87,10 @@ export const CartoonStarterMesh: React.FC<CartoonStarterMeshProps> = ({
     if (!ctx) return;
 
     const dpr =
-      typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    // Full native support for 256x256 and up to 512x512 crisp Retina backing resolution
-    const logicalSize = Math.max(96, Math.min(512, size));
-    const backingSize = Math.min(512, Math.round(logicalSize * dpr));
+      typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
+    // Cap backing resolution to reduce per-frame GPU fillrate while keeping sprites sharp
+    const logicalSize = Math.max(96, Math.min(320, size));
+    const backingSize = Math.min(320, Math.round(logicalSize * dpr));
     canvas.width = backingSize;
     canvas.height = backingSize;
 
@@ -122,8 +122,13 @@ export const CartoonStarterMesh: React.FC<CartoonStarterMeshProps> = ({
     }
 
     let rafId = 0;
+    let lastDraw = performance.now();
+    draw(lastDraw / 1000);
     const tick = (now: number) => {
-      draw(now / 1000);
+      if (!document.hidden && now - lastDraw >= 42) {
+        lastDraw = now;
+        draw(now / 1000);
+      }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -132,11 +137,10 @@ export const CartoonStarterMesh: React.FC<CartoonStarterMeshProps> = ({
 
   if (!spec) return null;
 
-  // Match HeroCustomSprite silhouette & atmospheric saturation rules
+  // Match HeroCustomSprite silhouette & atmospheric saturation rules with minimal GPU filter cost
   const filterStyle: React.CSSProperties | undefined = silhouette
     ? {
-        filter:
-          'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.68)) drop-shadow(-1px 0 0 rgba(148,197,255,0.22)) drop-shadow(0 -1px 0 rgba(245,176,79,0.32))'
+        filter: 'brightness(0) saturate(0) drop-shadow(1px 0 0 rgba(245,176,79,0.58))'
       }
     : applyWorldLighting
     ? {
@@ -148,12 +152,10 @@ export const CartoonStarterMesh: React.FC<CartoonStarterMeshProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      width={Math.round(Math.max(96, Math.min(512, size)))}
-      height={Math.round(Math.max(96, Math.min(512, size)))}
+      width={Math.round(Math.max(96, Math.min(320, size)))}
+      height={Math.round(Math.max(96, Math.min(320, size)))}
       style={{ width: size, height: size, ...filterStyle }}
-      className={`block select-none transition-[filter] duration-700 ${
-        silhouette ? '' : 'drop-shadow-[0_8px_14px_rgba(0,0,0,0.58)]'
-      } ${className}`}
+      className={`block select-none transition-[filter] duration-700 ${className}`}
       aria-label={`${speciesId}${isShiny ? ' (Csillogó Shiny)' : ''}`}
     />
   );

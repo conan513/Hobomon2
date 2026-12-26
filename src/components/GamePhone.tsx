@@ -136,7 +136,7 @@ export const GamePhoneButton: React.FC<{
       onClick={onClick}
       aria-label={open ? 'Telefon elrakása' : `Telefon megnyitása (${tod.clockText})`}
       title={open ? 'Bezárás (Esc / P)' : `Telefon · ${tod.clockText} (P / B / Tab)`}
-      className={`fixed bottom-4 right-4 z-[3200] w-14 h-16 flex flex-col items-center justify-center rounded-xl border-2 transition-all cursor-pointer select-none ${
+      className={`fixed bottom-4 right-4 z-[3200] w-14 h-16 flex flex-col items-center justify-center rounded-xl border-2 transition-colors cursor-pointer select-none ${
         open
           ? 'bg-amber-400 text-slate-950 border-amber-100 shadow-[0_0_26px_rgba(251,191,36,0.65)] scale-95'
           : 'bg-[#0e1422]/92 hover:bg-[#172136]/95 text-slate-100 border-amber-400/85 hover:border-amber-200 shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:scale-105'
@@ -383,7 +383,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[3100] bg-slate-950/55 backdrop-blur-[3px] flex items-end justify-end p-3 sm:p-5 pb-22"
+      className="fixed inset-0 z-[3100] bg-slate-950/80 flex items-end justify-end p-3 sm:p-5 pb-22"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

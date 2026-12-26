@@ -89,15 +89,20 @@ export const HdNpcSprite: React.FC<{
         }
       };
 
-      drawCartoon(performance.now() / 1000);
+      let lastDraw = performance.now();
+      drawCartoon(lastDraw / 1000);
       if (prefersReduced) {
         return () => {
           cancelled = true;
         };
       }
 
+      const intervalMs = isMoving ? 33 : 50;
       const renderLoop = (now: number) => {
-        drawCartoon(now / 1000);
+        if (!document.hidden && now - lastDraw >= intervalMs) {
+          lastDraw = now;
+          drawCartoon(now / 1000);
+        }
         rafId = requestAnimationFrame(renderLoop);
       };
       rafId = requestAnimationFrame(renderLoop);
@@ -144,9 +149,14 @@ export const HdNpcSprite: React.FC<{
     }
 
     let rafId = 0;
-    drawFrame(performance.now() / 1000);
+    let lastDraw = performance.now();
+    const intervalMs = isMoving ? 33 : 66;
+    drawFrame(lastDraw / 1000);
     const render = (now: number) => {
-      drawFrame(now / 1000);
+      if (!document.hidden && now - lastDraw >= intervalMs) {
+        lastDraw = now;
+        drawFrame(now / 1000);
+      }
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
@@ -156,12 +166,12 @@ export const HdNpcSprite: React.FC<{
   return (
     <canvas
       ref={ref}
-      width={isCartoonNpc ? 512 : 128}
-      height={isCartoonNpc ? 512 : 128}
+      width={isCartoonNpc ? 256 : 128}
+      height={isCartoonNpc ? 256 : 128}
       style={fullHeight ? undefined : { width: size, height: size }}
       className={`${isCartoonNpc ? '' : 'pixelated'} ${
-        disableDropShadow ? '' : 'drop-shadow-[0_6px_12px_rgba(0,0,0,0.48)]'
-      } ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
+        fullHeight ? 'h-full w-auto aspect-square' : ''
+      }`}
       aria-hidden="true"
     />
   );
