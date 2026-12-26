@@ -487,10 +487,38 @@ export type BottomStyleId = 'pants' | 'pleated_skirt' | 'skirt' | 'shorts';
 
 export type FaceArchetypeId = 'classic' | 'slim' | 'square' | 'round';
 
+export type HeadShapeId =
+  | 'classic'
+  | 'slim'
+  | 'round'
+  | 'square'
+  | 'pear'
+  | 'heart'
+  | 'wide';
+
+export type BodyBuildId =
+  | 'skinny'
+  | 'normal'
+  | 'athletic'
+  | 'chubby'
+  | 'stocky'
+  | 'heavy';
+
+export type BodyShapeId =
+  | 'balanced'
+  | 'inverted_triangle'
+  | 'pear'
+  | 'rectangle'
+  | 'apple'
+  | 'hourglass';
+
 export interface PlayerAppearance {
   name: string;
   gender?: HeroGender;
   faceArchetype?: FaceArchetypeId;
+  headShape?: HeadShapeId;
+  bodyBuild?: BodyBuildId;
+  bodyShape?: BodyShapeId;
   skinTone: string;
   hairStyle: HairStyleId;
   hairColor: string;
@@ -511,6 +539,9 @@ export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = {
   name: 'Hősünk',
   gender: 'fiú',
   faceArchetype: 'classic',
+  headShape: 'classic',
+  bodyBuild: 'normal',
+  bodyShape: 'balanced',
   skinTone: '#f1be9e',
   hairStyle: 'messy',
   hairColor: '#633f28',
@@ -531,6 +562,9 @@ export const DEFAULT_FEMALE_APPEARANCE: PlayerAppearance = {
   name: 'Hősnőnk',
   gender: 'lány',
   faceArchetype: 'slim',
+  headShape: 'slim',
+  bodyBuild: 'normal',
+  bodyShape: 'hourglass',
   skinTone: '#f9d5be',
   hairStyle: 'wavy',
   hairColor: '#5c3322',

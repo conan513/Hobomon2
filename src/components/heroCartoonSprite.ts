@@ -1,11 +1,11 @@
-import { FaceArchetypeId, PlayerAppearance } from '../types/game';
+import { BodyBuildId, BodyShapeId, HeadShapeId, PlayerAppearance } from '../types/game';
 import { HeroDir4, HeroDir8, toDir4 } from './hero16BitSprite';
 
 // Clean, friendly, everyday Bob's Burgers-inspired 2D adult-cartoon hero renderer.
 // Renders smooth vector shapes with thick uniform dark rounded outlines and crisp flat cel-shading
 // at native 256x256 resolution while supporting 100% of live PlayerAppearance customizations.
 
-const INK = '#1b1411';
+const INK = '#14100f';
 
 function hexToRgb(hex: string): [number, number, number] {
   if (!hex || typeof hex !== 'string') return [200, 160, 130];
@@ -41,6 +41,7 @@ interface FaceMetrics {
   neckHalfW: number;
   cheekBulge: number;
   jawFlat: number;
+  topScale: number;
   noseW: number;
   noseH: number;
   eyeSpread: number;
@@ -49,16 +50,59 @@ interface FaceMetrics {
   chinCurve: number;
 }
 
-function getFaceMetrics(arch: FaceArchetypeId | undefined, isFemale: boolean): FaceMetrics {
-  switch (arch) {
+interface BodyMetrics {
+  shoulderW: number;
+  waistW: number;
+  hipW: number;
+  armW: number;
+  legW: number;
+  heightScale: number;
+}
+
+function getBodyMetrics(
+  build: BodyBuildId | undefined,
+  shape: BodyShapeId | undefined,
+  isFemale: boolean
+): BodyMetrics {
+  const baseW = isFemale ? 54 : 60;
+  const buildMap: Record<BodyBuildId, { w: number; h: number; limb: number }> = {
+    skinny: { w: 0.84, h: 1.03, limb: 0.82 },
+    normal: { w: 1.0, h: 1.0, limb: 1.0 },
+    athletic: { w: 1.08, h: 1.03, limb: 1.06 },
+    chubby: { w: 1.19, h: 0.98, limb: 1.14 },
+    stocky: { w: 1.24, h: 0.92, limb: 1.18 },
+    heavy: { w: 1.34, h: 0.99, limb: 1.26 }
+  };
+  const shapeMap: Record<BodyShapeId, { sh: number; wa: number; hi: number }> = {
+    balanced: { sh: 1.0, wa: 1.0, hi: 1.0 },
+    inverted_triangle: { sh: 1.18, wa: 0.9, hi: 0.86 },
+    pear: { sh: 0.88, wa: 1.0, hi: 1.2 },
+    rectangle: { sh: 1.05, wa: 1.08, hi: 1.05 },
+    apple: { sh: 1.01, wa: 1.24, hi: 1.07 },
+    hourglass: { sh: 1.12, wa: 0.84, hi: 1.17 }
+  };
+  const bm = buildMap[build || 'normal'] || buildMap.normal;
+  const sm = shapeMap[shape || (isFemale ? 'hourglass' : 'balanced')] || shapeMap.balanced;
+  return {
+    shoulderW: baseW * bm.w * sm.sh,
+    waistW: baseW * bm.w * sm.wa,
+    hipW: baseW * bm.w * sm.hi,
+    armW: 17 * bm.limb,
+    legW: 17 * bm.limb * (0.65 + sm.hi * 0.35),
+    heightScale: bm.h
+  };
+}
+
+function getFaceMetrics(shape: HeadShapeId | undefined, isFemale: boolean): FaceMetrics {
+  switch (shape) {
     case 'slim':
-      // Inspired by Tina / Linda / Tammy / Gayle (#3, #5, #11, #12)
       return {
         halfW: isFemale ? 27 : 28,
         headH: 60,
         neckHalfW: 16.5,
         cheekBulge: 1.5,
         jawFlat: 0,
+        topScale: 0.96,
         noseW: 5.5,
         noseH: 10,
         eyeSpread: 12.2,
@@ -67,13 +111,13 @@ function getFaceMetrics(arch: FaceArchetypeId | undefined, isFemale: boolean): F
         chinCurve: 0.35
       };
     case 'square':
-      // Inspired by Mr. Frond / Felix / Mort (#9, #13, #20)
       return {
         halfW: isFemale ? 31 : 33,
         headH: 55,
         neckHalfW: 21.5,
         cheekBulge: 0,
         jawFlat: 5.5,
+        topScale: 1.06,
         noseW: 6.8,
         noseH: 11.5,
         eyeSpread: 13.8,
@@ -82,13 +126,13 @@ function getFaceMetrics(arch: FaceArchetypeId | undefined, isFemale: boolean): F
         chinCurve: 0.1
       };
     case 'round':
-      // Inspired by Teddy / Gretchen (#14, #19)
       return {
         halfW: isFemale ? 34 : 36,
         headH: 54,
         neckHalfW: 23,
         cheekBulge: 5.5,
         jawFlat: 1.5,
+        topScale: 0.96,
         noseW: 7.2,
         noseH: 10.5,
         eyeSpread: 14.5,
@@ -96,15 +140,60 @@ function getFaceMetrics(arch: FaceArchetypeId | undefined, isFemale: boolean): F
         earSize: 7.2,
         chinCurve: 0.55
       };
+    case 'pear':
+      return {
+        halfW: isFemale ? 31 : 33,
+        headH: 57,
+        neckHalfW: 22.5,
+        cheekBulge: 5.2,
+        jawFlat: 4.0,
+        topScale: 0.84,
+        noseW: 6.6,
+        noseH: 10.8,
+        eyeSpread: 13.0,
+        eyeR: 7.2,
+        earSize: 6.8,
+        chinCurve: 0.45
+      };
+    case 'heart':
+      return {
+        halfW: isFemale ? 30.5 : 32,
+        headH: 58,
+        neckHalfW: 16.0,
+        cheekBulge: 2.0,
+        jawFlat: -1.5,
+        topScale: 1.12,
+        noseW: 5.8,
+        noseH: 10.2,
+        eyeSpread: 13.8,
+        eyeR: 7.5,
+        earSize: 6.4,
+        chinCurve: 0.25
+      };
+    case 'wide':
+      return {
+        halfW: isFemale ? 36 : 38.5,
+        headH: 53,
+        neckHalfW: 24,
+        cheekBulge: 4.5,
+        jawFlat: 3.5,
+        topScale: 1.03,
+        noseW: 7.4,
+        noseH: 10.4,
+        eyeSpread: 15.2,
+        eyeR: 7.1,
+        earSize: 7.3,
+        chinCurve: 0.42
+      };
     case 'classic':
     default:
-      // Inspired by Bob / Gene / Jimmy Jr. (#1, #4, #8)
       return {
         halfW: isFemale ? 29.5 : 31.5,
         headH: 57,
         neckHalfW: 19.5,
         cheekBulge: 2.2,
         jawFlat: 2.0,
+        topScale: 1.0,
         noseW: 6.2,
         noseH: 10.8,
         eyeSpread: 13.2,
@@ -184,18 +273,19 @@ function traceFrontHeadNeck(
   neckBottomY: number
 ) {
   const w = m.halfW;
+  const tw = w * m.topScale;
   const nw = m.neckHalfW;
   const eyeLineY = topY + m.headH * 0.56;
   const cheekY = topY + m.headH * 0.82;
   ctx.beginPath();
   // Top crown curving smoothly across forehead
-  ctx.moveTo(cx - w * 0.86, topY + m.headH * 0.24);
+  ctx.moveTo(cx - tw * 0.86, topY + m.headH * 0.24);
   ctx.bezierCurveTo(
-    cx - w * 0.72,
+    cx - tw * 0.72,
     topY - 2,
-    cx + w * 0.72,
+    cx + tw * 0.72,
     topY - 2,
-    cx + w * 0.86,
+    cx + tw * 0.86,
     topY + m.headH * 0.24
   );
   // Right temple curving softly into cheek and chinless neck
@@ -227,7 +317,7 @@ function traceFrontHeadNeck(
     cheekY,
     cx - w - m.cheekBulge,
     eyeLineY,
-    cx - w * 0.86,
+    cx - tw * 0.86,
     topY + m.headH * 0.24
   );
   ctx.closePath();
@@ -679,7 +769,7 @@ function drawFaceDetails(
   const expr = app.expression || 'gentle';
 
   // Soft rosy cheeks when makeup enabled OR round archetype
-  if (app.hasMakeup || app.faceArchetype === 'round') {
+  if (app.hasMakeup || app.headShape === 'round' || app.faceArchetype === 'round') {
     ctx.save();
     ctx.globalAlpha = app.hasMakeup ? 0.34 : 0.18;
     ctx.fillStyle = '#fb7185';
@@ -1030,7 +1120,8 @@ export function drawCartoonHeroFrame(
   const scale = W / 256;
   const lw = 3.2;
   const isFemale = app.gender === 'lány';
-  const m = getFaceMetrics(app.faceArchetype, isFemale);
+  const m = getFaceMetrics((app.headShape || app.faceArchetype) as HeadShapeId | undefined, isFemale);
+  const bm = getBodyMetrics(app.bodyBuild, app.bodyShape, isFemale);
 
   const skin = app.skinTone || '#f1be9e';
   const skinSh = shadeHex(skin, 0.86);
@@ -1069,11 +1160,11 @@ export function drawCartoonHeroFrame(
   }
 
   const cx = 128;
-  const torsoW = isFemale ? 54 : 60;
-  const torsoH = 54;
+  const torsoW = (bm.shoulderW + bm.waistW + bm.hipW) / 3;
+  const torsoH = 54 * bm.heightScale;
   const hipY = 176 + bob;
   const torsoTopY = hipY - torsoH;
-  const headTopY = 58 + bob;
+  const headTopY = torsoTopY - 64 + bob * 0.1;
   const neckBottomY = torsoTopY + 12;
 
   // --- Side view far-side backpack peeks behind shoulders ---
@@ -1107,7 +1198,7 @@ export function drawCartoonHeroFrame(
     ctx.rotate((swingPx * 0.025));
 
     // Leg cylinder
-    drawRoundedRectPath(ctx, -8.5, 0, 17, 52, 7.5);
+    drawRoundedRectPath(ctx, -bm.legW * 0.5, 0, bm.legW, 52, 7.5);
     strokeAndFill(ctx, legCol, lw);
 
     // Neat shorts hem if shorts
@@ -1187,13 +1278,13 @@ export function drawCartoonHeroFrame(
   if (!sideView) {
     const drawFrontArm = (side: -1 | 1) => {
       ctx.save();
-      ctx.translate(cx + side * (torsoW * 0.46), torsoTopY + 11);
+      ctx.translate(cx + side * (bm.shoulderW * 0.48), torsoTopY + 11);
       ctx.rotate(side * 0.1 + (side * armSwing * 0.015));
-      drawRoundedRectPath(ctx, -8.5, -2, 17, 41, 8);
+      drawRoundedRectPath(ctx, -bm.armW * 0.5, -2, bm.armW, 41, 8);
       strokeAndFill(ctx, jacket, lw);
       // Clean hand
       ctx.beginPath();
-      ctx.arc(0, 41, 7.6, 0, Math.PI * 2);
+      ctx.arc(0, 41, Math.max(6.8, bm.armW * 0.44), 0, Math.PI * 2);
       strokeAndFill(ctx, skin, lw * 0.9);
       ctx.restore();
     };
@@ -1201,9 +1292,21 @@ export function drawCartoonHeroFrame(
     drawFrontArm(1);
   }
 
-  // --- Torso (clean everyday casual jacket over crisp white t-shirt!) ---
-  const tw = sideView ? torsoW * 0.72 : torsoW;
-  drawRoundedRectPath(ctx, cx - tw * 0.5, torsoTopY, tw, torsoH, 16);
+  // --- Torso (sculpted shoulders/waist/hips reflecting BodyBuild & BodyShape!) ---
+  const tw = sideView ? torsoW * 0.72 : bm.shoulderW;
+  const shH = (sideView ? torsoW * 0.72 : bm.shoulderW) * 0.5;
+  const waH = (sideView ? bm.waistW * 0.78 : bm.waistW) * 0.5;
+  const hiH = (sideView ? bm.hipW * 0.76 : bm.hipW) * 0.5;
+  const waistY = torsoTopY + torsoH * 0.54;
+  ctx.beginPath();
+  ctx.moveTo(cx - shH * 0.85, torsoTopY);
+  ctx.lineTo(cx + shH * 0.85, torsoTopY);
+  ctx.bezierCurveTo(cx + shH * 1.08, torsoTopY + 4, cx + waH * 1.02, waistY - 4, cx + waH, waistY);
+  ctx.bezierCurveTo(cx + waH * 1.02, waistY + 8, cx + hiH * 1.04, torsoTopY + torsoH - 4, cx + hiH * 0.9, torsoTopY + torsoH);
+  ctx.lineTo(cx - hiH * 0.9, torsoTopY + torsoH);
+  ctx.bezierCurveTo(cx - hiH * 1.04, torsoTopY + torsoH - 4, cx - waH * 1.02, waistY + 8, cx - waH, waistY);
+  ctx.bezierCurveTo(cx - waH * 1.02, waistY - 4, cx - shH * 1.08, torsoTopY + 4, cx - shH * 0.85, torsoTopY);
+  ctx.closePath();
   strokeAndFill(ctx, jacket, lw);
 
   if (!backView && !sideView) {
@@ -1316,7 +1419,8 @@ export function drawCartoonHeroMirrorBust(
   const scale = W / 256;
   const lw = 3.0;
   const isFemale = app.gender === 'lány';
-  const m = getFaceMetrics(app.faceArchetype, isFemale);
+  const m = getFaceMetrics((app.headShape || app.faceArchetype) as HeadShapeId | undefined, isFemale);
+  const bm = getBodyMetrics(app.bodyBuild, app.bodyShape, isFemale);
 
   const skin = app.skinTone || '#f1be9e';
   const hairColor = app.hairColor || '#633f28';
@@ -1348,7 +1452,7 @@ export function drawCartoonHeroMirrorBust(
   const torsoTopY = 128;
   const headTopY = 58;
   const neckBottomY = torsoTopY + 18;
-  const tw = isFemale ? 76 : 86;
+  const tw = bm.shoulderW * 1.38;
 
   // Shoulders / clean casual jacket
   drawRoundedRectPath(ctx, cx - tw * 0.5, torsoTopY, tw, 92, 28);

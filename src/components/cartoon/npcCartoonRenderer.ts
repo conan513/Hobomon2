@@ -8,7 +8,20 @@
 // while their pupils smoothly track the player at 60fps and their heads smoothly turn over their
 // shoulder when the player walks past them!
 
+import {
+  CharacterFXTheme,
+  applyCharacterSurfaceFX
+} from '../../utils/characterSurfaceFX';
+import { SeasonId } from '../../utils/timeOfDay';
+
 export type CartoonNpcId = 'panel_laci' | 'panel_bela' | 'panel_jani' | 'panel_pista';
+
+export interface CartoonNpcLightingOpts {
+  applyWorldLighting?: boolean;
+  rimTheme?: CharacterFXTheme;
+  gameMinutes?: number;
+  season?: SeasonId;
+}
 
 interface EyeSpot {
   cx: number;
@@ -512,7 +525,8 @@ export function renderCartoonNpc(
   t: number,
   disableDropShadow = false,
   /** Live delta from NPC to player in map tiles (+x = player is to the right, +y = player is closer/lower). */
-  lookDelta?: { dx: number; dy: number } | null
+  lookDelta?: { dx: number; dy: number } | null,
+  lighting?: CartoonNpcLightingOpts
 ): boolean {
   const asset = processedCache.get(npcId);
   if (!asset) {
@@ -669,8 +683,19 @@ export function renderCartoonNpc(
   compCtx.restore();
   compCtx.restore();
 
-  // Apply matching corridor directional shading over the sprite
-  drawWorldShading(compCtx, W, H);
+  // Apply unified global painterly texture + atmospheric lighting over the NPC (matching player & Csövimons)
+  if (lighting?.applyWorldLighting !== false) {
+    applyCharacterSurfaceFX(compCtx, W, H, {
+      theme: lighting?.rimTheme ?? 'panel',
+      gameMinutes: lighting?.gameMinutes,
+      season: lighting?.season,
+      strength: 1.0,
+      chinAO: { x: npX, y: npY, r: W * 0.14 },
+      floorAO: true
+    });
+  } else {
+    drawWorldShading(compCtx, W, H);
+  }
   ctx.drawImage(npcCompCanvas, 0, 0);
 
   // Soft rising coffee steam (Laci) or cigarette smoke wisp (Béla) outside the shading mask

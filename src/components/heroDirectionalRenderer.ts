@@ -1,13 +1,20 @@
 import {
   BagStyleId,
+  BodyBuildId,
+  BodyShapeId,
   BottomStyleId,
   HairStyleId,
   HatStyleId,
+  HeadShapeId,
   PlayerAppearance
 } from '../types/game';
 import { HeroDir8 } from './hero16BitSprite';
 import { HeroLightingTheme } from './heroCartoonMesh';
-import { START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
+import { SeasonId } from '../utils/timeOfDay';
+import {
+  applyCharacterSurfaceFX,
+  getCharacterTextureSet
+} from '../utils/characterSurfaceFX';
 
 import boyFrontUrl from '../assets/images/hero_boy_front_1798285082548.jpg';
 import boySideUrl from '../assets/images/hero_boy_side_1798285081709.jpg';
@@ -313,7 +320,8 @@ const IMAGE_URLS: Record<HeroGenderKey, Record<HeroViewDir, string>> = {
   girl: { south: girlFrontUrl, east: girlSideUrl, north: girlBackUrl }
 };
 
-const INK = '#231c1b';
+const INK = '#14100f';
+const WARP_PAD_FACTOR = 0.36;
 
 interface BaseSpriteData {
   canvas: HTMLCanvasElement;
@@ -324,6 +332,7 @@ interface BaseSpriteData {
 
 const baseCache = new Map<string, BaseSpriteData | 'loading' | 'error'>();
 const bodyCache = new Map<string, HTMLCanvasElement>();
+const bodyClassMap = new WeakMap<HTMLCanvasElement, Uint8Array>();
 const rigCache = new Map<string, RiggedParts>();
 const MAX_BODY_CACHE = 28;
 
@@ -354,6 +363,11 @@ interface RiggedParts {
   kneeRPivot: Pt;
   legTopY: number;
   skirtPivotY: number;
+  bodyWarped: HTMLCanvasElement;
+  headAvgSx: number;
+  headHScale: number;
+  buildHScale: number;
+  torsoAvgSx: number;
 }
 
 function parseHex(hex: string): [number, number, number] {
@@ -407,7 +421,7 @@ function roundRectPath(
   ctx.closePath();
 }
 
-function inkFill(ctx: CanvasRenderingContext2D, fill: string, lw: number) {
+function inkFill(ctx: CanvasRenderingContext2D, fill: string | CanvasGradient, lw: number) {
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.strokeStyle = INK;
@@ -490,13 +504,24 @@ function processChromaBase(img: HTMLImageElement): BaseSpriteData {
     const b = d[i + 2];
     if (visited[idx] || (g > 155 && g > r * 1.15 && g > b * 1.5)) {
       d[i + 3] = 0;
-    } else if (g > r * 1.06 && g > b * 1.24 && g > 44) {
+    } else if (g > r * 1.04 && g > b * 1.18 && g > 38) {
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-      if (dist < 145) {
-        d[i + 3] = Math.round(Math.min(1, Math.max(0, (dist - 88) / 57)) * 255);
+      if (dist < 156) {
+        const alphaT = Math.min(1, Math.max(0, (dist - 90) / 56));
+        if (alphaT < 0.22) {
+          d[i + 3] = 0;
+        } else {
+          d[i + 3] = Math.round(alphaT * 255);
+          // Pull green-screen edge fringe smoothly into crisp true-black ink (#14100f)
+          const inkMix = Math.min(1, (1 - alphaT) * 0.95 + 0.45);
+          d[i] = Math.round(r * (1 - inkMix) + 20 * inkMix);
+          d[i + 1] = Math.round(g * (1 - inkMix) + 16 * inkMix);
+          d[i + 2] = Math.round(b * (1 - inkMix) + 15 * inkMix);
+        }
+      } else {
+        const capG = Math.round(Math.max(r, b) * 0.88);
+        if (d[i + 1] > capG) d[i + 1] = capG;
       }
-      const capG = Math.round(Math.max(r, b) * 0.88);
-      if (d[i + 1] > capG) d[i + 1] = capG;
     }
   }
   wctx.putImageData(imgData, 0, 0);
@@ -703,120 +728,290 @@ function getRecoloredBody(
   const d = imgData.data;
 
   const REF_SKIN: [number, number, number] = [242, 178, 134];
-  const REF_HAIR: [number, number, number] = [100, 64, 42];
+  const REF_HAIR: [number, number, number] = [80, 52, 31];
   const REF_JACKET: [number, number, number] = [188, 52, 48];
   const REF_PANTS: [number, number, number] = [51, 103, 210];
 
-  const tint = (i: number, target: [number, number, number], ref: [number, number, number]) => {
+  const w = base.w;
+  const h = base.h;
+  const pxCount = w * h;
+
+  const tintRGB = (
+    i: number,
+    target: [number, number, number],
+    ref: [number, number, number],
+    inkLo: number,
+    inkHi: number
+  ) => {
+    const r0 = d[i];
+    const g0 = d[i + 1];
+    const b0 = d[i + 2];
     const refLum = ref[0] * 0.299 + ref[1] * 0.587 + ref[2] * 0.114;
-    const pixLum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-    const ratio = Math.max(0.58, Math.min(1.22, pixLum / Math.max(1, refLum)));
-    d[i] = Math.min(255, Math.max(0, Math.round(target[0] * ratio)));
-    d[i + 1] = Math.min(255, Math.max(0, Math.round(target[1] * ratio)));
-    d[i + 2] = Math.min(255, Math.max(0, Math.round(target[2] * ratio)));
+    const pixLum = r0 * 0.299 + g0 * 0.587 + b0 * 0.114;
+    const guard = Math.max(0, Math.min(1, (pixLum - inkLo) / Math.max(1, inkHi - inkLo)));
+    const ratio = Math.max(0.72, Math.min(1.16, pixLum / Math.max(1, refLum)));
+    const nr = Math.min(255, Math.max(0, Math.round(target[0] * ratio)));
+    const ng = Math.min(255, Math.max(0, Math.round(target[1] * ratio)));
+    const nb = Math.min(255, Math.max(0, Math.round(target[2] * ratio)));
+    // Blend darker border pixels cleanly to crisp Bob's Burgers black ink (#14100f)
+    d[i] = Math.round(20 * (1 - guard) + nr * guard);
+    d[i + 1] = Math.round(16 * (1 - guard) + ng * guard);
+    d[i + 2] = Math.round(15 * (1 - guard) + nb * guard);
   };
 
-  // Precompute hair-candidate mask so anti-aliased ink+skin outlines (nose, chin, ears, neck) are NEVER tinted as hair!
-  const isRefHairPixel = (idx: number, ny: number): boolean => {
-    if (ny >= lm.backHairMaxY) return false;
-    const r = d[idx];
-    const g = d[idx + 1];
-    const b = d[idx + 2];
-    const lum = r * 0.299 + g * 0.587 + b * 0.114;
-    if (d[idx + 3] < 25 || (lum < 48 && Math.max(r, g, b) < 62)) return false;
-    return (
-      r > 48 &&
-      r < 168 &&
-      g > 28 &&
-      g < 122 &&
-      b > 14 &&
-      b < 92 &&
-      r > g + 6 &&
-      g >= b - 4 &&
-      lum < 125
-    );
+  // Helper: 5x5 solid-core erosion + constrained BFS expansion into contiguous region
+  const buildSolidRegion = (
+    cand: Uint8Array,
+    block: Uint8Array,
+    minCoreCount: number,
+    maxExpand: number,
+    yLimit: number,
+    allowFn?: (nx: number, ny: number) => boolean
+  ): Uint8Array => {
+    const out = new Uint8Array(pxCount);
+    const q = new Int32Array(w * yLimit);
+    let qH = 0;
+    let qT = 0;
+    const dist = new Uint8Array(w * yLimit);
+    for (let y = 2; y < yLimit - 2; y++) {
+      const ny = y / h;
+      const row = y * w;
+      for (let x = 2; x < w - 2; x++) {
+        const p = row + x;
+        if (!cand[p]) continue;
+        if (allowFn && !allowFn(x / w, ny)) continue;
+        let cnt = 0;
+        let blocked = false;
+        for (let dy = -2; dy <= 2 && !blocked; dy++) {
+          const rr = (y + dy) * w;
+          for (let dx = -2; dx <= 2; dx++) {
+            const n = rr + x + dx;
+            if (block[n]) {
+              blocked = true;
+              break;
+            }
+            if (cand[n]) cnt++;
+          }
+        }
+        if (!blocked && cnt >= minCoreCount) {
+          out[p] = 1;
+          q[qT++] = p;
+        }
+      }
+    }
+    while (qH < qT) {
+      const cur = q[qH++];
+      const dc = dist[cur];
+      if (dc >= maxExpand) continue;
+      const cx = cur % w;
+      const neigh = [cur - 1, cur + 1, cur - w, cur + w];
+      for (const nxt of neigh) {
+        if (nxt < 0 || nxt >= w * yLimit || out[nxt] || !cand[nxt] || block[nxt]) continue;
+        const nxPx = nxt % w;
+        const nyPx = (nxt - nxPx) / w;
+        if (Math.abs(nxPx - cx) > 1) continue;
+        if (allowFn && !allowFn(nxPx / w, nyPx / h)) continue;
+        out[nxt] = 1;
+        dist[nxt] = dc + 1;
+        q[qT++] = nxt;
+      }
+    }
+    return out;
   };
-  const maxHairY = Math.min(base.h, Math.ceil(lm.backHairMaxY * base.h));
-  const hairCand = new Uint8Array(base.w * maxHairY);
-  for (let y = 0; y < maxHairY; y++) {
-    const ny = y / base.h;
-    for (let x = 0; x < base.w; x++) {
-      if (isRefHairPixel((y * base.w + x) * 4, ny)) {
-        hairCand[y * base.w + x] = 1;
+
+  // Pass 0: Classify UNTOUCHED source-image pixels into crisp disjoint base masks
+  const inkMask = new Uint8Array(pxCount);
+  const whiteMask = new Uint8Array(pxCount);
+  const skinMask = new Uint8Array(pxCount);
+  const hairCand = new Uint8Array(pxCount);
+  const jacketCand = new Uint8Array(pxCount);
+  const pantsCand = new Uint8Array(pxCount);
+  const maxHairY = Math.min(h, Math.ceil(lm.backHairMaxY * h));
+
+  // Strict jacket top boundary prevents ANY chin crease, neck side, or shirt collar AA from EVER entering jacketCand!
+  const jacketMinY = view === 'east' ? lm.chinY + 0.035 : lm.chinY + 0.03;
+
+  for (let y = 0; y < h; y++) {
+    const ny = y / h;
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = row + x;
+      const i = p * 4;
+      if (d[i + 3] < 25) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
+      // True neutral black ink ONLY (never swallow warm brown girl hair #50321E / #50361F / #502F20!)
+      if (lum < 42 || (lum < 74 && sat < 0.3)) {
+        inkMask[p] = 1;
+        continue;
+      }
+      if (lum > 208 && sat < 0.2) {
+        whiteMask[p] = 1;
+        continue;
+      }
+      if (
+        r > 186 &&
+        g > 116 &&
+        g < 226 &&
+        b > 64 &&
+        b < 190 &&
+        r - b > 40 &&
+        r - g > 15 &&
+        !(genderKey === 'boy' && ny > lm.shoeTopY)
+      ) {
+        skinMask[p] = 1;
+        continue;
+      }
+      // Strict crimson jacket ONLY (excludes warm brown skin-over-black AA completely!)
+      if (
+        ((ny < lm.shoeTopY && ny > jacketMinY) || (genderKey === 'boy' && ny >= lm.shoeTopY)) &&
+        ((r > 112 && r - g > 56 && r - b > 46 && g < 112 && b < 108) ||
+          (ny > jacketMinY && r > g + 34 && r > b + 34))
+      ) {
+        jacketCand[p] = 1;
+        continue;
+      }
+      // Strict royal blue pants/skirt ONLY
+      if (ny > lm.hemY - 0.05 && b > 110 && b - r > 44 && b > g + 22) {
+        pantsCand[p] = 1;
+        continue;
+      }
+      // Warm brown hair interior candidate (covers all 6 measured base sprites accurately)
+      if (
+        y < maxHairY &&
+        r > 48 &&
+        r < 158 &&
+        g > 28 &&
+        g < 116 &&
+        b > 12 &&
+        b < 88 &&
+        r > g + 8 &&
+        g >= b - 4 &&
+        lum >= 42 &&
+        lum < 120
+      ) {
+        hairCand[p] = 1;
       }
     }
   }
-  const isSolidHair = (x: number, y: number, nx: number, ny: number): boolean => {
-    if (y >= maxHairY || !hairCand[y * base.w + x]) return false;
-    // Never recolor pixels inside the face interior (eyes, nose, mouth, chin) or boy's neck/collar
-    if (view === 'south' && ny > lm.browY + 0.004 && nx > lm.faceL + 0.01 && nx < lm.faceR - 0.01) {
-      return false;
+
+  // Build non-bleeding solid masks for hair, jacket, and pants.
+  // The artist's crisp black ink borders + skin/white/jacket blocks already separate hair cleanly from face/ears/neck,
+  // and 5x5 core erosion rejects thin interior face lines (brows, lashes, nose, mouth, chin crease) without cutting
+  // giant rectangular staircases across temples, sideburns, or behind the ears!
+  const hairBlock = new Uint8Array(pxCount);
+  const clothBlock = new Uint8Array(pxCount);
+  for (let p = 0; p < pxCount; p++) {
+    if (skinMask[p] || inkMask[p] || whiteMask[p] || jacketCand[p] || pantsCand[p]) hairBlock[p] = 1;
+    if (skinMask[p] || whiteMask[p] || d[p * 4 + 3] < 200) clothBlock[p] = 1;
+  }
+
+  const hairFinal = buildSolidRegion(hairCand, hairBlock, 16, 14, maxHairY);
+  // Build jacketFinal and pantsFinal with strict erosion (min 15/25) + 4px constrained expansion
+  const jacketBlock = new Uint8Array(pxCount);
+  const pantsBlock = new Uint8Array(pxCount);
+  for (let p = 0; p < pxCount; p++) {
+    if (clothBlock[p] || inkMask[p] || pantsCand[p]) jacketBlock[p] = 1;
+    if (clothBlock[p] || inkMask[p] || jacketCand[p]) pantsBlock[p] = 1;
+  }
+  const jacketFinal = buildSolidRegion(jacketCand, jacketBlock, 12, 6, h);
+  const pantsFinal = buildSolidRegion(pantsCand, pantsBlock, 12, 6, h);
+
+  // Also build hairTotalMask (original hair + its outer black ink border) for clean hairstyle trimming
+  const hairTotalMask = new Uint8Array(w * maxHairY);
+  const htQueue = new Int32Array(w * maxHairY);
+  const htDist = new Uint8Array(w * maxHairY);
+  let htH = 0;
+  let htT = 0;
+  for (let p = 0; p < w * maxHairY; p++) {
+    if (hairFinal[p]) {
+      hairTotalMask[p] = 1;
+      htQueue[htT++] = p;
     }
-    if (view === 'east' && ny > lm.browY + 0.004 && nx > 0.62) {
-      return false;
-    }
-    if (genderKey === 'boy' && ny > lm.chinY + 0.002 && (view === 'south' || nx > 0.34)) {
-      return false;
-    }
-    // Count 3x3 hair-colored neighbors: 1-2px anti-aliased nose/ear/chin/neck outlines have few neighbors!
-    let count = 0;
-    for (let dy = -1; dy <= 1; dy++) {
-      const yy = y + dy;
-      if (yy < 0 || yy >= maxHairY) continue;
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        const xx = x + dx;
-        if (xx < 0 || xx >= base.w) continue;
-        if (hairCand[yy * base.w + xx]) count++;
+  }
+  while (htH < htT) {
+    const cur = htQueue[htH++];
+    const dc = htDist[cur];
+    if (dc >= 5) continue;
+    const cx = cur % w;
+    for (const nxt of [cur - 1, cur + 1, cur - w, cur + w]) {
+      if (nxt < 0 || nxt >= w * maxHairY || hairTotalMask[nxt]) continue;
+      const nxPx = nxt % w;
+      if (Math.abs(nxPx - cx) > 1) continue;
+      if (d[nxt * 4 + 3] < 20) continue;
+      // Never swallow skin, white shirt, jacket, or pants into the hair erase mask!
+      if (skinMask[nxt] || whiteMask[nxt] || jacketFinal[nxt] || pantsFinal[nxt] || jacketCand[nxt] || pantsCand[nxt]) {
+        continue;
+      }
+      const pi = nxt * 4;
+      const lum = d[pi] * 0.299 + d[pi + 1] * 0.587 + d[pi + 2] * 0.114;
+      // Only absorb brown hair edges and dark ink outline pixels
+      if (hairCand[nxt] || inkMask[nxt] || lum < 118) {
+        hairTotalMask[nxt] = 1;
+        htDist[nxt] = dc + 1;
+        htQueue[htT++] = nxt;
       }
     }
-    return count >= (ny < lm.browY ? 2 : 4);
-  };
+  }
 
-  for (let y = 0; y < base.h; y++) {
-    const ny = y / base.h;
-    for (let x = 0; x < base.w; x++) {
-      const nx = x / base.w;
-      const i = (y * base.w + x) * 4;
+  // Pass 1: Crisp Bob's Burgers recoloring + true-black outline enforcement (#14100f)
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = row + x;
+      const i = p * 4;
       if (d[i + 3] < 25) continue;
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
       const lum = r * 0.299 + g * 0.587 + b * 0.114;
-      if (lum < 48 && Math.max(r, g, b) < 62) continue;
 
-      if (isSolidHair(x, y, nx, ny)) {
-        tint(i, hairRGB, REF_HAIR);
+      if (inkMask[p]) {
+        // Pure crisp Bob's Burgers warm-black ink (#14100f)
+        d[i] = Math.round(r * 0.2 + 20 * 0.8);
+        d[i + 1] = Math.round(g * 0.2 + 16 * 0.8);
+        d[i + 2] = Math.round(b * 0.2 + 15 * 0.8);
         continue;
       }
-      if (
-        r > 180 &&
-        g > 110 &&
-        g < 222 &&
-        b > 60 &&
-        b < 185 &&
-        r - b > 38 &&
-        r - g > 14 &&
-        !(genderKey === 'boy' && ny > lm.shoeTopY)
-      ) {
-        tint(i, skinRGB, REF_SKIN);
+      if (y < maxHairY && hairFinal[p]) {
+        tintRGB(i, hairRGB, REF_HAIR, 30, 46);
         continue;
       }
-      if (
-        ny < lm.shoeTopY &&
-        ny > lm.chinY - 0.025 &&
-        ((r > 92 && r - g > 28 && r - b > 18) ||
-          (r > 58 && r <= 96 && g < 54 && b < 48 && r - g > 18 && r - b > 14))
-      ) {
-        tint(i, jacketRGB, REF_JACKET);
+      if (skinMask[p]) {
+        tintRGB(i, skinRGB, REF_SKIN, 118, 152);
         continue;
       }
-      if (ny > lm.hemY - 0.05 && b > 105 && b - r > 30 && b > g + 10) {
-        tint(i, pantsRGB, REF_PANTS);
+      if (jacketFinal[p]) {
+        tintRGB(i, jacketRGB, REF_JACKET, 62, 92);
         continue;
       }
-      if (genderKey === 'boy' && ny >= lm.shoeTopY && r > 115 && r - g > 42 && r - b > 32) {
-        tint(i, jacketRGB, REF_JACKET);
+      if (pantsFinal[p]) {
+        tintRGB(i, pantsRGB, REF_PANTS, 62, 92);
+        continue;
+      }
+
+      // Remaining AA border pixels (between black ink and skin/shirt/jacket/hair/background):
+      // Keep dark outlines SOLID CRISP BLACK instead of orange/brown/gray halos!
+      if (lum < 126) {
+        const pull = Math.max(0.35, Math.min(0.95, (126 - lum) / 62));
+        d[i] = Math.round(r * (1 - pull) + 20 * pull);
+        d[i + 1] = Math.round(g * (1 - pull) + 16 * pull);
+        d[i + 2] = Math.round(b * (1 - pull) + 15 * pull);
+      } else if (lum < 178) {
+        // Light AA pixel between skin and black ink: tint gently toward skin tone so dark skin has zero peach ring
+        let adjSkin = false;
+        if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+          adjSkin = !!(skinMask[p - 1] || skinMask[p + 1] || skinMask[p - w] || skinMask[p + w]);
+        }
+        if (adjSkin && r > g + 8 && r > b + 16) {
+          tintRGB(i, skinRGB, REF_SKIN, 108, 158);
+        }
       }
     }
   }
@@ -954,7 +1149,8 @@ function getRecoloredBody(
     ctx.putImageData(er, 0, 0);
   }
 
-  // Clean exterior lower waves for female tied styles
+  // Cleanly trim exterior hair curls/waves for female bob & tied styles using the SOURCE hairTotalMask,
+  // re-stroke the cut edge with crisp black ink (#14100f), and wipe any floating disconnected scraps!
   if (
     genderKey === 'girl' &&
     (app.hairStyle === 'ponytail' ||
@@ -962,35 +1158,218 @@ function getRecoloredBody(
       app.hairStyle === 'twin_tails' ||
       app.hairStyle === 'bob')
   ) {
-    const tr = ctx.getImageData(0, 0, base.w, base.h);
+    const tr = ctx.getImageData(0, 0, w, h);
     const td = tr.data;
-    const startY = Math.round((app.hairStyle === 'bob' ? lm.chinY + 0.045 : lm.chinY + 0.008) * base.h);
-    const endY = Math.round(lm.backHairMaxY * base.h);
-    const [hr, hg, hb] = hairRGB;
-    for (let y = startY; y < endY; y++) {
-      const ny = y / base.h;
-      for (let x = 0; x < base.w; x++) {
-        const nx = x / base.w;
-        if (view === 'south' && ny < lm.shoulderY - 0.01 && nx > lm.faceL && nx < lm.faceR) continue;
-        const i = (y * base.w + x) * 4;
-        if (td[i + 3] < 40) continue;
-        const dist = Math.abs(td[i] - hr) + Math.abs(td[i + 1] - hg) + Math.abs(td[i + 2] - hb);
-        const isHairOrEdge = dist < 110 || (td[i] < 55 && td[i + 1] < 50 && td[i + 2] < 50);
-        if (!isHairOrEdge) continue;
-        if (view === 'south' && ny >= lm.chinY + 0.01 && (nx < lm.shoulderL + 0.08 || nx > lm.shoulderR - 0.08)) {
-          td[i + 3] = 0;
-        } else if (view === 'east' && nx < lm.earLX - 0.04 && ny >= lm.earY + 0.015) {
-          td[i + 3] = 0;
-        } else if (view === 'north' && app.hairStyle !== 'bob' && ny > lm.earY + 0.06) {
-          td[i + 3] = 0;
+    const isBob = app.hairStyle === 'bob';
+    const erased = new Uint8Array(w * maxHairY);
+
+    for (let y = 0; y < maxHairY; y++) {
+      const ny = y / h;
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const p = row + x;
+        if (!hairTotalMask[p] && !hairCand[p]) continue;
+        const nx = x / w;
+        let shouldErase = false;
+
+        if (view === 'south') {
+          const dx = Math.abs(nx - lm.headCx);
+          // Protect center face, mouth & chin dimple AA pixels from ever being clipped
+          if (dx < 0.165 && ny > 0.14 && ny < 0.265) continue;
+          if (isBob) {
+            // Smooth rounded chin-length bob tangent to widest outer hair contour (zero horizontal shelf!)
+            const ex = dx / 0.455;
+            const ey = (ny - 0.158) / 0.108;
+            if (ny > 0.158 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.264) {
+              shouldErase = true;
+            }
+          } else {
+            // Tied styles: smooth rounded skull-to-jaw ellipse tangent to outer hair silhouette
+            const ex = dx / 0.405;
+            const ey = (ny - 0.128) / 0.104;
+            if (ny > 0.128 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.232) {
+              shouldErase = true;
+            }
+          }
+        } else if (view === 'east') {
+          if (isBob) {
+            // Smooth rounded chin-length bob tangent to back of skull (x=0.10 at y=0.16)
+            const ex = (nx - 0.48) / 0.38;
+            const ey = (ny - 0.16) / 0.102;
+            if (ny > 0.155 && nx < 0.57 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.262 && nx < 0.58) {
+              shouldErase = true;
+            }
+          } else {
+            // Tied styles: continuous rounded skull-to-nape ellipse tangent to outer hair edge (x=0.085 at y=0.142)
+            // Zero horizontal steps, zero leftover hair lump behind neck or on cardigan!
+            const ex = (nx - 0.5) / 0.415;
+            const ey = (ny - 0.142) / 0.106;
+            if (ny > 0.135 && nx < 0.595 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.248 && nx < 0.6) {
+              shouldErase = true;
+            }
+          }
+        } else {
+          // north (back view) — smooth rounded tangent nape curve
+          const dx = Math.abs(nx - lm.headCx);
+          if (isBob) {
+            const ex = dx / 0.39;
+            const ey = (ny - 0.16) / 0.118;
+            if (ny > 0.155 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.278) {
+              shouldErase = true;
+            }
+          } else {
+            const ex = dx / 0.34;
+            const ey = (ny - 0.138) / 0.108;
+            if (ny > 0.13 && ex * ex + ey * ey > 1.0) {
+              shouldErase = true;
+            } else if (ny > 0.245) {
+              shouldErase = true;
+            }
+          }
+        }
+
+        if (shouldErase) {
+          // Never clip skin, white shirt, cardigan, or skirt pixels!
+          if (!skinMask[p] && !whiteMask[p] && !jacketFinal[p] && !pantsFinal[p]) {
+            td[p * 4 + 3] = 0;
+            erased[p] = 1;
+          }
         }
       }
     }
+
+    // Remove ANY disconnected floating hair islands / ghost curl outlines completely!
+    const visitedIsland = new Uint8Array(pxCount);
+    const compQueue = new Int32Array(pxCount);
+    const compPixels = new Int32Array(pxCount);
+    for (let y = 0; y < maxHairY; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const start = row + x;
+        if (visitedIsland[start] || td[start * 4 + 3] < 20) continue;
+        let qh = 0;
+        let qt = 0;
+        let touchesBody = false;
+        visitedIsland[start] = 1;
+        compQueue[qt++] = start;
+        while (qh < qt) {
+          const cur = compQueue[qh++];
+          compPixels[qh - 1] = cur;
+          const cy = Math.floor(cur / w);
+          const cx = cur - cy * w;
+          if (cy >= maxHairY - 2) touchesBody = true;
+          for (const nxt of [
+            cx > 0 ? cur - 1 : -1,
+            cx < w - 1 ? cur + 1 : -1,
+            cy > 0 ? cur - w : -1,
+            cy < maxHairY - 1 ? cur + w : -1
+          ]) {
+            if (nxt < 0 || visitedIsland[nxt] || td[nxt * 4 + 3] < 20) continue;
+            visitedIsland[nxt] = 1;
+            compQueue[qt++] = nxt;
+          }
+        }
+        // Any floating scrap or curl detached from the head/body gets wiped cleanly!
+        if (!touchesBody && qt < 800) {
+          for (let k = 0; k < qt; k++) {
+            const ep = compPixels[k];
+            td[ep * 4 + 3] = 0;
+            if (ep < w * maxHairY) erased[ep] = 1;
+          }
+        }
+      }
+    }
+
+    // Stroke a crisp uniform black Bob's Burgers outline (#14100f) along freshly trimmed hair edges
+    const strokePx = 2;
+    for (let y = strokePx; y < maxHairY - strokePx; y++) {
+      const row = y * w;
+      for (let x = strokePx; x < w - strokePx; x++) {
+        const p = row + x;
+        if ((!hairFinal[p] && !inkMask[p]) || td[p * 4 + 3] < 180) continue;
+        if (skinMask[p] || whiteMask[p] || jacketFinal[p] || pantsFinal[p]) continue;
+        let nearErased = false;
+        for (let dy = -strokePx; dy <= strokePx && !nearErased; dy++) {
+          for (let dx = -strokePx; dx <= strokePx; dx++) {
+            if (dx * dx + dy * dy > strokePx * strokePx + 1) continue;
+            if (erased[(y + dy) * w + (x + dx)]) {
+              nearErased = true;
+              break;
+            }
+          }
+        }
+        if (nearErased) {
+          const i = p * 4;
+          td[i] = 20;
+          td[i + 1] = 16;
+          td[i + 2] = 15;
+          td[i + 3] = 255;
+        }
+      }
+    }
+
     ctx.putImageData(tr, 0, 0);
+
+    // Fill hidden neck & upper cardigan back behind trimmed girl north-view hair (no hollow gap!)
+    if (view === 'north') {
+      const nl = Math.max(1.8, w * 0.014);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      // Skin neck cylinder
+      roundRectPath(ctx, w * 0.375, h * 0.215, w * 0.25, h * 0.135, w * 0.04);
+      inkFill(ctx, app.skinTone, nl);
+      // Rounded cardigan shoulders & upper back collar seamlessly matching torso
+      ctx.beginPath();
+      ctx.moveTo(w * 0.16, h * 0.36);
+      ctx.quadraticCurveTo(w * 0.18, h * 0.295, w * 0.365, h * 0.295);
+      ctx.quadraticCurveTo(w * 0.5, h * 0.305, w * 0.635, h * 0.295);
+      ctx.quadraticCurveTo(w * 0.82, h * 0.295, w * 0.84, h * 0.36);
+      ctx.lineTo(w * 0.82, h * 0.42);
+      ctx.lineTo(w * 0.18, h * 0.42);
+      ctx.closePath();
+      inkFill(ctx, app.jacketColor, nl);
+      ctx.restore();
+    }
   }
 
   // Bake non-native bottomStyle cleanly onto the cached body (zero per-frame overhead!)
   drawBottomAdaptation(ctx, base.w, base.h, lm, genderKey, view, app, Math.max(1.8, base.w * 0.02));
+
+  // Bake subtle bone-locked painterly fabric/paper grain directly into the cached body so texture moves with limbs
+  const bodyTex = getCharacterTextureSet(ctx, false);
+  if (bodyTex) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = bodyTex.weave;
+    ctx.fillRect(0, 0, base.w, base.h);
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = bodyTex.mottle;
+    ctx.fillRect(0, 0, base.w, base.h);
+    ctx.restore();
+  }
+
+  // Store untouched source-image region classes (1=skin, 2=jacket, 3=pants, 4=ink, 5=white)
+  // so limb/hand extraction cleanly separates hands & cuffs from skirts/pants for ANY chosen color combo!
+  const srcClasses = new Uint8Array(pxCount);
+  for (let p = 0; p < pxCount; p++) {
+    if (skinMask[p]) srcClasses[p] = 1;
+    else if (jacketFinal[p] || jacketCand[p]) srcClasses[p] = 2;
+    else if (pantsFinal[p] || pantsCand[p]) srcClasses[p] = 3;
+    else if (inkMask[p]) srcClasses[p] = 4;
+    else if (whiteMask[p]) srcClasses[p] = 5;
+  }
+  bodyClassMap.set(c, srcClasses);
 
   if (bodyCache.size >= MAX_BODY_CACHE) {
     const oldest = bodyCache.keys().next().value;
@@ -1047,6 +1426,690 @@ function erasePoly(ctx: CanvasRenderingContext2D, pts: Pt[], w: number, h: numbe
   ctx.restore();
 }
 
+function sampleLimbColor(src: HTMLCanvasElement, jx: number, jy: number, fallback: string): string {
+  const ctx = src.getContext('2d');
+  if (!ctx) return fallback;
+  const x0 = Math.max(0, Math.floor(jx - 6));
+  const x1 = Math.min(src.width - 1, Math.ceil(jx + 6));
+  const y0 = Math.max(0, Math.floor(jy - 6));
+  const y1 = Math.min(src.height - 1, Math.ceil(jy + 6));
+  const data = ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1).data;
+  let rs = 0;
+  let gs = 0;
+  let bs = 0;
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const lum = r * 0.299 + g * 0.587 + b * 0.114;
+    // Skip dark ink outline pixels so we capture the true interior fabric/skin shade
+    if (lum < 48) continue;
+    rs += r;
+    gs += g;
+    bs += b;
+    n++;
+  }
+  if (n < 4) return fallback;
+  return `rgb(${Math.round(rs / n)},${Math.round(gs / n)},${Math.round(bs / n)})`;
+}
+
+function buildSideGirlLeg(
+  w: number,
+  h: number,
+  lm: LandmarkSpec,
+  app: PlayerAppearance,
+  hasSkirt: boolean,
+  lw: number,
+  isFar: boolean
+): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(w, h);
+  const cx = w * (hasSkirt ? 0.555 : 0.562);
+  const topY = h * (hasSkirt ? lm.skirtBotY - 0.045 : lm.hemY - 0.025);
+  const kneeY = h * (hasSkirt ? 0.84 : 0.775);
+  const sockTopY = h * lm.sockTopY;
+  const shoeTopY = h * lm.shoeTopY;
+  const soleY = h * 0.992;
+  const topHalfW = w * (hasSkirt ? 0.072 : 0.195);
+  const kneeHalfW = w * (hasSkirt ? 0.06 : 0.122);
+  const ankleHalfW = w * (hasSkirt ? 0.05 : 0.088);
+  const legInk = Math.max(1.8, lw * 0.85);
+
+  const legFill = hasSkirt ? app.skinTone : app.pantsColor;
+
+  // 1) Clean single thigh + knee + calf silhouette with rounded hip cap so swinging never shows a flat chopped top
+  ctx.beginPath();
+  ctx.arc(cx, topY, topHalfW, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(cx + topHalfW * 0.92, (topY + kneeY) * 0.52, cx + kneeHalfW, kneeY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY);
+  ctx.lineTo(cx - kneeHalfW, kneeY);
+  ctx.quadraticCurveTo(cx - topHalfW * 0.92, (topY + kneeY) * 0.52, cx - topHalfW, topY);
+  ctx.closePath();
+  ctx.fillStyle = legFill;
+  ctx.fill();
+
+  // Crisp side outlines only (leave rounded hip cap unstroked so it blends invisibly beneath the pelvis/skirt)
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = legInk;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - topHalfW, topY);
+  ctx.quadraticCurveTo(cx - topHalfW * 0.92, (topY + kneeY) * 0.52, cx - kneeHalfW, kneeY);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY);
+  ctx.moveTo(cx + topHalfW, topY);
+  ctx.quadraticCurveTo(cx + topHalfW * 0.92, (topY + kneeY) * 0.52, cx + kneeHalfW, kneeY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY);
+  ctx.stroke();
+
+  // 2) Crisp white crew sock band
+  const sockTopHalfW =
+    kneeHalfW + (ankleHalfW - kneeHalfW) * ((sockTopY - kneeY) / Math.max(1, shoeTopY - kneeY));
+  ctx.beginPath();
+  ctx.moveTo(cx - sockTopHalfW, sockTopY);
+  ctx.lineTo(cx + sockTopHalfW, sockTopY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY + h * 0.008);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY + h * 0.008);
+  ctx.closePath();
+  inkFill(ctx, '#f4f6f8', legInk);
+
+  // 3) Single Bob's Burgers charcoal sneaker with white rubber sole, toe cap & laces
+  const heelX = cx - ankleHalfW * 1.32;
+  const toeX = cx + w * 0.21;
+  ctx.beginPath();
+  ctx.moveTo(heelX, shoeTopY + h * 0.005);
+  ctx.quadraticCurveTo(heelX - w * 0.015, soleY - h * 0.01, heelX + w * 0.01, soleY);
+  ctx.lineTo(toeX - w * 0.012, soleY);
+  ctx.quadraticCurveTo(toeX + w * 0.012, soleY - h * 0.014, toeX - w * 0.024, shoeTopY + h * 0.026);
+  ctx.quadraticCurveTo(cx + ankleHalfW * 1.55, shoeTopY + h * 0.002, cx + ankleHalfW * 0.9, shoeTopY);
+  ctx.lineTo(cx - ankleHalfW * 0.95, shoeTopY);
+  ctx.closePath();
+  inkFill(ctx, '#2f343c', legInk);
+
+  // White toe cap
+  ctx.save();
+  ctx.clip();
+  ctx.beginPath();
+  ctx.ellipse(toeX - w * 0.02, soleY - h * 0.008, w * 0.068, h * 0.036, 0, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  inkFill(ctx, '#f4f6f8', legInk * 0.72);
+  // Crisp white sole strip
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(heelX - w * 0.03, soleY - h * 0.014, toeX - heelX + w * 0.06, h * 0.02);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = legInk * 0.75;
+  ctx.beginPath();
+  ctx.moveTo(heelX - w * 0.02, soleY - h * 0.014);
+  ctx.lineTo(toeX + w * 0.02, soleY - h * 0.014);
+  ctx.stroke();
+  ctx.restore();
+
+  // Re-stroke clean outer sneaker silhouette
+  ctx.beginPath();
+  ctx.moveTo(heelX, shoeTopY + h * 0.005);
+  ctx.quadraticCurveTo(heelX - w * 0.015, soleY - h * 0.01, heelX + w * 0.01, soleY);
+  ctx.lineTo(toeX - w * 0.012, soleY);
+  ctx.quadraticCurveTo(toeX + w * 0.012, soleY - h * 0.014, toeX - w * 0.024, shoeTopY + h * 0.026);
+  ctx.quadraticCurveTo(cx + ankleHalfW * 1.55, shoeTopY + h * 0.002, cx + ankleHalfW * 0.9, shoeTopY);
+  ctx.lineTo(cx - ankleHalfW * 0.95, shoeTopY);
+  ctx.closePath();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = legInk;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // 3 tiny diagonal shoelace dashes
+  ctx.strokeStyle = '#e5e7eb';
+  ctx.lineWidth = Math.max(1.2, legInk * 0.65);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const lx = cx + ankleHalfW * 0.52 + i * w * 0.026;
+    const ly = shoeTopY + h * 0.01 + i * h * 0.0065;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + w * 0.022, ly - h * 0.005);
+    ctx.stroke();
+  }
+
+  // Soft depth darkening for the far (back) leg so both legs separate cleanly!
+  if (isFar) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(14,10,20,0.24)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  applyLimbPainterlyGrain(ctx, w, h);
+  return c;
+}
+
+function applyLimbPainterlyGrain(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const tex = getCharacterTextureSet(ctx, false);
+  if (!tex) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = tex.weave;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = tex.mottle;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+// ---------- Independent Procedural 2-Bone Bob's Burgers Female Limbs & Skirt ----------
+
+function buildGirlArmParts(
+  w: number,
+  h: number,
+  view: HeroViewDir,
+  shoulderPiv: Pt,
+  elbowPiv: Pt,
+  wristPiv: Pt,
+  handBotYN: number,
+  hwShN: number,
+  hwElN: number,
+  hwWrN: number,
+  app: PlayerAppearance,
+  lw: number,
+  side: -1 | 1,
+  isFar = false
+): { upper: HTMLCanvasElement; lower: HTMLCanvasElement } {
+  const inkW = Math.max(1.8, lw * 0.92);
+  const sx = w * shoulderPiv[0];
+  const sy = h * shoulderPiv[1];
+  const ex = w * elbowPiv[0];
+  const ey = h * elbowPiv[1];
+  const wx = w * wristPiv[0];
+  const wy = h * wristPiv[1];
+  const hwSh = w * hwShN;
+  const hwEl = w * hwElN;
+  const hwWr = w * hwWrN;
+  const cuffH = h * 0.022;
+  const handTopY = wy - cuffH * 0.08;
+  const handBotY = h * handBotYN;
+  const handH = Math.max(h * 0.068, handBotY - handTopY);
+  const jacket = app.jacketColor;
+  const jacketSh = shadeHex(jacket, 0.8);
+  const jacketHi = shadeHex(jacket, 1.08);
+  const cuffCol = shadeHex(jacket, 0.9);
+  const skin = app.skinTone;
+  const skinSh = shadeHex(skin, 0.88);
+
+  // --- UPPER ARM (shoulder cap -> elbow cap) ---
+  const [upper, uctx] = makeCanvas(w, h);
+  {
+    const g = uctx.createLinearGradient(sx - hwSh, sy, sx + hwSh, sy);
+    g.addColorStop(0, jacketSh);
+    g.addColorStop(0.45, jacketHi);
+    g.addColorStop(1, jacket);
+    uctx.beginPath();
+    uctx.arc(sx, sy, hwSh, Math.PI, Math.PI * 2);
+    uctx.lineTo(ex + hwEl, ey);
+    uctx.arc(ex, ey, hwEl, 0, Math.PI);
+    uctx.closePath();
+    uctx.fillStyle = g;
+    uctx.fill();
+    uctx.strokeStyle = INK;
+    uctx.lineWidth = inkW;
+    uctx.lineJoin = 'round';
+    uctx.lineCap = 'round';
+    uctx.beginPath();
+    uctx.moveTo(sx - hwSh, sy);
+    uctx.lineTo(ex - hwEl, ey);
+    uctx.moveTo(sx + hwSh, sy);
+    uctx.lineTo(ex + hwEl, ey);
+    uctx.stroke();
+    // Rounded shoulder top arc only (leaves elbow transition seamless)
+    uctx.beginPath();
+    uctx.arc(sx, sy, hwSh, Math.PI * 1.08, Math.PI * 1.92);
+    uctx.stroke();
+    if (isFar) {
+      uctx.save();
+      uctx.globalCompositeOperation = 'source-atop';
+      uctx.fillStyle = 'rgba(14,10,20,0.28)';
+      uctx.fillRect(0, 0, w, h);
+      uctx.restore();
+    }
+    applyLimbPainterlyGrain(uctx, w, h);
+  }
+
+  // --- LOWER ARM (elbow cap -> ribbed cuff -> COMPLETE Bob's Burgers hand with thumb + 4 fingers) ---
+  const [lower, lctx] = makeCanvas(w, h);
+  {
+    // 1) Hand drawn behind cuff so wrist tucks cleanly inside sleeve opening!
+    const palmW = hwWr * (view === 'east' ? 1.88 : 1.92);
+    const palmHalf = palmW * 0.5;
+    const palmTop = handTopY - h * 0.004;
+    const palmMid = handTopY + handH * 0.42;
+    const thumbDir = view === 'east' ? 1 : -side; // inward on south/north, forward on east
+
+    lctx.save();
+    // Thumb emerging cleanly from palm side
+    const thumbBaseX = wx + thumbDir * palmHalf * 0.72;
+    const thumbBaseY = handTopY + handH * 0.28;
+    const thumbTipX = wx + thumbDir * palmHalf * 1.38;
+    const thumbTipY = handTopY + handH * 0.62;
+    lctx.beginPath();
+    lctx.moveTo(thumbBaseX, thumbBaseY - handH * 0.06);
+    lctx.quadraticCurveTo(
+      thumbTipX + thumbDir * palmHalf * 0.16,
+      thumbBaseY + handH * 0.12,
+      thumbTipX,
+      thumbTipY
+    );
+    lctx.quadraticCurveTo(
+      thumbTipX - thumbDir * palmHalf * 0.26,
+      thumbTipY + handH * 0.05,
+      wx + thumbDir * palmHalf * 0.56,
+      handTopY + handH * 0.56
+    );
+    lctx.closePath();
+    inkFill(lctx, skinSh, inkW * 0.86);
+
+    // Palm + 4 distinct rounded fingers (outer pinky -> inner index)
+    const fingerSpecs = [
+      { ox: -0.76, fw: 0.24, len: 0.82 },
+      { ox: -0.26, fw: 0.26, len: 0.96 },
+      { ox: 0.25, fw: 0.26, len: 1.0 },
+      { ox: 0.74, fw: 0.24, len: 0.86 }
+    ];
+    // Flip order slightly for right side so pinky stays on outer edge
+    const ordered =
+      thumbDir > 0
+        ? [
+            { ox: -0.76, fw: 0.23, len: 0.82 },
+            { ox: -0.26, fw: 0.26, len: 0.96 },
+            { ox: 0.24, fw: 0.26, len: 1.0 },
+            { ox: 0.74, fw: 0.24, len: 0.88 }
+          ]
+        : fingerSpecs
+            .slice()
+            .reverse()
+            .map((f) => ({ ...f, ox: -f.ox }));
+
+    // Continuous palm silhouette
+    lctx.beginPath();
+    lctx.moveTo(wx - palmHalf * 0.92, palmTop);
+    lctx.lineTo(wx + palmHalf * 0.92, palmTop);
+    lctx.quadraticCurveTo(wx + palmHalf * 1.04, palmMid, wx + palmHalf * 0.94, handTopY + handH * 0.56);
+    lctx.lineTo(wx - palmHalf * 0.94, handTopY + handH * 0.56);
+    lctx.quadraticCurveTo(wx - palmHalf * 1.04, palmMid, wx - palmHalf * 0.92, palmTop);
+    lctx.closePath();
+    lctx.fillStyle = skin;
+    lctx.fill();
+    lctx.strokeStyle = INK;
+    lctx.lineWidth = inkW * 0.88;
+    lctx.lineJoin = 'round';
+    lctx.stroke();
+
+    // 4 full individual rounded fingers (never clipped, crisp ink separation!)
+    for (const f of ordered) {
+      const fx = wx + f.ox * palmHalf;
+      const fr = Math.max(2.0, palmHalf * f.fw * 1.02);
+      const fTop = handTopY + handH * 0.36;
+      const fBot = handTopY + handH * f.len;
+      lctx.beginPath();
+      lctx.moveTo(fx - fr, fTop);
+      lctx.lineTo(fx - fr, fBot - fr);
+      lctx.arc(fx, fBot - fr, fr, Math.PI, 0, true);
+      lctx.lineTo(fx + fr, fTop);
+      lctx.closePath();
+      lctx.fillStyle = skin;
+      lctx.fill();
+      // Outer + tip stroke only so fingers fuse seamlessly into the palm
+      lctx.strokeStyle = INK;
+      lctx.lineWidth = inkW * 0.8;
+      lctx.lineCap = 'round';
+      lctx.beginPath();
+      lctx.moveTo(fx - fr, fTop + handH * 0.04);
+      lctx.lineTo(fx - fr, fBot - fr);
+      lctx.arc(fx, fBot - fr, fr, Math.PI, 0, true);
+      lctx.lineTo(fx + fr, fTop + handH * 0.04);
+      lctx.stroke();
+    }
+    lctx.restore();
+
+    // 2) Forearm sleeve down to ribbed cuff
+    const g = lctx.createLinearGradient(ex - hwEl, ey, ex + hwEl, ey);
+    g.addColorStop(0, jacketSh);
+    g.addColorStop(0.45, jacketHi);
+    g.addColorStop(1, jacket);
+    const cuffTopY = wy - cuffH;
+    lctx.beginPath();
+    lctx.arc(ex, ey, hwEl, Math.PI, Math.PI * 2);
+    lctx.lineTo(wx + hwWr, cuffTopY);
+    lctx.lineTo(wx - hwWr, cuffTopY);
+    lctx.closePath();
+    lctx.fillStyle = g;
+    lctx.fill();
+    lctx.strokeStyle = INK;
+    lctx.lineWidth = inkW;
+    lctx.lineJoin = 'round';
+    lctx.beginPath();
+    lctx.moveTo(ex - hwEl, ey);
+    lctx.lineTo(wx - hwWr, cuffTopY);
+    lctx.moveTo(ex + hwEl, ey);
+    lctx.lineTo(wx + hwWr, cuffTopY);
+    lctx.stroke();
+
+    // 3) Crisp ribbed cardigan cuff band
+    const cw = hwWr * 2.08;
+    roundRectPath(lctx, wx - cw * 0.5, cuffTopY, cw, cuffH, Math.max(2, w * 0.016));
+    inkFill(lctx, cuffCol, inkW * 0.9);
+    // Tiny ribbed stitch crease line across cuff
+    lctx.strokeStyle = 'rgba(20,16,15,0.28)';
+    lctx.lineWidth = Math.max(1.0, inkW * 0.5);
+    lctx.beginPath();
+    lctx.moveTo(wx - cw * 0.36, cuffTopY + cuffH * 0.52);
+    lctx.lineTo(wx + cw * 0.36, cuffTopY + cuffH * 0.52);
+    lctx.stroke();
+
+    if (isFar) {
+      lctx.save();
+      lctx.globalCompositeOperation = 'source-atop';
+      lctx.fillStyle = 'rgba(14,10,20,0.28)';
+      lctx.fillRect(0, 0, w, h);
+      lctx.restore();
+    }
+    applyLimbPainterlyGrain(lctx, w, h);
+  }
+
+  return { upper, lower };
+}
+
+function buildGirlFrontBackLeg(
+  w: number,
+  h: number,
+  lm: LandmarkSpec,
+  view: 'south' | 'north',
+  app: PlayerAppearance,
+  hasSkirt: boolean,
+  lw: number,
+  side: -1 | 1
+): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(w, h);
+  const cx = w * (view === 'south' ? (side < 0 ? 0.34 : 0.66) : side < 0 ? 0.345 : 0.655);
+  const topY = h * (hasSkirt ? lm.skirtBotY - 0.045 : lm.hemY - 0.025);
+  const kneeY = h * (hasSkirt ? 0.84 : 0.775);
+  const sockTopY = h * lm.sockTopY;
+  const shoeTopY = h * lm.shoeTopY;
+  const soleY = h * 0.99;
+  const topHalfW = w * (hasSkirt ? 0.072 : 0.122);
+  const kneeHalfW = w * (hasSkirt ? 0.06 : 0.09);
+  const ankleHalfW = w * (hasSkirt ? 0.05 : 0.07);
+  const legInk = Math.max(1.8, lw * 0.88);
+  const legFill = hasSkirt ? app.skinTone : app.pantsColor;
+
+  // 1) Tapered leg silhouette with rounded top cap tucked smoothly under skirt/pelvis
+  ctx.beginPath();
+  ctx.arc(cx, topY, topHalfW, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(cx + topHalfW * 0.92, (topY + kneeY) * 0.52, cx + kneeHalfW, kneeY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY);
+  ctx.lineTo(cx - kneeHalfW, kneeY);
+  ctx.quadraticCurveTo(cx - topHalfW * 0.92, (topY + kneeY) * 0.52, cx - topHalfW, topY);
+  ctx.closePath();
+  ctx.fillStyle = legFill;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = legInk;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - topHalfW, topY);
+  ctx.quadraticCurveTo(cx - topHalfW * 0.92, (topY + kneeY) * 0.52, cx - kneeHalfW, kneeY);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY);
+  ctx.moveTo(cx + topHalfW, topY);
+  ctx.quadraticCurveTo(cx + topHalfW * 0.92, (topY + kneeY) * 0.52, cx + kneeHalfW, kneeY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY);
+  ctx.stroke();
+
+  // 2) Crisp white crew sock band
+  const sockTopHalfW =
+    kneeHalfW + (ankleHalfW - kneeHalfW) * ((sockTopY - kneeY) / Math.max(1, shoeTopY - kneeY));
+  ctx.beginPath();
+  ctx.moveTo(cx - sockTopHalfW, sockTopY);
+  ctx.lineTo(cx + sockTopHalfW, sockTopY);
+  ctx.lineTo(cx + ankleHalfW, shoeTopY + h * 0.008);
+  ctx.lineTo(cx - ankleHalfW, shoeTopY + h * 0.008);
+  ctx.closePath();
+  inkFill(ctx, '#f4f6f8', legInk);
+
+  // 3) Matching Bob's Burgers sneaker (front white sneaker w/ laces, back charcoal heel w/ white sole)
+  const dir = side < 0 ? -1 : 1;
+  if (view === 'south') {
+    const innerX = cx - dir * ankleHalfW * 1.15;
+    const toeX = cx + dir * w * 0.145;
+    const minX = Math.min(innerX, toeX);
+    const maxX = Math.max(innerX, toeX);
+    roundRectPath(ctx, minX, shoeTopY + h * 0.004, maxX - minX, soleY - shoeTopY - h * 0.004, w * 0.052);
+    inkFill(ctx, '#f8fafc', legInk);
+    // Crisp sole strip
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = legInk * 0.72;
+    ctx.beginPath();
+    ctx.moveTo(minX + w * 0.015, soleY - h * 0.012);
+    ctx.lineTo(maxX - w * 0.015, soleY - h * 0.012);
+    ctx.stroke();
+    // 3 diagonal lace dashes
+    ctx.lineWidth = Math.max(1.1, legInk * 0.62);
+    for (let i = 0; i < 3; i++) {
+      const lx = cx + dir * (w * 0.018 + i * w * 0.022);
+      const ly = shoeTopY + h * 0.015 + i * h * 0.006;
+      ctx.beginPath();
+      ctx.moveTo(lx - dir * w * 0.016, ly - h * 0.003);
+      lLine(ctx, lx + dir * w * 0.016, ly + h * 0.003);
+      ctx.stroke();
+    }
+  } else {
+    const heelHalfW = ankleHalfW * 1.48;
+    const ox = cx + dir * w * 0.014;
+    roundRectPath(
+      ctx,
+      ox - heelHalfW,
+      shoeTopY + h * 0.004,
+      heelHalfW * 2,
+      soleY - shoeTopY - h * 0.004,
+      w * 0.055
+    );
+    inkFill(ctx, '#475569', legInk);
+    // White rubber sole band
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(ox - heelHalfW + legInk * 0.5, soleY - h * 0.014, heelHalfW * 2 - legInk, h * 0.012);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = legInk * 0.7;
+    ctx.beginPath();
+    ctx.moveTo(ox - heelHalfW + legInk * 0.4, soleY - h * 0.014);
+    ctx.lineTo(ox + heelHalfW - legInk * 0.4, soleY - h * 0.014);
+    ctx.stroke();
+  }
+
+  applyLimbPainterlyGrain(ctx, w, h);
+  return c;
+}
+
+function lLine(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.lineTo(x, y);
+}
+
+function buildCleanGirlSkirtLayer(
+  w: number,
+  h: number,
+  lm: LandmarkSpec,
+  view: HeroViewDir,
+  app: PlayerAppearance,
+  bottomStyle: BottomStyleId,
+  lw: number
+): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(w, h);
+  const topY = h * (lm.hemY - 0.005);
+  const botY = h * lm.skirtBotY;
+  const col = app.pantsColor;
+  const colSh = shadeHex(col, 0.8);
+  const colHi = shadeHex(col, 1.07);
+  const inkW = Math.max(1.8, lw * 0.9);
+  const isPleated = bottomStyle !== 'skirt';
+
+  const topL = w * (view === 'east' ? 0.248 : view === 'south' ? 0.2 : 0.19);
+  const topR = w * (view === 'east' ? 0.888 : view === 'south' ? 0.8 : 0.81);
+  const botL = w * (view === 'east' ? 0.168 : view === 'south' ? 0.065 : 0.11);
+  const botR = w * (view === 'east' ? 0.985 : view === 'south' ? 0.935 : 0.89);
+
+  const g = ctx.createLinearGradient(botL, topY, botR, topY);
+  g.addColorStop(0, colSh);
+  g.addColorStop(0.45, colHi);
+  g.addColorStop(1, colSh);
+
+  const pleats = view === 'east' ? 5 : 6;
+  ctx.beginPath();
+  ctx.moveTo(topL, topY);
+  ctx.lineTo(topR, topY);
+  ctx.lineTo(botR, botY - h * 0.012);
+  if (isPleated) {
+    for (let i = pleats; i > 0; i--) {
+      const x1 = botL + ((botR - botL) * i) / pleats;
+      const x0 = botL + ((botR - botL) * (i - 1)) / pleats;
+      const xm = (x0 + x1) * 0.5;
+      ctx.quadraticCurveTo(xm, botY + h * 0.014, x0, botY - h * 0.012);
+    }
+  } else {
+    ctx.quadraticCurveTo((botL + botR) * 0.5, botY + h * 0.015, botL, botY - h * 0.012);
+  }
+  ctx.closePath();
+  inkFill(ctx, g, inkW);
+
+  // Crisp vertical pleat creases (matches Bob's Burgers art cleanly!)
+  if (isPleated) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.2, inkW * 0.68);
+    ctx.lineCap = 'round';
+    for (let i = 1; i < pleats; i++) {
+      const tx = topL + ((topR - topL) * i) / pleats;
+      const bx = botL + ((botR - botL) * i) / pleats;
+      ctx.beginPath();
+      ctx.moveTo(tx, topY + h * 0.008);
+      ctx.lineTo(bx, botY - h * 0.01);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = colSh;
+    ctx.lineWidth = inkW * 0.85;
+    ctx.beginPath();
+    ctx.moveTo((topL + topR) * 0.5, topY + h * 0.018);
+    ctx.lineTo((botL + botR) * 0.5, botY - h * 0.01);
+    ctx.stroke();
+  }
+
+  applyLimbPainterlyGrain(ctx, w, h);
+  return c;
+}
+
+function buildCleanGirlPelvisLayer(
+  w: number,
+  h: number,
+  lm: LandmarkSpec,
+  view: HeroViewDir,
+  app: PlayerAppearance,
+  lw: number
+): HTMLCanvasElement {
+  const [c, ctx] = makeCanvas(w, h);
+  const col = app.pantsColor;
+  const colSh = shadeHex(col, 0.8);
+  const colHi = shadeHex(col, 1.06);
+  const inkW = Math.max(1.8, lw * 0.86);
+  const topY = h * (lm.hemY - 0.025);
+
+  if (view === 'east') {
+    // Match exact pixel-measured girl_side cardigan/shirt hem bounds (L=0.243 .. R=0.895)
+    // and taper smoothly over the seat/hips straight onto the trouser thighs (zero shelf cut!)
+    const topL = w * 0.248;
+    const topR = w * 0.888;
+    const botL = w * 0.382;
+    const botR = w * 0.748;
+    const botY = h * (lm.hemY + 0.105);
+    const gluteCtrlX = w * 0.232;
+    const gluteCtrlY = h * (lm.hemY + 0.045);
+    const frontCtrlX = w * 0.855;
+    const frontCtrlY = h * (lm.hemY + 0.042);
+
+    const g = ctx.createLinearGradient(topL, topY, topR, topY);
+    g.addColorStop(0, colSh);
+    g.addColorStop(0.5, colHi);
+    g.addColorStop(1, colSh);
+
+    ctx.beginPath();
+    ctx.moveTo(topL, topY);
+    ctx.lineTo(topR, topY);
+    ctx.bezierCurveTo(frontCtrlX, frontCtrlY, botR + w * 0.035, botY - h * 0.025, botR, botY - h * 0.006);
+    ctx.quadraticCurveTo((botL + botR) * 0.5, botY + h * 0.014, botL, botY - h * 0.006);
+    ctx.bezierCurveTo(botL - w * 0.055, botY - h * 0.025, gluteCtrlX, gluteCtrlY, topL, topY);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Outer hip/seat contour strokes only (open top merges beneath cardigan hem, open bottom blends into trousers)
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = inkW;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(topL, topY);
+    ctx.bezierCurveTo(gluteCtrlX, gluteCtrlY, botL - w * 0.055, botY - h * 0.025, botL, botY - h * 0.006);
+    ctx.moveTo(topR, topY);
+    ctx.bezierCurveTo(frontCtrlX, frontCtrlY, botR + w * 0.035, botY - h * 0.025, botR, botY - h * 0.006);
+    ctx.stroke();
+
+    // Subtle front hip pocket curve detail
+    ctx.strokeStyle = 'rgba(20,16,15,0.28)';
+    ctx.lineWidth = Math.max(1.0, inkW * 0.62);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.67, lm.hemY * h + h * 0.004);
+    ctx.quadraticCurveTo(w * 0.72, lm.hemY * h + h * 0.028, w * 0.795, lm.hemY * h + h * 0.034);
+    ctx.stroke();
+  } else {
+    const leftX = w * 0.215;
+    const rightX = w * 0.785;
+    const botY = h * (lm.hemY + 0.095);
+    const g = ctx.createLinearGradient(leftX, topY, rightX, topY);
+    g.addColorStop(0, colSh);
+    g.addColorStop(0.5, colHi);
+    g.addColorStop(1, colSh);
+
+    ctx.beginPath();
+    ctx.moveTo(leftX, topY);
+    ctx.lineTo(rightX, topY);
+    ctx.quadraticCurveTo(rightX + w * 0.012, (topY + botY) * 0.58, rightX - w * 0.01, botY - h * 0.01);
+    ctx.quadraticCurveTo(w * 0.5, botY + h * 0.012, leftX + w * 0.01, botY - h * 0.01);
+    ctx.quadraticCurveTo(leftX - w * 0.012, (topY + botY) * 0.58, leftX, topY);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = inkW;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(leftX, topY);
+    ctx.quadraticCurveTo(leftX - w * 0.012, (topY + botY) * 0.58, leftX + w * 0.01, botY - h * 0.01);
+    ctx.moveTo(rightX, topY);
+    ctx.quadraticCurveTo(rightX + w * 0.012, (topY + botY) * 0.58, rightX - w * 0.01, botY - h * 0.01);
+    ctx.stroke();
+
+    // Subtle trouser rise/inseam notch at center
+    ctx.strokeStyle = 'rgba(20,16,15,0.34)';
+    ctx.lineWidth = Math.max(1.1, inkW * 0.68);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * (lm.hemY + 0.008));
+    ctx.lineTo(w * 0.5, botY - h * 0.006);
+    ctx.stroke();
+  }
+
+  applyLimbPainterlyGrain(ctx, w, h);
+  return c;
+}
+
 function splitLimbAtJoint(
   src: HTMLCanvasElement,
   jointPiv: Pt,
@@ -1060,33 +2123,241 @@ function splitLimbAtJoint(
   const jx = w * jointPiv[0];
   const rx = w * capRxN;
   const ry = h * capRyN;
+  const matchedCap = sampleLimbColor(src, jx, jy, capColor);
 
   const [upper, uctx] = makeCanvas(w, h);
   uctx.drawImage(src, 0, 0, w, jy + 1, 0, 0, w, jy + 1);
-  // Rounded cap at bottom of upper segment so bending never opens a notch
+  // Tuck rounded joint cap BEHIND upper segment so no neon oval ever paints over the sleeve/leg!
   uctx.save();
-  uctx.fillStyle = capColor;
+  uctx.globalCompositeOperation = 'destination-over';
+  uctx.fillStyle = matchedCap;
   uctx.beginPath();
-  uctx.ellipse(jx, jy, rx, ry, 0, 0, Math.PI * 2);
+  uctx.ellipse(jx, jy, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2);
   uctx.fill();
-  uctx.strokeStyle = 'rgba(35,28,27,0.28)';
-  uctx.lineWidth = Math.max(1.0, w * 0.011);
-  uctx.beginPath();
-  uctx.ellipse(jx, jy, rx, ry, 0, 0.25 * Math.PI, 0.75 * Math.PI);
-  uctx.stroke();
   uctx.restore();
 
   const [lower, lctx] = makeCanvas(w, h);
   lctx.drawImage(src, 0, jy, w, h - jy, 0, jy, w, h - jy);
-  // Rounded cap at top of lower segment tucked seamlessly inside joint
+  // Tuck rounded joint cap BEHIND lower segment so knee/elbow bending stays seamless
   lctx.save();
-  lctx.fillStyle = capColor;
+  lctx.globalCompositeOperation = 'destination-over';
+  lctx.fillStyle = matchedCap;
   lctx.beginPath();
-  lctx.ellipse(jx, jy, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2);
+  lctx.ellipse(jx, jy, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
   lctx.fill();
   lctx.restore();
 
   return { upper, lower };
+}
+
+interface ShapeWarpParams {
+  headShape: HeadShapeId;
+  bodyBuild: BodyBuildId;
+  bodyShape: BodyShapeId;
+  headW: number;
+  headTopW: number;
+  headJawW: number;
+  headHScale: number;
+  buildW: number;
+  buildHScale: number;
+  shoulderW: number;
+  waistW: number;
+  hipW: number;
+  legW: number;
+  torsoAvgSx: number;
+  isDefault: boolean;
+}
+
+function resolveShapeWarp(app: PlayerAppearance): ShapeWarpParams {
+  const headShape: HeadShapeId = app.headShape || (app.faceArchetype as HeadShapeId) || 'classic';
+  const bodyBuild: BodyBuildId = app.bodyBuild || 'normal';
+  const bodyShape: BodyShapeId = app.bodyShape || (app.gender === 'lány' ? 'hourglass' : 'balanced');
+
+  const headMap: Record<HeadShapeId, { w: number; top: number; jaw: number; h: number }> = {
+    classic: { w: 1.0, top: 1.0, jaw: 1.0, h: 1.0 },
+    slim: { w: 0.85, top: 0.94, jaw: 0.9, h: 1.05 },
+    round: { w: 1.13, top: 0.96, jaw: 1.08, h: 0.94 },
+    square: { w: 1.08, top: 1.06, jaw: 1.09, h: 0.97 },
+    pear: { w: 1.02, top: 0.84, jaw: 1.18, h: 1.0 },
+    heart: { w: 1.02, top: 1.12, jaw: 0.84, h: 1.01 },
+    wide: { w: 1.2, top: 1.02, jaw: 1.08, h: 0.95 }
+  };
+
+  const buildMap: Record<BodyBuildId, { w: number; h: number; leg: number }> = {
+    skinny: { w: 0.83, h: 1.03, leg: 0.82 },
+    normal: { w: 1.0, h: 1.0, leg: 1.0 },
+    athletic: { w: 1.08, h: 1.03, leg: 1.06 },
+    chubby: { w: 1.19, h: 0.98, leg: 1.15 },
+    stocky: { w: 1.24, h: 0.91, leg: 1.19 },
+    heavy: { w: 1.34, h: 0.99, leg: 1.26 }
+  };
+
+  const shapeMap: Record<BodyShapeId, { sh: number; waist: number; hip: number }> = {
+    balanced: { sh: 1.0, waist: 1.0, hip: 1.0 },
+    inverted_triangle: { sh: 1.18, waist: 0.9, hip: 0.87 },
+    pear: { sh: 0.88, waist: 1.0, hip: 1.2 },
+    rectangle: { sh: 1.06, waist: 1.08, hip: 1.05 },
+    apple: { sh: 1.01, waist: 1.25, hip: 1.07 },
+    hourglass: { sh: 1.12, waist: 0.84, hip: 1.17 }
+  };
+
+  const hm = headMap[headShape] || headMap.classic;
+  const bm = buildMap[bodyBuild] || buildMap.normal;
+  const sm = shapeMap[bodyShape] || shapeMap.balanced;
+
+  const isDefault =
+    headShape === 'classic' && bodyBuild === 'normal' && bodyShape === 'balanced';
+
+  return {
+    headShape,
+    bodyBuild,
+    bodyShape,
+    headW: hm.w,
+    headTopW: hm.w * hm.top,
+    headJawW: hm.w * hm.jaw,
+    headHScale: hm.h,
+    buildW: bm.w,
+    buildHScale: bm.h,
+    shoulderW: bm.w * sm.sh,
+    waistW: bm.w * sm.waist,
+    hipW: bm.w * sm.hip,
+    legW: bm.leg * (0.65 + sm.hip * 0.35),
+    torsoAvgSx: bm.w * ((sm.sh + sm.waist + sm.hip) / 3),
+    isDefault
+  };
+}
+
+function lerpSmooth(a: number, b: number, t: number): number {
+  const u = Math.max(0, Math.min(1, t));
+  const s = u * u * (3 - 2 * u);
+  return a + (b - a) * s;
+}
+
+function sampleWarpRow(
+  ny: number,
+  lm: LandmarkSpec,
+  view: HeroViewDir,
+  sp: ShapeWarpParams
+): { sx: number; anchorN: number } {
+  const sideDamp = view === 'east' ? 0.72 : 1.0;
+  const damp = (v: number) => 1 + (v - 1) * sideDamp;
+
+  const crownY = lm.crownY;
+  const eyeY = lm.eyeY;
+  const chinY = lm.chinY;
+  const neckY = lm.neckCutY;
+  const shY = lm.shoulderY;
+  const waistY = (lm.shoulderY + lm.hemY) * 0.54;
+  const hemY = lm.hemY;
+  const kneeY = lm.shoeTopY - 0.14;
+
+  const headTop = damp(sp.headTopW);
+  const headMid = damp(sp.headW);
+  const headJaw = damp(sp.headJawW);
+  const shSx = damp(sp.shoulderW);
+  const waistSx = damp(sp.waistW);
+  const hipSx = damp(sp.hipW);
+  const legSx = damp(sp.legW);
+  const neckSx = lerpSmooth(headJaw, shSx, 0.32);
+
+  let sx = 1;
+  if (ny <= eyeY) {
+    sx = lerpSmooth(headTop, headMid, (ny - crownY) / Math.max(0.01, eyeY - crownY));
+  } else if (ny <= chinY) {
+    sx = lerpSmooth(headMid, headJaw, (ny - eyeY) / Math.max(0.01, chinY - eyeY));
+  } else if (ny <= neckY) {
+    sx = lerpSmooth(headJaw, neckSx, (ny - chinY) / Math.max(0.01, neckY - chinY));
+  } else if (ny <= shY) {
+    sx = lerpSmooth(neckSx, shSx, (ny - neckY) / Math.max(0.01, shY - neckY));
+  } else if (ny <= waistY) {
+    sx = lerpSmooth(shSx, waistSx, (ny - shY) / Math.max(0.01, waistY - shY));
+  } else if (ny <= hemY) {
+    sx = lerpSmooth(waistSx, hipSx, (ny - waistY) / Math.max(0.01, hemY - waistY));
+  } else if (ny <= kneeY) {
+    sx = lerpSmooth(hipSx, legSx, (ny - hemY) / Math.max(0.01, kneeY - hemY));
+  } else {
+    sx = legSx;
+  }
+
+  const anchorN =
+    ny <= chinY
+      ? lm.headCx
+      : ny >= shY
+      ? lm.torsoCx
+      : lerpSmooth(lm.headCx, lm.torsoCx, (ny - chinY) / Math.max(0.01, shY - chinY));
+
+  return { sx: Math.max(0.68, Math.min(1.56, sx)), anchorN };
+}
+
+function warpPartCanvas(
+  src: HTMLCanvasElement,
+  lm: LandmarkSpec,
+  view: HeroViewDir,
+  sp: ShapeWarpParams
+): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const padPx = Math.round(w * WARP_PAD_FACTOR);
+  const outW = w + padPx * 2;
+  const [out, octx] = makeCanvas(outW, h);
+
+  if (sp.isDefault) {
+    octx.drawImage(src, padPx, 0);
+    return out;
+  }
+
+  const srcCtx = src.getContext('2d')!;
+  const sData = srcCtx.getImageData(0, 0, w, h).data;
+  const oImg = octx.createImageData(outW, h);
+  const oData = oImg.data;
+
+  for (let y = 0; y < h; y++) {
+    const ny = y / h;
+    const { sx, anchorN } = sampleWarpRow(ny, lm, view, sp);
+    const invSx = 1 / sx;
+    const anchorX = w * anchorN;
+    const srcRow = y * w;
+    const outRow = y * outW;
+
+    for (let ox = 0; ox < outW; ox++) {
+      const srcXf = anchorX + (ox - padPx - anchorX) * invSx;
+      if (srcXf < 0 || srcXf > w - 1) continue;
+      const x0 = Math.floor(srcXf);
+      const x1 = Math.min(w - 1, x0 + 1);
+      const fx = srcXf - x0;
+      const i0 = (srcRow + x0) * 4;
+      const i1 = (srcRow + x1) * 4;
+      const a0 = sData[i0 + 3];
+      const a1 = sData[i1 + 3];
+      const af = a0 + (a1 - a0) * fx;
+      if (af < 42) continue;
+
+      const oi = (outRow + ox) * 4;
+      const w0 = (1 - fx) * a0;
+      const w1 = fx * a1;
+      const wSum = w0 + w1 || 1;
+      let r = (sData[i0] * w0 + sData[i1] * w1) / wSum;
+      let g = (sData[i0 + 1] * w0 + sData[i1 + 1] * w1) / wSum;
+      let b = (sData[i0 + 2] * w0 + sData[i1 + 2] * w1) / wSum;
+
+      // Clean Bob's Burgers post-warp black ink preservation (smooth, zero jagged spikes!)
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (lum < 78) {
+        const pull = Math.max(0, Math.min(0.82, (78 - lum) / 48));
+        r = r * (1 - pull) + 20 * pull;
+        g = g * (1 - pull) + 16 * pull;
+        b = b * (1 - pull) + 15 * pull;
+      }
+
+      oData[oi] = Math.round(r);
+      oData[oi + 1] = Math.round(g);
+      oData[oi + 2] = Math.round(b);
+      oData[oi + 3] = Math.round(af);
+    }
+  }
+
+  octx.putImageData(oImg, 0, 0);
+  return out;
 }
 
 function getRiggedParts(
@@ -1097,6 +2368,7 @@ function getRiggedParts(
 ): RiggedParts {
   const bottomStyle: BottomStyleId =
     app.bottomStyle || (genderKey === 'girl' ? 'pleated_skirt' : 'pants');
+  const sp = resolveShapeWarp(app);
   const key = [
     genderKey,
     view,
@@ -1105,7 +2377,10 @@ function getRiggedParts(
     app.jacketColor,
     app.pantsColor,
     app.hairStyle,
-    bottomStyle
+    bottomStyle,
+    sp.headShape,
+    sp.bodyBuild,
+    sp.bodyShape
   ].join('|');
   const hit = rigCache.get(key);
   if (hit) return hit;
@@ -1113,11 +2388,11 @@ function getRiggedParts(
   const body = getRecoloredBody(base, genderKey, view, app);
   const w = body.width;
   const h = body.height;
+  const lw = Math.max(2.0, w * 0.012);
   const lm = LANDMARKS[genderKey][view];
   const isGirl = genderKey === 'girl';
   const hasSkirt = isGirl && bottomStyle !== 'pants';
   const legTopY = hasSkirt ? lm.skirtBotY : lm.hemY;
-  const lw = Math.max(1.8, w * 0.018);
 
   // HEAD (0 .. neckCutY)
   const [head, hctx] = makeCanvas(w, h);
@@ -1143,359 +2418,510 @@ function getRiggedParts(
   const armCapRy = 0.016;
   const legCapRy = 0.018;
 
-  if (view === 'east') {
-    // Side profile: extract the REAL front arm & sleeve cleanly out of the torso
-    const armPoly: Pt[] = isGirl
-      ? [
-          [0.37, 0.315],
-          [0.575, 0.315],
-          [0.64, 0.59],
-          [0.665, 0.715],
-          [0.41, 0.715],
-          [0.38, 0.59]
-        ]
-      : [
-          [0.215, 0.32],
-          [0.535, 0.325],
-          [0.56, 0.615],
-          [0.555, 0.725],
-          [0.215, 0.725],
-          [0.2, 0.615]
-        ];
-    armLPivot = isGirl ? [0.475, 0.355] : [0.38, 0.365];
-    elbowLPivot = isGirl ? [0.49, 0.468] : [0.385, 0.492];
-    armRPivot = isGirl ? [0.55, 0.355] : [0.46, 0.365];
-    elbowRPivot = isGirl ? [0.555, 0.468] : [0.455, 0.492];
-    armCapRx = isGirl ? 0.095 : 0.145;
-    legCapRx = isGirl ? 0.095 : 0.165;
+  const srcClasses = bodyClassMap.get(body);
+  // Helper: strip any trouser/skirt pixels caught below the sleeve cuff using the untouched source class mask
+  // (preserves 100% of skin fingers, cuff strip, and crisp dark outlines for ANY skin/skirt color combination!)
+  const cleanLowerHandMask = (armCanvas: HTMLCanvasElement, cuffYN: number, cuffBandH: number) => {
+    const actx = armCanvas.getContext('2d')!;
+    const aw = armCanvas.width;
+    const ah = armCanvas.height;
+    const imgD = actx.getImageData(0, 0, aw, ah);
+    const dd = imgD.data;
+    const cuffY = Math.round(ah * cuffYN);
+    const cuffBandEnd = Math.round(cuffY + ah * cuffBandH);
+    const [sr, sg, sb] = parseHex(app.skinTone);
+    const [pr, pg, pb] = parseHex(app.pantsColor);
+    const [jr, jg, jb] = parseHex(app.jacketColor);
+    const keep = new Uint8Array(aw * ah);
 
-    armL = cropClipped(body, armPoly, 0);
-    // Strip any trouser/skirt pixels caught inside the lower hand bounding box (even very dark/black pants!)
-    {
-      const actx = armL.getContext('2d')!;
-      const aw = armL.width;
-      const ah = armL.height;
-      const imgD = actx.getImageData(0, 0, aw, ah);
-      const dd = imgD.data;
-      const [sr, sg, sb] = parseHex(app.skinTone);
-      const [pr, pg, pb] = parseHex(app.pantsColor);
-      const [jr, jg, jb] = parseHex(app.jacketColor);
-      const cuffY = Math.round(h * (isGirl ? lm.hemY + 0.014 : lm.hemY + 0.008));
-      const cuffBandEnd = Math.round(cuffY + h * 0.024);
-      const keep = new Uint8Array(aw * ah);
-
-      // Pass 1: mark genuine skin fingers (and jacket cuff edge right at cuffY)
-      for (let y = cuffY; y < ah; y++) {
-        for (let x = 0; x < aw; x++) {
-          const idx = y * aw + x;
-          const i = idx * 4;
-          if (dd[i + 3] === 0) continue;
-          const r = dd[i];
-          const g = dd[i + 1];
-          const b = dd[i + 2];
-          const dSkin = Math.hypot(r - sr, g - sg, b - sb);
-          const dPants = Math.hypot(r - pr, g - pg, b - pb);
-          const dJacket = Math.hypot(r - jr, g - jg, b - jb);
-          const lum = r * 0.299 + g * 0.587 + b * 0.114;
-          if (dSkin < 86 && (dSkin < dPants * 0.96 || (dSkin < 46 && lum > 34))) {
+    for (let y = cuffY; y < ah; y++) {
+      const row = y * aw;
+      for (let x = 0; x < aw; x++) {
+        const idx = row + x;
+        const i = idx * 4;
+        if (dd[i + 3] === 0) continue;
+        if (srcClasses && srcClasses.length === aw * ah) {
+          const sc = srcClasses[idx];
+          if (sc === 1) {
             keep[idx] = 1;
-          } else if (y < cuffBandEnd && dJacket < 78 && dJacket < dPants * 0.88 && lum > 32) {
-            keep[idx] = 1;
+            continue;
           }
+          if (y < cuffBandEnd && sc === 2) {
+            keep[idx] = 1;
+            continue;
+          }
+          if (sc === 3 || sc === 5) continue;
+        }
+        // Color fallback for edge/AA pixels
+        const r = dd[i];
+        const g = dd[i + 1];
+        const b = dd[i + 2];
+        const dSkin = Math.hypot(r - sr, g - sg, b - sb);
+        const dPants = Math.hypot(r - pr, g - pg, b - pb);
+        const dJacket = Math.hypot(r - jr, g - jg, b - jb);
+        const lum = r * 0.299 + g * 0.587 + b * 0.114;
+        if (!srcClasses && dSkin < 86 && (dSkin < dPants * 0.96 || (dSkin < 46 && lum > 34))) {
+          keep[idx] = 1;
+        } else if (!srcClasses && y < cuffBandEnd && dJacket < 78 && dJacket < dPants * 0.88 && lum > 32) {
+          keep[idx] = 1;
         }
       }
+    }
 
-      // Pass 2: preserve crisp dark ink outlines within 3px of kept skin/cuff pixels
-      const finalKeep = new Uint8Array(keep);
-      for (let y = cuffY; y < ah; y++) {
-        for (let x = 0; x < aw; x++) {
-          const idx = y * aw + x;
-          if (keep[idx]) continue;
-          const i = idx * 4;
-          if (dd[i + 3] === 0) continue;
-          const lum = dd[i] * 0.299 + dd[i + 1] * 0.587 + dd[i + 2] * 0.114;
-          if (lum >= 64) continue;
-          let touchesKept = false;
-          for (let dy = -3; dy <= 3 && !touchesKept; dy++) {
-            const ny = y + dy;
-            if (ny < cuffY || ny >= ah) continue;
-            for (let dx = -3; dx <= 3; dx++) {
-              const nx = x + dx;
-              if (nx < 0 || nx >= aw) continue;
-              if (keep[ny * aw + nx]) {
-                touchesKept = true;
-                break;
-              }
+    // Preserve crisp dark ink outlines within 3px of kept skin/cuff pixels
+    const finalKeep = new Uint8Array(keep);
+    for (let y = cuffY; y < ah; y++) {
+      const row = y * aw;
+      for (let x = 0; x < aw; x++) {
+        const idx = row + x;
+        if (keep[idx]) continue;
+        const i = idx * 4;
+        if (dd[i + 3] === 0) continue;
+        const lum = dd[i] * 0.299 + dd[i + 1] * 0.587 + dd[i + 2] * 0.114;
+        const isInk = (srcClasses && srcClasses[idx] === 4) || lum < 64;
+        if (!isInk) continue;
+        let touchesKept = false;
+        for (let dy = -3; dy <= 3 && !touchesKept; dy++) {
+          const ny = y + dy;
+          if (ny < cuffY || ny >= ah) continue;
+          for (let dx = -3; dx <= 3; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= aw) continue;
+            if (keep[ny * aw + nx]) {
+              touchesKept = true;
+              break;
             }
           }
-          if (touchesKept) finalKeep[idx] = 1;
         }
+        if (touchesKept) finalKeep[idx] = 1;
       }
-
-      for (let y = cuffY; y < ah; y++) {
-        for (let x = 0; x < aw; x++) {
-          const idx = y * aw + x;
-          if (!finalKeep[idx]) {
-            dd[idx * 4 + 3] = 0;
-          }
-        }
-      }
-      actx.putImageData(imgD, 0, 0);
     }
-    // Shaded far arm clone (ONLY drawn behind torso -> EXACTLY 2 arms total!)
-    const [armRCanvas, armRctx] = makeCanvas(armL.width, armL.height);
-    armRctx.drawImage(armL, 0, 0);
-    armRctx.save();
-    armRctx.globalCompositeOperation = 'source-atop';
-    armRctx.fillStyle = 'rgba(14,10,20,0.28)';
-    armRctx.fillRect(0, 0, armRCanvas.width, armRCanvas.height);
-    armRctx.restore();
-    armR = armRCanvas;
 
-    // Torso slice (neckCutY .. hemY) with interior gap seamlessly filled with jacket color
-    const [tc, tctx] = makeCanvas(w, h);
-    const ty0 = Math.floor(h * lm.neckCutY);
-    const ty1 = Math.ceil(h * lm.hemY) + 2;
-    tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
-    // Paint solid jacket inside the extracted arm slot so swinging leaves ZERO hole/ghost outline!
-    tctx.save();
-    tctx.beginPath();
+    for (let y = cuffY; y < ah; y++) {
+      const row = y * aw;
+      for (let x = 0; x < aw; x++) {
+        const idx = row + x;
+        if (!finalKeep[idx]) dd[idx * 4 + 3] = 0;
+      }
+    }
+    actx.putImageData(imgD, 0, 0);
+  };
+
+  let preSplitAL: { upper: HTMLCanvasElement; lower: HTMLCanvasElement } | null = null;
+  let preSplitAR: { upper: HTMLCanvasElement; lower: HTMLCanvasElement } | null = null;
+
+  if (view === 'east') {
     if (isGirl) {
-      tctx.rect(w * 0.36, h * 0.33, w * 0.24, h * (lm.hemY - 0.33));
-    } else {
-      tctx.rect(w * 0.205, h * 0.335, w * 0.34, h * (lm.hemY - 0.335));
-    }
-    tctx.clip();
-    tctx.globalCompositeOperation = 'source-atop';
-    tctx.fillStyle = app.jacketColor;
-    tctx.fillRect(0, ty0, w, ty1 - ty0);
-    // Subtle dark vertical garment fold for depth
-    tctx.strokeStyle = shadeHex(app.jacketColor, 0.78);
-    tctx.lineWidth = lw * 0.9;
-    tctx.beginPath();
-    tctx.moveTo(w * (isGirl ? 0.52 : 0.44), h * 0.35);
-    tctx.lineTo(w * (isGirl ? 0.5 : 0.41), h * (lm.hemY - 0.01));
-    tctx.stroke();
-    tctx.restore();
-    torso = tc;
-
-    // Idle lower body (untouched original standing pose below hemY, hand pixels removed)
-    const [li, lictx] = makeCanvas(w, h);
-    const ly0 = Math.floor(h * lm.hemY);
-    lictx.drawImage(body, 0, ly0, w, h - ly0, 0, ly0, w, h - ly0);
-    // Patch the tiny hanging hand area on pants/skirt so arms can sway even when idle!
-    lictx.save();
-    lictx.globalCompositeOperation = 'source-atop';
-    lictx.fillStyle = app.pantsColor;
-    if (isGirl) {
-      lictx.fillRect(w * 0.4, h * lm.hemY, w * 0.25, h * (0.72 - lm.hemY));
-      if (hasSkirt) {
-        lictx.strokeStyle = '#231c1b';
-        lictx.lineWidth = lw * 0.75;
-        for (const px of [0.46, 0.55]) {
-          lictx.beginPath();
-          lictx.moveTo(w * px, h * lm.hemY);
-          lictx.lineTo(w * (px + 0.012), h * 0.725);
-          lictx.stroke();
-        }
-      }
-    } else {
-      lictx.fillRect(w * 0.21, h * lm.hemY, w * 0.36, h * (0.735 - lm.hemY));
-    }
-    lictx.restore();
-    legsIdle = li;
-
-    if (hasSkirt) {
-      // Separate girl skirt band (hemY .. skirtBotY) with hanging hand patched
-      const [sc, sctx] = makeCanvas(w, h);
-      const sy0 = Math.floor(h * lm.hemY);
-      const sy1 = Math.ceil(h * lm.skirtBotY) + 3;
-      sctx.drawImage(legsIdle, 0, sy0, w, sy1 - sy0, 0, sy0, w, sy1 - sy0);
-      skirt = sc;
-    }
-
-    // Extract single clean front leg + shoe for walking stride (ZERO extra far-toe sliver!)
-    const frontLegPoly: Pt[] = isGirl
-      ? [
-          [0.41, legTopY - 0.01],
-          [0.7, legTopY - 0.01],
-          [0.69, 0.92],
-          [0.76, 0.94],
-          [0.82, 0.96],
-          [0.82, 1.0],
-          [0.4, 1.0]
-        ]
-      : [
-          [0.2, legTopY - 0.01],
-          [0.63, legTopY - 0.01],
-          [0.59, 0.91],
-          [0.68, 0.93],
-          [0.78, 0.956],
-          [0.79, 1.0],
-          [0.2, 1.0]
-        ];
-    legLPivot = isGirl ? [0.555, legTopY] : [0.43, legTopY + 0.008];
-    kneeLPivot = isGirl ? [0.56, 0.855] : [0.42, 0.785];
-    legRPivot = isGirl ? [0.575, legTopY] : [0.45, legTopY + 0.008];
-    kneeRPivot = isGirl ? [0.57, 0.855] : [0.44, 0.785];
-    legL = cropClipped(legsIdle, frontLegPoly, 0);
-    legR = cropClipped(legsIdle, frontLegPoly, 0.25);
-
-    // Paint clean leg top cap so swinging doesn't leave a sharp cut corner
-    const capCol = isGirl && hasSkirt ? app.skinTone : app.pantsColor;
-    for (const lg of [legL, legR]) {
-      const lctx = lg.getContext('2d')!;
-      lctx.save();
-      lctx.beginPath();
-      lctx.ellipse(
-        w * legLPivot[0],
-        h * legTopY,
-        w * (isGirl ? 0.11 : 0.19),
-        h * 0.018,
-        0,
-        0,
-        Math.PI * 2
+      // Independent procedural 2-bone side-profile arms (zero jagged raster slicing, full hands + cuffs!)
+      armLPivot = [0.48, 0.365];
+      elbowLPivot = [0.5, 0.485];
+      armRPivot = [0.545, 0.365];
+      elbowRPivot = [0.555, 0.485];
+      armCapRx = 0.09;
+      legCapRx = hasSkirt ? 0.056 : 0.118;
+      preSplitAL = buildGirlArmParts(
+        w,
+        h,
+        'east',
+        armLPivot,
+        elbowLPivot,
+        [0.535, 0.602],
+        0.695,
+        0.086,
+        0.084,
+        0.08,
+        app,
+        lw,
+        1,
+        false
       );
-      lctx.fillStyle = lg === legR ? shadeHex(capCol, 0.78) : capCol;
-      lctx.fill();
-      lctx.restore();
+      preSplitAR = buildGirlArmParts(
+        w,
+        h,
+        'east',
+        armRPivot,
+        elbowRPivot,
+        [0.575, 0.602],
+        0.695,
+        0.082,
+        0.08,
+        0.076,
+        app,
+        lw,
+        1,
+        true
+      );
+      armL = preSplitAL.upper;
+      armR = preSplitAR.upper;
+
+      // Clean patch-free cardigan torso (smooth continuous side body, zero torn sleeve slot!)
+      const [tc, tctx] = makeCanvas(w, h);
+      const ty0 = Math.floor(h * lm.neckCutY);
+      const ty1 = Math.ceil(h * lm.hemY) + 2;
+      tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
+      const cardSample = sampleLimbColor(body, w * 0.48, h * 0.45, app.jacketColor);
+      tctx.save();
+      tctx.globalCompositeOperation = 'source-atop';
+      tctx.fillStyle = cardSample;
+      tctx.fillRect(w * 0.33, h * 0.325, w * 0.31, h * (lm.hemY - 0.315));
+      tctx.strokeStyle = 'rgba(20,16,15,0.22)';
+      tctx.lineWidth = Math.max(1.0, lw * 0.68);
+      tctx.beginPath();
+      tctx.moveTo(w * 0.52, h * 0.355);
+      tctx.lineTo(w * 0.5, h * (lm.hemY - 0.01));
+      tctx.stroke();
+      // Finish the sliced cardigan/shirt bottom edge with a clean uniform ink hem line
+      tctx.strokeStyle = INK;
+      tctx.lineWidth = Math.max(1.8, lw * 0.9);
+      tctx.lineCap = 'round';
+      tctx.beginPath();
+      tctx.moveTo(w * 0.24, h * (lm.hemY - 0.002));
+      tctx.quadraticCurveTo(w * 0.565, h * (lm.hemY + 0.005), w * 0.9, h * (lm.hemY - 0.002));
+      tctx.stroke();
+      tctx.restore();
+      torso = tc;
+
+      // Independent procedural side-profile legs aligned to exact sprite leg axis (x=0.562)
+      const sideHipPivotY = hasSkirt ? legTopY : lm.hemY + 0.032;
+      legLPivot = [0.562, sideHipPivotY];
+      kneeLPivot = [0.562, hasSkirt ? 0.855 : 0.775];
+      legRPivot = [0.58, sideHipPivotY];
+      kneeRPivot = [0.58, hasSkirt ? 0.855 : 0.775];
+      legL = buildSideGirlLeg(w, h, lm, app, hasSkirt, lw, false);
+      legR = buildSideGirlLeg(w, h, lm, app, hasSkirt, lw, true);
+
+      let eastPelvis: HTMLCanvasElement | null = null;
+      if (hasSkirt) {
+        skirt = buildCleanGirlSkirtLayer(w, h, lm, 'east', app, bottomStyle, lw);
+      } else {
+        eastPelvis = buildCleanGirlPelvisLayer(w, h, lm, 'east', app, lw);
+        // Attach pelvis seamlessly behind cardigan torso so it bridges both legs during WALKING too!
+        const ptctx = torso.getContext('2d')!;
+        ptctx.save();
+        ptctx.globalCompositeOperation = 'destination-over';
+        ptctx.drawImage(eastPelvis, 0, 0);
+        ptctx.restore();
+      }
+      // Clean idle lower body composed from the exact procedural legs + clean skirt/pelvis
+      const [li, lictx] = makeCanvas(w, h);
+      lictx.save();
+      lictx.translate(w * 0.035, 0);
+      lictx.drawImage(legR, 0, 0);
+      lictx.restore();
+      lictx.save();
+      lictx.translate(-w * 0.015, 0);
+      lictx.drawImage(legL, 0, 0);
+      lictx.restore();
+      if (skirt) {
+        lictx.drawImage(skirt, 0, 0);
+      } else if (eastPelvis) {
+        lictx.drawImage(eastPelvis, 0, 0);
+      }
+      legsIdle = li;
+    } else {
+      // Boy side profile: extract the REAL front arm & sleeve cleanly out of the torso
+      const armPoly: Pt[] = [
+        [0.215, 0.32],
+        [0.535, 0.325],
+        [0.56, 0.615],
+        [0.555, 0.725],
+        [0.215, 0.725],
+        [0.2, 0.615]
+      ];
+      armLPivot = [0.38, 0.365];
+      elbowLPivot = [0.385, 0.492];
+      armRPivot = [0.46, 0.365];
+      elbowRPivot = [0.455, 0.492];
+      armCapRx = 0.145;
+      legCapRx = 0.165;
+
+      armL = cropClipped(body, armPoly, 0);
+      cleanLowerHandMask(armL, lm.hemY + 0.008, 0.024);
+      const [armRCanvas, armRctx] = makeCanvas(armL.width, armL.height);
+      armRctx.drawImage(armL, 0, 0);
+      armRctx.save();
+      armRctx.globalCompositeOperation = 'source-atop';
+      armRctx.fillStyle = 'rgba(14,10,20,0.28)';
+      armRctx.fillRect(0, 0, armRCanvas.width, armRCanvas.height);
+      armRctx.restore();
+      armR = armRCanvas;
+
+      const [tc, tctx] = makeCanvas(w, h);
+      const ty0 = Math.floor(h * lm.neckCutY);
+      const ty1 = Math.ceil(h * lm.hemY) + 2;
+      tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
+      tctx.save();
+      tctx.beginPath();
+      tctx.rect(w * 0.205, h * 0.335, w * 0.34, h * (lm.hemY - 0.335));
+      const slotSample = sampleLimbColor(body, w * 0.37, h * 0.45, app.jacketColor);
+      tctx.clip();
+      tctx.globalCompositeOperation = 'source-atop';
+      tctx.fillStyle = slotSample;
+      tctx.fillRect(0, ty0, w, ty1 - ty0);
+      tctx.strokeStyle = 'rgba(18,12,18,0.28)';
+      tctx.lineWidth = lw * 0.9;
+      tctx.beginPath();
+      tctx.moveTo(w * 0.44, h * 0.35);
+      tctx.lineTo(w * 0.41, h * (lm.hemY - 0.01));
+      tctx.stroke();
+      tctx.restore();
+      torso = tc;
+
+      const [li, lictx] = makeCanvas(w, h);
+      const ly0 = Math.floor(h * lm.hemY);
+      lictx.drawImage(body, 0, ly0, w, h - ly0, 0, ly0, w, h - ly0);
+      const pantsPatchSample = sampleLimbColor(body, w * 0.42, h * (lm.hemY + 0.05), app.pantsColor);
+      lictx.save();
+      lictx.globalCompositeOperation = 'source-atop';
+      lictx.fillStyle = pantsPatchSample;
+      lictx.fillRect(w * 0.21, h * lm.hemY, w * 0.36, h * (0.735 - lm.hemY));
+      lictx.restore();
+      legsIdle = li;
+
+      const frontLegPoly: Pt[] = [
+        [0.2, legTopY - 0.01],
+        [0.63, legTopY - 0.01],
+        [0.59, 0.91],
+        [0.68, 0.93],
+        [0.78, 0.956],
+        [0.79, 1.0],
+        [0.2, 1.0]
+      ];
+      legLPivot = [0.43, legTopY + 0.008];
+      kneeLPivot = [0.42, 0.785];
+      legRPivot = [0.45, legTopY + 0.008];
+      kneeRPivot = [0.44, 0.785];
+      legL = cropClipped(legsIdle, frontLegPoly, 0);
+      legR = cropClipped(legsIdle, frontLegPoly, 0.25);
+
+      const capCol = sampleLimbColor(legsIdle, w * legLPivot[0], h * (legTopY + 0.05), app.pantsColor);
+      for (const lg of [legL, legR]) {
+        const lctx = lg.getContext('2d')!;
+        lctx.save();
+        lctx.globalCompositeOperation = 'destination-over';
+        lctx.beginPath();
+        lctx.ellipse(w * legLPivot[0], h * legTopY, w * 0.19, h * 0.018, 0, 0, Math.PI * 2);
+        if (lg === legR) {
+          lctx.fillStyle = 'rgba(14,10,20,0.28)';
+          lctx.fill();
+        }
+        lctx.fillStyle = capCol;
+        lctx.fill();
+        lctx.restore();
+      }
     }
   } else {
-    // FRONT / BACK (south / north): BOTH real arms & BOTH real legs sit cleanly separated!
-    const armPolyL: Pt[] = isGirl
-      ? view === 'south'
-        ? [
-            [0.0, 0.34],
-            [0.215, 0.33],
-            [0.235, 0.42],
-            [0.18, 0.565],
-            [0.165, 0.72],
-            [0.0, 0.72]
-          ]
-        : [
-            [0.0, 0.34],
-            [0.195, 0.33],
-            [0.225, 0.43],
-            [0.175, 0.58],
-            [0.17, 0.72],
-            [0.0, 0.72]
-          ]
-      : view === 'south'
-      ? [
-          [0.0, 0.33],
-          [0.215, 0.31],
-          [0.242, 0.41],
-          [0.188, 0.56],
-          [0.175, 0.72],
-          [0.0, 0.72]
-        ]
-      : [
-          [0.0, 0.33],
-          [0.21, 0.31],
-          [0.235, 0.42],
-          [0.185, 0.57],
-          [0.175, 0.72],
-          [0.0, 0.72]
-        ];
-    const armPolyR = mirrorPoly(armPolyL);
-    armLPivot = isGirl
-      ? view === 'south'
-        ? [0.225, 0.35]
-        : [0.19, 0.365]
-      : view === 'south'
-      ? [0.225, 0.345]
-      : [0.21, 0.345];
-    elbowLPivot = isGirl
-      ? view === 'south'
-        ? [0.135, 0.468]
-        : [0.12, 0.478]
-      : view === 'south'
-      ? [0.13, 0.465]
-      : [0.125, 0.468];
-    armRPivot = [1 - armLPivot[0], armLPivot[1]];
-    elbowRPivot = [1 - elbowLPivot[0], elbowLPivot[1]];
-    armCapRx = 0.068;
-    legCapRx = isGirl ? 0.065 : 0.095;
+    if (isGirl) {
+      // Independent procedural 2-bone front/back arms, legs & clean skirt (zero sliced fingers or torn seams!)
+      armLPivot = view === 'south' ? [0.23, 0.36] : [0.195, 0.37];
+      elbowLPivot = view === 'south' ? [0.145, 0.475] : [0.125, 0.49];
+      armRPivot = [1 - armLPivot[0], armLPivot[1]];
+      elbowRPivot = [1 - elbowLPivot[0], elbowLPivot[1]];
+      const wristLN: Pt = view === 'south' ? [0.105, 0.596] : [0.095, 0.62];
+      const wristRN: Pt = [1 - wristLN[0], wristLN[1]];
+      const handBot = view === 'south' ? 0.69 : 0.715;
+      armCapRx = 0.068;
+      legCapRx = hasSkirt ? 0.065 : 0.088;
 
-    armL = cropClipped(body, armPolyL, 0);
-    armR = cropClipped(body, armPolyR, 0);
+      preSplitAL = buildGirlArmParts(
+        w,
+        h,
+        view,
+        armLPivot,
+        elbowLPivot,
+        wristLN,
+        handBot,
+        0.072,
+        0.066,
+        0.06,
+        app,
+        lw,
+        -1
+      );
+      preSplitAR = buildGirlArmParts(
+        w,
+        h,
+        view,
+        armRPivot,
+        elbowRPivot,
+        wristRN,
+        handBot,
+        0.072,
+        0.066,
+        0.06,
+        app,
+        lw,
+        1
+      );
+      armL = preSplitAL.upper;
+      armR = preSplitAR.upper;
 
-    // Torso slice with arms REMOVED (zero duplicate arms!) + tiny jacket shoulder caps under pivots
-    const [tc, tctx] = makeCanvas(w, h);
-    const ty0 = Math.floor(h * lm.neckCutY);
-    const ty1 = Math.ceil(h * lm.hemY) + 2;
-    tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
-    erasePoly(tctx, armPolyL, w, h);
-    erasePoly(tctx, armPolyR, w, h);
-    // Tuck subtle rounded shoulder sockets BEHIND where the arms pivot so outward swing shows zero gap
-    tctx.save();
-    tctx.globalCompositeOperation = 'destination-over';
-    tctx.fillStyle = app.jacketColor;
-    for (const piv of [armLPivot, armRPivot]) {
-      tctx.beginPath();
-      tctx.arc(w * piv[0], h * piv[1], w * 0.085, 0, Math.PI * 2);
-      tctx.fill();
+      // Clean sleeveless cardigan torso with baked-in raster arms removed & crisp outer seams
+      const eraseL: Pt[] =
+        view === 'south'
+          ? [
+              [0.0, 0.32],
+              [0.215, 0.32],
+              [0.235, 0.42],
+              [0.198, 0.62],
+              [0.0, 0.62]
+            ]
+          : [
+              [0.0, 0.32],
+              [0.195, 0.32],
+              [0.215, 0.43],
+              [0.188, 0.63],
+              [0.0, 0.63]
+            ];
+      const [tc, tctx] = makeCanvas(w, h);
+      const ty0 = Math.floor(h * lm.neckCutY);
+      const ty1 = Math.ceil(h * lm.hemY) + 2;
+      tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
+      erasePoly(tctx, eraseL, w, h);
+      erasePoly(tctx, mirrorPoly(eraseL), w, h);
+      // Close outer cardigan seams cleanly so torso stays finished when arms swing out
+      tctx.save();
+      tctx.strokeStyle = INK;
+      tctx.lineWidth = Math.max(1.8, lw * 0.88);
+      tctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        const xTop = w * (s < 0 ? (view === 'south' ? 0.215 : 0.195) : view === 'south' ? 0.785 : 0.805);
+        const xBot = w * (s < 0 ? (view === 'south' ? 0.2 : 0.19) : view === 'south' ? 0.8 : 0.81);
+        tctx.beginPath();
+        tctx.moveTo(xTop, h * (lm.shoulderY + 0.02));
+        tctx.lineTo(xBot, h * lm.hemY);
+        tctx.stroke();
+      }
+      tctx.restore();
+      torso = tc;
+
+      legL = buildGirlFrontBackLeg(w, h, lm, view, app, hasSkirt, lw, -1);
+      legR = buildGirlFrontBackLeg(w, h, lm, view, app, hasSkirt, lw, 1);
+      const frontHipPivotY = hasSkirt ? legTopY : lm.hemY + 0.02;
+      legLPivot = [0.34, frontHipPivotY];
+      kneeLPivot = [0.34, hasSkirt ? 0.845 : 0.775];
+      legRPivot = [0.66, frontHipPivotY];
+      kneeRPivot = [0.66, hasSkirt ? 0.845 : 0.775];
+
+      let frontPelvis: HTMLCanvasElement | null = null;
+      if (hasSkirt) {
+        skirt = buildCleanGirlSkirtLayer(w, h, lm, view, app, bottomStyle, lw);
+      } else {
+        frontPelvis = buildCleanGirlPelvisLayer(w, h, lm, view, app, lw);
+        // Attach pelvis seamlessly behind cardigan torso so it bridges both legs in BOTH idle & walking!
+        const ptctx = torso.getContext('2d')!;
+        ptctx.save();
+        ptctx.globalCompositeOperation = 'destination-over';
+        ptctx.drawImage(frontPelvis, 0, 0);
+        ptctx.restore();
+      }
+      const [li, lictx] = makeCanvas(w, h);
+      lictx.drawImage(legL, 0, 0);
+      lictx.drawImage(legR, 0, 0);
+      if (skirt) {
+        lictx.drawImage(skirt, 0, 0);
+      } else if (frontPelvis) {
+        lictx.drawImage(frontPelvis, 0, 0);
+      }
+      legsIdle = li;
+    } else {
+      // Boy front/back: BOTH real arms & BOTH real legs sit cleanly separated!
+      const armPolyL: Pt[] =
+        view === 'south'
+          ? [
+              [0.0, 0.33],
+              [0.215, 0.31],
+              [0.242, 0.41],
+              [0.188, 0.56],
+              [0.175, 0.72],
+              [0.0, 0.72]
+            ]
+          : [
+              [0.0, 0.33],
+              [0.21, 0.31],
+              [0.235, 0.42],
+              [0.185, 0.57],
+              [0.175, 0.72],
+              [0.0, 0.72]
+            ];
+      const armPolyR = mirrorPoly(armPolyL);
+      armLPivot = view === 'south' ? [0.225, 0.345] : [0.21, 0.345];
+      elbowLPivot = view === 'south' ? [0.13, 0.465] : [0.125, 0.468];
+      armRPivot = [1 - armLPivot[0], armLPivot[1]];
+      elbowRPivot = [1 - elbowLPivot[0], elbowLPivot[1]];
+      armCapRx = 0.068;
+      legCapRx = 0.095;
+
+      armL = cropClipped(body, armPolyL, 0);
+      armR = cropClipped(body, armPolyR, 0);
+
+      const [tc, tctx] = makeCanvas(w, h);
+      const ty0 = Math.floor(h * lm.neckCutY);
+      const ty1 = Math.ceil(h * lm.hemY) + 2;
+      tctx.drawImage(body, 0, ty0, w, ty1 - ty0, 0, ty0, w, ty1 - ty0);
+      erasePoly(tctx, armPolyL, w, h);
+      erasePoly(tctx, armPolyR, w, h);
+      tctx.save();
+      tctx.globalCompositeOperation = 'destination-over';
+      for (const piv of [armLPivot, armRPivot]) {
+        const shCol = sampleLimbColor(body, w * piv[0], h * (piv[1] + 0.03), app.jacketColor);
+        tctx.fillStyle = shCol;
+        tctx.beginPath();
+        tctx.arc(w * piv[0], h * piv[1], w * 0.072, 0, Math.PI * 2);
+        tctx.fill();
+      }
+      tctx.restore();
+      torso = tc;
+
+      const [li, lictx] = makeCanvas(w, h);
+      const ly0 = Math.floor(h * lm.hemY);
+      lictx.drawImage(body, 0, ly0, w, h - ly0, 0, ly0, w, h - ly0);
+      erasePoly(lictx, armPolyL, w, h);
+      erasePoly(lictx, armPolyR, w, h);
+      legsIdle = li;
+
+      const lyStart = Math.floor(h * legTopY);
+      const midX = Math.round(w * 0.5);
+      const [lL, lLctx] = makeCanvas(w, h);
+      lLctx.drawImage(legsIdle, 0, lyStart, midX, h - lyStart, 0, lyStart, midX, h - lyStart);
+      const [lR, lRctx] = makeCanvas(w, h);
+      lRctx.drawImage(legsIdle, midX, lyStart, w - midX, h - lyStart, midX, lyStart, w - midX, h - lyStart);
+      legL = lL;
+      legR = lR;
+      legLPivot = [0.32, legTopY];
+      kneeLPivot = [0.33, 0.785];
+      legRPivot = [0.68, legTopY];
+      kneeRPivot = [0.67, 0.785];
     }
-    tctx.restore();
-    torso = tc;
-
-    // Lower body with hanging hands REMOVED!
-    const [li, lictx] = makeCanvas(w, h);
-    const ly0 = Math.floor(h * lm.hemY);
-    lictx.drawImage(body, 0, ly0, w, h - ly0, 0, ly0, w, h - ly0);
-    erasePoly(lictx, armPolyL, w, h);
-    erasePoly(lictx, armPolyR, w, h);
-    legsIdle = li;
-
-    if (hasSkirt) {
-      const [sc, sctx] = makeCanvas(w, h);
-      const sy0 = Math.floor(h * lm.hemY);
-      const sy1 = Math.ceil(h * lm.skirtBotY) + 3;
-      sctx.drawImage(legsIdle, 0, sy0, w, sy1 - sy0, 0, sy0, w, sy1 - sy0);
-      skirt = sc;
-    }
-
-    // Split legs cleanly down exact center (x = 0.50) below legTopY!
-    const lyStart = Math.floor(h * legTopY);
-    const midX = Math.round(w * 0.5);
-    const [lL, lLctx] = makeCanvas(w, h);
-    lLctx.drawImage(legsIdle, 0, lyStart, midX, h - lyStart, 0, lyStart, midX, h - lyStart);
-    const [lR, lRctx] = makeCanvas(w, h);
-    lRctx.drawImage(legsIdle, midX, lyStart, w - midX, h - lyStart, midX, lyStart, w - midX, h - lyStart);
-    legL = lL;
-    legR = lR;
-    legLPivot = isGirl ? [0.34, legTopY] : [0.32, legTopY];
-    kneeLPivot = isGirl ? [0.34, 0.845] : [0.33, 0.785];
-    legRPivot = isGirl ? [0.66, legTopY] : [0.68, legTopY];
-    kneeRPivot = isGirl ? [0.66, 0.845] : [0.67, 0.785];
   }
 
-  // Split every extracted arm & leg into true 2-bone upper + lower segments with rounded joint caps!
+  // Split every extracted limb into true 2-bone upper + lower segments (procedural female arms are already split!)
   const armCap = app.jacketColor;
   const armCapDark = shadeHex(armCap, view === 'east' ? 0.72 : 1.0);
   const legCap = isGirl && hasSkirt ? app.skinTone : app.pantsColor;
   const legCapDark = shadeHex(legCap, view === 'east' ? 0.75 : 1.0);
 
-  const aL = splitLimbAtJoint(armL, elbowLPivot, armCapRx, armCapRy, armCap);
-  const aR = splitLimbAtJoint(armR, elbowRPivot, armCapRx, armCapRy, armCapDark);
+  const aL = preSplitAL || splitLimbAtJoint(armL, elbowLPivot, armCapRx, armCapRy, armCap);
+  const aR = preSplitAR || splitLimbAtJoint(armR, elbowRPivot, armCapRx, armCapRy, armCapDark);
   const lL = splitLimbAtJoint(legL, kneeLPivot, legCapRx, legCapRy, legCap);
   const lR = splitLimbAtJoint(legR, kneeRPivot, legCapRx, legCapRy, legCapDark);
 
+  const wp = (c: HTMLCanvasElement) => warpPartCanvas(c, lm, view, sp);
   const parts: RiggedParts = {
     w,
     h,
-    head,
-    torso,
-    skirt,
-    upperArmL: aL.upper,
-    forearmL: aL.lower,
-    upperArmR: aR.upper,
-    forearmR: aR.lower,
-    thighL: lL.upper,
-    calfL: lL.lower,
-    thighR: lR.upper,
-    calfR: lR.lower,
-    legsIdle,
+    head: wp(head),
+    torso: wp(torso),
+    skirt: skirt ? wp(skirt) : null,
+    upperArmL: wp(aL.upper),
+    forearmL: wp(aL.lower),
+    upperArmR: wp(aR.upper),
+    forearmR: wp(aR.lower),
+    thighL: wp(lL.upper),
+    calfL: wp(lL.lower),
+    thighR: wp(lR.upper),
+    calfR: wp(lR.lower),
+    legsIdle: wp(legsIdle),
     armLPivot,
     elbowLPivot,
     armRPivot,
@@ -1505,7 +2931,12 @@ function getRiggedParts(
     legRPivot,
     kneeRPivot,
     legTopY,
-    skirtPivotY: lm.hemY
+    skirtPivotY: lm.hemY,
+    bodyWarped: wp(body),
+    headAvgSx: view === 'east' ? 1 + (sp.headW - 1) * 0.72 : sp.headW,
+    headHScale: sp.headHScale,
+    buildHScale: sp.buildHScale,
+    torsoAvgSx: view === 'east' ? 1 + (sp.torsoAvgSx - 1) * 0.72 : sp.torsoAvgSx
   };
 
   if (rigCache.size >= MAX_BODY_CACHE) {
@@ -1575,14 +3006,38 @@ function drawBehindHair(
       ctx.arc(tx + side * w * 0.02, ty + h * 0.02, w * 0.055, 0, Math.PI * 2);
       inkFill(ctx, app.jacketColor, lw * 0.85);
     }
-  }
-  if (!isHooded && app.hairStyle === 'ponytail' && view === 'east') {
-    const px = w * (lm.earLX - 0.18);
-    const py = h * (hasCrownHat ? 0.145 : 0.1);
+  } else if (!isHooded && app.hairStyle === 'twin_tails' && view === 'east') {
+    // Draw staggered double pigtails anchored cleanly to the smooth curved occiput edge (x≈0.11..0.17, y≈0.175)
+    const baseY = h * (hasCrownHat ? 0.182 : 0.165);
+    // Far-side pigtail peeking slightly behind & shaded darker for depth
+    const fx = w * 0.145;
+    const fy = baseY - h * 0.01;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.quadraticCurveTo(fx - w * 0.28, fy + h * 0.015, fx - w * 0.21, fy + h * 0.205);
+    ctx.quadraticCurveTo(fx - w * 0.05, fy + h * 0.175, fx + w * 0.06, fy + h * 0.04);
+    ctx.closePath();
+    inkFill(ctx, hairSh, lw);
+    // Near-side main pigtail with crisp matching hair tie tucked cleanly against skull arc
+    const px = w * 0.21;
+    const py = baseY + h * 0.012;
     ctx.beginPath();
     ctx.moveTo(px, py);
-    ctx.quadraticCurveTo(px - w * 0.36, py - h * 0.01, px - w * 0.3, py + h * 0.24);
-    ctx.quadraticCurveTo(px - w * 0.12, py + h * 0.2, px - w * 0.04, py + h * 0.05);
+    ctx.quadraticCurveTo(px - w * 0.3, py + h * 0.02, px - w * 0.22, py + h * 0.22);
+    ctx.quadraticCurveTo(px - w * 0.04, py + h * 0.185, fx + w * 0.09, py + h * 0.045);
+    ctx.closePath();
+    inkFill(ctx, hair, lw);
+    ctx.beginPath();
+    ctx.arc(px - w * 0.03, py + h * 0.008, w * 0.05, 0, Math.PI * 2);
+    inkFill(ctx, app.jacketColor, lw * 0.85);
+  }
+  if (!isHooded && app.hairStyle === 'ponytail' && view === 'east') {
+    const px = w * 0.145;
+    const py = h * (hasCrownHat ? 0.168 : 0.135);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(px - w * 0.34, py - h * 0.005, px - w * 0.25, py + h * 0.23);
+    ctx.quadraticCurveTo(px - w * 0.08, py + h * 0.19, px + w * 0.06, py + h * 0.05);
     ctx.closePath();
     inkFill(ctx, hair, lw);
     ctx.beginPath();
@@ -2423,14 +3878,19 @@ function drawHeadFrontAccessories(
     return;
   }
   if (hat === 'hood') {
-    const j = app.jacketColor;
-    const jSh = shadeHex(j, 0.74);
+    const j = shadeHex(app.jacketColor, 0.88);
+    const jSh = shadeHex(app.jacketColor, 0.62);
+    const jHi = shadeHex(app.jacketColor, 1.04);
     if (view === 'north') {
       ctx.beginPath();
       ctx.ellipse(cx, h * 0.135, w * 0.45, h * 0.155, 0, 0, Math.PI * 2);
-      inkFill(ctx, j, lw);
-      ctx.strokeStyle = jSh;
-      ctx.lineWidth = lw;
+      const hg = ctx.createLinearGradient(cx - w * 0.42, 0, cx + w * 0.42, h * 0.28);
+      hg.addColorStop(0, jHi);
+      hg.addColorStop(0.55, j);
+      hg.addColorStop(1, jSh);
+      inkFill(ctx, hg, lw);
+      ctx.strokeStyle = 'rgba(20,16,15,0.45)';
+      ctx.lineWidth = lw * 0.9;
       ctx.beginPath();
       ctx.moveTo(cx, -h * 0.015);
       ctx.lineTo(cx, h * 0.285);
@@ -2444,7 +3904,20 @@ function drawHeadFrontAccessories(
       ctx.quadraticCurveTo(w * 0.62, h * 0.058, w * 0.5, h * 0.17);
       ctx.quadraticCurveTo(w * 0.52, h * 0.26, w * 0.42, h * 0.295);
       ctx.closePath();
-      inkFill(ctx, j, lw);
+      const hg = ctx.createLinearGradient(0, -h * 0.01, w * 0.9, h * 0.28);
+      hg.addColorStop(0, jSh);
+      hg.addColorStop(0.45, j);
+      hg.addColorStop(1, jHi);
+      inkFill(ctx, hg, lw);
+      // Soft cloth fold creases
+      ctx.strokeStyle = 'rgba(20,14,16,0.34)';
+      ctx.lineWidth = Math.max(1.0, lw * 0.68);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.14, h * 0.12);
+      ctx.quadraticCurveTo(w * 0.26, h * 0.16, w * 0.31, h * 0.25);
+      ctx.moveTo(w * 0.28, h * 0.02);
+      ctx.quadraticCurveTo(w * 0.34, h * 0.07, w * 0.44, h * 0.11);
+      ctx.stroke();
       // Inner hood lip rim
       ctx.strokeStyle = jSh;
       ctx.lineWidth = lw * 1.1;
@@ -2470,10 +3943,23 @@ function drawHeadFrontAccessories(
       // Punch clean oval opening around face so face, eyes, brows, nose & mouth stay 100% unobstructed
       ctx.moveTo(cx + openRx, openCy);
       ctx.ellipse(cx, openCy, openRx, openRy, 0, 0, Math.PI * 2, true);
-      ctx.fillStyle = j;
+      const hg = ctx.createLinearGradient(w * 0.14, 0, w * 0.88, h * 0.28);
+      hg.addColorStop(0, jHi);
+      hg.addColorStop(0.5, j);
+      hg.addColorStop(1, jSh);
+      ctx.fillStyle = hg;
       ctx.fill('evenodd');
       ctx.strokeStyle = INK;
       ctx.lineWidth = lw;
+      ctx.stroke();
+      // Soft fabric side fold lines & seam stitch so the hood matches painterly jacket texture
+      ctx.strokeStyle = 'rgba(20,14,16,0.32)';
+      ctx.lineWidth = Math.max(1.0, lw * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.16, h * 0.22);
+      ctx.quadraticCurveTo(w * 0.22, h * 0.16, w * 0.2, h * 0.09);
+      ctx.moveTo(w * 0.84, h * 0.22);
+      ctx.quadraticCurveTo(w * 0.78, h * 0.16, w * 0.8, h * 0.09);
       ctx.stroke();
       // Subtle inner hood rim shadow
       ctx.strokeStyle = jSh;
@@ -2571,15 +4057,33 @@ function drawTorsoBag(
 
   if (view === 'south') {
     if (isCross) {
-      ctx.strokeStyle = colSh;
-      ctx.lineWidth = lw * 2.1;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = lw * 2.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(w * 0.25, h * (lm.shoulderY + 0.01));
       ctx.lineTo(w * 0.74, h * (lm.hemY + 0.01));
       ctx.stroke();
-      roundRectPath(ctx, w * 0.72, h * (lm.hemY - 0.01), w * 0.21, h * (bagStyle === 'tote' ? 0.14 : 0.105), w * 0.04);
+      ctx.strokeStyle = colSh;
+      ctx.lineWidth = lw * 1.65;
+      ctx.stroke();
+      const bx = w * 0.72;
+      const by = h * (lm.hemY - 0.01);
+      const bw = w * 0.21;
+      const bh = h * (bagStyle === 'tote' ? 0.14 : 0.105);
+      roundRectPath(ctx, bx, by, bw, bh, w * 0.04);
       inkFill(ctx, col, lw);
+      // Flap crease + shaded bottom seam so bag looks worn/tactile, not a flat sticker
+      ctx.fillStyle = colSh;
+      ctx.globalAlpha = 0.42;
+      ctx.fillRect(bx + lw * 0.5, by + bh * 0.58, bw - lw, bh * 0.36);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(20,16,15,0.45)';
+      ctx.lineWidth = Math.max(1, lw * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(bx + bw * 0.14, by + bh * 0.42);
+      ctx.quadraticCurveTo(bx + bw * 0.5, by + bh * 0.52, bx + bw * 0.86, by + bh * 0.42);
+      ctx.stroke();
       return;
     }
     const strapW = w * 0.068;
@@ -2607,14 +4111,28 @@ function drawTorsoBag(
       const ph = h * (bagStyle === 'tote' ? 0.15 : 0.11);
       const px = w * (lm.torsoCx - 0.14);
       const py = h * (lm.hemY - 0.01);
-      ctx.strokeStyle = colSh;
-      ctx.lineWidth = lw * 1.8;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = lw * 2.3;
       ctx.beginPath();
       ctx.moveTo(w * lm.torsoCx, h * (lm.shoulderY + 0.01));
       ctx.lineTo(px + pw * 0.5, py);
       ctx.stroke();
+      ctx.strokeStyle = colSh;
+      ctx.lineWidth = lw * 1.4;
+      ctx.stroke();
       roundRectPath(ctx, px, py, pw, ph, w * 0.04);
       inkFill(ctx, col, lw);
+      // Flap seam & bottom fold shadow for tactile depth
+      ctx.fillStyle = colSh;
+      ctx.globalAlpha = 0.42;
+      ctx.fillRect(px + lw * 0.5, py + ph * 0.55, pw - lw, ph * 0.38);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(20,16,15,0.48)';
+      ctx.lineWidth = Math.max(1, lw * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(px + pw * 0.12, py + ph * 0.4);
+      ctx.quadraticCurveTo(px + pw * 0.5, py + ph * 0.52, px + pw * 0.88, py + ph * 0.4);
+      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.moveTo(w * (lm.shoulderL + 0.13), h * lm.shoulderY);
@@ -2707,20 +4225,38 @@ function drawTorsoBag(
   }
 }
 
-function getLightingTint(lighting: LightingOpts): { color: string; alpha: number } | null {
-  if (!lighting.applyWorldLighting) return null;
-  const mins = lighting.gameMinutes ?? START_GAME_MINUTES;
-  const hr = (((mins % 1440) + 1440) % 1440) / 60;
-  const theme = lighting.rimTheme || 'panel';
-  if (theme === 'panel') {
-    if (hr >= 20 || hr < 5) return { color: '#24304c', alpha: 0.24 };
-    if (hr >= 17) return { color: '#6b3e26', alpha: 0.14 };
-    if (hr < 8) return { color: '#8f6b47', alpha: 0.12 };
-    return { color: '#334155', alpha: 0.08 };
-  }
-  if (hr >= 20 || hr < 5) return { color: '#1b2845', alpha: 0.28 };
-  if (hr >= 17 || hr < 7.5) return { color: '#d97706', alpha: 0.11 };
-  return null;
+// ---------- Unified Global Painterly Surface & Atmospheric World Shading ----------
+
+function applyDirectionalWorldShading(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  lighting: LightingOpts,
+  mode: 'full' | 'bust',
+  lm: LandmarkSpec,
+  drawX: number,
+  drawY: number,
+  drawW: number,
+  drawH: number
+) {
+  if (lighting.applyWorldLighting === false) return;
+  applyCharacterSurfaceFX(ctx, W, H, {
+    theme: lighting.rimTheme || 'panel',
+    gameMinutes: lighting.gameMinutes,
+    season: lighting.season,
+    strength: mode === 'bust' ? 0.58 : 1.0,
+    bounds: { x: drawX, y: drawY, w: drawW, h: drawH },
+    chinAO:
+      mode === 'full'
+        ? {
+            x: drawX + drawW * lm.headCx,
+            y: drawY + drawH * (lm.chinY + 0.018),
+            r: drawW * 0.34
+          }
+        : undefined,
+    hemAOY: mode === 'full' ? drawY + drawH * lm.hemY : undefined,
+    floorAO: mode === 'full'
+  });
 }
 
 // ---------- Public Entrypoint (100% Authentic Bob's Burgers Art · ZERO Duplicate Limbs!) ----------
@@ -2740,73 +4276,98 @@ export function renderHeroDirectional(
   const base = ensureBaseLoaded(genderKey, view);
   if (!base) return false;
 
-  const body = getRecoloredBody(base, genderKey, view, app);
+  const rig = getRiggedParts(base, genderKey, view, app);
   const lm = LANDMARKS[genderKey][view];
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.clearRect(0, 0, W, H);
 
-  const archScale =
-    app.faceArchetype === 'slim'
-      ? 0.94
-      : app.faceArchetype === 'square'
-      ? 1.05
-      : app.faceArchetype === 'round'
-      ? 1.03
-      : 1.0;
+  // Draw helper that maps padded warped part canvases seamlessly onto original [0..drawW, 0..drawH] coords
+  const drawPadded = (
+    img: HTMLCanvasElement,
+    dw: number,
+    dh: number,
+    sy0 = 0,
+    shSrc = img.height,
+    dyDst = 0,
+    dhDst = dh
+  ) => {
+    const padDst = dw * WARP_PAD_FACTOR;
+    ctx.drawImage(img, 0, sy0, img.width, shSrc, -padDst, dyDst, dw + padDst * 2, dhDst);
+  };
 
   // BUST (Bathroom Mirror Closeup)
   if (mode === 'bust') {
     const targetH = H * 1.54;
-    const targetW = targetH * base.aspect * archScale;
+    const targetW = targetH * base.aspect;
     const dx = (W - targetW) * 0.5;
     const br = Math.sin(t * 2.1);
     const dy = H * 0.14 + br * H * 0.005;
-    const lw = Math.max(1.8, targetW * 0.015);
+    const lw = Math.max(2.2, targetW * 0.017);
     const neckPx = targetW * lm.headCx;
     const neckPy = targetH * lm.neckCutY;
-    const srcNeck = Math.round(body.height * lm.neckCutY);
+    const srcNeck = Math.round(rig.bodyWarped.height * lm.neckCutY);
 
     ctx.save();
     ctx.translate(dx, dy);
-    // 1) Behind-hair MUST render FIRST (behind torso & clothes — NEVER over chest/shirt/suspenders!)
     const headTilt = Math.sin(t * 0.85) * 0.025;
+    // 1) Behind-hair scaled to match head shape
     ctx.save();
     ctx.translate(neckPx, neckPy);
     ctx.rotate(headTilt);
+    ctx.scale(rig.headAvgSx, rig.headHScale);
     ctx.translate(-neckPx, -neckPy);
     drawBehindHair(ctx, targetW, targetH, lm, genderKey, 'south', app, lw);
     ctx.restore();
-    // 2) Torso & bag
-    ctx.drawImage(body, 0, srcNeck, body.width, body.height - srcNeck, 0, neckPy, targetW, targetH - neckPy);
+    // 2) Warped torso & bag
+    drawPadded(
+      rig.bodyWarped,
+      targetW,
+      targetH,
+      srcNeck,
+      rig.bodyWarped.height - srcNeck,
+      neckPy,
+      targetH - neckPy
+    );
+    ctx.save();
+    ctx.translate(targetW * lm.torsoCx, 0);
+    ctx.scale(rig.torsoAvgSx, 1);
+    ctx.translate(-targetW * lm.torsoCx, 0);
     drawTorsoBag(ctx, targetW, targetH, lm, genderKey, 'south', app, lw);
-    // 3) Head tilting gently on neck pivot + front accessories
+    ctx.restore();
+    // 3) Warped head + scaled front accessories
+    ctx.save();
     ctx.translate(neckPx, neckPy);
     ctx.rotate(headTilt);
+    ctx.scale(1, rig.headHScale);
     ctx.translate(-neckPx, -neckPy);
-    ctx.drawImage(body, 0, 0, body.width, srcNeck + 2, 0, 0, targetW, neckPy + 2);
-    drawHeadFrontAccessories(ctx, targetW, targetH, lm, genderKey, 'south', app, t, lw);
+    drawPadded(rig.bodyWarped, targetW, targetH, 0, srcNeck + 2, 0, neckPy + 2);
+    ctx.save();
+    ctx.translate(neckPx, 0);
+    ctx.scale(rig.headAvgSx, 1);
+    ctx.translate(-neckPx, 0);
+    drawHeadFrontAccessories(ctx, targetW, targetH, lm, genderKey, 'south', app, t, lw / Math.sqrt(rig.headAvgSx));
     ctx.restore();
+    ctx.restore();
+    ctx.restore();
+    applyDirectionalWorldShading(ctx, W, H, lighting, 'bust', lm, dx, dy, targetW, targetH);
     return true;
   }
 
-  // FULL BODY — Articulated Authentic Bob's Burgers Paper-Doll Rig (EXACTLY 1 Head, 1 Torso, 2 Arms, 2 Legs!)
-  const rig = getRiggedParts(base, genderKey, view, app);
+  // FULL BODY — Articulated Authentic Bob's Burgers Paper-Doll Rig with live head/build/shape warping!
   const groundY = H * 0.94;
-  const drawH = H * 0.86;
-  const drawW = drawH * base.aspect * archScale;
-  const lw = Math.max(1.5, drawW * 0.018);
+  const drawH = H * 0.86 * rig.buildHScale;
+  const drawW = drawH * base.aspect / rig.buildHScale;
+  const lw = Math.max(2.0, drawW * 0.02);
 
   const br = Math.sin(t * 2.2);
-  // Ground-locked upright stroll tempo: 0.34s/step (2.93 steps/s) matches stride & footstep audio 1:1!
   const walkP = t * 9.2;
   const sinW = Math.sin(walkP);
   const absW = Math.abs(sinW);
 
-  // Dynamic grounded 2-layer ellipse shadow (widens slightly across wide V-stride, zero shadowBlur!)
   if (!hideGroundShadow) {
     const pulse = isMoving ? 1 + absW * 0.14 : 1 - br * 0.02;
-    const rx = Math.max(16, drawW * 0.44 * pulse);
+    const rx = Math.max(16, drawW * 0.44 * rig.torsoAvgSx * pulse);
     const ry = Math.max(4, H * 0.025);
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.beginPath();
@@ -2818,7 +4379,6 @@ export function renderHeroDirectional(
     ctx.fill();
   }
 
-  // Exact planted-foot hip drop: legLen*(1-cos(0.36)) ≈ 0.023*drawH keeps stance foot glued to groundY!
   const bob = isMoving ? absW * drawH * 0.023 : br * drawH * 0.005;
   const bodyTilt = isMoving
     ? (view === 'east' ? 0.008 : 0) + sinW * 0.008
@@ -2854,7 +4414,7 @@ export function renderHeroDirectional(
     if (rot !== 0) ctx.rotate(rot);
     if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
     ctx.translate(-px, -py);
-    ctx.drawImage(img, 0, 0, drawW, drawH);
+    drawPadded(img, drawW, drawH);
     ctx.restore();
   };
 
@@ -2865,13 +4425,19 @@ export function renderHeroDirectional(
   ctx.scale(breathX, breathY);
   ctx.translate(-drawW * 0.5, -drawH + bob);
 
-  // Back-of-torso side backpack stays pinned to torso
+  // Back-of-torso side backpack stays pinned to torso width
+  ctx.save();
+  ctx.translate(drawW * lm.torsoCx, 0);
+  ctx.scale(rig.torsoAvgSx, 1);
+  ctx.translate(-drawW * lm.torsoCx, 0);
   drawBehindBag(ctx, drawW, drawH, lm, genderKey, view, app, lw);
+  ctx.restore();
 
   // Back hair swings smoothly with head + lagged inertia
   ctx.save();
   ctx.translate(neckPx, neckPy + headDy);
   ctx.rotate(headRot + hairSway);
+  ctx.scale(rig.headAvgSx, rig.headHScale);
   ctx.translate(-neckPx, -neckPy);
   drawBehindHair(ctx, drawW, drawH, lm, genderKey, view, app, lw);
   ctx.restore();
@@ -2899,99 +4465,64 @@ export function renderHeroDirectional(
     if (rootRot !== 0) ctx.rotate(rootRot);
     if (rootSx !== 1 || rootSy !== 1) ctx.scale(rootSx, rootSy);
     ctx.translate(-rpx, -rpy);
-    ctx.drawImage(upper, 0, 0, drawW, drawH);
-    // Child segment rotates around elbow / knee locked inside parent matrix!
+    drawPadded(upper, drawW, drawH);
     ctx.translate(jpx, jpy);
     if (jointRot !== 0) ctx.rotate(jointRot);
     if (lowerSx !== 1 || lowerSy !== 1) ctx.scale(lowerSx, lowerSy);
     ctx.translate(-jpx, -jpy);
-    ctx.drawImage(lower, 0, 0, drawW, drawH);
+    drawPadded(lower, drawW, drawH);
     ctx.restore();
   };
 
   if (view === 'east') {
-    // Ground-locked upright 2-bone side-profile walk (2.93 steps/s * 0.254*drawH = 0.744*drawH/s!)
     const armSwingF = isMoving ? sinW * 0.3 : Math.sin(t * 2.2 - 0.45) * 0.028;
     const armSwingB = isMoving ? -sinW * 0.3 : -Math.sin(t * 2.2 - 0.45) * 0.025;
-    // Relaxed pendulum curve — gentle forward elbow bend, NO stiff jogging L-arms!
-    const elbowBendF = isMoving
-      ? -0.05 - Math.max(0, -armSwingF) * 0.46
-      : -0.05;
-    const elbowBendB = isMoving
-      ? -0.05 - Math.max(0, -armSwingB) * 0.46
-      : -0.05;
-
+    const elbowBendF = isMoving ? -0.05 - Math.max(0, -armSwingF) * 0.46 : -0.05;
+    const elbowBendB = isMoving ? -0.05 - Math.max(0, -armSwingB) * 0.46 : -0.05;
     const legSwing = isMoving ? sinW * 0.36 : 0;
-    // Knee bends smoothly ONLY while passing back->front; straightens to 0 at heel-strike & weight-bearing stance!
     const kneeBendF = isMoving ? Math.max(0, Math.cos(walkP + 0.18)) * 0.34 : 0;
     const kneeBendB = isMoving ? Math.max(0, Math.cos(walkP + Math.PI + 0.18)) * 0.34 : 0;
 
-    // 1) Far 2-bone arm (shaded, opposite phase -> EXACTLY 2 arms total!)
-    drawTwoBone(
-      rig.upperArmR,
-      rig.forearmR,
-      rig.armRPivot,
-      rig.elbowRPivot,
-      armSwingB,
-      elbowBendB
-    );
+    drawTwoBone(rig.upperArmR, rig.forearmR, rig.armRPivot, rig.elbowRPivot, armSwingB, elbowBendB);
 
-    // 2) Legs (idle = untouched standing pair | walk = grounded natural 2-bone stroll!)
     if (!isMoving) {
-      ctx.drawImage(rig.legsIdle, 0, 0, drawW, drawH);
+      drawPadded(rig.legsIdle, drawW, drawH);
     } else {
-      drawTwoBone(
-        rig.thighR,
-        rig.calfR,
-        rig.legRPivot,
-        rig.kneeRPivot,
-        legSwing,
-        kneeBendB
-      );
-      drawTwoBone(
-        rig.thighL,
-        rig.calfL,
-        rig.legLPivot,
-        rig.kneeLPivot,
-        -legSwing,
-        kneeBendF
-      );
+      drawTwoBone(rig.thighR, rig.calfR, rig.legRPivot, rig.kneeRPivot, legSwing, kneeBendB);
+      drawTwoBone(rig.thighL, rig.calfL, rig.legLPivot, rig.kneeLPivot, -legSwing, kneeBendF);
     }
 
-    // 3) Torso (arm slot seamlessly filled -> zero hole, zero duplicate arm!)
-    ctx.drawImage(rig.torso, 0, 0, drawW, drawH);
+    drawPadded(rig.torso, drawW, drawH);
 
-    // Skirt sways subtly over the bending legs while walking
     if (rig.skirt && isMoving) {
       drawPartPivot(rig.skirt, [0.55, rig.skirtPivotY], -sinW * 0.06);
     }
+    ctx.save();
+    ctx.translate(drawW * lm.torsoCx, 0);
+    ctx.scale(rig.torsoAvgSx, 1);
+    ctx.translate(-drawW * lm.torsoCx, 0);
     drawTorsoBag(ctx, drawW, drawH, lm, genderKey, view, app, lw);
+    ctx.restore();
 
-    // 4) Head + all accessories
     ctx.save();
     ctx.translate(neckPx, neckPy + headDy);
     ctx.rotate(headRot);
+    ctx.scale(1, rig.headHScale);
     ctx.translate(-neckPx, -neckPy);
-    ctx.drawImage(rig.head, 0, 0, drawW, drawH);
-    drawHeadFrontAccessories(ctx, drawW, drawH, lm, genderKey, view, app, t, lw);
+    drawPadded(rig.head, drawW, drawH);
+    ctx.save();
+    ctx.translate(neckPx, 0);
+    ctx.scale(rig.headAvgSx, 1);
+    ctx.translate(-neckPx, 0);
+    drawHeadFrontAccessories(ctx, drawW, drawH, lm, genderKey, view, app, t, lw / Math.sqrt(rig.headAvgSx));
+    ctx.restore();
     ctx.restore();
 
-    // 5) Real front 2-bone arm (elbow bends forward dynamically!)
-    drawTwoBone(
-      rig.upperArmL,
-      rig.forearmL,
-      rig.armLPivot,
-      rig.elbowLPivot,
-      armSwingF,
-      elbowBendF
-    );
+    drawTwoBone(rig.upperArmL, rig.forearmL, rig.armLPivot, rig.elbowLPivot, armSwingF, elbowBendF);
   } else {
-    // FRONT / BACK (south / north) — 2-bone foreshortened elbow & knee bending!
     const armPumpL = isMoving ? Math.max(0, sinW) : 0;
     const armPumpR = isMoving ? Math.max(0, -sinW) : 0;
-    const armRotL = isMoving
-      ? -armPumpL * 0.1
-      : -Math.sin(t * 2.4 - 0.5) * 0.028 - 0.01;
+    const armRotL = isMoving ? -armPumpL * 0.1 : -Math.sin(t * 2.4 - 0.5) * 0.028 - 0.01;
     const armRotR = isMoving
       ? armPumpR * 0.1
       : Math.sin(t * 2.4 - 0.5) * 0.028 + 0.01;
@@ -3048,8 +4579,13 @@ export function renderHeroDirectional(
     }
 
     // 3) Torso (zero arms baked in!)
-    ctx.drawImage(rig.torso, 0, 0, drawW, drawH);
+    drawPadded(rig.torso, drawW, drawH);
+    ctx.save();
+    ctx.translate(drawW * lm.torsoCx, 0);
+    ctx.scale(rig.torsoAvgSx, 1);
+    ctx.translate(-drawW * lm.torsoCx, 0);
     drawTorsoBag(ctx, drawW, drawH, lm, genderKey, view, app, lw);
+    ctx.restore();
 
     // 4) Left & right 2-bone arms with bending elbows!
     drawTwoBone(
@@ -3085,23 +4621,32 @@ export function renderHeroDirectional(
     ctx.save();
     ctx.translate(neckPx, neckPy + headDy);
     ctx.rotate(headRot);
+    ctx.scale(1, rig.headHScale);
     ctx.translate(-neckPx, -neckPy);
-    ctx.drawImage(rig.head, 0, 0, drawW, drawH);
-    drawHeadFrontAccessories(ctx, drawW, drawH, lm, genderKey, view, app, t, lw);
+    drawPadded(rig.head, drawW, drawH);
+    ctx.save();
+    ctx.translate(neckPx, 0);
+    ctx.scale(rig.headAvgSx, 1);
+    ctx.translate(-neckPx, 0);
+    drawHeadFrontAccessories(ctx, drawW, drawH, lm, genderKey, view, app, t, lw / Math.sqrt(rig.headAvgSx));
+    ctx.restore();
     ctx.restore();
   }
 
   ctx.restore(); // root
 
-  const tint = getLightingTint(lighting);
-  if (tint) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = tint.alpha;
-    ctx.fillStyle = tint.color;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
+  applyDirectionalWorldShading(
+    ctx,
+    W,
+    H,
+    lighting,
+    'full',
+    lm,
+    W * 0.5 - drawW * 0.5,
+    groundY - drawH + bob,
+    drawW,
+    drawH
+  );
 
   return true;
 }

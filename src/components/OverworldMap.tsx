@@ -2910,6 +2910,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     npcTileY={npc.y}
                     playerPosRef={posRef}
                     trackPlayer={!(isPista && (pistaPhase === 'walking_left' || pistaPhase === 'walking_up'))}
+                    rimTheme={zone.ambientTheme}
+                    gameMinutes={gameMinutes}
+                    season={season}
                   />
                 </div>
               ) : (
@@ -2918,6 +2921,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   npcId={npc.id}
                   facing={npcFacing}
                   size={npc.spriteVariant === 'pigeon' ? 38 : 46}
+                  rimTheme={zone.ambientTheme}
+                  gameMinutes={gameMinutes}
+                  season={season}
                 />
               )}
             </div>

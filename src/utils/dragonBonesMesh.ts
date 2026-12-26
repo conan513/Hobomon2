@@ -2,12 +2,8 @@
 // Renders high-res 2D cartoon characters with Linear Blend Skinning (LBS) over shared vertices
 // so joints bend smoothly and continuously without ever tearing, gapping, or falling apart.
 
-import {
-  DEFAULT_SEASON,
-  START_GAME_MINUTES,
-  SeasonId,
-  getTimeOfDayLighting
-} from './timeOfDay';
+import { SeasonId } from './timeOfDay';
+import { applyCharacterSurfaceFX } from './characterSurfaceFX';
 
 export type CartoonAnimState = 'idle' | 'lunge' | 'hit' | 'happy';
 export type CartoonLightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
@@ -1068,103 +1064,15 @@ export function renderArmatureFrame(
     armature.spec.drawPropsOverlay(targetCtx, deformedBoneMats, size, t, opts.isShiny, opts.animState);
   }
 
-  // 6) Exact same atmospheric lighting rules as the player (atmosphericGrade.ts + timeOfDay.ts)
+  // 6) Global unified painterly surface & atmospheric lighting overlay (matches player & NPCs 1:1)
   // Masked strictly to opaque character pixels via source-atop so silhouettes stay crystal clean!
-  if (opts.applyWorldLighting) {
-    const theme = opts.rimTheme ?? 'panel';
-    const tod = getTimeOfDayLighting(
-      opts.gameMinutes ?? START_GAME_MINUTES,
-      opts.season ?? DEFAULT_SEASON
-    );
-    const isNight = tod.exteriorDayMix < 0.35;
-
-    targetCtx.save();
-    targetCtx.globalCompositeOperation = 'source-atop';
-
-    // Theme-matched warm overhead sconce / skylight & cool lower terrazzo bounce shadow
-    let topR = 216;
-    let topG = 166;
-    let topB = 104;
-    let topA = 0.14;
-    let botR = 64;
-    let botG = 72;
-    let botB = 68;
-    let botA = 0.19;
-
-    if (theme === 'panel') {
-      // Matches atmosphericGrade.ts WARM_R/G/B (216,166,104) & COOL_R/G/B (64,72,68)
-      topA = 0.15;
-      botA = 0.20;
-    } else if (theme === 'urban') {
-      topR = tod.beamColor.r;
-      topG = tod.beamColor.g;
-      topB = tod.beamColor.b;
-      topA = isNight ? 0.18 : 0.14;
-      botR = tod.extSkyBottom.r;
-      botG = tod.extSkyBottom.g;
-      botB = tod.extSkyBottom.b;
-      botA = isNight ? 0.24 : 0.16;
-    } else if (theme === 'industrial') {
-      topR = 255;
-      topG = 157;
-      topB = 84;
-      topA = 0.18;
-      botR = 48;
-      botG = 54;
-      botB = 66;
-      botA = 0.22;
-    } else if (theme === 'steppe') {
-      topR = tod.beamColor.r;
-      topG = tod.beamColor.g;
-      topB = tod.beamColor.b;
-      topA = 0.15;
-      botR = 72;
-      botG = 80;
-      botB = 72;
-      botA = 0.16;
-    } else {
-      // mystic
-      topR = 110;
-      topG = 242;
-      topB = 226;
-      topA = 0.18;
-      botR = 32;
-      botG = 40;
-      botB = 64;
-      botA = 0.26;
-    }
-
-    const vGrad = targetCtx.createLinearGradient(0, size * 0.06, 0, size * 0.96);
-    vGrad.addColorStop(0, `rgba(${topR}, ${topG}, ${topB}, ${topA.toFixed(3)})`);
-    vGrad.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
-    vGrad.addColorStop(1, `rgba(${botR}, ${botG}, ${botB}, ${botA.toFixed(3)})`);
-    targetCtx.fillStyle = vGrad;
-    targetCtx.fillRect(0, 0, size, size);
-
-    // Subtle directional rim highlight along the lit shoulder/head side matching HeroCustomSprite
-    const rimGrad = targetCtx.createLinearGradient(0, size * 0.12, size, size * 0.55);
-    if (theme === 'mystic') {
-      rimGrad.addColorStop(0, 'rgba(110, 242, 226, 0.20)');
-    } else if (theme === 'industrial') {
-      rimGrad.addColorStop(0, 'rgba(255, 168, 92, 0.22)');
-    } else if (isNight && theme !== 'panel') {
-      rimGrad.addColorStop(0, 'rgba(148, 197, 255, 0.18)');
-    } else {
-      rimGrad.addColorStop(0, 'rgba(245, 176, 79, 0.20)');
-    }
-    rimGrad.addColorStop(0.28, 'rgba(0, 0, 0, 0)');
-    rimGrad.addColorStop(0.75, 'rgba(26, 28, 31, 0.10)');
-    rimGrad.addColorStop(1, 'rgba(18, 22, 32, 0.18)');
-    targetCtx.fillStyle = rimGrad;
-    targetCtx.fillRect(0, 0, size, size);
-
-    // Soften stark black/white dynamic range into moody Eastern-European world shadows
-    const shadeAlpha = theme === 'panel' ? 0.10 : isNight ? 0.18 : 0.06;
-    targetCtx.fillStyle = `rgba(26, 28, 31, ${shadeAlpha.toFixed(3)})`;
-    targetCtx.fillRect(0, 0, size, size);
-
-    targetCtx.restore();
-  }
+  applyCharacterSurfaceFX(targetCtx, size, size, {
+    theme: opts.rimTheme ?? 'panel',
+    gameMinutes: opts.gameMinutes,
+    season: opts.season,
+    strength: opts.applyWorldLighting ? 1.0 : 0.42,
+    floorAO: Boolean(opts.applyWorldLighting)
+  });
 
   targetCtx.restore();
 

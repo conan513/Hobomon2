@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { Shuffle } from 'lucide-react';
 import {
   BagStyleId,
+  BodyBuildId,
+  BodyShapeId,
   BottomStyleId,
   FaceArchetypeId,
   HairStyleId,
   HatStyleId,
+  HeadShapeId,
   HeroGender,
   PlayerAppearance
 } from '../types/game';
@@ -82,10 +85,46 @@ export const FEMALE_BAG_STYLES: { id: BagStyleId; label: string }[] = [
 
 export const FACE_ARCHETYPES: { id: FaceArchetypeId; label: string }[] = [
   { id: 'classic', label: 'Alap' },
-  { id: 'slim', label: 'Karcsú' },
+  { id: 'slim', label: 'Hosszúkás' },
   { id: 'square', label: 'Szögletes' },
   { id: 'round', label: 'Kerek' }
 ];
+
+export const HEAD_SHAPES: { id: HeadShapeId; label: string }[] = [
+  { id: 'classic', label: 'Alap' },
+  { id: 'slim', label: 'Hosszúkás' },
+  { id: 'round', label: 'Kerek' },
+  { id: 'square', label: 'Szögletes' },
+  { id: 'pear', label: 'Körte' },
+  { id: 'heart', label: 'Szív' },
+  { id: 'wide', label: 'Széles' }
+];
+
+export const BODY_BUILDS: { id: BodyBuildId; label: string }[] = [
+  { id: 'skinny', label: 'Vékony' },
+  { id: 'normal', label: 'Átlagos' },
+  { id: 'athletic', label: 'Sportos' },
+  { id: 'chubby', label: 'Telt' },
+  { id: 'stocky', label: 'Zömök' },
+  { id: 'heavy', label: 'Termetes' }
+];
+
+export const BODY_SHAPES: { id: BodyShapeId; label: string }[] = [
+  { id: 'balanced', label: 'Kiegyensúlyozott' },
+  { id: 'inverted_triangle', label: 'V-alak' },
+  { id: 'pear', label: 'A-alak' },
+  { id: 'rectangle', label: 'Téglalap' },
+  { id: 'apple', label: 'Alma' },
+  { id: 'hourglass', label: 'Homokóra' }
+];
+
+function headShapeToLegacyArchetype(shape: HeadShapeId): FaceArchetypeId {
+  if (shape === 'classic' || shape === 'slim' || shape === 'round' || shape === 'square') {
+    return shape;
+  }
+  if (shape === 'heart') return 'slim';
+  return 'round';
+}
 
 export const EXPRESSION_STYLES: { id: NonNullable<PlayerAppearance['expression']>; label: string }[] = [
   { id: 'gentle', label: 'Kedves' },
@@ -153,11 +192,17 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
   const randomizeAppearance = () => {
     soundFx.playSelect();
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    const randHead = pick(HEAD_SHAPES).id;
+    const randBuild = pick(BODY_BUILDS).id;
+    const randShape = pick(BODY_SHAPES).id;
     if (isFemale) {
       onChange({
         ...current,
         gender: 'lány',
-        faceArchetype: pick(FACE_ARCHETYPES).id,
+        headShape: randHead,
+        faceArchetype: headShapeToLegacyArchetype(randHead),
+        bodyBuild: randBuild,
+        bodyShape: randShape,
         skinTone: pick(SKIN_SWATCHES),
         hairStyle: pick(FEMALE_HAIR_STYLES).id,
         hairColor: pick(FEMALE_HAIR_SWATCHES),
@@ -178,7 +223,10 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
     onChange({
       ...current,
       gender: 'fiú',
-      faceArchetype: pick(FACE_ARCHETYPES).id,
+      headShape: randHead,
+      faceArchetype: headShapeToLegacyArchetype(randHead),
+      bodyBuild: randBuild,
+      bodyShape: randShape,
       skinTone: pick(SKIN_SWATCHES),
       hairStyle: pick(HAIR_STYLES).id,
       hairColor: pick(HAIR_SWATCHES),
@@ -274,25 +322,83 @@ export const AppearanceCustomizerPanel: React.FC<AppearanceCustomizerPanelProps>
           </div>
 
           <div className="space-y-1">
-            <span className="text-slate-400">Arcforma</span>
+            <span className="text-slate-400">Fejforma</span>
             <div className="flex flex-wrap gap-1">
-              {FACE_ARCHETYPES.map((fa) => (
-                <button
-                  key={fa.id}
-                  type="button"
-                  onClick={() => {
-                    soundFx.playSelect();
-                    patch({ faceArchetype: fa.id });
-                  }}
-                  className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
-                    (current.faceArchetype || (isFemale ? 'slim' : 'classic')) === fa.id
-                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
-                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  {fa.label}
-                </button>
-              ))}
+              {HEAD_SHAPES.map((hs) => {
+                const activeHead = current.headShape || current.faceArchetype || (isFemale ? 'slim' : 'classic');
+                return (
+                  <button
+                    key={hs.id}
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      patch({
+                        headShape: hs.id,
+                        faceArchetype: headShapeToLegacyArchetype(hs.id)
+                      });
+                    }}
+                    className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                      activeHead === hs.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    {hs.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-slate-400">Testalkat</span>
+            <div className="flex flex-wrap gap-1">
+              {BODY_BUILDS.map((bb) => {
+                const activeBuild = current.bodyBuild || 'normal';
+                return (
+                  <button
+                    key={bb.id}
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      patch({ bodyBuild: bb.id });
+                    }}
+                    className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                      activeBuild === bb.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    {bb.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-slate-400">Testforma</span>
+            <div className="flex flex-wrap gap-1">
+              {BODY_SHAPES.map((bs) => {
+                const activeShape = current.bodyShape || (isFemale ? 'hourglass' : 'balanced');
+                return (
+                  <button
+                    key={bs.id}
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      patch({ bodyShape: bs.id });
+                    }}
+                    className={`px-2 py-1 border text-[11px] transition-colors cursor-pointer ${
+                      activeShape === bs.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    {bs.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

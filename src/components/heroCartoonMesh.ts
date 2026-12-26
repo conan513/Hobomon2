@@ -1,10 +1,6 @@
-import { FaceArchetypeId, PlayerAppearance } from '../types/game';
-import {
-  DEFAULT_SEASON,
-  START_GAME_MINUTES,
-  SeasonId,
-  getTimeOfDayLighting
-} from '../utils/timeOfDay';
+import { BodyBuildId, BodyShapeId, HeadShapeId, PlayerAppearance } from '../types/game';
+import { SeasonId } from '../utils/timeOfDay';
+import { applyCharacterSurfaceFX } from '../utils/characterSurfaceFX';
 import { HeroDir4, HeroDir8, toDir4 } from './hero16BitSprite';
 
 export type HeroLightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
@@ -913,20 +909,81 @@ const HERO_BASE_SPECS: Record<HeroRigKey, HeroBaseSpec> = {
   }
 };
 
-function resolveHeroRig(gender: PlayerAppearance['gender'], arch: FaceArchetypeId | undefined): {
+function resolveHeroRig(app: PlayerAppearance): {
   spec: HeroBaseSpec;
   widthScale: number;
+  heightScale: number;
 } {
+  const gender = app.gender;
+  const headShape: HeadShapeId = app.headShape || (app.faceArchetype as HeadShapeId) || (gender === 'lány' ? 'slim' : 'classic');
+  const bodyBuild: BodyBuildId = app.bodyBuild || 'normal';
+  const bodyShape: BodyShapeId = app.bodyShape || (gender === 'lány' ? 'hourglass' : 'balanced');
+
+  const buildWMap: Record<BodyBuildId, number> = {
+    skinny: 0.87,
+    normal: 1.0,
+    athletic: 1.06,
+    chubby: 1.15,
+    stocky: 1.2,
+    heavy: 1.28
+  };
+  const buildHMap: Record<BodyBuildId, number> = {
+    skinny: 1.03,
+    normal: 1.0,
+    athletic: 1.02,
+    chubby: 0.98,
+    stocky: 0.92,
+    heavy: 0.99
+  };
+  const shapeWMap: Record<BodyShapeId, number> = {
+    balanced: 1.0,
+    inverted_triangle: 1.05,
+    pear: 1.04,
+    rectangle: 1.06,
+    apple: 1.1,
+    hourglass: 1.03
+  };
+  const bw = (buildWMap[bodyBuild] ?? 1.0) * (shapeWMap[bodyShape] ?? 1.0);
+  const bh = buildHMap[bodyBuild] ?? 1.0;
+
   if (gender === 'lány') {
-    if (arch === 'round') return { spec: HERO_BASE_SPECS.girl_round, widthScale: 1.0 };
-    if (arch === 'square') return { spec: HERO_BASE_SPECS.girl_round, widthScale: 1.04 };
-    if (arch === 'classic') return { spec: HERO_BASE_SPECS.girl_round, widthScale: 0.94 };
-    return { spec: HERO_BASE_SPECS.girl_slim, widthScale: 1.0 };
+    if (headShape === 'round' || headShape === 'wide' || headShape === 'pear') {
+      return {
+        spec: HERO_BASE_SPECS.girl_round,
+        widthScale: (headShape === 'wide' ? 1.06 : 1.0) * bw,
+        heightScale: bh
+      };
+    }
+    if (headShape === 'square') {
+      return { spec: HERO_BASE_SPECS.girl_round, widthScale: 1.04 * bw, heightScale: bh };
+    }
+    if (headShape === 'classic') {
+      return { spec: HERO_BASE_SPECS.girl_round, widthScale: 0.94 * bw, heightScale: bh };
+    }
+    return {
+      spec: HERO_BASE_SPECS.girl_slim,
+      widthScale: (headShape === 'heart' ? 1.02 : 1.0) * bw,
+      heightScale: bh
+    };
   }
-  if (arch === 'square') return { spec: HERO_BASE_SPECS.boy_square, widthScale: 1.0 };
-  if (arch === 'round') return { spec: HERO_BASE_SPECS.boy_round, widthScale: 1.0 };
-  if (arch === 'slim') return { spec: HERO_BASE_SPECS.boy_classic, widthScale: 0.92 };
-  return { spec: HERO_BASE_SPECS.boy_classic, widthScale: 1.0 };
+  if (headShape === 'square') {
+    return { spec: HERO_BASE_SPECS.boy_square, widthScale: bw, heightScale: bh };
+  }
+  if (headShape === 'round' || headShape === 'wide' || headShape === 'pear') {
+    return {
+      spec: HERO_BASE_SPECS.boy_round,
+      widthScale: (headShape === 'wide' ? 1.06 : 1.0) * bw,
+      heightScale: bh
+    };
+  }
+  if (headShape === 'slim' || headShape === 'heart') {
+    return {
+      spec: HERO_BASE_SPECS.boy_classic,
+      widthScale: (headShape === 'heart' ? 0.96 : 0.92) * bw,
+      heightScale: bh
+    };
+  }
+  return { spec: HERO_BASE_SPECS.boy_classic, widthScale: bw, heightScale: bh };
 }
 
 // ---- Math & Color helpers ----
@@ -1339,7 +1396,74 @@ function getRecoloredTexture(base: BuiltHeroBase, app: PlayerAppearance): Cached
     b * (1 - amt) + 78 * amt
   ];
 
-  // Pass 1: Semantic recoloring + dusty atmospheric color grading
+  // Precompute a solid-hair-core mask (5x5 erosion rejecting thin AA brown lines adjacent to ink/skin)
+  // so anti-aliased face, nose, ear, and jaw outlines NEVER get tinted by hair color changes.
+  const pxCount = w * h;
+  const rawHair = new Uint8Array(pxCount);
+  const rawSkin = new Uint8Array(pxCount);
+  const rawInk = new Uint8Array(pxCount);
+  for (let i = 0; i < src.length; i += 4) {
+    const pxIdx = i >> 2;
+    if (src[i + 3] < 160) continue;
+    const [hue, sat, lit] = rgbToHsl(src[i], src[i + 1], src[i + 2]);
+    if (lit < 0.215) {
+      rawInk[pxIdx] = 1;
+    } else if (hue >= 8 && hue <= 36 && sat > 0.26 && lit > 0.54 && lit <= 0.92) {
+      rawSkin[pxIdx] = 1;
+    } else if (hue >= 12 && hue <= 44 && sat > 0.24 && lit >= 0.215 && lit <= 0.46) {
+      rawHair[pxIdx] = 1;
+    }
+  }
+
+  const hairMask = new Uint8Array(pxCount);
+  const queue: number[] = [];
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      const idx = y * w + x;
+      if (!rawHair[idx]) continue;
+      let hairN = 0;
+      let touchesSkin = false;
+      for (let dy = -2; dy <= 2 && !touchesSkin; dy++) {
+        const row = (y + dy) * w;
+        for (let dx = -2; dx <= 2; dx++) {
+          const nIdx = row + (x + dx);
+          if (rawSkin[nIdx]) {
+            touchesSkin = true;
+            break;
+          }
+          if (rawHair[nIdx]) hairN++;
+        }
+      }
+      if (!touchesSkin && hairN >= 19) {
+        hairMask[idx] = 1;
+        queue.push(idx);
+      }
+    }
+  }
+  // Constrained 2-step expansion to fill true hair interior edges without crossing dark ink or skin
+  const distArr = new Uint8Array(pxCount);
+  for (let qi = 0; qi < queue.length; qi++) {
+    const idx = queue[qi];
+    const d = distArr[idx];
+    if (d >= 2) continue;
+    const x = idx % w;
+    const y = (idx - x) / w;
+    const neighbors = [
+      x > 0 ? idx - 1 : -1,
+      x < w - 1 ? idx + 1 : -1,
+      y > 0 ? idx - w : -1,
+      y < h - 1 ? idx + w : -1
+    ];
+    for (let ni = 0; ni < 4; ni++) {
+      const n = neighbors[ni];
+      if (n < 0 || hairMask[n] || !rawHair[n] || rawInk[n] || rawSkin[n]) continue;
+      hairMask[n] = 1;
+      distArr[n] = d + 1;
+      queue.push(n);
+    }
+  }
+
+  // Pass 1: Semantic recoloring + crisp Bob's Burgers dark espresso ink outlines
   for (let i = 0; i < src.length; i += 4) {
     const pxIdx = i >> 2;
     const a = src[i + 3];
@@ -1351,12 +1475,13 @@ function getRecoloredTexture(base: BuiltHeroBase, app: PlayerAppearance): Cached
     const b = src[i + 2];
     const [hue, sat, lit] = rgbToHsl(r, g, b);
 
-    // Soften stark jet-black ink lines into warm dusty charcoal matching hallway outlines
-    if (lit < 0.195) {
+    // Preserve bold, crisp Bob's Burgers black ink outlines (#14100f)
+    if (lit < 0.215) {
       regions[pxIdx] = 1;
-      dst[i] = Math.min(255, Math.round(r * 0.62 + 34 * 0.38));
-      dst[i + 1] = Math.min(255, Math.round(g * 0.62 + 30 * 0.38));
-      dst[i + 2] = Math.min(255, Math.round(b * 0.62 + 29 * 0.38));
+      const pull = lit < 0.14 ? 0.8 : 0.55;
+      dst[i] = Math.min(255, Math.round(r * (1 - pull) + 20 * pull));
+      dst[i + 1] = Math.min(255, Math.round(g * (1 - pull) + 16 * pull));
+      dst[i + 2] = Math.min(255, Math.round(b * (1 - pull) + 15 * pull));
       continue;
     }
 
@@ -1380,8 +1505,9 @@ function getRecoloredTexture(base: BuiltHeroBase, app: PlayerAppearance): Cached
       continue;
     }
 
-    // 1) Crimson Jacket -> muted worn cotton/denim garment
-    const isRedJacket = (hue >= 336 || hue <= 16) && sat > 0.36 && lit >= 0.21 && lit <= 0.73;
+    // 1) Crimson Jacket -> muted worn cotton/denim garment (strict sat & red-green gap prevents AA bleed!)
+    const isRedJacket =
+      (hue >= 342 || hue <= 10) && sat > 0.44 && lit >= 0.24 && lit <= 0.72 && r - g > 50;
     if (isRedJacket) {
       regions[pxIdx] = 3;
       const inkGuard = smoothstep(0.21, 0.32, lit);
@@ -1416,18 +1542,17 @@ function getRecoloredTexture(base: BuiltHeroBase, app: PlayerAppearance): Cached
       continue;
     }
 
-    // 3) Warm Brown Hair (ink-guarded so nose/mouth AA stays sharp!)
-    const isBrownHair = hue >= 12 && hue <= 42 && sat > 0.26 && lit >= 0.195 && lit <= 0.45;
-    if (isBrownHair) {
+    // 3) Warm Brown Hair (solid-hair-core masked + ink-guarded so face/nose/mouth/jaw outlines stay crisp ink!)
+    if (hairMask[pxIdx]) {
       regions[pxIdx] = 5;
-      const inkGuard = smoothstep(0.195, 0.26, lit) * (1 - smoothstep(0.39, 0.46, lit));
+      const inkGuard = smoothstep(0.22, 0.28, lit) * (1 - smoothstep(0.40, 0.46, lit));
       const shadeRatio = Math.max(0.76, Math.min(1.12, lit / REF_HAIR_L));
       const [hr, hg, hb] = hslToRgb(
         tHairH,
-        Math.min(0.52, tHairS * 0.62),
-        Math.max(0.11, Math.min(0.62, tHairL * shadeRatio * 0.84))
+        Math.min(0.56, tHairS * 0.68),
+        Math.max(0.11, Math.min(0.64, tHairL * shadeRatio * 0.86))
       );
-      const [nr, ng, nb] = mixDust(hr, hg, hb, 0.12);
+      const [nr, ng, nb] = mixDust(hr, hg, hb, 0.10);
       dst[i] = Math.round(r * (1 - inkGuard) + nr * inkGuard);
       dst[i + 1] = Math.round(g * (1 - inkGuard) + ng * inkGuard);
       dst[i + 2] = Math.round(b * (1 - inkGuard) + nb * inkGuard);
@@ -2434,140 +2559,17 @@ function applyHeroWorldShading(
 
   const strength = mode === 'bust' ? 0.58 : 1.0;
   const theme = lighting.rimTheme ?? 'panel';
-  const tod = getTimeOfDayLighting(
-    lighting.gameMinutes ?? START_GAME_MINUTES,
-    lighting.season ?? DEFAULT_SEASON
-  );
-  const isNight = tod.exteriorDayMix < 0.35;
-
-  compCtx.save();
-  compCtx.globalCompositeOperation = 'source-atop';
-
-  // 1) Two-tier cylindrical form shadow (lit from upper-left -> cool slate shadow along right/back)
-  const formGrad = compCtx.createLinearGradient(W * 0.32, H * 0.14, W * 0.67, H * 0.66);
-  formGrad.addColorStop(0, `rgba(244, 214, 174, ${(0.09 * strength).toFixed(3)})`);
-  formGrad.addColorStop(0.28, 'rgba(0, 0, 0, 0)');
-  formGrad.addColorStop(0.54, `rgba(18, 24, 30, ${(0.12 * strength).toFixed(3)})`);
-  formGrad.addColorStop(0.76, `rgba(14, 20, 26, ${(0.26 * strength).toFixed(3)})`);
-  formGrad.addColorStop(1, `rgba(10, 14, 20, ${(0.40 * strength).toFixed(3)})`);
-  compCtx.fillStyle = formGrad;
-  compCtx.fillRect(0, 0, W, H);
-
-  // 2) Anatomical Ambient Occlusion shadow bands (neck/under-chin, under-jacket hem, lower legs/shoes)
-  if (mode === 'full') {
-    // 2A: Under-chin / neck crease AO
-    const neckX = mirrorX ? 1 - (spec.mouthPos.x - 0.025) : spec.mouthPos.x - 0.025;
-    const neckY = H * (spec.mouthPos.y + 0.056);
-    const chinGrad = compCtx.createRadialGradient(
-      W * neckX, neckY, W * 0.008,
-      W * neckX, neckY, W * 0.095
-    );
-    chinGrad.addColorStop(0, 'rgba(20, 16, 18, 0.36)');
-    chinGrad.addColorStop(0.6, 'rgba(20, 18, 22, 0.16)');
-    chinGrad.addColorStop(1, 'rgba(20, 18, 22, 0)');
-    compCtx.fillStyle = chinGrad;
-    compCtx.fillRect(W * 0.30, neckY - H * 0.06, W * 0.40, H * 0.15);
-
-    // 2B: Cast shadow underneath jacket hem onto top of skirt / pants
-    const hemY = H * 0.625;
-    const hemGrad = compCtx.createLinearGradient(0, hemY - H * 0.02, 0, hemY + H * 0.11);
-    hemGrad.addColorStop(0, 'rgba(12, 16, 20, 0)');
-    hemGrad.addColorStop(0.24, 'rgba(12, 16, 20, 0.36)');
-    hemGrad.addColorStop(0.62, 'rgba(14, 18, 22, 0.16)');
-    hemGrad.addColorStop(1, 'rgba(14, 18, 22, 0)');
-    compCtx.fillStyle = hemGrad;
-    compCtx.fillRect(W * 0.26, hemY - H * 0.02, W * 0.48, H * 0.13);
-
-    // 2C: Terrazzo floor bounce AO darkening lower skirt/calves/socks/shoes
-    const footAO = compCtx.createLinearGradient(0, H * 0.64, 0, H * 0.96);
-    footAO.addColorStop(0, 'rgba(16, 20, 24, 0)');
-    footAO.addColorStop(0.55, 'rgba(16, 20, 24, 0.20)');
-    footAO.addColorStop(1, 'rgba(10, 14, 18, 0.44)');
-    compCtx.fillStyle = footAO;
-    compCtx.fillRect(0, H * 0.64, W, H * 0.34);
-  } else {
-    // Bust mode: subtle under-chin AO + warm upper portrait vignette
-    const neckY = H * 0.64;
-    const bustAO = compCtx.createLinearGradient(0, neckY, 0, H);
-    bustAO.addColorStop(0, 'rgba(18, 18, 22, 0)');
-    bustAO.addColorStop(1, 'rgba(18, 20, 24, 0.24)');
-    compCtx.fillStyle = bustAO;
-    compCtx.fillRect(0, neckY, W, H - neckY);
-  }
-
-  // 3) Theme-matched atmospheric vertical gradient (matching cool damp panel hallway walls!)
-  let topR = 198;
-  let topG = 166;
-  let topB = 126;
-  let topA = 0.14;
-  let botR = 38;
-  let botG = 48;
-  let botB = 48;
-  let botA = 0.28;
-
-  if (theme === 'panel') {
-    topA = 0.13;
-    botA = 0.28;
-  } else if (theme === 'urban') {
-    topR = tod.beamColor.r;
-    topG = tod.beamColor.g;
-    topB = tod.beamColor.b;
-    topA = isNight ? 0.20 : 0.13;
-    botR = tod.extSkyBottom.r;
-    botG = tod.extSkyBottom.g;
-    botB = tod.extSkyBottom.b;
-    botA = isNight ? 0.26 : 0.16;
-  } else if (theme === 'industrial') {
-    topR = 255;
-    topG = 157;
-    topB = 84;
-    topA = 0.20;
-    botR = 46;
-    botG = 52;
-    botB = 64;
-    botA = 0.24;
-  } else if (theme === 'steppe') {
-    topR = tod.beamColor.r;
-    topG = tod.beamColor.g;
-    topB = tod.beamColor.b;
-    topA = 0.14;
-    botR = 68;
-    botG = 76;
-    botB = 70;
-    botA = 0.16;
-  } else {
-    topR = 110;
-    topG = 242;
-    topB = 226;
-    topA = 0.18;
-    botR = 32;
-    botG = 40;
-    botB = 64;
-    botA = 0.26;
-  }
-
-  const vGrad = compCtx.createLinearGradient(0, H * 0.06, 0, H * 0.96);
-  vGrad.addColorStop(0, `rgba(${topR}, ${topG}, ${topB}, ${(topA * strength).toFixed(3)})`);
-  vGrad.addColorStop(0.42, 'rgba(0, 0, 0, 0)');
-  vGrad.addColorStop(1, `rgba(${botR}, ${botG}, ${botB}, ${(botA * strength).toFixed(3)})`);
-  compCtx.fillStyle = vGrad;
-  compCtx.fillRect(0, 0, W, H);
-
-  // 4) Moody Eastern-European contrast veil tying character black-level directly into hallway walls
-  const veilAlpha = (theme === 'panel' ? 0.16 : isNight ? 0.20 : 0.07) * strength;
-  compCtx.fillStyle = `rgba(22, 28, 30, ${veilAlpha.toFixed(3)})`;
-  compCtx.fillRect(0, 0, W, H);
-
-  // 5) Light overlay grain strictly to unify dynamic accessories with baked bone-locked texture (skip on small canvases for GPU speed)
-  const grain = W > 420 && mode === 'full' ? getHeroGrainPattern(compCtx) : null;
-  if (grain) {
-    compCtx.globalAlpha = 0.07 * strength;
-    compCtx.fillStyle = grain;
-    compCtx.fillRect(0, 0, W, H);
-    compCtx.globalAlpha = 1;
-  }
-
-  compCtx.restore();
+  const neckX = mirrorX ? 1 - (spec.mouthPos.x - 0.025) : spec.mouthPos.x - 0.025;
+  const neckY = H * (spec.mouthPos.y + 0.056);
+  applyCharacterSurfaceFX(compCtx, W, H, {
+    theme,
+    gameMinutes: lighting.gameMinutes,
+    season: lighting.season,
+    strength,
+    chinAO: mode === 'full' ? { x: W * neckX, y: neckY, r: W * 0.095 } : undefined,
+    hemAOY: mode === 'full' ? H * 0.625 : undefined,
+    floorAO: mode === 'full'
+  });
 }
 
 export function renderHeroCartoonMesh(
@@ -2581,7 +2583,7 @@ export function renderHeroCartoonMesh(
   lighting: HeroLightingOptions = {},
   gripTarget?: HeroGripTarget
 ): boolean {
-  const { spec, widthScale } = resolveHeroRig(app.gender, app.faceArchetype);
+  const { spec, widthScale, heightScale } = resolveHeroRig(app);
   const base = baseCache.get(spec.key);
   if (!base) {
     loadHeroBase(spec.key);
@@ -2685,7 +2687,7 @@ export function renderHeroCartoonMesh(
       // Convert rendered canvas space back into unmirrored rig space
       const signX = mirrorX ? -1 : 1;
       const tx = 0.5 + (gripTarget.x - 0.5) / (signX * widthScale);
-      const ty = gripTarget.y;
+      const ty = spec.groundY + (gripTarget.y - spec.groundY) / heightScale;
 
       // Live shoulder pivot in unmirrored rig space (includes idle breathing & sway)
       const shX = spineWorld.a * lpArm.x + spineWorld.c * lpArm.y + spineWorld.tx;
@@ -2771,9 +2773,9 @@ export function renderHeroCartoonMesh(
 
   // 2) Render layered articulated cutout parts (BOTH idle and walking!) in depth order on heroCompCanvas
   compCtx.save();
-  compCtx.translate(W * 0.5, 0);
-  compCtx.scale((mirrorX ? -1 : 1) * widthScale, 1);
-  compCtx.translate(-W * 0.5, 0);
+  compCtx.translate(W * 0.5, H * spec.groundY);
+  compCtx.scale((mirrorX ? -1 : 1) * widthScale, heightScale);
+  compCtx.translate(-W * 0.5, -H * spec.groundY);
 
   for (let i = 0; i < cached.parts.length; i++) {
     const part = cached.parts[i];

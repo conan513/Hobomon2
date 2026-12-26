@@ -6,7 +6,8 @@ import { hasCartoonStarterRig } from './cartoon/starterRigs';
 import { drawDetailedCreature, hasDetailedSprite } from './DetailedStarters';
 import { drawUniqueSpecies } from './uniqueSprites';
 import { setSpritePoseKey } from '../utils/spriteCache';
-import { SeasonId } from '../utils/timeOfDay';
+import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
+import { applyCharacterSurfaceFX } from '../utils/characterSurfaceFX';
 import { PixelBuffer64 } from './detailed/pixel16Bit';
 import {
   AMBUSH_VARIATION_COUNT,
@@ -1150,6 +1151,14 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
       } else {
         drawCreatureFrame(ctx, speciesId, isShiny && showSparkles, t, rimTheme);
       }
+      applyCharacterSurfaceFX(ctx, res, res, {
+        theme: rimTheme,
+        gameMinutes,
+        season,
+        strength: applyWorldLighting ? 0.9 : 0.42,
+        isPixelArt: true,
+        floorAO: applyWorldLighting
+      });
     };
 
     const prefersReduced =
@@ -1175,7 +1184,7 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [speciesId, isShiny, showSparkles, rimTheme, staticFrame, useDetailed, isCartoon]);
+  }, [speciesId, isShiny, showSparkles, rimTheme, staticFrame, useDetailed, isCartoon, applyWorldLighting, gameMinutes, season, res]);
 
   if (isCartoon) {
     return (
@@ -1494,7 +1503,20 @@ export const NpcOverworldSprite: React.FC<{
   npcId?: string;
   facing?: 'left' | 'right';
   size?: number;
-}> = ({ variant, npcId, facing = 'right', size = 44 }) => {
+  rimTheme?: LightingTheme;
+  gameMinutes?: number;
+  season?: SeasonId;
+  applyWorldLighting?: boolean;
+}> = ({
+  variant,
+  npcId,
+  facing = 'right',
+  size = 44,
+  rimTheme = 'panel',
+  gameMinutes = START_GAME_MINUTES,
+  season = DEFAULT_SEASON,
+  applyWorldLighting = true
+}) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -1509,13 +1531,28 @@ export const NpcOverworldSprite: React.FC<{
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const hrBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 120);
+    const fxKey = `${applyWorldLighting ? 1 : 0}|${rimTheme}|${season}|${hrBucket}`;
+    const applyNpcFX = () => {
+      if (!applyWorldLighting) return;
+      applyCharacterSurfaceFX(ctx, 128, 128, {
+        theme: rimTheme,
+        gameMinutes,
+        season,
+        strength: 0.85,
+        isPixelArt: true,
+        floorAO: true
+      });
+    };
+
     const drawFrame = (t: number) => {
       if (variant === 'pigeon') {
         const pa = computePigeonAnimState(t, npcId);
-        if (!setSpritePoseKey(c, `npc16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}`)) {
+        if (!setSpritePoseKey(c, `npc16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}|${fxKey}`)) {
           return;
         }
         drawPigeonNpc128(ctx, npcId, facing, t);
+        applyNpcFX();
         return;
       }
       if (variant === 'cryptid_shrine') {
@@ -1532,10 +1569,11 @@ export const NpcOverworldSprite: React.FC<{
         return;
       }
       const { frame, propTick } = computeNpcAnimState(t);
-      if (!setSpritePoseKey(c, `npc16|${variant}|${npcId ?? ''}|${facing}|${frame}|${propTick}`)) {
+      if (!setSpritePoseKey(c, `npc16|${variant}|${npcId ?? ''}|${facing}|${frame}|${propTick}|${fxKey}`)) {
         return;
       }
       draw16BitNpcFrame(ctx, variant, npcId, facing, t);
+      applyNpcFX();
     };
 
     if (prefersReduced) {
@@ -1555,7 +1593,7 @@ export const NpcOverworldSprite: React.FC<{
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [variant, npcId, facing]);
+  }, [variant, npcId, facing, rimTheme, gameMinutes, season, applyWorldLighting]);
 
   return (
     <canvas
@@ -1967,6 +2005,14 @@ export const PanelHangoutZoneSprite: React.FC<{
         ambushElapsed,
         ambushVariant
       );
+      if (resolvedAction !== 'empty_mat') {
+        applyCharacterSurfaceFX(ctx, 128, 128, {
+          theme: 'panel',
+          strength: 0.78,
+          isPixelArt: true,
+          floorAO: true
+        });
+      }
     };
 
     if (prefersReduced || resolvedAction === 'empty_mat') {

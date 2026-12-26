@@ -4,6 +4,7 @@ import { hasCartoonStarterRig } from './cartoon/starterRigs';
 import { drawDetailed1to10 } from './detailed/detailedDex1to10';
 import { drawDetailed11to20 } from './detailed/detailedDex11to20';
 import { SeasonId } from '../utils/timeOfDay';
+import { applyCharacterSurfaceFX } from '../utils/characterSurfaceFX';
 import {
   DETAILED_SPECIES_IDS,
   DetailedAnimState,
@@ -99,12 +100,20 @@ export const DetailedStarterSprite: React.FC<{
           rimTheme,
           animState: animRef.current
         });
+        applyCharacterSurfaceFX(ctx, 64, 64, {
+          theme: rimTheme,
+          gameMinutes,
+          season,
+          strength: applyWorldLighting ? 0.9 : 0.42,
+          isPixelArt: true,
+          floorAO: applyWorldLighting
+        });
       }
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [speciesId, highlighted, isShiny, rimTheme, isCartoon]);
+  }, [speciesId, highlighted, isShiny, rimTheme, isCartoon, applyWorldLighting, gameMinutes, season]);
 
   if (isCartoon) {
     return (
