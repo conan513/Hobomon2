@@ -17,7 +17,11 @@ import {
   WORLD_OCCLUDERS,
   getCroppedOccluderStyle
 } from '../utils/worldOccluders';
-import { getDepthScale } from '../utils/depthPerspective';
+import {
+  ZONE_CHARACTER_SCALE,
+  getDepthScale,
+  getNpcHeightPct
+} from '../utils/depthPerspective';
 import {
   ActiveWorldEncounter,
   DailyDistrictEvent,
@@ -25,7 +29,13 @@ import {
   getDailyDistrictEvent,
   getTimeBucket
 } from '../data/worldEncounters';
-import { getDailyPanelBeggars } from '../utils/panelBeggars';
+import { DailyPanelBeggar, getDailyPanelBeggars } from '../utils/panelBeggars';
+import { PanelSpotSprite } from './PanelSpotSprite';
+import { PanelSpotForeground } from './PanelSpotForeground';
+import {
+  TrashRummageHandle,
+  TrashRummageParticles
+} from './TrashRummageParticles';
 import { AmbientVignetteLayer } from './AmbientVignetteLayer';
 import { CourtyardSouthFence } from './CourtyardSouthFence';
 import { soundFx } from '../utils/sound';
@@ -61,11 +71,8 @@ import { getCartoonNpcNativeFacing, isCartoonNpcId } from './cartoon/npcCartoonR
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import { HeroDir8, dir8FromVector } from './hero16BitSprite';
 import {
-  BeggarSpriteAction,
-  BroFistBurstCanvas,
   EncounterPropSprite,
-  NpcOverworldSprite,
-  PanelHangoutZoneSprite
+  NpcOverworldSprite
 } from './PixelSprites';
 
 interface OverworldMapProps {
@@ -113,6 +120,7 @@ interface OverworldMapProps {
   gameDay?: number;
   knockedOutBeggars?: Record<string, number>;
   clearedEncounters?: Record<string, boolean>;
+  panelSpotCooldowns?: Record<string, number>;
   encounterStreak?: number;
   dailyEvent?: DailyDistrictEvent;
   onStartWorldEncounterBattle?: (enc: ActiveWorldEncounter) => void;
@@ -121,6 +129,7 @@ interface OverworldMapProps {
     payCost?: number,
     customMessage?: string
   ) => boolean;
+  onInteractPanelSpot?: (spot: DailyPanelBeggar) => void;
   pendingBeggarResolution?: PendingBeggarResolution | null;
   onBeggarResolutionComplete?: (beggarId: string) => void;
   onSetGameMinutes?: (next: number) => void;
@@ -393,10 +402,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   gameDay = 1,
   knockedOutBeggars = {},
   clearedEncounters = {},
+  panelSpotCooldowns = {},
   encounterStreak = 0,
   dailyEvent,
   onStartWorldEncounterBattle,
   onClaimWorldEncounterReward,
+  onInteractPanelSpot,
   pendingBeggarResolution = null,
   onBeggarResolutionComplete,
   onSetGameMinutes,
@@ -469,6 +480,58 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   worldEncRef.current = {
     list: activeWorldEncounters,
     trigger: handleTriggerWorldEncounter
+  };
+  const [spotCooldownTick, setSpotCooldownTick] = useState(0);
+  const [rummagingSpotId, setRummagingSpotId] = useState<string | null>(null);
+  const trashParticlesRef = React.useRef<TrashRummageHandle | null>(null);
+  const rummageAccumRef = React.useRef(0);
+  const rummageStepsRef = React.useRef<Record<string, number>>({});
+  const rummageThresholdsRef = React.useRef<Record<string, number>>({});
+  const rummagingClearTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    const now = Date.now();
+    let soonest = Infinity;
+    for (const until of Object.values(panelSpotCooldowns)) {
+      if (until > now && until < soonest) {
+        soonest = until;
+      }
+    }
+    if (!Number.isFinite(soonest)) return;
+    const delay = Math.max(80, soonest - now + 60);
+    const timer = window.setTimeout(() => setSpotCooldownTick((n) => n + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [panelSpotCooldowns, spotCooldownTick]);
+
+  useEffect(() => {
+    return () => {
+      if (rummagingClearTimerRef.current) {
+        window.clearTimeout(rummagingClearTimerRef.current);
+      }
+    };
+  }, []);
+
+  const panelSpots = useMemo(
+    () =>
+      isWidePanel
+        ? getDailyPanelBeggars(
+            gameDay,
+            zone,
+            knockedOutBeggars,
+            clearedEncounters,
+            panelSpotCooldowns,
+            Date.now()
+          )
+        : [],
+    [isWidePanel, gameDay, zone, knockedOutBeggars, clearedEncounters, panelSpotCooldowns, spotCooldownTick]
+  );
+  const panelSpotsRef = React.useRef<{
+    list: DailyPanelBeggar[];
+    trigger?: (spot: DailyPanelBeggar) => void;
+  }>({ list: [] });
+  panelSpotsRef.current = {
+    list: panelSpots,
+    trigger: onInteractPanelSpot
   };
   const [pigeonPhase, setPigeonPhase] = useState<
     'idle' | 'flying_in' | 'shatter' | 'landed' | 'dialogue'
@@ -711,7 +774,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       const gw = stateRef.current.zoneId === zId ? stateRef.current.zone.grid[0]?.length ?? GRID_W : ZONES[zId].grid[0]?.length ?? GRID_W;
       const stage = cameraStageRef.current;
       let sxPct = ((fx + 0.5) / gw) * 100;
-      const baseBubbleLift = isZoomedPanelCam(zId) ? 1.15 : isWidePanelFloor(zId) ? 1.85 : isPanelExteriorZone(zId) ? 1.45 : 0.35;
+      const baseBubbleLift = ZONE_CHARACTER_SCALE[zId].bubbleLiftRows;
       let syPct = ((fy - baseBubbleLift * depthScale) / GRID_H) * 100;
       if (stage) {
         if (isZoomedPanelCam(zId)) {
@@ -742,7 +805,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         const anchor = thoughtAnchorRef.current;
         if (anchor) {
           const clampedX = Math.max(17, Math.min(83, sxPct));
-          const clampedY = Math.max(24, Math.min(84, syPct));
+          const clampedY = Math.max(12, Math.min(84, syPct));
           anchor.style.left = `${clampedX}%`;
           anchor.style.top = `${clampedY}%`;
           if (thoughtTailRef.current) {
@@ -831,126 +894,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     };
   }, [pendingPistaExit, zoneId, applyVisualTransforms]);
 
-  // Post-battle beggar resolution: flee straight to nearest map exit & despawn,
-  // OR share a bro fist / dap animation with the player on capture before leaving the empty mat behind!
+  // On panel floors, hallway encounter spots switch directly to their opened/empty cartoon state after battle.
   useEffect(() => {
-    if (!pendingBeggarResolution || !isWidePanelFloor(zoneId)) {
+    if (!pendingBeggarResolution) {
       setBeggarAnim(null);
       return;
     }
-
-    const { beggarId, outcome, tileX, tileY } = pendingBeggarResolution;
-    const z = ZONES[zoneId];
-    const exit = findNearestExitPortal(z, tileX, tileY);
-    const dist = Math.hypot(exit.x - tileX, exit.y - tileY);
-    const runDir: 'left' | 'right' = exit.x < tileX ? 'left' : 'right';
-    const runDurationMs = Math.max(780, Math.min(2200, Math.round((dist / 8.2) * 1000)));
-    const heroOnLeft = posRef.current.x <= tileX;
-    const minX = 1.25;
-    const maxX = (z.grid[0]?.length ?? GRID_W) - 2.25;
-    const targetHeroX = Math.max(minX, Math.min(maxX, heroOnLeft ? tileX - 1.55 : tileX + 1.55));
-    const targetHeroY = tileY;
-
-    const timers: number[] = [];
-
-    if (outcome === 'flee') {
-      soundFx.playFleeStart();
-      setBeggarAnim({
-        beggarId,
-        phase: 'startled',
-        exitX: exit.x,
-        exitY: exit.y,
-        runDir,
-        runDurationMs,
-        heroOnLeft,
-        heroX: posRef.current.x,
-        heroY: posRef.current.y
-      });
-
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'running' } : null));
-          const stepCount = Math.max(3, Math.floor(runDurationMs / 170));
-          for (let i = 0; i < stepCount; i++) {
-            timers.push(
-              window.setTimeout(() => {
-                soundFx.playStep();
-              }, i * 170)
-            );
-          }
-        }, 420)
-      );
-
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'vanish' } : null));
-        }, 420 + runDurationMs)
-      );
-
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim(null);
-          stateRef.current.onBeggarResolutionComplete?.(beggarId);
-        }, 420 + runDurationMs + 300)
-      );
-    } else {
-      // Align hero nicely beside beggar facing them for the shared bro-fist!
-      heldStackRef.current = [];
-      clickTargetRef.current = null;
-      posRef.current = { x: targetHeroX, y: targetHeroY };
-      camPosRef.current = { x: targetHeroX, y: targetHeroY };
-      const faceToBeggar: 'left' | 'right' = heroOnLeft ? 'right' : 'left';
-      facingRef.current = faceToBeggar;
-      setFacing(faceToBeggar);
-      const d8: HeroDir8 = heroOnLeft ? 'east' : 'west';
-      dir8Ref.current = d8;
-      setDir8(d8);
-      applyVisualTransforms(targetHeroX, targetHeroY, zoneId, targetHeroX, targetHeroY);
-
-      setBeggarAnim({
-        beggarId,
-        phase: 'befriend_raise',
-        exitX: exit.x,
-        exitY: exit.y,
-        runDir,
-        runDurationMs: Math.min(1850, runDurationMs + 320),
-        heroOnLeft,
-        heroX: targetHeroX,
-        heroY: targetHeroY
-      });
-
-      timers.push(
-        window.setTimeout(() => {
-          soundFx.playBroFist();
-          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_dap' } : null));
-        }, 420)
-      );
-
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_wave' } : null));
-        }, 1520)
-      );
-
-      const exitMs = Math.min(1850, runDurationMs + 320);
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim((prev) => (prev ? { ...prev, phase: 'befriend_exit' } : null));
-        }, 2120)
-      );
-
-      timers.push(
-        window.setTimeout(() => {
-          setBeggarAnim(null);
-          stateRef.current.onBeggarResolutionComplete?.(beggarId);
-        }, 2120 + exitMs + 280)
-      );
-    }
-
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-    };
-  }, [pendingBeggarResolution, zoneId, applyVisualTransforms]);
+    setBeggarAnim(null);
+    stateRef.current.onBeggarResolutionComplete?.(pendingBeggarResolution.beggarId);
+  }, [pendingBeggarResolution]);
 
   // Sync Pista idle/done state when entering or reloading panel_lift
   useEffect(() => {
@@ -1508,6 +1460,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       worldEncRef.current.trigger(nearestEnc);
       return;
     }
+    let nearestSpot: DailyPanelBeggar | null = null;
+    let bestSpotDist = 1.95;
+    for (const sp of panelSpotsRef.current.list) {
+      if (sp.isKnockedOut) continue;
+      const d = Math.hypot(sp.x - fx, sp.y - fy);
+      if (d < bestSpotDist) {
+        bestSpotDist = d;
+        nearestSpot = sp;
+      }
+    }
+    if (nearestSpot && panelSpotsRef.current.trigger) {
+      panelSpotsRef.current.trigger(nearestSpot);
+      return;
+    }
 
     const gw = s.zone.grid[0]?.length ?? GRID_W;
     const footYOffset = getInteriorFloorPoly(s.zoneId) ? INTERIOR_FEET_OFFSET_Y : FOOT_OFFSET_Y;
@@ -1666,6 +1632,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           Math.abs(nx - posRef.current.x) > 0.0005 || Math.abs(ny - posRef.current.y) > 0.0005;
 
         if (actuallyMoved) {
+          const movedDist = Math.hypot(nx - posRef.current.x, ny - posRef.current.y);
           playerMovedThisFrame = true;
           posRef.current = { x: nx, y: ny };
           if (thoughtActiveRef.current && now - thoughtShownAtRef.current >= 3000) {
@@ -1681,6 +1648,71 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           if (stepSfxAccRef.current >= stepInterval) {
             stepSfxAccRef.current = 0;
             soundFx.playStep();
+          }
+
+          // Trash-rummaging particles & hidden random X-step trigger when walking inside piles
+          const gwMove = s.zone.grid[0]?.length ?? GRID_W;
+          let insidePile: DailyPanelBeggar | null = null;
+          if (isWidePanelFloor(s.zoneId)) {
+            for (const sp of panelSpotsRef.current.list) {
+              if (sp.isKnockedOut) continue;
+              // Strictly row 8 band so rows 9 & 10 remain 100% clear and avoidable!
+              if (Math.abs(nx - sp.x) < 1.58 && ny < 8.62) {
+                insidePile = sp;
+                break;
+              }
+            }
+          }
+          const footTileX = Math.max(0, Math.min(gwMove - 1, Math.floor(nx + 0.5)));
+          const footTileY = Math.max(0, Math.min(GRID_H - 1, Math.floor(ny + FOOT_OFFSET_Y)));
+          const inUrbanTrash =
+            !insidePile &&
+            s.zone.ambientTheme === 'urban' &&
+            charToTile(s.zone.grid[footTileY]?.[footTileX] || '.') === 'ambush';
+
+          if (insidePile || inUrbanTrash) {
+            rummageAccumRef.current += movedDist;
+            if (rummageAccumRef.current >= 0.42) {
+              rummageAccumRef.current = 0;
+              const emitNx = (nx + 0.5) / gwMove;
+              const emitNy = (ny + 0.58) / GRID_H;
+              const propKind = insidePile
+                ? insidePile.propType
+                : (['lomtalanitas_pile', 'box_stack', 'trash_bags', 'bottle_bag', 'cardboard_box'] as const)[
+                    (footTileX * 7 + footTileY * 13) % 5
+                  ];
+              trashParticlesRef.current?.emit(emitNx, emitNy, propKind);
+              soundFx.playTrashRustle();
+
+              if (insidePile) {
+                const spotId = insidePile.id;
+                setRummagingSpotId(spotId);
+                if (rummagingClearTimerRef.current) {
+                  window.clearTimeout(rummagingClearTimerRef.current);
+                }
+                rummagingClearTimerRef.current = window.setTimeout(() => {
+                  setRummagingSpotId((cur) => (cur === spotId ? null : cur));
+                }, 280);
+
+                const key = insidePile.clearKey;
+                if (!rummageThresholdsRef.current[key]) {
+                  // Hidden random trigger threshold: 2 to 5 rummage steps inside the pile
+                  rummageThresholdsRef.current[key] = 2 + Math.floor(Math.random() * 4);
+                }
+                const nextSteps = (rummageStepsRef.current[key] ?? 0) + 1;
+                if (nextSteps >= rummageThresholdsRef.current[key]) {
+                  rummageStepsRef.current[key] = 0;
+                  rummageThresholdsRef.current[key] = 2 + Math.floor(Math.random() * 4);
+                  clickTargetRef.current = null;
+                  heldStackRef.current = [];
+                  panelSpotsRef.current.trigger?.(insidePile);
+                } else {
+                  rummageStepsRef.current[key] = nextSteps;
+                }
+              }
+            }
+          } else {
+            rummageAccumRef.current = Math.min(rummageAccumRef.current, 0.25);
           }
 
           // Walk directly into an open elevator cabin on any panel floor to activate the control panel
@@ -2494,258 +2526,163 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           )}
         </div>
 
-        {/* Y-Sorted Encounter Props Layer */}
+        {/* Y-Sorted Avoidable Cartoon Panel Hallway Encounter Spots (strictly row 8 wall-hugging; rows 9-10 always clear!) */}
         {isWidePanel &&
-          getDailyPanelBeggars(gameDay, zone, knockedOutBeggars).map((b) => {
+          panelSpots.map((b) => {
             const isAmbushingHere = Boolean(
               pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
             );
-            const activeAnim = beggarAnim && beggarAnim.beggarId === b.id ? beggarAnim : null;
-            const heroCenterX = posRef.current.x + 0.5;
-            const matCenterX = b.x + 0.5;
-            const ARM_REACH_TILES = 2.35;
-            const minAmbushX = 1.45;
-            const maxAmbushX = gridW - 1.45;
-            let ambushSide: -1 | 1 =
-              facing === 'right'
-                ? 1
-                : facing === 'left'
-                ? -1
-                : matCenterX < heroCenterX
-                ? -1
-                : 1;
-            if (ambushSide === 1 && heroCenterX + ARM_REACH_TILES > maxAmbushX) {
-              ambushSide = -1;
-            } else if (ambushSide === -1 && heroCenterX - ARM_REACH_TILES < minAmbushX) {
-              ambushSide = 1;
-            }
-            const ambushCenterX = Math.max(
-              minAmbushX,
-              Math.min(maxAmbushX, heroCenterX + ambushSide * ARM_REACH_TILES)
-            );
-            const lungeDir: 'left' | 'right' = ambushSide === 1 ? 'left' : 'right';
+            const distToHero = Math.hypot(playerX - b.x, playerY - b.y);
+            const isNear = !b.isKnockedOut && distToHero < 2.05;
+            const isRummaging = !b.isKnockedOut && rummagingSpotId === b.id;
+            // Generous Hungarian lomtalanítás heights relative to the ~4.3-row-tall hero
+            const spotHeightRows =
+              b.propType === 'box_stack'
+                ? 3.70
+                : b.propType === 'cardboard_box'
+                ? 3.78
+                : b.propType === 'lomtalanitas_pile'
+                ? 3.45
+                : b.propType === 'trash_bags'
+                ? 3.22
+                : 3.05;
 
-            const matBoxStyle: React.CSSProperties = {
-              left: `${((b.x + 0.5 - 2.02) / gridW) * 100}%`,
-              top: `${((b.y - 3.65) / GRID_H) * 100}%`,
-              width: `${(4.04 / gridW) * 100}%`,
-              height: `${(4.4 / GRID_H) * 100}%`
-            };
-
-            if (activeAnim) {
-              const isMovingToExit =
-                activeAnim.phase === 'running' ||
-                activeAnim.phase === 'vanish' ||
-                activeAnim.phase === 'befriend_exit';
-              const isBefriendFacing =
-                activeAnim.phase === 'befriend_raise' ||
-                activeAnim.phase === 'befriend_dap' ||
-                activeAnim.phase === 'befriend_wave';
-              const targetX = isMovingToExit ? activeAnim.exitX : b.x;
-              const targetY = isMovingToExit ? activeAnim.exitY : b.y;
-              const spriteAction: BeggarSpriteAction =
-                activeAnim.phase === 'startled'
-                  ? 'startled'
-                  : activeAnim.phase === 'running' || activeAnim.phase === 'vanish'
-                  ? 'flee'
-                  : activeAnim.phase === 'befriend_exit'
-                  ? 'walk_happy'
-                  : activeAnim.phase;
-              const spriteDir: 'left' | 'right' = isBefriendFacing
-                ? activeAnim.heroOnLeft
-                  ? 'left'
-                  : 'right'
-                : activeAnim.runDir;
-              const transMs =
-                activeAnim.phase === 'running' || activeAnim.phase === 'befriend_exit'
-                  ? activeAnim.runDurationMs
-                  : activeAnim.phase === 'vanish'
-                  ? 260
-                  : 0;
-              const showBubble =
-                activeAnim.phase === 'startled'
-                  ? 'AJJAJ, LÉPEK!'
-                  : activeAnim.phase === 'running'
-                  ? 'FUTÁS!!'
-                  : activeAnim.phase === 'befriend_raise'
-                  ? 'Respekt, tesó!'
-                  : activeAnim.phase === 'befriend_wave'
-                  ? 'Vigye el, haver!'
-                  : null;
-              const midX = (activeAnim.heroX + 0.5 + b.x + 0.5) / 2;
-
-              return (
-                <React.Fragment key={`beggar-${b.id}-${gameDay}`}>
-                  {/* Permanent empty mat / cardboard left behind for the rest of the day */}
-                  <div
-                    className="absolute pointer-events-none flex items-end justify-center"
-                    style={{
-                      ...matBoxStyle,
-                      zIndex: rowFootZ(8) - 26
-                    }}
-                  >
-                    <PanelHangoutZoneSprite
-                      variantSeed={b.variantSeed}
-                      pose={b.pose}
-                      action="empty_mat"
-                    />
-                  </div>
-
-                  {/* Animated moving beggar figure detached from the mat */}
-                  <div
-                    className="absolute pointer-events-none flex items-end justify-center"
-                    style={{
-                      left: `${((targetX + 0.5 - 2.02) / gridW) * 100}%`,
-                      top: `${((targetY - 3.65) / GRID_H) * 100}%`,
-                      width: `${(4.04 / gridW) * 100}%`,
-                      height: `${(4.4 / GRID_H) * 100}%`,
-                      opacity:
-                        activeAnim.phase === 'vanish' || activeAnim.phase === 'befriend_exit'
-                          ? 0
-                          : 1,
-                      transform: activeAnim.phase === 'vanish' ? 'scale(0.68)' : undefined,
-                      transition:
-                        activeAnim.phase === 'vanish'
-                          ? `opacity 260ms ease-out, transform 260ms ease-out`
-                          : activeAnim.phase === 'befriend_exit'
-                          ? `left ${transMs}ms linear, top ${transMs}ms linear, opacity ${transMs}ms ease-in`
-                          : transMs
-                          ? `left ${transMs}ms linear, top ${transMs}ms linear`
-                          : undefined,
-                      zIndex: isBefriendFacing ? rowFootZ(b.y) + 2 : rowFootZ(10) + 18
-                    }}
-                  >
-                    {showBubble && (
-                      <div
-                        aria-hidden="true"
-                        className={`absolute -top-5 left-1/2 -translate-x-1/2 z-30 font-pixel text-[11px] sm:text-xs font-bold px-2 py-0.5 border whitespace-nowrap shadow-xl animate-thought-pop ${
-                          isBefriendFacing
-                            ? 'bg-emerald-950/95 text-emerald-100 border-emerald-300'
-                            : 'bg-amber-950/95 text-amber-100 border-amber-300'
-                        }`}
-                      >
-                        {showBubble}
-                      </div>
-                    )}
-                    <PanelHangoutZoneSprite
-                      variantSeed={b.variantSeed}
-                      pose={b.pose}
-                      action={spriteAction}
-                      actionDir={spriteDir}
-                      hideCardboard
-                    />
-                  </div>
-
-                  {/* Crisp pixel-art dual-arm Bro Fist / Pacsi burst between hero & beggar on capture */}
-                  {activeAnim.phase === 'befriend_dap' && (
-                    <div
-                      aria-hidden="true"
-                      className="absolute pointer-events-none flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2"
-                      style={{
-                        left: `${(midX / gridW) * 100}%`,
-                        top: `${((b.y - 1.55) / GRID_H) * 100}%`,
-                        zIndex: rowFootZ(10) + 45
-                      }}
-                    >
-                      <span className="font-pixel text-sm sm:text-base font-bold text-amber-200 bg-slate-950/92 border-2 border-amber-300 px-2.5 py-0.5 mb-0.5 shadow-[0_0_20px_rgba(251,191,36,0.85)] animate-ambush-bang whitespace-nowrap">
-                        PACSI! RESPECT!
-                      </span>
-                      <BroFistBurstCanvas
-                        heroJacketColor={
-                          (playerAppearance || DEFAULT_PLAYER_APPEARANCE).jacketColor
-                        }
-                        heroSkinTone={(playerAppearance || DEFAULT_PLAYER_APPEARANCE).skinTone}
-                        beggarPose={b.pose}
-                        heroOnLeft={activeAnim.heroOnLeft}
-                      />
-                    </div>
-                  )}
-                </React.Fragment>
-              );
-            }
-
-            if (isAmbushingHere) {
-              const leapDxPct = ((matCenterX - ambushCenterX) / 4.04) * 100;
-              const leapDyPct = ((b.y - posRef.current.y) / 4.4) * 100;
-              const ambushBoxStyle: React.CSSProperties & {
-                '--leap-dx'?: string;
-                '--leap-dy'?: string;
-              } = {
-                left: `${((ambushCenterX - 2.02) / gridW) * 100}%`,
-                top: `${((posRef.current.y - 3.65) / GRID_H) * 100}%`,
-                width: `${(4.04 / gridW) * 100}%`,
-                height: `${(4.4 / GRID_H) * 100}%`,
-                zIndex: rowFootZ(Math.max(b.y, posRef.current.y)) + 25,
-                '--leap-dx': `${leapDxPct.toFixed(2)}%`,
-                '--leap-dy': `${leapDyPct.toFixed(2)}%`
-              };
-              return (
-                <React.Fragment key={`beggar-ambush-${b.id}-${gameDay}`}>
-                  {/* Stationary empty cardboard mat stays behind where the beggar jumped off */}
-                  <div
-                    className="absolute pointer-events-none flex items-end justify-center"
-                    style={{
-                      ...matBoxStyle,
-                      zIndex: rowFootZ(8) - 24
-                    }}
-                  >
-                    <PanelHangoutZoneSprite
-                      variantSeed={b.variantSeed}
-                      pose={b.pose}
-                      action="empty_mat"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-[6%] left-1/2 -translate-x-1/2 w-12 h-3 rounded-full bg-slate-200/55 blur-[1px] animate-ambush-takeoff-dust"
-                    />
-                  </div>
-                  {/* Leaping beggar springs in a parabolic arc from mat right to arm's reach */}
-                  <div
-                    className="absolute pointer-events-none flex items-end justify-center animate-beggar-ambush-leap"
-                    style={ambushBoxStyle}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="absolute -top-6 left-1/2 -translate-x-1/2 z-30 font-pixel text-2xl sm:text-3xl font-bold text-amber-200 bg-red-600 border-2 border-amber-200 px-2.5 py-0.5 shadow-[0_0_24px_rgba(239,68,68,0.95)] animate-ambush-bang"
-                    >
-                      !
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-[5%] left-1/2 -translate-x-1/2 w-16 h-3.5 rounded-full bg-slate-100/60 blur-[1px] animate-ambush-land-dust"
-                    />
-                    <PanelHangoutZoneSprite
-                      variantSeed={b.variantSeed}
-                      pose={b.pose}
-                      ambushActive
-                      ambushDir={lungeDir}
-                      hideCardboard
-                    />
-                  </div>
-                </React.Fragment>
-              );
-            }
+            const fgHeightRows =
+              b.propType === 'bottle_bag'
+                ? 1.58
+                : b.propType === 'cardboard_box' || b.propType === 'box_stack'
+                ? 1.68
+                : 1.56;
 
             return (
-              <div
-                key={`beggar-${b.id}-${gameDay}`}
-                className="absolute pointer-events-none flex items-end justify-center"
-                style={{
-                  ...matBoxStyle,
-                  zIndex: rowFootZ(8) - 24
-                }}
-              >
-                <PanelHangoutZoneSprite
-                  variantSeed={b.variantSeed}
-                  pose={b.pose}
-                  knockedOut={b.isKnockedOut}
-                />
-              </div>
+              <React.Fragment key={`panel-spot-${b.id}-${gameDay}`}>
+                {/* Back tall pile (behind hero even when wading on row 8) */}
+                <div
+                  className={`absolute flex flex-col items-center justify-end ${
+                    b.isKnockedOut ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+                  }`}
+                  style={{
+                    left: `${((b.x + 0.5) / gridW) * 100}%`,
+                    top: `${((b.y + 0.88 - spotHeightRows) / GRID_H) * 100}%`,
+                    height: `${(spotHeightRows / GRID_H) * 100}%`,
+                    transform: 'translateX(-50%)',
+                    zIndex: isAmbushingHere ? rowFootZ(10) + 25 : rowFootZ(b.y) - 18
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!b.isKnockedOut) {
+                      trashParticlesRef.current?.emit((b.x + 0.5) / gridW, (b.y + 0.45) / GRID_H, b.propType);
+                      soundFx.playTrashRustle();
+                      onInteractPanelSpot?.(b);
+                    }
+                  }}
+                >
+                  {!b.isKnockedOut && isAmbushingHere && (
+                    <span className="absolute -top-6 left-1/2 -translate-x-1/2 font-pixel text-[10px] font-bold px-1.5 py-0.5 border leading-none whitespace-nowrap shadow-lg pointer-events-none bg-red-600 text-amber-100 border-amber-200 animate-ambush-bang">
+                      !
+                    </span>
+                  )}
+                  <div className="h-full flex items-end justify-center">
+                    <PanelSpotSprite
+                      propType={b.propType}
+                      seed={b.variantSeed}
+                      alert={isNear || isAmbushingHere}
+                      rummaging={isRummaging}
+                      cleared={b.isKnockedOut}
+                      showEyes={b.outcome === 'battle'}
+                      gameMinutes={gameMinutes}
+                      season={season}
+                    />
+                  </div>
+                </div>
+
+                {/* Spatial foreground debris extension: covers hero's legs up to knee–waist height on row 8, while staying BEHIND hero walking on rows 9 & 10! */}
+                <div
+                  className="absolute pointer-events-none flex items-end justify-center"
+                  style={{
+                    left: `${((b.x + 0.5) / gridW) * 100}%`,
+                    top: `${((b.y + 1.24 - fgHeightRows) / GRID_H) * 100}%`,
+                    height: `${(fgHeightRows / GRID_H) * 100}%`,
+                    transform: 'translateX(-50%)',
+                    zIndex: rowFootZ(b.y + 0.65)
+                  }}
+                >
+                  <PanelSpotForeground
+                    propType={b.propType}
+                    seed={b.variantSeed}
+                    rummaging={isRummaging}
+                    cleared={b.isKnockedOut}
+                    gameMinutes={gameMinutes}
+                    season={season}
+                  />
+                </div>
+              </React.Fragment>
             );
           })}
+        <TrashRummageParticles ref={trashParticlesRef} />
         {zone.grid.map((row, y) =>
           row.split('').map((ch, x) => {
             if (isWidePanel || charToTile(ch) !== 'ambush') return null;
+            const isUrban = zone.ambientTheme === 'urban';
+            const urbanTypes = [
+              'lomtalanitas_pile',
+              'box_stack',
+              'trash_bags',
+              'bottle_bag',
+              'cardboard_box'
+            ] as const;
+            const seed = x * 7 + y * 13;
+            const urbanProp = urbanTypes[seed % urbanTypes.length];
+            const distToHero = Math.hypot(playerX - x, playerY - y);
+            const isUrbanRummaging = distToHero < 0.85 && isMoving;
+
+            if (isUrban) {
+              return (
+                <React.Fragment key={`prop-${x}-${y}`}>
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={{
+                      left: `${((x + 0.5) / gridW) * 100}%`,
+                      top: `${((y + 0.94 - 1.42) / GRID_H) * 100}%`,
+                      height: `${(1.42 / GRID_H) * 100}%`,
+                      transform: 'translateX(-50%)',
+                      zIndex: rowFootZ(y) - 18
+                    }}
+                  >
+                    <PanelSpotSprite
+                      propType={urbanProp}
+                      seed={seed}
+                      alert={distToHero < 1.6}
+                      rummaging={isUrbanRummaging}
+                      showEyes={seed % 3 !== 0}
+                      surfaceTheme="urban"
+                      gameMinutes={gameMinutes}
+                      season={season}
+                    />
+                  </div>
+                  <div
+                    className="absolute pointer-events-none flex items-end justify-center"
+                    style={{
+                      left: `${((x + 0.5) / gridW) * 100}%`,
+                      top: `${((y + 1.12 - 0.72) / GRID_H) * 100}%`,
+                      height: `${(0.72 / GRID_H) * 100}%`,
+                      transform: 'translateX(-50%)',
+                      zIndex: rowFootZ(y + 0.42)
+                    }}
+                  >
+                    <PanelSpotForeground
+                      propType={urbanProp}
+                      seed={seed}
+                      rummaging={isUrbanRummaging}
+                      surfaceTheme="urban"
+                      gameMinutes={gameMinutes}
+                      season={season}
+                    />
+                  </div>
+                </React.Fragment>
+              );
+            }
+
             return (
               <div
                 key={`prop-${x}-${y}`}
@@ -2762,7 +2699,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               >
                 <EncounterPropSprite
                   theme={zone.ambientTheme}
-                  variantSeed={x * 7 + y * 13}
+                  variantSeed={seed}
                   size={useClosePanelCam ? 58 : 48}
                 />
               </div>
@@ -2886,18 +2823,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 <div
                   className="pointer-events-none flex items-end justify-center shrink-0"
                   style={{
-                    height:
-                      npc.spriteVariant === 'pigeon'
-                        ? '115%'
-                        : npc.spriteVariant === 'clue_note'
-                        ? '135%'
-                        : zoneId === 'panel_trafik'
-                        ? '540%'
-                        : isWidePanel
-                        ? '440%'
-                        : isPanelExteriorZone(zoneId)
-                        ? '355%'
-                        : '215%'
+                    height: `${getNpcHeightPct(zoneId, npc)}%`
                   }}
                 >
                   <HdNpcSprite
@@ -2916,15 +2842,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   />
                 </div>
               ) : (
-                <NpcOverworldSprite
-                  variant={npc.spriteVariant}
-                  npcId={npc.id}
-                  facing={npcFacing}
-                  size={npc.spriteVariant === 'pigeon' ? 38 : 46}
-                  rimTheme={zone.ambientTheme}
-                  gameMinutes={gameMinutes}
-                  season={season}
-                />
+                <div
+                  className="pointer-events-none flex items-end justify-center shrink-0"
+                  style={{
+                    height: `${getNpcHeightPct(zoneId, npc)}%`
+                  }}
+                >
+                  <NpcOverworldSprite
+                    variant={npc.spriteVariant}
+                    npcId={npc.id}
+                    facing={npcFacing}
+                    fullHeight
+                    rimTheme={zone.ambientTheme}
+                    gameMinutes={gameMinutes}
+                    season={season}
+                  />
+                </div>
               )}
             </div>
           );
@@ -2943,56 +2876,37 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             ref={playerScaleRef}
             className="w-full h-full flex items-end justify-center relative pb-0.5 origin-bottom transition-none"
           >
-            {isInteriorZone(zoneId) || isPanelExteriorZone(zoneId) || isWidePanel || useClosePanelCam ? (
-              <div
-                className="pointer-events-none flex items-end justify-center shrink-0"
-                style={{
-                  height:
-                    zoneId === 'bathroom'
-                      ? '545%'
-                      : zoneId === 'room'
-                      ? '540%'
-                      : zoneId === 'panel_trafik'
-                      ? '650%'
-                      : isPanelExteriorZone(zoneId)
-                      ? '365%'
-                      : isWidePanel
-                      ? '450%'
-                      : '215%',
-                  transform:
-                    beggarAnim?.phase === 'befriend_dap'
-                      ? `translateX(${beggarAnim.heroOnLeft ? '10%' : '-10%'}) translateY(-3%)`
-                      : undefined,
-                  transition:
-                    beggarAnim?.phase === 'befriend_dap'
-                      ? 'transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)'
-                      : 'transform 180ms ease-out'
-                }}
-              >
-                <HeroCustomSprite
-                  appearance={effectiveAppearance}
-                  facing={facing}
-                  dir8={dir8}
-                  isMoving={isMoving}
-                  fullHeight
-                  disableDropShadow
-                  rimTheme={zone.ambientTheme}
-                  gameMinutes={gameMinutes}
-                  season={season}
-                />
-              </div>
-            ) : (
+            <div
+              className="pointer-events-none flex items-end justify-center shrink-0"
+              style={{
+                height: `${ZONE_CHARACTER_SCALE[zoneId].heroHeightPct}%`,
+                transform:
+                  beggarAnim?.phase === 'befriend_dap'
+                    ? `translateX(${beggarAnim.heroOnLeft ? '10%' : '-10%'}) translateY(-3%)`
+                    : undefined,
+                transition:
+                  beggarAnim?.phase === 'befriend_dap'
+                    ? 'transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)'
+                    : 'transform 180ms ease-out'
+              }}
+            >
               <HeroCustomSprite
                 appearance={effectiveAppearance}
-                size={60}
                 facing={facing}
                 dir8={dir8}
                 isMoving={isMoving}
+                fullHeight
+                disableDropShadow={
+                  isInteriorZone(zoneId) ||
+                  isPanelExteriorZone(zoneId) ||
+                  isWidePanel ||
+                  useClosePanelCam
+                }
                 rimTheme={zone.ambientTheme}
                 gameMinutes={gameMinutes}
                 season={season}
               />
-            )}
+            </div>
           </div>
         </div>
 

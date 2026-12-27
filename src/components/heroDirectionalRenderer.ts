@@ -9,12 +9,22 @@ import {
   PlayerAppearance
 } from '../types/game';
 import { HeroDir8 } from './hero16BitSprite';
-import { HeroLightingTheme } from './heroCartoonMesh';
 import { SeasonId } from '../utils/timeOfDay';
 import {
   applyCharacterSurfaceFX,
   getCharacterTextureSet
 } from '../utils/characterSurfaceFX';
+
+export type HeroLightingTheme = 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
+
+export interface HeroGripTarget {
+  /** Target X in normalized rendered canvas space (0..1, after facing mirror). */
+  x: number;
+  /** Target Y in normalized rendered canvas space (0..1). */
+  y: number;
+  /** Which arm should reach for the target ('far' = back arm behind torso, 'near' = camera-side arm). */
+  arm?: 'far' | 'near';
+}
 
 import boyFrontUrl from '../assets/images/hero_boy_front_1798285082548.jpg';
 import boySideUrl from '../assets/images/hero_boy_side_1798285081709.jpg';
@@ -548,6 +558,19 @@ function processChromaBase(img: HTMLImageElement): BaseSpriteData {
   return { canvas: cropped, w: cw, h: ch, aspect: cw / ch };
 }
 
+const baseLoadListeners = new Set<() => void>();
+
+export function subscribeHeroBaseLoaded(listener: () => void): () => void {
+  baseLoadListeners.add(listener);
+  return () => {
+    baseLoadListeners.delete(listener);
+  };
+}
+
+function notifyBaseLoaded() {
+  baseLoadListeners.forEach((fn) => fn());
+}
+
 function ensureBaseLoaded(genderKey: HeroGenderKey, view: HeroViewDir): BaseSpriteData | null {
   const key = `${genderKey}|${view}`;
   const existing = baseCache.get(key);
@@ -562,10 +585,23 @@ function ensureBaseLoaded(genderKey: HeroGenderKey, view: HeroViewDir): BaseSpri
     } catch {
       baseCache.set(key, 'error');
     }
+    notifyBaseLoaded();
   };
-  img.onerror = () => baseCache.set(key, 'error');
+  img.onerror = () => {
+    baseCache.set(key, 'error');
+    notifyBaseLoaded();
+  };
   img.src = IMAGE_URLS[genderKey][view];
   return null;
+}
+
+export function preloadHeroDirectional(gender?: 'fiú' | 'lány') {
+  const keys: HeroGenderKey[] = gender ? [gender === 'lány' ? 'girl' : 'boy'] : ['boy', 'girl'];
+  for (const g of keys) {
+    ensureBaseLoaded(g, 'south');
+    ensureBaseLoaded(g, 'east');
+    ensureBaseLoaded(g, 'north');
+  }
 }
 
 // ---------- Cached Recolored Body (authentic Bob's Burgers art, zero duplicate limbs!) ----------
@@ -4269,12 +4305,16 @@ export function renderHeroDirectional(
   isMoving: boolean,
   mode: 'full' | 'bust',
   hideGroundShadow: boolean,
-  lighting: LightingOpts = {}
+  lighting: LightingOpts = {},
+  gripTarget?: HeroGripTarget
 ): boolean {
   const genderKey: HeroGenderKey = app.gender === 'lány' ? 'girl' : 'boy';
   const { view, flipX } = resolveView(dir8);
   const base = ensureBaseLoaded(genderKey, view);
-  if (!base) return false;
+  if (!base) {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    return false;
+  }
 
   const rig = getRiggedParts(base, genderKey, view, app);
   const lm = LANDMARKS[genderKey][view];
@@ -4475,13 +4515,70 @@ export function renderHeroDirectional(
   };
 
   if (view === 'east') {
-    const armSwingF = isMoving ? sinW * 0.3 : Math.sin(t * 2.2 - 0.45) * 0.028;
-    const armSwingB = isMoving ? -sinW * 0.3 : -Math.sin(t * 2.2 - 0.45) * 0.025;
-    const elbowBendF = isMoving ? -0.05 - Math.max(0, -armSwingF) * 0.46 : -0.05;
-    const elbowBendB = isMoving ? -0.05 - Math.max(0, -armSwingB) * 0.46 : -0.05;
+    let armSwingF = isMoving ? sinW * 0.3 : Math.sin(t * 2.2 - 0.45) * 0.028;
+    let armSwingB = isMoving ? -sinW * 0.3 : -Math.sin(t * 2.2 - 0.45) * 0.025;
+    let elbowBendF = isMoving ? -0.05 - Math.max(0, -armSwingF) * 0.46 : -0.05;
+    let elbowBendB = isMoving ? -0.05 - Math.max(0, -armSwingB) * 0.46 : -0.05;
     const legSwing = isMoving ? sinW * 0.36 : 0;
     const kneeBendF = isMoving ? Math.max(0, Math.cos(walkP + 0.18)) * 0.34 : 0;
     const kneeBendB = isMoving ? Math.max(0, Math.cos(walkP + Math.PI + 0.18)) * 0.34 : 0;
+
+    // Analytical 2-bone arm IK for prop grip (e.g. night bus grab pole) using the current directional hero model
+    if (gripTarget) {
+      const useNear = gripTarget.arm === 'near';
+      const shPiv = useNear ? rig.armLPivot : rig.armRPivot;
+      const elPiv = useNear ? rig.elbowLPivot : rig.elbowRPivot;
+      const palmNorm: Pt =
+        genderKey === 'girl'
+          ? useNear
+            ? [0.535, 0.645]
+            : [0.575, 0.645]
+          : [elPiv[0], 0.655];
+
+      const rx = gripTarget.x * W - W * 0.5;
+      const ry = gripTarget.y * H - groundY;
+      const ux = (flipX ? -rx : rx) / breathX;
+      const uy = ry / breathY;
+      const tx = ux + drawW * 0.5;
+      const ty = uy + drawH - bob;
+
+      const sx = shPiv[0] * drawW;
+      const sy = shPiv[1] * drawH;
+      const v1x = (elPiv[0] - shPiv[0]) * drawW;
+      const v1y = (elPiv[1] - shPiv[1]) * drawH;
+      const L1 = Math.max(1, Math.hypot(v1x, v1y));
+      const restAng1 = Math.atan2(v1y, v1x);
+
+      const v2x = (palmNorm[0] - elPiv[0]) * drawW;
+      const v2y = (palmNorm[1] - elPiv[1]) * drawH;
+      const L2 = Math.max(1, Math.hypot(v2x, v2y));
+      const restAng2 = Math.atan2(v2y, v2x);
+
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const dist = Math.max(
+        Math.abs(L1 - L2) + 1,
+        Math.min(L1 + L2 - 1, Math.hypot(dx, dy))
+      );
+      const baseAng = Math.atan2(dy, dx);
+      const cosAlpha = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist);
+      const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+      const bendDir = dx >= 0 ? 1 : -1;
+      const worldAng1 = baseAng + bendDir * alpha;
+      const elX = sx + Math.cos(worldAng1) * L1;
+      const elY = sy + Math.sin(worldAng1) * L1;
+      const worldAng2 = Math.atan2(ty - elY, tx - elX);
+      const rootRot = worldAng1 - restAng1;
+      const jointRot = worldAng2 - worldAng1 - (restAng2 - restAng1);
+
+      if (useNear) {
+        armSwingF = rootRot;
+        elbowBendF = jointRot;
+      } else {
+        armSwingB = rootRot;
+        elbowBendB = jointRot;
+      }
+    }
 
     drawTwoBone(rig.upperArmR, rig.forearmR, rig.armRPivot, rig.elbowRPivot, armSwingB, elbowBendB);
 

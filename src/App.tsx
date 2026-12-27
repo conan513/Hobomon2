@@ -54,7 +54,10 @@ import {
   ActiveWorldEncounter,
   getDailyDistrictEvent
 } from './data/worldEncounters';
-import { getDailyPanelBeggars } from './utils/panelBeggars';
+import {
+  DailyPanelBeggar,
+  PANEL_SPOT_COOLDOWN_MS
+} from './utils/panelBeggars';
 import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from './utils/hdAssets';
 import { MusicTrackId, getZoneMusicTrack, musicPlayer } from './utils/music';
 import { soundFx } from './utils/sound';
@@ -177,6 +180,7 @@ export function App() {
   const [clearedEncounters, setClearedEncounters] = useState<Record<string, boolean>>(
     existingSave?.clearedEncounters || {}
   );
+  const [panelSpotCooldowns, setPanelSpotCooldowns] = useState<Record<string, number>>({});
   const [encounterStreak, setEncounterStreak] = useState<number>(
     existingSave?.encounterStreak || 0
   );
@@ -1163,16 +1167,7 @@ export function App() {
     setStepsSinceRepont((s) => s + 1);
 
     if (zoneId === 'panel' || zoneId === 'panel_f3' || zoneId === 'panel_lift') {
-      const dailyBeggars = getDailyPanelBeggars(gameDay, ZONES[zoneId], knockedOutBeggars);
-      const hitBeggar = dailyBeggars.find((b) => b.x === nx && b.y === ny);
-      if (hitBeggar) {
-        if (hitBeggar.isKnockedOut) return;
-        const cd = ambushCooldownRef.current;
-        if (cd && cd.zoneId === zoneId && cd.x === nx && cd.y === ny && Date.now() < cd.until) {
-          return;
-        }
-        triggerWildBattleInZone(zoneId, { x: nx, y: ny, beggarId: hitBeggar.id });
-      }
+      // Panel hallway piles trigger via step-based rummaging inside OverworldMap (not instant step 1).
       return;
     }
 
@@ -1187,13 +1182,9 @@ export function App() {
         triggerWildBattleInZone(zoneId, { x: nx, y: ny });
       } else {
         const theme = ZONES[zoneId].ambientTheme;
-        setStatusBanner(
-          theme === 'urban'
-            ? 'Zörög a kartondoboz és csörögnek a dobozos sörök... kutass át még egy kupacot!'
-            : theme === 'industrial'
-            ? 'Koppant egy üres üveg a sörösrekeszben... nézz körül egy másik lomhalomnál!'
-            : 'Susog a magas fű a szélben... sétálj tovább egy újabb bokorhoz!'
-        );
+        if (theme !== 'urban' && theme !== 'industrial') {
+          setStatusBanner('Susog a magas fű a szélben... sétálj tovább egy újabb bokorhoz!');
+        }
       }
     }
   };
@@ -1289,6 +1280,48 @@ export function App() {
       setStatusBanner(enc.flavorText);
     }
     return true;
+  };
+
+  const handleInteractPanelSpot = (spot: DailyPanelBeggar) => {
+    const now = Date.now();
+    if (
+      spot.isKnockedOut ||
+      (panelSpotCooldowns[spot.clearKey] ?? 0) > now ||
+      pendingAmbush ||
+      battleTransition ||
+      zoneTransitionRef.current
+    ) {
+      return;
+    }
+    const cd = ambushCooldownRef.current;
+    if (cd && cd.zoneId === zoneId && cd.x === spot.x && cd.y === spot.y && now < cd.until) {
+      return;
+    }
+    // Exhaust this pile for exactly 1 minute (full opacity, motionless)
+    setPanelSpotCooldowns((prev) => ({
+      ...prev,
+      [spot.clearKey]: now + PANEL_SPOT_COOLDOWN_MS
+    }));
+    if (spot.outcome === 'bottles') {
+      const freshBottles = 2 + Math.floor(Math.random() * 4);
+      const freshForint = freshBottles * 50;
+      setForint((f) => f + freshForint);
+      let bonusText = '';
+      if (spot.bonusItemId && ITEMS[spot.bonusItemId]) {
+        const bId = spot.bonusItemId;
+        setInventory((prev) => ({
+          ...prev,
+          [bId]: (prev[bId] || 0) + 1
+        }));
+        bonusText = ` + 1x ${ITEMS[bId].shortName}`;
+      }
+      soundFx.playCoin();
+      setStatusBanner(
+        `Találtál ${freshBottles} db 50 Ft-os PET-palackot (+${freshForint} Ft)${bonusText}!`
+      );
+      return;
+    }
+    triggerWildBattleInZone(zoneId, { x: spot.x, y: spot.y, beggarId: spot.id });
   };
 
   const handleUseRepont = () => {
@@ -1834,10 +1867,12 @@ export function App() {
                 gameDay={gameDay}
                 knockedOutBeggars={knockedOutBeggars}
                 clearedEncounters={clearedEncounters}
+                panelSpotCooldowns={panelSpotCooldowns}
                 encounterStreak={encounterStreak}
                 dailyEvent={dailyEvent}
                 onStartWorldEncounterBattle={handleStartWorldEncounterBattle}
                 onClaimWorldEncounterReward={handleClaimWorldEncounterReward}
+                onInteractPanelSpot={handleInteractPanelSpot}
                 pendingBeggarResolution={pendingBeggarResolution}
                 onBeggarResolutionComplete={(id) => {
                   setPendingBeggarResolution((cur) => (cur && cur.beggarId === id ? null : cur));

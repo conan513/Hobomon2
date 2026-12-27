@@ -50,6 +50,33 @@ class ChiptuneAudio {
     this.tone(170, 0.035, 0, 'triangle', 0.03);
   }
 
+  public playTrashRustle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const dur = 0.11;
+    const sampleCount = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      const env = Math.sin((i / sampleCount) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400 + Math.random() * 900, ctx.currentTime);
+    filter.Q.setValueAtTime(1.1, ctx.currentTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.055, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    src.stop(ctx.currentTime + dur + 0.01);
+  }
+
   public playSelect() {
     this.tone(660, 0.05, 0, 'square', 0.045);
   }

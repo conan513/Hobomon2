@@ -1503,6 +1503,7 @@ export const NpcOverworldSprite: React.FC<{
   npcId?: string;
   facing?: 'left' | 'right';
   size?: number;
+  fullHeight?: boolean;
   rimTheme?: LightingTheme;
   gameMinutes?: number;
   season?: SeasonId;
@@ -1512,6 +1513,7 @@ export const NpcOverworldSprite: React.FC<{
   npcId,
   facing = 'right',
   size = 44,
+  fullHeight = false,
   rimTheme = 'panel',
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
@@ -1600,8 +1602,8 @@ export const NpcOverworldSprite: React.FC<{
       ref={ref}
       width={128}
       height={128}
-      style={{ width: size, height: size }}
-      className="pixelated"
+      style={fullHeight ? undefined : { width: size, height: size }}
+      className={`pixelated ${fullHeight ? 'h-full w-auto aspect-square' : ''}`}
     />
   );
 };
