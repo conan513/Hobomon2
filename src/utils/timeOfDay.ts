@@ -90,9 +90,9 @@ export const SEASONS: Record<SeasonId, SeasonConfig> = {
     skyTopMix: 0.26,
     skyBottomTint: { r: 238, g: 234, b: 244 },
     skyBottomMix: 0.24,
-    outdoorTint: { r: 232, g: 248, b: 236 },
-    outdoorMix: 0.1,
-    outdoorCssFilter: 'brightness(1.01) saturate(1.1) contrast(1.03)',
+    outdoorTint: { r: 255, g: 248, b: 224 },
+    outdoorMix: 0.16,
+    outdoorCssFilter: 'brightness(1.20) saturate(1.22) contrast(1.06)',
     weatherType: 'blossoms',
     frostAlpha: 0,
     starStrength: 0.78,
@@ -123,9 +123,9 @@ export const SEASONS: Record<SeasonId, SeasonConfig> = {
     skyTopMix: 0.36,
     skyBottomTint: { r: 218, g: 240, b: 255 },
     skyBottomMix: 0.2,
-    outdoorTint: { r: 255, g: 234, b: 186 },
-    outdoorMix: 0.14,
-    outdoorCssFilter: 'brightness(1.05) saturate(1.18) contrast(1.06)',
+    outdoorTint: { r: 255, g: 232, b: 170 },
+    outdoorMix: 0.24,
+    outdoorCssFilter: 'brightness(1.26) saturate(1.28) contrast(1.08) sepia(0.08)',
     weatherType: 'sunmotes',
     frostAlpha: 0,
     starStrength: 0.62,
@@ -156,9 +156,9 @@ export const SEASONS: Record<SeasonId, SeasonConfig> = {
     skyTopMix: 0.32,
     skyBottomTint: { r: 242, g: 196, b: 146 },
     skyBottomMix: 0.36,
-    outdoorTint: { r: 236, g: 168, b: 92 },
-    outdoorMix: 0.22,
-    outdoorCssFilter: 'brightness(0.95) saturate(1.14) sepia(0.24) hue-rotate(-10deg) contrast(1.06)',
+    outdoorTint: { r: 244, g: 176, b: 96 },
+    outdoorMix: 0.24,
+    outdoorCssFilter: 'brightness(1.12) saturate(1.18) sepia(0.22) hue-rotate(-8deg) contrast(1.07)',
     weatherType: 'leaves',
     frostAlpha: 0,
     starStrength: 0.88,
@@ -189,9 +189,9 @@ export const SEASONS: Record<SeasonId, SeasonConfig> = {
     skyTopMix: 0.42,
     skyBottomTint: { r: 216, g: 228, b: 242 },
     skyBottomMix: 0.44,
-    outdoorTint: { r: 194, g: 220, b: 252 },
-    outdoorMix: 0.26,
-    outdoorCssFilter: 'brightness(0.98) saturate(0.7) hue-rotate(8deg) contrast(1.08)',
+    outdoorTint: { r: 204, g: 228, b: 255 },
+    outdoorMix: 0.22,
+    outdoorCssFilter: 'brightness(1.16) saturate(0.76) hue-rotate(8deg) contrast(1.09)',
     weatherType: 'snow',
     frostAlpha: 0.72,
     starStrength: 1.12,
@@ -485,20 +485,20 @@ const KEYFRAMES: Keyframe[] = [
   },
   {
     h: 12.5,
-    beamColor: { r: 255, g: 248, b: 226 },
-    beamAlpha: 0.72,
+    beamColor: { r: 255, g: 244, b: 206 },
+    beamAlpha: 0.78,
     cityGlowAlpha: 0.0,
     glassColor: { r: 156, g: 208, b: 255 },
     glassAlpha: 0.58,
-    outdoorColor: { r: 255, g: 252, b: 242 },
-    outdoorAlpha: 0.06,
-    daylightLiftAlpha: 0.28,
+    outdoorColor: { r: 255, g: 244, b: 208 },
+    outdoorAlpha: 0.08,
+    daylightLiftAlpha: 0.32,
     lampFactor: 0.0,
     exteriorDayMix: 1.0,
-    extSkyTop: { r: 64, g: 144, b: 232 },
-    extSkyBottom: { r: 196, g: 228, b: 255 },
-    extHorizonGlow: { r: 255, g: 252, b: 234 },
-    extBuildingTint: { r: 138, g: 144, b: 152 },
+    extSkyTop: { r: 58, g: 156, b: 248 },
+    extSkyBottom: { r: 214, g: 236, b: 255 },
+    extHorizonGlow: { r: 255, g: 248, b: 216 },
+    extBuildingTint: { r: 148, g: 150, b: 148 },
     beamSkewX: -0.02,
     beamLength: 0.68
   },
@@ -626,6 +626,69 @@ export function formatGameClock(minutes: number): string {
 
 export function rgbCss(c: RgbColor, alpha: number): string {
   return `rgba(${c.r}, ${c.g}, ${c.b}, ${alpha.toFixed(3)})`;
+}
+
+/**
+ * Dynamic CSS filter for outdoor map backdrops calibrated to both season AND time of day.
+ * Counteracts the moody overcast slate-blue base art during bright daytime (especially summer noon!)
+ * while returning smoothly to crisp, rich twilight/night levels after sunset.
+ */
+export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
+  const day = Math.max(0, Math.min(1, tod.exteriorDayMix));
+  const goldenFactor =
+    tod.phaseId === 'golden' ? 1 : tod.phaseId === 'dawn' ? 0.65 : tod.phaseId === 'dusk' ? 0.45 : 0;
+
+  // Base brightness ramps smoothly from moody night (0.88) to sunlit day depending on season
+  const dayBright =
+    tod.season === 'summer'
+      ? 1.28
+      : tod.season === 'spring'
+      ? 1.21
+      : tod.season === 'winter'
+      ? 1.15
+      : 1.13;
+  const brightness = lerp(0.88, dayBright, day) + goldenFactor * 0.04;
+
+  const daySat =
+    tod.season === 'summer'
+      ? 1.28
+      : tod.season === 'spring'
+      ? 1.22
+      : tod.season === 'autumn'
+      ? 1.2
+      : 0.78;
+  const saturate = lerp(0.92, daySat, day) + goldenFactor * 0.14;
+
+  const contrast = lerp(1.06, tod.season === 'winter' ? 1.1 : 1.08, day) + goldenFactor * 0.04;
+
+  // Subtle warm sepia tint for bright summer noon, autumn, and dawn/golden hour
+  const baseSepia =
+    tod.season === 'autumn'
+      ? 0.2 * day
+      : tod.season === 'summer'
+      ? 0.09 * day
+      : tod.season === 'spring'
+      ? 0.03 * day
+      : 0;
+  const sepia = Math.min(0.32, baseSepia + goldenFactor * 0.12);
+
+  const hue =
+    tod.season === 'autumn'
+      ? -8 * day
+      : tod.season === 'winter'
+      ? 8 * day
+      : tod.season === 'summer'
+      ? -2 * day
+      : 0;
+
+  const parts = [
+    `brightness(${brightness.toFixed(2)})`,
+    `saturate(${saturate.toFixed(2)})`,
+    `contrast(${contrast.toFixed(2)})`
+  ];
+  if (sepia > 0.01) parts.push(`sepia(${sepia.toFixed(2)})`);
+  if (Math.abs(hue) >= 0.5) parts.push(`hue-rotate(${Math.round(hue)}deg)`);
+  return parts.join(' ');
 }
 
 /**

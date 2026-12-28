@@ -1052,7 +1052,7 @@ function drawStaticLayer(
     if (isPanelIndoor && !zoneWindows) {
       return;
     }
-    if (giDayLift > 0.01) {
+    if (isPanelIndoor && giDayLift > 0.01) {
       ctx.fillStyle = rgbCss(giSky, giDayLift * 0.48);
       ctx.fillRect(0, 0, w, h);
     }
@@ -1076,12 +1076,16 @@ function drawStaticLayer(
           [0, rgbCss(giCeiling, ca)], [0.55, rgbCss(giSky, ca * 0.28)], [1, rgbCss(giSky, 0)]
         ]);
       }
-    } else {
+    } else if (tod.isNight || tod.exteriorDayMix < 0.35) {
+      // Keep subtle moonlight / dusk sky bounce at night; daytime directional sun is rendered as a true off-screen sun circle in OverworldMap
+      const nightFade = tod.isNight ? 1 : Math.max(0, 1 - tod.exteriorDayMix / 0.35);
       const sx = w * Math.max(0.1, Math.min(0.9, 0.5 - tod.beamSkewX * 0.45));
-      const oa = Math.min(0.26, 0.06 + tod.beamAlpha * 0.22);
-      fillRadial(sx, h * 0.08, 12, Math.max(w, h) * 0.85, [
-        [0, rgbCss(tod.beamColor, oa)], [0.55, rgbCss(giSky, oa * 0.35)], [1, rgbCss(giSky, 0)]
-      ]);
+      const oa = Math.min(0.22, 0.05 + tod.beamAlpha * 0.18) * nightFade;
+      if (oa > 0.005) {
+        fillRadial(sx, h * 0.08, 12, Math.max(w, h) * 0.85, [
+          [0, rgbCss(tod.beamColor, oa)], [0.55, rgbCss(giSky, oa * 0.35)], [1, rgbCss(giSky, 0)]
+        ]);
+      }
     }
     return;
   }
@@ -1156,16 +1160,20 @@ function drawStaticLayer(
       }
     }
   } else {
-    ctx.fillStyle = config.ambientTint;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = rgbCss(tod.outdoorTintColor, tod.outdoorTintAlpha);
-    ctx.fillRect(0, 0, w, h);
-    if (tod.daylightLiftAlpha > 0.01) {
+    const day = Math.max(0, Math.min(1, tod.exteriorDayMix));
+    // Fade dark ambient night tint cleanly out during bright daylight so noon never looks muddy
+    if (day < 0.96) {
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = rgbCss(tod.extSkyBottom, tod.daylightLiftAlpha * 0.3);
+      ctx.globalAlpha = 1 - day * 0.96;
+      ctx.fillStyle = config.ambientTint;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
+    }
+    // Keep rich night/twilight/dusk tint washes; during full bright daylight let GPU CSS blend layers paint crisp sun & sky
+    const tintScale = day > 0.35 ? Math.max(0, 1 - (day - 0.35) * 1.45) : 1;
+    if (tintScale > 0.01 && tod.outdoorTintAlpha > 0.005) {
+      ctx.fillStyle = rgbCss(tod.outdoorTintColor, tod.outdoorTintAlpha * tintScale);
+      ctx.fillRect(0, 0, w, h);
     }
   }
 }
@@ -1487,7 +1495,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         ctx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
         ctx.clearRect(0, 0, w, h);
         if (layer === 'both') {
-          const bkKey = `${theme}|${curZoneId ?? ''}|${tod.phaseId}|${tod.season}|${Math.round(tod.outdoorTintAlpha * 100)}|${Math.round(tod.daylightLiftAlpha * 100)}|${canvas.width}x${canvas.height}`;
+          const bkKey = `${theme}|${curZoneId ?? ''}|${tod.phaseId}|${tod.season}|${Math.round(tod.exteriorDayMix * 20)}|${Math.round(tod.bodyAzimuthX * 20)}|${Math.round(tod.outdoorTintAlpha * 100)}|${canvas.width}x${canvas.height}`;
           if (!backdropCacheCanvas || backdropCacheKey !== bkKey) {
             backdropCacheCanvas = backdropCacheCanvas ?? makeCanvas(canvas.width, canvas.height);
             if (backdropCacheCanvas.width !== canvas.width || backdropCacheCanvas.height !== canvas.height) {
@@ -1937,17 +1945,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        if (theme === 'steppe' || theme === 'mystic') {
-          const rs = tod.beamSkewX * h * 0.65;
-          const ba = prefersReduced ? 0.035 : tod.beamAlpha * 0.08 + Math.sin(t * 0.9) * 0.01;
-          for (let b = 0; b < 3; b++) {
-            const bx = (0.18 + b * 0.26) * w;
-            const g = ctx.createLinearGradient(bx, 0, bx + rs, h * 0.85);
-            g.addColorStop(0, rgbCss(tod.beamColor, ba * 1.8)); g.addColorStop(1, rgbCss(tod.beamColor, 0));
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + 70, 0); ctx.lineTo(bx + 140 + rs, h * 0.85); ctx.lineTo(bx + rs, h * 0.85); ctx.closePath(); ctx.fill();
-          }
-        }
+        // Outdoor polygon sunbeam stripes removed — daylight uses a massive circular off-screen sun in OverworldMap
 
         const inDim = isPanelIndoor ? 0.34 : 1;
         const szScale = theme === 'mystic' ? 1.5 : 1;
@@ -1985,7 +1983,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         ctx.restore();
 
         // Cached edge vignette (zero per-frame radial gradient allocation!)
-        const vigA = config.vignetteStrength * (isPanelIndoor ? 1 : 0.72 + (1 - tod.exteriorDayMix) * 0.35);
+        const vigA = config.vignetteStrength * (isPanelIndoor ? 1 : 0.26 + (1 - tod.exteriorDayMix) * 0.78);
         ctx.drawImage(getVignetteCanvas(w, h, vigA), 0, 0, w, h);
       } catch {
         // Keep animation loop alive if a transient canvas read fails

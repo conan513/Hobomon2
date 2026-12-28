@@ -1450,21 +1450,10 @@ export function App() {
         return;
       }
       if (newZone === 'panel_garage4' && getTimeBucket(gameMinutes) !== 'ejjel') {
-        soundFx.playSelect();
-        setStatusBanner('A 4-es garázszacis csak éjjel van nyitva (22:00–05:00).');
         return;
       }
-      if (newZone === 'panel_trafik') {
-        const trafikStatus = getTrafikOpenStatus(gameMinutes);
-        if (trafikStatus !== 'open') {
-          soundFx.playSelect();
-          setStatusBanner(
-            trafikStatus === 'lunch'
-              ? 'A Nemzeti Dohánybolt ebédszüneten van (12:00–13:00).'
-              : 'A Nemzeti Dohánybolt zárva van (06:00–12:00, 13:00–19:00).'
-          );
-          return;
-        }
+      if (newZone === 'panel_trafik' && getTrafikOpenStatus(gameMinutes) !== 'open') {
+        return;
       }
       const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
       const exitingPanelFirstTime =

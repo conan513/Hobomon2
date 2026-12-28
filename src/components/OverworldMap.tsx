@@ -11,7 +11,7 @@ import {
 } from '../data/panelThoughts';
 import { Checkpoint, CreatureInstance, DEFAULT_FEMALE_APPEARANCE, DEFAULT_PLAYER_APPEARANCE, DroppedGroundPile, HeroHeldBagsProp, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, PlayerBackstory, TileKind, ZoneId, ZoneMap } from '../types/game';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
-import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO, PANEL_GARAGES_CLOSED_IMG } from '../utils/hdAssets';
+import { PANEL_F4_WORLD_RATIO, getOverworldBackdrop } from '../utils/hdAssets';
 import {
   MAP_REF_W,
   MAP_REF_H,
@@ -61,6 +61,7 @@ import {
   SEASON_ORDER,
   SeasonId,
   formatGameClock,
+  getOutdoorBackdropFilter,
   getSeasonPhaseJumps,
   getTimeOfDayLighting,
   normalizeMinutes
@@ -73,6 +74,7 @@ import {
   PigeonPixelSprite
 } from './PigeonPc';
 import { AtmosphericLightingCanvas, flushCharacterLighting } from './AtmosphericLightingCanvas';
+import { AshtraySmokeCanvas } from './AshtraySmokeCanvas';
 import { OccluderSeasonLayer, OutdoorSeasonCanvas } from './OutdoorSeasonCanvas';
 import {
   ELEVATOR_CONFIGS,
@@ -476,6 +478,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [activeMicroEvent, setActiveMicroEvent] = useState<ActiveWorldEncounter | null>(null);
   const timeBucket = getTimeBucket(gameMinutes);
   const isGarage4Open = timeBucket === 'ejjel';
+  const isTrafikOpen = getTrafikOpenStatus(gameMinutes) === 'open';
   const effectiveDailyEvent = dailyEvent ?? getDailyDistrictEvent(gameDay);
   const activeWorldEncounters = useMemo(
     () =>
@@ -1541,6 +1544,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       for (const npc of targetZone.npcs) {
         // Pista leaves after defeat
         if (npc.id === 'panel_pista' && unlocked) continue;
+        // Scheduled NPCs must not leave an invisible collision box when absent or walking in/out
+        if (!isNpcActiveAtMinutes(npc, stateRef.current.gameMinutes)) continue;
+        const shift = npcShiftStatesRef.current[npc.id];
+        if (shift && shift.phase !== 'present') continue;
 
         const npcX = npc.id === 'panel_pista' ? 17.35 : npc.x;
         const npcY = npc.id === 'panel_pista' ? 8.05 : npc.y;
@@ -1989,42 +1996,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   rafId = window.requestAnimationFrame(tick);
                   return;
                 }
-                if (portal.targetZone === 'panel_garage4' && getTimeBucket(s.gameMinutes) !== 'ejjel') {
-                  posRef.current.x = Math.min(posRef.current.x, 10.35);
+                const isPortalDisabled =
+                  (portal.targetZone === 'panel_garage4' && getTimeBucket(s.gameMinutes) !== 'ejjel') ||
+                  (portal.targetZone === 'panel_trafik' && getTrafikOpenStatus(s.gameMinutes) !== 'open');
+                if (!isPortalDisabled) {
+                  portalLockRef.current = true;
                   clickTargetRef.current = null;
-                  lastReportedTileRef.current = {
-                    x: Math.round(posRef.current.x),
-                    y: Math.round(posRef.current.y)
-                  };
+                  heldStackRef.current = [];
+                  isMovingRef.current = false;
+                  setIsMoving(false);
                   soundFx.playSelect();
-                  showThought('garagesClosed4');
+                  s.onMovePlayer(portal.targetX, portal.targetY, portal.targetZone);
                   rafId = window.requestAnimationFrame(tick);
                   return;
                 }
-                if (portal.targetZone === 'panel_trafik') {
-                  const trafikStatus = getTrafikOpenStatus(s.gameMinutes);
-                  if (trafikStatus !== 'open') {
-                    posRef.current.x = Math.min(posRef.current.x, 24.1);
-                    clickTargetRef.current = null;
-                    lastReportedTileRef.current = {
-                      x: Math.round(posRef.current.x),
-                      y: Math.round(posRef.current.y)
-                    };
-                    soundFx.playSelect();
-                    showThought(trafikStatus === 'lunch' ? 'trafikLunch' : 'trafikClosed');
-                    rafId = window.requestAnimationFrame(tick);
-                    return;
-                  }
-                }
-                portalLockRef.current = true;
-                clickTargetRef.current = null;
-                heldStackRef.current = [];
-                isMovingRef.current = false;
-                setIsMoving(false);
-                soundFx.playSelect();
-                s.onMovePlayer(portal.targetX, portal.targetY, portal.targetZone);
-                rafId = window.requestAnimationFrame(tick);
-                return;
               }
             }
 
@@ -2242,27 +2227,30 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }}
         >
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
-        {!imgFailed && (
-          <img
-            src={
-              zoneId === 'panel_garages' && !isGarage4Open
-                ? PANEL_GARAGES_CLOSED_IMG
-                : OVERWORLD_BACKDROPS[zoneId]
-            }
-            alt={zone.name}
-            decoding="sync"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            style={
-              !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId)
-                ? { filter: SEASONS[season].outdoorCssFilter }
-                : undefined
-            }
-            className="absolute inset-0 w-full h-full object-fill pixelated brightness-[0.94] contrast-[1.06]"
-          />
-        )}
+        {!imgFailed && (() => {
+          const backdropSrc = getOverworldBackdrop(zoneId, season, isGarage4Open);
+          const isOutdoorBackdrop = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
+          const backdropFilter = isOutdoorBackdrop
+            ? getOutdoorBackdropFilter(getTimeOfDayLighting(gameMinutes, season))
+            : undefined;
+          return (
+            <>
+              <img
+                src={backdropSrc}
+                alt={zone.name}
+                decoding="sync"
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                style={backdropFilter ? { filter: backdropFilter } : undefined}
+                className={`absolute inset-0 w-full h-full object-fill pixelated ${
+                  !isOutdoorBackdrop ? 'brightness-[0.94] contrast-[1.06]' : ''
+                }`}
+              />
+            </>
+          );
+        })()}
 
-        {/* Window exterior sky & glass overlays behind characters indoors; full-scene tint/daylight lift above occluders outdoors */}
+        {/* Window exterior sky & glass overlays behind characters indoors; full-scene twilight/night wash above occluders outdoors */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
           zoneId={zoneId}
@@ -2273,6 +2261,42 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             isPanelFloorZone(zoneId) || isInteriorZone(zoneId) ? 'z-[3]' : 'z-[1095]'
           }`}
         />
+        {/* True GPU-composited outdoor daylight backdrop grading (soft-light sky-to-ground + warm sunlit clarity) */}
+        {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (() => {
+          const dTod = getTimeOfDayLighting(gameMinutes, season);
+          const day = Math.max(0, Math.min(1, dTod.exteriorDayMix));
+          if (day <= 0.05) return null;
+          const isSummer = season === 'summer';
+          const isSpring = season === 'spring';
+          const isAutumn = season === 'autumn';
+          const isGolden = dTod.phaseId === 'golden' || dTod.phaseId === 'dawn';
+          const skyTopA = (day * (isSummer ? 0.56 : isSpring ? 0.44 : isAutumn ? 0.40 : 0.38)).toFixed(3);
+          const skyMidA = (day * (isSummer ? 0.30 : 0.22)).toFixed(3);
+          const groundA = (day * (isSummer ? 0.40 : isSpring ? 0.24 : isAutumn ? 0.32 : 0.14)).toFixed(3);
+          const overlayA = (day * (isSummer ? 0.22 : isSpring ? 0.12 : isAutumn ? 0.16 : 0.07) + (isGolden ? 0.08 : 0)).toFixed(3);
+          const sunWarm = isSummer ? '255, 240, 178' : isAutumn ? '255, 214, 140' : isSpring ? '255, 248, 218' : '232, 244, 255';
+          const sunEdge = isSummer ? '255, 224, 142' : isAutumn ? '255, 176, 98' : isSpring ? '255, 238, 198' : '196, 226, 255';
+          return (
+            <>
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none z-[1096]"
+                style={{
+                  mixBlendMode: 'soft-light',
+                  background: `linear-gradient(180deg, rgba(${dTod.extSkyTop.r},${dTod.extSkyTop.g},${dTod.extSkyTop.b},${skyTopA}) 0%, rgba(${dTod.extSkyBottom.r},${dTod.extSkyBottom.g},${dTod.extSkyBottom.b},${skyMidA}) 38%, rgba(${sunWarm},${groundA}) 72%, rgba(${sunEdge},${(Number(groundA) * 0.68).toFixed(3)}) 100%)`
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none z-[1096]"
+                style={{
+                  mixBlendMode: 'overlay',
+                  backgroundColor: `rgba(${sunWarm},${overlayA})`
+                }}
+              />
+            </>
+          );
+        })()}
         {/* Outdoor procedural seasons: spring petals, summer heat haze, autumn leaves, winter snow (strictly BEHIND characters!) */}
         {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (
           <OutdoorSeasonCanvas
@@ -2541,7 +2565,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 return !sh || sh.phase === 'present';
               });
               const isAdjacent = Math.abs(playerX - x) + Math.abs(playerY - y) === 1;
-              const walkable = isTileWalkable(tile);
+              const isClosedLockedPortal =
+                (zoneId === 'panel_garages' && tile === 'portal_east' && !isGarage4Open) ||
+                (zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen);
+              const walkable = isTileWalkable(tile) && !isClosedLockedPortal;
 
               return (
                 <button
@@ -2672,7 +2699,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     tile === 'portal_east' ||
                     tile === 'portal_west') &&
                     !(zoneId === 'panel_lift' && tile === 'portal_east') &&
-                    !(zoneId === 'panel_courtyard' && y === 7 && tile === 'portal_west' && x !== 2) && (
+                    !(zoneId === 'panel_courtyard' && y === 7 && tile === 'portal_west' && x !== 2) &&
+                    !(zoneId === 'panel_garages' && tile === 'portal_east' && !isGarage4Open) &&
+                    !(zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen) && (
                     <div className="flex flex-col items-center pointer-events-none">
                       {zoneId === 'panel' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
@@ -2739,26 +2768,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           GARÁZSOK
                         </span>
                       )}
-                      {zoneId === 'panel_parking' && tile === 'portal_east' && x === 25 && (() => {
-                        const trafikStatus = getTrafikOpenStatus(gameMinutes);
-                        return (
-                          <span
-                            className={`font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 font-bold whitespace-nowrap ${
-                              trafikStatus === 'lunch'
-                                ? 'bg-orange-500/95 border border-orange-200 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.75)]'
-                                : trafikStatus === 'closed'
-                                ? 'bg-red-600/95 border border-red-200 text-white shadow-[0_0_10px_rgba(220,38,38,0.75)]'
-                                : 'bg-amber-300 text-slate-950 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
-                            }`}
-                          >
-                            {trafikStatus === 'lunch'
-                              ? 'EBÉDSZÜNET'
-                              : trafikStatus === 'closed'
-                              ? 'ZÁRVA'
-                              : 'TRAFIK'}
-                          </span>
-                        );
-                      })()}
+                      {zoneId === 'panel_parking' && tile === 'portal_east' && x === 25 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)] whitespace-nowrap">
+                          TRAFIK
+                        </span>
+                      )}
                       {zoneId === 'panel_garages' && tile === 'portal_south' && x === 8 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           PARKOLÓ
@@ -3397,7 +3411,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             const isOutdoor = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
             const refW = isPanelExteriorZone(zoneId) ? 2307 : MAP_REF_W;
             const occFilter = isOutdoor ? SEASONS[season].outdoorCssFilter : undefined;
-            const bgUrl = `url(${OVERWORLD_BACKDROPS[zoneId]})`;
+            const bgUrl = `url(${getOverworldBackdrop(zoneId, season, isGarage4Open)})`;
             return WORLD_OCCLUDERS[zoneId].map((occ) => {
               const occZ = Math.round(occ.footY);
               const crop = getCroppedOccluderStyle(occ.points, refW);
@@ -3595,6 +3609,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           style={{ zIndex: 1100 }}
         />
 
+        {/* Dynamic rising smoke & lit ember above Zacis Gyula's overflowing desk ashtray */}
+        {zoneId === 'panel_garage4' && <AshtraySmokeCanvas />}
+
         {/* Dynamic Lamps, Soft Cast Floor Shadows & Edge Vignette */}
         <AtmosphericLightingCanvas
           theme={zone.ambientTheme}
@@ -3640,6 +3657,79 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           className="absolute inset-0 w-full h-full"
         />
         </div>
+
+        {/* Viewport-anchored huge off-screen circular sun shining into the outdoor scene (true 1:1 circles, never stretched ovals or polygon rays) */}
+        {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (() => {
+          const sTod = getTimeOfDayLighting(gameMinutes, season);
+          const day = Math.max(0, Math.min(1, sTod.exteriorDayMix));
+          if (day <= 0.04) return null;
+          const isSummer = season === 'summer';
+          const isSpring = season === 'spring';
+          const isAutumn = season === 'autumn';
+          const isGolden = sTod.phaseId === 'golden' || sTod.phaseId === 'dawn';
+          // Sweep from beyond left/right edges across the upper sky, staying clearly outside the top edge
+          const sunX = 50 + (sTod.bodyAzimuthX - 0.5) * 145;
+          const sunY = -4 - sTod.bodyElevation * 34;
+          const seasonPower = isSummer ? 1.15 : isSpring ? 0.92 : isAutumn ? 0.88 : 0.65;
+          const coreColor = isSummer ? '255, 252, 230' : isAutumn ? '255, 236, 186' : isSpring ? '255, 253, 240' : '244, 250, 255';
+          const warmColor = isSummer ? '255, 232, 152' : isAutumn ? '255, 198, 114' : isSpring ? '255, 242, 198' : '216, 236, 255';
+          const outerColor = isSummer ? '255, 206, 108' : isAutumn ? '255, 162, 82' : isSpring ? '255, 228, 168' : '184, 218, 255';
+          const coronaAlpha = Math.min(0.82, day * (0.58 * seasonPower + (isGolden ? 0.14 : 0)));
+          const washAlpha = Math.min(0.56, day * (0.38 * seasonPower + (isGolden ? 0.08 : 0)));
+          const rimAlpha = Math.min(0.92, day * (0.68 * seasonPower + (isGolden ? 0.12 : 0)));
+          return (
+            <>
+              {/* Huge outer atmospheric sunlight circle (soft-light warmth & crisp directional contrast) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none z-[19]"
+                style={{
+                  position: 'absolute',
+                  left: `${sunX}%`,
+                  top: `${sunY}%`,
+                  width: '195%',
+                  aspectRatio: '1 / 1',
+                  borderRadius: '9999px',
+                  transform: 'translate(-50%, -50%)',
+                  mixBlendMode: 'soft-light',
+                  background: `radial-gradient(circle closest-side, rgba(${coreColor}, ${coronaAlpha.toFixed(3)}) 0%, rgba(${warmColor}, ${(coronaAlpha * 0.72).toFixed(3)}) 38%, rgba(${outerColor}, ${(coronaAlpha * 0.34).toFixed(3)}) 68%, rgba(${outerColor}, 0) 100%)`
+                }}
+              />
+              {/* Giant radiating sun sphere (screen blend illuminating sky, roofs, trees, cars & street) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none z-[20]"
+                style={{
+                  position: 'absolute',
+                  left: `${sunX}%`,
+                  top: `${sunY}%`,
+                  width: '155%',
+                  aspectRatio: '1 / 1',
+                  borderRadius: '9999px',
+                  transform: 'translate(-50%, -50%)',
+                  mixBlendMode: 'screen',
+                  background: `radial-gradient(circle closest-side, rgba(${coreColor}, ${washAlpha.toFixed(3)}) 0%, rgba(${warmColor}, ${(washAlpha * 0.52).toFixed(3)}) 30%, rgba(${outerColor}, ${(washAlpha * 0.20).toFixed(3)}) 58%, rgba(${outerColor}, 0) 92%)`
+                }}
+              />
+              {/* Blazing off-screen solar corona rim peeking across the upper/side frame edge */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none z-[20]"
+                style={{
+                  position: 'absolute',
+                  left: `${sunX}%`,
+                  top: `${sunY}%`,
+                  width: '82%',
+                  aspectRatio: '1 / 1',
+                  borderRadius: '9999px',
+                  transform: 'translate(-50%, -50%)',
+                  mixBlendMode: 'screen',
+                  background: `radial-gradient(circle closest-side, rgba(255, 255, 246, ${rimAlpha.toFixed(3)}) 0%, rgba(${coreColor}, ${(rimAlpha * 0.78).toFixed(3)}) 38%, rgba(${warmColor}, ${(rimAlpha * 0.34).toFixed(3)}) 64%, rgba(${outerColor}, 0) 100%)`
+                }}
+              />
+            </>
+          );
+        })()}
 
         {/* Interactive Aggressive Begging Confrontation Overlay */}
         {pendingAmbush && (() => {

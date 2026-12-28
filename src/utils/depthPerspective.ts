@@ -152,10 +152,10 @@ export const ZONE_CHARACTER_SCALE: Record<ZoneId, ZoneCharacterScale> = {
     clueHeightPct: 132,
     bubbleLiftRows: 1.75
   },
-  // Garage #4 night pawnshop interior: matches tall open garage door & Gyula behind counter
+  // Garage #4 night pawnshop interior: matches tall open garage door & keeps Gyula adult-tall with magnifying-glass hand above counter
   panel_garage4: {
     heroHeightPct: 600,
-    npcHeightPct: 530,
+    npcHeightPct: 635,
     pigeonHeightPct: 135,
     clueHeightPct: 155,
     bubbleLiftRows: 2.8

@@ -22,25 +22,46 @@ import panelF2Panorama from '../assets/images/panel_f2_panorama_new.jpg';
 import panelLobbyPanorama from '../assets/images/panel_lobby_panorama_new.jpg';
 // Ground floor courtyard (2307x768 scrolling panorama) matching the 4th–ground floor wide corridor format.
 import panelCourtyardClean from '../assets/images/panel_courtyard_wide.jpg';
+import panelCourtyardSpring from '../assets/images/panel_courtyard_spring.jpg';
+import panelCourtyardSummer from '../assets/images/panel_courtyard_summer.jpg';
+import panelCourtyardAutumn from '../assets/images/panel_courtyard_autumn.jpg';
+import panelCourtyardWinter from '../assets/images/panel_courtyard_winter.jpg';
 // West annex: locked trash & valuables storage (2307x768 scrolling panorama, "SZEMETES & ÉRTÉKTÁROLÓ")
 import panelStorageImg from '../assets/images/panel_storage_wide.jpg';
-// East annex: retro panelház parking lot (2307x768 scrolling panorama) showing courtyard fence connection, upward road to garages, cars & Nemzeti Dohánybolt
-import panelParkingImg from '../assets/images/panel_parking_wide_new.jpg';
-// North annex off parking lot: communal 2-sided panelház garage alley (1376x768 static 16:9 screen — #4 open at night, closed by day)
-import panelGaragesImg from '../assets/images/panel_garages_alley_1376.jpg';
-import panelGaragesClosedImg from '../assets/images/panel_garages_closed_day_1798436404138.jpg';
+// East annex: inner-city Budapest (Pest / Blaha area) panelház parking lot (2307x768 scrolling panorama) showing courtyard fence connection, upward road to garages, cars & Nemzeti Dohánybolt
+import panelParkingImg from '../assets/images/panel_parking_pest_wide.jpg';
+import panelParkingSpring from '../assets/images/panel_parking_spring.jpg';
+import panelParkingSummer from '../assets/images/panel_parking_summer.jpg';
+import panelParkingAutumn from '../assets/images/panel_parking_autumn.jpg';
+import panelParkingWinter from '../assets/images/panel_parking_winter.jpg';
+// North annex off parking lot: communal 2-sided inner-city Pest garage alley (1376x768 static 16:9 screen — #4 open at night, closed by day)
+import panelGaragesImg from '../assets/images/panel_garages_pest_open.jpg';
+import panelGaragesOpenSpring from '../assets/images/panel_garages_open_spring.jpg';
+import panelGaragesOpenSummer from '../assets/images/panel_garages_open_summer.jpg';
+import panelGaragesOpenAutumn from '../assets/images/panel_garages_open_autumn.jpg';
+import panelGaragesOpenWinter from '../assets/images/panel_garages_open_winter.jpg';
+import panelGaragesClosedImg from '../assets/images/panel_garages_pest_closed.jpg';
+import panelGaragesClosedSpring from '../assets/images/panel_garages_closed_spring.jpg';
+import panelGaragesClosedSummer from '../assets/images/panel_garages_closed_summer.jpg';
+import panelGaragesClosedAutumn from '../assets/images/panel_garages_closed_autumn.jpg';
+import panelGaragesClosedWinter from '../assets/images/panel_garages_closed_winter.jpg';
 // Interior of garage #4: underground night pawnshop ("ZACIS"), open only at night (22:00-05:00)
-import panelGarage4InteriorImg from '../assets/images/garage4_popculture_bg_1798437463660.jpg';
+import panelGarage4InteriorImg from '../assets/images/garage4_v3_clean_door.jpg';
 // Interior of the parking lot Nemzeti Dohánybolt (1376x768)
 import panelTrafikImg from '../assets/images/panel_trafik_interior_1798208803874.jpg';
 // South plaza: classic rusty Hungarian panel playground (2307x768 scrolling panorama, "JÁTSZÓTÉR") leading to Blaha Lujza Tér
 import panelPlaygroundImg from '../assets/images/panel_playground_wide.jpg';
+import panelPlaygroundSpring from '../assets/images/panel_playground_spring.jpg';
+import panelPlaygroundSummer from '../assets/images/panel_playground_summer.jpg';
+import panelPlaygroundAutumn from '../assets/images/panel_playground_autumn.jpg';
+import panelPlaygroundWinter from '../assets/images/panel_playground_winter.jpg';
 import topdownBlaha from '../assets/images/topdown_blaha_map_1798121213066.jpg';
 import topdownKobanya from '../assets/images/topdown_kobanya_map_1798121215758.jpg';
 import topdownHortobagy from '../assets/images/topdown_hortobagy_map_1798121216675.jpg';
 import topdownMatraBalaton from '../assets/images/topdown_matra_balaton_map_1798121215896.jpg';
 import titleBanner from '../assets/images/pixel_blaha_title_banner_1798119647268.jpg';
 import { ZoneId } from '../types/game';
+import { SeasonId } from './timeOfDay';
 
 export const TITLE_BANNER_IMG = titleBanner;
 export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
@@ -84,6 +105,53 @@ export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   hortobagy: topdownHortobagy,
   matra_balaton: topdownMatraBalaton
 };
+
+export const SEASONAL_BACKDROPS: Partial<Record<ZoneId, Record<SeasonId, string>>> = {
+  panel_courtyard: {
+    spring: panelCourtyardSpring,
+    summer: panelCourtyardSummer,
+    autumn: panelCourtyardAutumn,
+    winter: panelCourtyardWinter
+  },
+  panel_parking: {
+    spring: panelParkingSpring,
+    summer: panelParkingSummer,
+    autumn: panelParkingAutumn,
+    winter: panelParkingWinter
+  },
+  panel_playground: {
+    spring: panelPlaygroundSpring,
+    summer: panelPlaygroundSummer,
+    autumn: panelPlaygroundAutumn,
+    winter: panelPlaygroundWinter
+  },
+  panel_garages: {
+    spring: panelGaragesOpenSpring,
+    summer: panelGaragesOpenSummer,
+    autumn: panelGaragesOpenAutumn,
+    winter: panelGaragesOpenWinter
+  }
+};
+
+export const PANEL_GARAGES_CLOSED_SEASONAL: Record<SeasonId, string> = {
+  spring: panelGaragesClosedSpring,
+  summer: panelGaragesClosedSummer,
+  autumn: panelGaragesClosedAutumn,
+  winter: panelGaragesClosedWinter
+};
+
+export function getOverworldBackdrop(
+  zoneId: ZoneId,
+  season: SeasonId,
+  isGarage4Open = true
+): string {
+  if (zoneId === 'panel_garages') {
+    return isGarage4Open
+      ? SEASONAL_BACKDROPS.panel_garages?.[season] ?? panelGaragesImg
+      : PANEL_GARAGES_CLOSED_SEASONAL[season] ?? panelGaragesClosedImg;
+  }
+  return SEASONAL_BACKDROPS[zoneId]?.[season] ?? OVERWORLD_BACKDROPS[zoneId];
+}
 
 export interface ZoneLightingConfig {
   rimColor: string;
