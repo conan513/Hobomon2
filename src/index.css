@@ -3,6 +3,8 @@
 @layer base {
   :root {
     --font-pixel: 'Jersey 25', monospace;
+    --font-comic-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-comic-condensed: 'Barlow Condensed', 'Bricolage Grotesque', sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
@@ -18,6 +20,14 @@
   font-family: var(--font-pixel);
   font-weight: 400;
   letter-spacing: 0.025em;
+}
+
+.font-comic-display {
+  font-family: var(--font-comic-display);
+}
+
+.font-comic-condensed {
+  font-family: var(--font-comic-condensed);
 }
 
 .font-mono-num {
@@ -597,6 +607,123 @@
   animation: boot-tip-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes comic-intro-lamp-beam {
+  0% { opacity: 0; transform: scaleY(0.85); }
+  18% { opacity: 0.72; transform: scaleY(1); }
+  26% { opacity: 0.22; }
+  34% { opacity: 0.92; }
+  42% { opacity: 0.48; }
+  56% { opacity: 1; }
+  100% { opacity: 0.92; transform: scaleY(1); }
+}
+
+@keyframes comic-intro-crest-drop {
+  0% { opacity: 0; transform: translateY(-48px) scale(0.76) rotate(-7deg); }
+  58% { opacity: 1; transform: translateY(6px) scale(1.06) rotate(2deg); }
+  78% { transform: translateY(-3px) scale(0.98) rotate(-1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes comic-intro-stamp {
+  0% { opacity: 0; transform: scale(1.42) rotate(-3.5deg) translateY(10px); }
+  56% { opacity: 1; transform: scale(0.95) rotate(-1deg) translateY(0); }
+  78% { transform: scale(1.03) rotate(-1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-1.2deg); }
+}
+
+@keyframes comic-intro-plate-slide {
+  0% { opacity: 0; transform: translateY(14px) rotate(1.8deg) scale(0.92); }
+  62% { opacity: 1; transform: translateY(-2px) rotate(-1deg) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) rotate(-0.6deg) scale(1); }
+}
+
+@keyframes comic-intro-burst {
+  0% { opacity: 0; transform: scale(0.45) rotate(-12deg); }
+  35% { opacity: 0.95; transform: scale(1.08) rotate(2deg); }
+  100% { opacity: 0; transform: scale(1.28) rotate(6deg); }
+}
+
+@keyframes comic-intro-exit {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+@keyframes comic-lamp-glow {
+  0%, 100% { opacity: 0.72; }
+  48% { opacity: 0.9; }
+  52% { opacity: 0.68; }
+  56% { opacity: 0.88; }
+  82% { opacity: 0.78; }
+}
+
+@keyframes comic-card-pop {
+  0% { opacity: 0; transform: translateX(-20px) rotate(-0.8deg); }
+  70% { opacity: 1; transform: translateX(3px) rotate(0deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0deg); }
+}
+
+@keyframes comic-title-slam {
+  0% { opacity: 0; transform: translateY(-16px) scale(0.95); }
+  70% { opacity: 1; transform: translateY(2px) scale(1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes comic-crew-enter {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes comic-pigeon-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  40% { transform: translateY(-3px) rotate(-3deg); }
+  70% { transform: translateY(0) rotate(2deg); }
+}
+
+.animate-comic-intro-lamp-beam {
+  animation: comic-intro-lamp-beam 1.25s ease-out both;
+  transform-origin: center top;
+}
+
+.animate-comic-intro-crest-drop {
+  animation: comic-intro-crest-drop 0.62s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.animate-comic-intro-stamp {
+  animation: comic-intro-stamp 0.54s cubic-bezier(0.18, 1.35, 0.36, 1) both;
+}
+
+.animate-comic-intro-plate-slide {
+  animation: comic-intro-plate-slide 0.48s cubic-bezier(0.18, 1.28, 0.36, 1) both;
+}
+
+.animate-comic-intro-burst {
+  animation: comic-intro-burst 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-comic-intro-exit {
+  animation: comic-intro-exit 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.animate-comic-lamp-glow {
+  animation: comic-lamp-glow 5.2s ease-in-out infinite;
+}
+
+.animate-comic-card-pop {
+  animation: comic-card-pop 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-comic-title-slam {
+  animation: comic-title-slam 0.58s cubic-bezier(0.18, 1.25, 0.36, 1) both;
+}
+
+.animate-comic-crew-enter {
+  animation: comic-crew-enter 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-comic-pigeon-bob {
+  animation: comic-pigeon-bob 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -647,7 +774,18 @@
   .animate-boot-curtain-in,
   .animate-boot-curtain-out,
   .animate-boot-crest-pulse,
-  .animate-boot-tip-in {
+  .animate-boot-tip-in,
+  .animate-comic-intro-lamp-beam,
+  .animate-comic-intro-crest-drop,
+  .animate-comic-intro-stamp,
+  .animate-comic-intro-plate-slide,
+  .animate-comic-intro-burst,
+  .animate-comic-intro-exit,
+  .animate-comic-lamp-glow,
+  .animate-comic-card-pop,
+  .animate-comic-title-slam,
+  .animate-comic-crew-enter,
+  .animate-comic-pigeon-bob {
     animation: none;
   }
 }

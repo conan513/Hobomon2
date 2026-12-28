@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { PlayerAppearance } from '../types/game';
 import { HeroDir8, toDir4 } from './hero16BitSprite';
 import {
+  HeroArmPose,
   HeroGripTarget,
   HeroLightingTheme,
   preloadHeroDirectional,
@@ -25,6 +26,7 @@ export const HeroCustomSprite: React.FC<{
   gameMinutes?: number;
   season?: SeasonId;
   gripTarget?: HeroGripTarget;
+  armPose?: HeroArmPose;
 }> = ({
   appearance,
   size = 148,
@@ -38,7 +40,8 @@ export const HeroCustomSprite: React.FC<{
   rimTheme = 'panel',
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
-  gripTarget
+  gripTarget,
+  armPose
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
@@ -77,7 +80,8 @@ export const HeroCustomSprite: React.FC<{
           gameMinutes,
           season
         },
-        gripTarget
+        gripTarget,
+        armPose
       );
     };
 
@@ -116,7 +120,8 @@ export const HeroCustomSprite: React.FC<{
     gameMinutes,
     season,
     silhouette,
-    gripTarget
+    gripTarget,
+    armPose
   ]);
 
   const silhouetteStyle: React.CSSProperties | undefined = silhouette

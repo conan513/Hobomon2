@@ -20,6 +20,7 @@ import {
   HeroCustomSprite,
   HeroMirrorPortrait
 } from './HeroSprites';
+import type { HeroArmPose } from './heroDirectionalRenderer';
 import { BaitItemSprite } from './PixelSprites';
 import { StarterInspectModal } from './StarterInspectModal';
 import { DualTypeBadges } from './TypeBadge';
@@ -989,20 +990,20 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           left: '27.5%',
           top: '66.5%',
           legsDeg: -90,
-          torsoDeg: shoutStep <= 1 ? -82 : -76,
+          torsoDeg: shoutStep <= 1 ? -72 : -64,
           facing: 'right' as const,
           transition: 'left 340ms ease-out, top 340ms ease-out',
           limbTransition: 'transform 380ms ease-out'
         };
       }
       if (shoutPhase === 'wave2') {
-        const grumpyLean = -62 + Math.max(0, shoutStep - 3) * 4;
+        const grumpyLean = -54 + Math.max(0, shoutStep - 3) * 5;
         const twitch = shoutStep % 2 === 0 ? 4 : -2;
         return {
           left: '27.5%',
           top: '66.5%',
           legsDeg: -90,
-          torsoDeg: Math.min(-40, grumpyLean + twitch),
+          torsoDeg: Math.min(-30, grumpyLean + twitch),
           facing: 'right' as const,
           transition: 'left 340ms ease-out, top 340ms ease-out',
           limbTransition: 'transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1)'
@@ -1016,7 +1017,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
         left: '27.5%',
         top: '66.5%',
         legsDeg: -90,
-        torsoDeg: Math.min(26, 2 + angerLean + jolt),
+        torsoDeg: Math.min(26, 4 + angerLean + jolt),
         facing: 'right' as const,
         transition: 'left 340ms ease-out, top 340ms ease-out',
         limbTransition: 'transform 170ms cubic-bezier(0.22, 1.55, 0.36, 1)'
@@ -1069,6 +1070,26 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       limbTransition: 'transform 360ms ease-out'
     };
   })();
+
+  // Memoized dual-arm IK pose for the bed silhouette (works identically for male & female):
+  // - pushing up off the mattress with both hands during wave1, wave2, and getting out of bed (gear steps 0..1)
+  // - clamping both hands tightly over ears once bolted upright and furious in wave3
+  const bedArmPose = useMemo<HeroArmPose | undefined>(() => {
+    if (beat === 'bedroom_shout') {
+      if (shoutPhase === 'wave1' || shoutPhase === 'wave2') {
+        return { kind: 'push_up', torsoDeg: articulatedPose.torsoDeg };
+      }
+      if (shoutPhase === 'wave3') {
+        const rageShake = Math.min(1.4, 0.55 + Math.max(0, shoutStep - 8) * 0.06);
+        return { kind: 'cover_ears', shake: rageShake };
+      }
+      return undefined;
+    }
+    if (beat === 'bedroom_gear' && (gearWalkStep === 0 || gearWalkStep === 1)) {
+      return { kind: 'push_up', torsoDeg: articulatedPose.torsoDeg };
+    }
+    return undefined;
+  }, [beat, shoutPhase, shoutStep, gearWalkStep, articulatedPose.torsoDeg]);
 
   const bedroomHeroPlacement = (() => {
     if (beat === 'bedroom_gear') {
@@ -1936,7 +1957,12 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   <div
                     className="absolute inset-0"
                     style={{
-                      clipPath: 'inset(0% 0% 35% 0%)',
+                      clipPath:
+                        bedArmPose?.kind === 'push_up'
+                          ? 'inset(0% -30% 22% -30%)'
+                          : bedArmPose?.kind === 'cover_ears'
+                          ? 'inset(-12% -30% 35% -30%)'
+                          : 'inset(0% 0% 35% 0%)',
                       transformOrigin: '50% 62%',
                       transform: `rotate(${articulatedPose.torsoDeg}deg)`,
                       transition: articulatedPose.limbTransition
@@ -1950,6 +1976,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       disableDropShadow
                       hideGroundShadow
                       applyWorldLighting={false}
+                      armPose={bedArmPose}
                     />
                   </div>
                 </div>

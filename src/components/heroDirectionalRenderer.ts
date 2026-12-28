@@ -26,6 +26,10 @@ export interface HeroGripTarget {
   arm?: 'far' | 'near';
 }
 
+export type HeroArmPose =
+  | { kind: 'cover_ears'; shake?: number }
+  | { kind: 'push_up'; torsoDeg: number };
+
 import boyFrontUrl from '../assets/images/hero_boy_front_1798285082548.jpg';
 import boySideUrl from '../assets/images/hero_boy_side_1798285081709.jpg';
 import boyBackUrl from '../assets/images/hero_boy_back_1798285083129.jpg';
@@ -4306,7 +4310,8 @@ export function renderHeroDirectional(
   mode: 'full' | 'bust',
   hideGroundShadow: boolean,
   lighting: LightingOpts = {},
-  gripTarget?: HeroGripTarget
+  gripTarget?: HeroGripTarget,
+  armPose?: HeroArmPose
 ): boolean {
   const genderKey: HeroGenderKey = app.gender === 'lány' ? 'girl' : 'boy';
   const { view, flipX } = resolveView(dir8);
@@ -4577,6 +4582,108 @@ export function renderHeroDirectional(
       } else {
         armSwingB = rootRot;
         elbowBendB = jointRot;
+      }
+    }
+
+    // Dual-arm analytical 2-bone IK poses for bed wake-up & rage intro (works identically for male & female)
+    if (armPose) {
+      const solveLocalArmIK = (
+        useNear: boolean,
+        txNorm: number,
+        tyNorm: number,
+        bendDir: 1 | -1
+      ): { rootRot: number; jointRot: number } => {
+        const shPiv = useNear ? rig.armLPivot : rig.armRPivot;
+        const elPiv = useNear ? rig.elbowLPivot : rig.elbowRPivot;
+        const palmNorm: Pt =
+          genderKey === 'girl'
+            ? useNear
+              ? [0.535, 0.645]
+              : [0.575, 0.645]
+            : [elPiv[0], 0.655];
+
+        const sx = shPiv[0] * drawW;
+        const sy = shPiv[1] * drawH;
+        const tx = txNorm * drawW;
+        const ty = tyNorm * drawH;
+
+        const v1x = (elPiv[0] - shPiv[0]) * drawW;
+        const v1y = (elPiv[1] - shPiv[1]) * drawH;
+        const L1 = Math.max(1, Math.hypot(v1x, v1y));
+        const restAng1 = Math.atan2(v1y, v1x);
+
+        const v2x = (palmNorm[0] - elPiv[0]) * drawW;
+        const v2y = (palmNorm[1] - elPiv[1]) * drawH;
+        const L2 = Math.max(1, Math.hypot(v2x, v2y));
+        const restAng2 = Math.atan2(v2y, v2x);
+
+        const dx = tx - sx;
+        const dy = ty - sy;
+        const dist = Math.max(
+          Math.abs(L1 - L2) + 1.5,
+          Math.min(L1 + L2 - 1.5, Math.hypot(dx, dy))
+        );
+        const baseAng = Math.atan2(dy, dx);
+        const cosAlpha = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist);
+        const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+        const worldAng1 = baseAng + bendDir * alpha;
+        const elX = sx + Math.cos(worldAng1) * L1;
+        const elY = sy + Math.sin(worldAng1) * L1;
+        const worldAng2 = Math.atan2(ty - elY, tx - elX);
+        return {
+          rootRot: worldAng1 - restAng1,
+          jointRot: worldAng2 - worldAng1 - (restAng2 - restAng1)
+        };
+      };
+
+      if (armPose.kind === 'cover_ears') {
+        const shake = armPose.shake ?? 0;
+        const jitterX = Math.sin(t * 36) * 0.008 * shake;
+        const jitterY = Math.cos(t * 42) * 0.008 * shake;
+        // Near arm clamps tightly onto the visible ear; elbow bends prominently forward (+1) for unmistakable silhouette
+        const earNearX = lm.earLX + (genderKey === 'girl' ? 0.014 : 0.012) + jitterX;
+        const earNearY = lm.earY + 0.006 + jitterY;
+        // Far arm reaches slightly higher/forward to the far ear so both raised elbows/arms read in silhouette
+        const earFarX = lm.earLX + (genderKey === 'girl' ? 0.048 : 0.052) - jitterX;
+        const earFarY = lm.earY - 0.018 + jitterY;
+
+        const solNear = solveLocalArmIK(true, earNearX, earNearY, 1);
+        const solFar = solveLocalArmIK(false, earFarX, earFarY, 1);
+        armSwingF = solNear.rootRot;
+        elbowBendF = solNear.jointRot;
+        armSwingB = solFar.rootRot;
+        elbowBendB = solFar.jointRot;
+      } else if (armPose.kind === 'push_up') {
+        // Compute world mattress contact behind/beside hips and transform back into the rotated torso's local space
+        const hipX = 0.5;
+        const hipY = 0.62;
+        const rad = (armPose.torsoDeg * Math.PI) / 180;
+        const cosT = Math.cos(rad);
+        const sinT = Math.sin(rad);
+
+        const uprightBlend = Math.max(0, Math.min(1, (armPose.torsoDeg + 18) / 38));
+        const worldToLocal = (wx: number, wy: number): [number, number] => [
+          hipX + wx * cosT + wy * sinT,
+          hipY - wx * sinT + wy * cosT
+        ];
+
+        // While lying back pushing up, hands press straight behind the torso onto the mattress;
+        // as torso sits forward to climb off, hands stay planted beside/behind the hips pushing off the edge.
+        const nearWX = (genderKey === 'girl' ? -0.26 : -0.29) + uprightBlend * 0.07;
+        const nearWY = 0.092 - uprightBlend * 0.11;
+        const farWX = (genderKey === 'girl' ? -0.18 : -0.21) + uprightBlend * 0.06;
+        const farWY = 0.085 - uprightBlend * 0.11;
+
+        const [nTx, nTy] = worldToLocal(nearWX, nearWY);
+        const [fTx, fTy] = worldToLocal(farWX, farWY);
+
+        // bendDir = +1 kicks the elbow backward behind the shoulder toward the headboard for a clear pushing silhouette
+        const solNear = solveLocalArmIK(true, nTx, nTy, 1);
+        const solFar = solveLocalArmIK(false, fTx, fTy, 1);
+        armSwingF = solNear.rootRot;
+        elbowBendF = solNear.jointRot;
+        armSwingB = solFar.rootRot;
+        elbowBendB = solFar.jointRot;
       }
     }
 
