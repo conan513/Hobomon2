@@ -16,7 +16,7 @@ import {
   rollNpcDroppedLoot
 } from '../data/worldEncounters';
 import { DroppedGroundPile, ZoneId } from '../types/game';
-import { getDepthScale } from '../utils/depthPerspective';
+import { ZONE_CHARACTER_SCALE, getDepthScale } from '../utils/depthPerspective';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
 import { SeasonId } from '../utils/timeOfDay';
 import { HdNpcSprite } from './HdNpcSprites';
@@ -703,7 +703,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
               style={{
                 left: `${leftPct}%`,
                 top: `${footPctY}%`,
-                height: '32.27%',
+                height: `${(ZONE_CHARACTER_SCALE[zoneId].npcHeightPct / 11).toFixed(2)}%`,
                 aspectRatio: '1 / 1',
                 transform: `translate(-50%, -100%) scale(${depthScale})`,
                 transformOrigin: '50% 100%',

@@ -79,6 +79,7 @@ const SHORT_ZONE_LABELS: Record<ZoneId, string> = {
   panel_lobby: 'Földszint',
   panel_courtyard: 'Udvar',
   panel_storage: 'Tároló',
+  panel_zugkocsma: 'Zugkocsma',
   panel_parking: 'Parkoló',
   panel_garages: 'Garázsok',
   panel_garage4: 'Zacis',

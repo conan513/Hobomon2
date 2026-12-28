@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ZoneId } from '../types/game';
+import { SEASONAL_BACKDROPS } from '../utils/hdAssets';
 import { SeasonId, getTimeOfDayLighting } from '../utils/timeOfDay';
 
 interface OutdoorSeasonCanvasProps {
@@ -999,24 +1000,27 @@ function getStaticSeasonCanvas(zoneId: ZoneId, season: SeasonId): HTMLCanvasElem
       }
     }
 
-    // 4. Solid, opaque, powdery 3D snowbanks piled along curbs, corners, sandpits & railings!
-    for (const poly of geo.snowPolys) {
-      drawCelSnowPoly(ctx, poly);
+    const hasBakedWinter = Boolean(SEASONAL_BACKDROPS[zoneId]?.winter);
+    if (!hasBakedWinter) {
+      // 4. Solid, opaque, powdery 3D snowbanks piled along curbs, corners, sandpits & railings!
+      for (const poly of geo.snowPolys) {
+        drawCelSnowPoly(ctx, poly);
+      }
+
+      // 5. Seam snow ridges tucked directly into wall/curb joints
+      geo.seamBands.forEach((b, idx) => {
+        drawCelSnowCap(
+          ctx,
+          { pts: [[b.x0, b.y], [(b.x0 + b.x1) * 0.5, b.y - 0.5], [b.x1, b.y]], thick: b.soft ? b.thick * 0.48 : b.thick * 0.55, lip: 2.5, taper: 0.55 },
+          hashKey(`${cacheKey}|seam|${idx}`)
+        );
+      });
+
+      // 6. Contoured, ink-outlined cel-shaded snow caps on non-occluder ledges/roofs/railings/fences
+      geo.snowCaps.forEach((cap, idx) => {
+        drawCelSnowCap(ctx, cap, hashKey(`${cacheKey}|cap|${idx}`));
+      });
     }
-
-    // 5. Seam snow ridges tucked directly into wall/curb joints
-    geo.seamBands.forEach((b, idx) => {
-      drawCelSnowCap(
-        ctx,
-        { pts: [[b.x0, b.y], [(b.x0 + b.x1) * 0.5, b.y - 0.5], [b.x1, b.y]], thick: b.soft ? b.thick * 0.48 : b.thick * 0.55, lip: 2.5, taper: 0.55 },
-        hashKey(`${cacheKey}|seam|${idx}`)
-      );
-    });
-
-    // 6. Contoured, ink-outlined cel-shaded snow caps on non-occluder ledges/roofs/railings/fences
-    geo.snowCaps.forEach((cap, idx) => {
-      drawCelSnowCap(ctx, cap, hashKey(`${cacheKey}|cap|${idx}`));
-    });
 
     // 7. Crisp powdery frost specks across ground corners & wind drifts
     ctx.fillStyle = '#f2f7fc';
@@ -1058,6 +1062,7 @@ export const OccluderSeasonLayer: React.FC<{
   const refW = geo.refW ?? REF_W;
 
   if (season === 'winter') {
+    if (SEASONAL_BACKDROPS[zoneId]?.winter) return null;
     const caps = geo.occluderCaps[occluderId] || [];
     const polys = geo.occluderPolys?.[occluderId] || [];
     if (caps.length === 0 && polys.length === 0) return null;

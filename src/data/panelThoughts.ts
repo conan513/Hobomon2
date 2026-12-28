@@ -48,6 +48,14 @@ export type PanelThoughtTopic =
   | 'storageCabinet'
   | 'storagePoster'
   | 'storageGraffiti'
+  // Pincei zugkocsma belső tér (panel_zugkocsma)
+  | 'zugkocsmaStairs'
+  | 'zugkocsmaJukebox'
+  | 'zugkocsmaTattooTable'
+  | 'zugkocsmaPunkTable'
+  | 'zugkocsmaBrawlerTable'
+  | 'zugkocsmaBartender'
+  | 'zugkocsmaPosters'
   // Lakótelepi parkoló (panel_parking)
   | 'parkingGarages'
   | 'parkingLada'
@@ -434,8 +442,9 @@ export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
     '„Kézzel írt figyelmeztetés hiányzik, mert a füst már régen szétmarta a matricát.”'
   ],
   storageCabinet: [
-    '„Zárt szekrény, lakattal, zöldes rozsdával. Tipikus magyar ‚majd egyszer kinyitjuk’ műtárgy.”',
-    '„A gázcső pontosan előtte kanyarodik — valódi mérnöki humor.”'
+    '„Jelöletlen, rozsdás zöld vasajtó — hivatalosan ‚tároló’, a valóságban a környék legkeményebb zugkocsmája.”',
+    '„Nyitvatartás: reggel 05:00–10:00 és délután 14:00–24:00. Ha ég bent a lámpa, a lépcsőn le lehet menni egy fröccsre.”',
+    '„A rácsozott pinceablakokból állott sör- és bagószag szivárog — cégtábla nem kell, így is mindenki tudja, hol van.”'
   ],
   storagePoster: [
     '„Egy megsárgult hirdetés: ‚Jósda és olcsó klímatisztítás ugyanazon a telefonszámon.’”',
@@ -556,6 +565,36 @@ export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
   trafikFridge: [
     '„Hidegen zúgó italhűtő: a legmegbízhatóbb fényforrás az egész lakótelepen éjfélkor.”',
     '„Kőbányai, kóla és egy gyanúsan régi narancslé — a magyar piramis alapkövei.”'
+  ],
+
+  // === PINCEI ZUGKOCSMA (panel_zugkocsma) ===
+  zugkocsmaStairs: [
+    '„Meredek betonlépcső le a pince mélyére. Fölülről beszűrődik a hűvös utcai levegő — itt lent meg már sűrű a füst.”',
+    '„A korlátra nem érdemes teljesen rátámaszkodni, hacsak nem akarsz rozsdát szedni a kezedre.”'
+  ],
+  zugkocsmaJukebox: [
+    '„Még mindig megy benne a klasszikus Omega meg LGT — minden százforintost úgy nyel le, mint a lakbért.”',
+    '„A neonfénye erősebb, mint a felette lógó villanykörtéjé, és legalább elfedi a kiszűrődő pohárcsörömpölést.”'
+  ],
+  zugkocsmaTattooTable: [
+    '„Nehéz aranyláncok, vastag karok és kőkemény kártyaparti. Inkább ne nézz bele a lapjaikba!”',
+    '„Csöndben méregetik a korsójuk fölött az egész pincét — ide mindenki tiszteletteljesen odébb lép.”'
+  ],
+  zugkocsmaPunkTable: [
+    '„Rózsaszín és kék taraj, szegecses dzseki, két nyitott dobozos sör. ‚Van egy cigid, tesó?’ — hallatszik félpercenként.”',
+    '„Ha összenéztek, biztos lehetsz benne, hogy előbb-utóbb egy húszast kérnek a zenegépre.”'
+  ],
+  zugkocsmaBrawlerTable: [
+    '„Két vigyorgó, félig foghíjas arc trikóban, felessel a kézben — a hangerőn alapján már délelőtt öt óta itt ülnek.”',
+    '„A röhögésükből ítélve valami eget rengető falusi sztori megy éppen, amitől még a vakolat is pereg.”'
+  ],
+  zugkocsmaBartender: [
+    '„Nagy sörhas, tekintélyes bajusz és kissé foltos fehér kötény. Egyetlen kérdésre válaszol szívesen: ‚Mit kérsz?’”',
+    '„Három ‚HITEL NINCS!’ tábla is ki van téve, és valószínűleg még így is próbálkozik vele naponta valaki.”'
+  ],
+  zugkocsmaPosters: [
+    '„Fakó, elsárgult retró autószerelő-naptárak és régi nyári poszterek — még a kilencvenes évekből ragadtak fel.”',
+    '„A nikotinfüst már a poszterek színét is bézsre festette, de leszedni senki nem meri őket.”'
   ],
 
   // === NAGYOBB KÜLTEREK ===
@@ -691,6 +730,14 @@ export function getPanelPropThought(
     if (x >= 7 && x <= 7 && y >= 4 && y <= 7) return 'trafikLighters';
     if (x >= 8 && x <= 12 && y >= 2 && y <= 4) return 'trafikShelves';
     if (x >= 13 && x <= 15 && y >= 2 && y <= 8) return 'trafikFridge';
+  } else if (zoneId === 'panel_zugkocsma') {
+    if (x >= 0 && x <= 2 && y >= 1 && y <= 7) return 'zugkocsmaStairs';
+    if (x >= 3 && x <= 4 && y >= 4 && y <= 7) return 'zugkocsmaJukebox';
+    if (x >= 5 && x <= 7 && y >= 4 && y <= 7) return 'zugkocsmaTattooTable';
+    if (x >= 8 && x <= 9 && y >= 4 && y <= 7) return 'zugkocsmaPunkTable';
+    if (x >= 10 && x <= 13 && y >= 6 && y <= 10) return 'zugkocsmaBrawlerTable';
+    if (x >= 13 && x <= 15 && y >= 3 && y <= 7) return 'zugkocsmaBartender';
+    if (x >= 9 && x <= 12 && y >= 2 && y <= 5) return 'zugkocsmaPosters';
   } else if (zoneId === 'blaha') {
     if (y === 1) return 'blahaShops';
     if (x >= 9 && x <= 10 && y === 3) return 'blahaShelter';

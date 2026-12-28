@@ -2356,13 +2356,26 @@ function warpPartCanvas(
   for (let y = 0; y < h; y++) {
     const ny = y / h;
     const { sx, anchorN } = sampleWarpRow(ny, lm, view, sp);
-    const invSx = 1 / sx;
     const anchorX = w * anchorN;
     const srcRow = y * w;
     const outRow = y * outW;
 
+    // On side view (east), keep the back/spine sleek instead of ballooning behind the shoulder blade
+    // on apple/pear/hourglass/chubby/heavy builds (belly/front still keeps natural depth!).
+    let backWeight = 0;
+    if (view === 'east' && ny > lm.shoulderY - 0.01 && ny < lm.hemY + 0.06) {
+      const rampIn = lerpSmooth(0, 1, (ny - (lm.shoulderY - 0.01)) / 0.05);
+      const rampOut = lerpSmooth(1, 0, (ny - lm.hemY) / 0.06);
+      backWeight = Math.min(rampIn, rampOut);
+    }
+    const backSafeSx = Math.max(0.92, Math.min(1.04, 1 + (sx - 1) * 0.14));
+    const frontSafeSx = Math.max(0.84, Math.min(1.24, 1 + (sx - 1) * 0.65));
+    const invSxBack = 1 / lerpSmooth(sx, backSafeSx, backWeight);
+    const invSxFront = 1 / lerpSmooth(sx, frontSafeSx, backWeight);
+
     for (let ox = 0; ox < outW; ox++) {
-      const srcXf = anchorX + (ox - padPx - anchorX) * invSx;
+      const relX = ox - padPx - anchorX;
+      const srcXf = anchorX + relX * (relX < 0 ? invSxBack : invSxFront);
       if (srcXf < 0 || srcXf > w - 1) continue;
       const x0 = Math.floor(srcXf);
       const x1 = Math.min(w - 1, x0 + 1);

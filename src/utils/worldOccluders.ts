@@ -219,6 +219,39 @@ export const WORLD_OCCLUDERS: Record<ZoneId, WorldOccluder[]> = {
   panel_lobby: [],
   panel_courtyard: [],
   panel_storage: [],
+  panel_zugkocsma: [
+    // Wooden bar counter + brass beer taps: bartender stands cleanly behind it (y=7.38, z≈583 < 600), while player walking up on row 8 (z≈626 > 600) stays in front
+    {
+      id: 'zugkocsma_bar_counter',
+      footY: 600,
+      points: [
+        [978, 405],
+        [1072, 412],
+        [1078, 368],
+        [1166, 368],
+        [1172, 434],
+        [1342, 488],
+        [1342, 512],
+        [1316, 520],
+        [1312, 682],
+        [1222, 706],
+        [982, 560]
+      ]
+    },
+    // Foreground Table 3 (shot glasses, bottles & ashtray): sits right beside/in front of Bandi's knees on the front-left stool
+    {
+      id: 'zugkocsma_table3',
+      footY: 760,
+      points: [
+        [902, 578],
+        [1156, 578],
+        [1220, 646],
+        [1220, 768],
+        [902, 768],
+        [902, 624]
+      ]
+    }
+  ],
   panel_parking: [],
   panel_garages: [],
   panel_garage4: [

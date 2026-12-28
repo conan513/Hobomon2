@@ -32,6 +32,8 @@ export const ZONE_DEPTH_PERSPECTIVE: Record<ZoneId, ZoneDepthConfig> = {
   // Panel exterior zones: calibrated individually to each backdrop's horizon, doors & prop scale
   panel_courtyard: { minFootY: 7.75, maxFootY: 10.85, scaleAtMin: 0.86, scaleAtMax: 1.03, curve: 1.04 },
   panel_storage: { minFootY: 7.75, maxFootY: 10.85, scaleAtMin: 0.86, scaleAtMax: 1.03, curve: 1.04 },
+  // Basement zugkocsma interior: close-up stairs & low ceiling dive bar
+  panel_zugkocsma: { minFootY: 8.1, maxFootY: 10.9, scaleAtMin: 0.88, scaleAtMax: 1.04, curve: 1.04 },
   // Parking lot: 2307x768 scrolling panorama (courtyard fence left, upward road to garages, Lada/Golf/van, Trafik right)
   panel_parking: { minFootY: 6.4, maxFootY: 10.6, scaleAtMin: 0.62, scaleAtMax: 1.04, curve: 1.02 },
   // Garage alley: 2307x768 wide 1-point perspective road flanked by garages on both left and right sides
@@ -128,13 +130,21 @@ export const ZONE_CHARACTER_SCALE: Record<ZoneId, ZoneCharacterScale> = {
     clueHeightPct: 130,
     bubbleLiftRows: 1.75
   },
-  // Storage: cage gate leaf is ~42.9% img H (0.301..0.730) -> ~34-35% visible hero at gate (~82% of gate)
+  // Storage: cage gate (~42.9% img H) & zugkocsma door (~43.6% img H) -> ~35-36% visible hero at door (~83-84% of inner door)
   panel_storage: {
-    heroHeightPct: 425,
-    npcHeightPct: 405,
-    pigeonHeightPct: 115,
-    clueHeightPct: 135,
-    bubbleLiftRows: 1.85
+    heroHeightPct: 500,
+    npcHeightPct: 480,
+    pigeonHeightPct: 120,
+    clueHeightPct: 140,
+    bubbleLiftRows: 2.22
+  },
+  // Basement zugkocsma: matches green metal street door at top of stairs & seated pub regulars
+  panel_zugkocsma: {
+    heroHeightPct: 515,
+    npcHeightPct: 495,
+    pigeonHeightPct: 125,
+    clueHeightPct: 145,
+    bubbleLiftRows: 2.35
   },
   // Parking: matches 2307x768 courtyard fence, upward road, parked cars & Trafik door
   panel_parking: {

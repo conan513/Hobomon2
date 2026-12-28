@@ -59,7 +59,8 @@ import {
   ActiveWorldEncounter,
   getDailyDistrictEvent,
   getTimeBucket,
-  getTrafikOpenStatus
+  getTrafikOpenStatus,
+  getZugkocsmaOpenStatus
 } from './data/worldEncounters';
 import {
   mergeAdjacentDroppedPiles,
@@ -1455,6 +1456,9 @@ export function App() {
       if (newZone === 'panel_trafik' && getTrafikOpenStatus(gameMinutes) !== 'open') {
         return;
       }
+      if (newZone === 'panel_zugkocsma' && getZugkocsmaOpenStatus(gameMinutes) !== 'open') {
+        return;
+      }
       const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
       const exitingPanelFirstTime =
         PANEL_INDOOR_ZONES.has(zoneId) && !PANEL_INDOOR_ZONES.has(newZone) && !demoEndNoticeSeen;
@@ -1531,6 +1535,51 @@ export function App() {
         ? `Jót pihentél a saját ágyadban! Csapatod 100% HP-ra és PP-re épült fel. Aktív checkpoint: ${cpLabel}.`
         : `Csapatod 100% HP-ra és PP-re gyógyult! Új aktív checkpoint: ${cpLabel}.`
     );
+  };
+
+  const handlePaidHeal = (npc: MapNpc) => {
+    const svc = npc.paidHeal;
+    if (!svc) return;
+    const needsHeal = party.some(
+      (c) =>
+        c.currentHp < c.maxHp ||
+        c.moves.some((m) => m.currentPp < (MOVES[m.moveId]?.maxPp ?? 15))
+    );
+    if (!needsHeal) {
+      soundFx.playSelect();
+      setActiveDialogue({
+        speaker: npc.name,
+        role: npc.role,
+        lines: [
+          '„Mindenki fitt, mint a makk! Ne dobd ki a pénzed feleslegesen — akkor gyere, ha megcsapott a város!”'
+        ],
+        lineIdx: 0
+      });
+      return;
+    }
+    if (forint < svc.cost) {
+      soundFx.playSelect();
+      setActiveDialogue({
+        speaker: npc.name,
+        role: npc.role,
+        lines: [
+          `„Hitel nincs, ott van kiírva háromszor is! Gyere vissza, ha összejön ${svc.cost} Ft.”`
+        ],
+        lineIdx: 0
+      });
+      return;
+    }
+    setForint((f) => f - svc.cost);
+    restorePartyFull();
+    setStatusBanner(
+      `${npc.name}: Csapatod 100% HP-ra és PP-re gyógyult! (-${svc.cost} Ft)`
+    );
+    setActiveDialogue({
+      speaker: npc.name,
+      role: npc.role,
+      lines: [svc.healText],
+      lineIdx: 0
+    });
   };
 
   const handleStartWorldEncounterBattle = (enc: ActiveWorldEncounter) => {
@@ -2230,6 +2279,16 @@ export function App() {
               : '19:00 — Trafikos Pityu bezárt és kitessékelt a parkolóba!'
         });
       }
+    } else if (zoneId === 'panel_zugkocsma') {
+      const pubStatus = getZugkocsmaOpenStatus(gameMinutes);
+      if (pubStatus !== 'open') {
+        transitionToZone('panel_storage', 22, 8, {
+          statusText:
+            pubStatus === 'midday_closed'
+              ? '10:00 — Délelőtti szünet! A csapos 14:00-ig bezárta a pinceajtót.'
+              : '00:00 — Záróra! A pincei zugkocsma bezárt reggel 05:00-ig.'
+        });
+      }
     }
   }, [zoneId, gameMinutes, screenMode, activeTab, showPawnShop]);
 
@@ -2498,6 +2557,8 @@ export function App() {
                 onInteractNpc={handleInteractNpc}
                 onAdvanceDialogue={handleAdvanceDialogue}
                 onTriggerHealStand={handleInteractHealStand}
+                onPaidHeal={handlePaidHeal}
+                playerForint={forint}
                 claimedGifts={claimedGifts}
                 onClaimSecret={handleClaimSecret}
                 onUpdateAppearance={(next) => {

@@ -30,7 +30,8 @@ import {
   getActiveWorldEncounters,
   getDailyDistrictEvent,
   getTimeBucket,
-  getTrafikOpenStatus
+  getTrafikOpenStatus,
+  getZugkocsmaOpenStatus
 } from '../data/worldEncounters';
 import { DailyPanelBeggar, getDailyPanelBeggars } from '../utils/panelBeggars';
 import { PanelSpotSprite } from './PanelSpotSprite';
@@ -110,6 +111,8 @@ interface OverworldMapProps {
   onInteractNpc: (npc: MapNpc) => void;
   onAdvanceDialogue: () => void;
   onTriggerHealStand: (zoneId: ZoneId, x: number, y: number, label: string) => void;
+  onPaidHeal?: (npc: MapNpc) => void;
+  playerForint?: number;
   claimedGifts?: Record<string, boolean>;
   onClaimSecret?: (reward: PanelSecretReward) => void;
   onUpdateAppearance: (next: PlayerAppearance) => void;
@@ -195,7 +198,13 @@ function isPanelExteriorZone(z: ZoneId): boolean {
 }
 
 function isInteriorZone(z: ZoneId): boolean {
-  return z === 'room' || z === 'bathroom' || z === 'panel_trafik' || z === 'panel_garage4';
+  return (
+    z === 'room' ||
+    z === 'bathroom' ||
+    z === 'panel_trafik' ||
+    z === 'panel_garage4' ||
+    z === 'panel_zugkocsma'
+  );
 }
 
 function isWideScrollingZone(z: ZoneId): boolean {
@@ -375,6 +384,7 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel_lobby: { x: 17, y: 8 },
   panel_courtyard: { x: 12, y: 8 },
   panel_storage: { x: 24, y: 9 },
+  panel_zugkocsma: { x: 2, y: 9 },
   panel_parking: { x: 2, y: 9 },
   panel_garages: { x: 8, y: 9 },
   panel_garage4: { x: 2, y: 9 },
@@ -401,6 +411,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onInteractNpc,
   onAdvanceDialogue,
   onTriggerHealStand,
+  onPaidHeal,
+  playerForint = 0,
   claimedGifts = {},
   onClaimSecret,
   onUpdateAppearance,
@@ -479,6 +491,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const timeBucket = getTimeBucket(gameMinutes);
   const isGarage4Open = timeBucket === 'ejjel';
   const isTrafikOpen = getTrafikOpenStatus(gameMinutes) === 'open';
+  const isZugkocsmaOpen = getZugkocsmaOpenStatus(gameMinutes) === 'open';
   const effectiveDailyEvent = dailyEvent ?? getDailyDistrictEvent(gameDay);
   const activeWorldEncounters = useMemo(
     () =>
@@ -1728,6 +1741,18 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         soundFx.playSelect();
         s.onOpenPawnShop();
       }
+    } else if (
+      s.zoneId === 'panel_zugkocsma' &&
+      fx >= 9.4 &&
+      fx <= 12.2 &&
+      fy >= 7.2 &&
+      fy <= 8.8
+    ) {
+      const bartender = s.zone.npcs.find((n) => n.id === 'pub_bartender');
+      if (bartender) {
+        soundFx.playSelect();
+        s.onInteractNpc(bartender);
+      }
     } else if (s.zoneId === 'panel_parking' && fx >= 19.3 && fx <= 22.8 && fy <= 9.6) {
       soundFx.playSelect();
       s.onUseRepont();
@@ -1998,7 +2023,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 }
                 const isPortalDisabled =
                   (portal.targetZone === 'panel_garage4' && getTimeBucket(s.gameMinutes) !== 'ejjel') ||
-                  (portal.targetZone === 'panel_trafik' && getTrafikOpenStatus(s.gameMinutes) !== 'open');
+                  (portal.targetZone === 'panel_trafik' && getTrafikOpenStatus(s.gameMinutes) !== 'open') ||
+                  (portal.targetZone === 'panel_zugkocsma' && getZugkocsmaOpenStatus(s.gameMinutes) !== 'open');
                 if (!isPortalDisabled) {
                   portalLockRef.current = true;
                   clickTargetRef.current = null;
@@ -2228,7 +2254,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         >
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
         {!imgFailed && (() => {
-          const backdropSrc = getOverworldBackdrop(zoneId, season, isGarage4Open);
+          const backdropSrc = getOverworldBackdrop(zoneId, season, isGarage4Open, isZugkocsmaOpen);
           const isOutdoorBackdrop = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
           const backdropFilter = isOutdoorBackdrop
             ? getOutdoorBackdropFilter(getTimeOfDayLighting(gameMinutes, season))
@@ -2567,7 +2593,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               const isAdjacent = Math.abs(playerX - x) + Math.abs(playerY - y) === 1;
               const isClosedLockedPortal =
                 (zoneId === 'panel_garages' && tile === 'portal_east' && !isGarage4Open) ||
-                (zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen);
+                (zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen) ||
+                (zoneId === 'panel_storage' && tile === 'portal_north' && !isZugkocsmaOpen);
               const walkable = isTileWalkable(tile) && !isClosedLockedPortal;
 
               return (
@@ -2624,6 +2651,34 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       } else {
                         clickTargetRef.current = { x: 8, y: 9 };
                       }
+                    } else if (
+                      zoneId === 'panel_zugkocsma' &&
+                      x >= 12 &&
+                      x <= 15 &&
+                      y >= 3 &&
+                      y <= 8
+                    ) {
+                      const bartender = zone.npcs.find((n) => n.id === 'pub_bartender');
+                      if (bartender && posRef.current.x >= 9.4) {
+                        soundFx.playSelect();
+                        onInteractNpc(bartender);
+                      } else {
+                        clickTargetRef.current = { x: 11, y: 8 };
+                      }
+                    } else if (
+                      zoneId === 'panel_zugkocsma' &&
+                      x >= 10 &&
+                      x <= 12 &&
+                      y >= 5 &&
+                      y <= 9
+                    ) {
+                      const brawler = zone.npcs.find((n) => n.id === 'pub_brawler');
+                      if (brawler && posRef.current.x >= 7.5) {
+                        soundFx.playSelect();
+                        onInteractNpc(brawler);
+                      } else {
+                        clickTargetRef.current = { x: 9, y: 8 };
+                      }
                     } else if (walkable) {
                       clickTargetRef.current = { x, y };
                     } else {
@@ -2639,7 +2694,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     getPanelPropThought(zoneId, x, y) ||
                     (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8) ||
                     (zoneId === 'panel_trafik' && x >= 8 && x <= 10 && y >= 5 && y <= 8) ||
-                    (zoneId === 'panel_garage4' && x >= 9 && x <= 12 && y >= 4 && y <= 9)
+                    (zoneId === 'panel_garage4' && x >= 9 && x <= 12 && y >= 4 && y <= 9) ||
+                    (zoneId === 'panel_zugkocsma' && x >= 10 && x <= 15 && y >= 3 && y <= 9)
                       ? 'cursor-pointer'
                       : 'cursor-default'
                   } ${isAdjacent && walkable ? 'hover:bg-amber-200/12' : ''}`}
@@ -2701,7 +2757,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     !(zoneId === 'panel_lift' && tile === 'portal_east') &&
                     !(zoneId === 'panel_courtyard' && y === 7 && tile === 'portal_west' && x !== 2) &&
                     !(zoneId === 'panel_garages' && tile === 'portal_east' && !isGarage4Open) &&
-                    !(zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen) && (
+                    !(zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen) &&
+                    !(zoneId === 'panel_storage' && tile === 'portal_north' && !isZugkocsmaOpen) && (
                     <div className="flex flex-col items-center pointer-events-none">
                       {zoneId === 'panel' && tile === 'portal_west' && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
@@ -2756,6 +2813,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       {zoneId === 'panel_storage' && tile === 'portal_east' && y === 9 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
                           UDVAR
+                        </span>
+                      )}
+                      {zoneId === 'panel_storage' && tile === 'portal_north' && isZugkocsmaOpen && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.85)] whitespace-nowrap">
+                          ZUGKOCSMA
+                        </span>
+                      )}
+                      {zoneId === 'panel_zugkocsma' && tile === 'portal_west' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)] whitespace-nowrap">
+                          TÁROLÓ
                         </span>
                       )}
                       {zoneId === 'panel_parking' && tile === 'portal_west' && y === 9 && (
@@ -3063,8 +3130,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           let widthPct = 100 / gridW;
           let opacity = 1;
           const isCartoon = isCartoonNpcId(npc.id);
+          const isSeated = npc.posture === 'seated';
           let npcFacing: 'left' | 'right' = isShiftMoving && shiftState
             ? shiftState.facing
+            : isSeated && npc.seatFacing
+            ? npc.seatFacing
             : isCartoon
             ? getCartoonNpcNativeFacing(npc.id as CartoonNpcId)
             : playerX < npc.x
@@ -3177,12 +3247,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   isPanelExteriorZone(zoneId) ||
                   zoneId === 'panel_garages' ||
                   zoneId === 'panel_garage4' ||
-                  zoneId === 'panel_trafik';
+                  zoneId === 'panel_trafik' ||
+                  zoneId === 'panel_zugkocsma';
+                const seatScale = npc.seatScale ?? 1;
                 return (
                   <div
                     className="pointer-events-none flex items-end justify-center shrink-0"
                     style={{
-                      height: `${getNpcHeightPct(zoneId, npc)}%`
+                      height: `${getNpcHeightPct(zoneId, npc) * seatScale}%`
                     }}
                   >
                     <HdNpcSprite
@@ -3190,7 +3262,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       npcId={npc.id}
                       facing={npcFacing}
                       dir={npcDir}
-                      isMoving={isShiftMoving}
+                      isMoving={isSeated ? false : isShiftMoving}
+                      posture={npc.posture}
                       fullHeight
                       disableDropShadow={useZoneShadowless}
                       npcTileX={isPista ? 17.85 : npc.x}
@@ -3411,7 +3484,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             const isOutdoor = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
             const refW = isPanelExteriorZone(zoneId) ? 2307 : MAP_REF_W;
             const occFilter = isOutdoor ? SEASONS[season].outdoorCssFilter : undefined;
-            const bgUrl = `url(${getOverworldBackdrop(zoneId, season, isGarage4Open)})`;
+            const bgUrl = `url(${getOverworldBackdrop(zoneId, season, isGarage4Open, isZugkocsmaOpen)})`;
             return WORLD_OCCLUDERS[zoneId].map((occ) => {
               const occZ = Math.round(occ.footY);
               const crop = getCroppedOccluderStyle(occ.points, refW);
@@ -4043,12 +4116,31 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
                 {activeDialogue.speaker}
               </span>
-              <span className="text-xs text-slate-600">{activeDialogue.role}</span>
+              <span className="text-xs text-slate-600">
+                {activeDialogue.npc?.paidHeal
+                  ? `${activeDialogue.role} · Pénzed: ${playerForint} Ft`
+                  : activeDialogue.role}
+              </span>
             </div>
             <p className="text-sm sm:text-base font-medium leading-relaxed">
               {activeDialogue.lines[activeDialogue.lineIdx]}
             </p>
-            <div className="flex justify-end mt-2.5">
+            <div className="flex justify-end gap-2 mt-2.5 flex-wrap">
+              {activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+                activeDialogue.npc?.paidHeal &&
+                onPaidHeal && (
+                  <button
+                    type="button"
+                    onClick={() => onPaidHeal(activeDialogue.npc!)}
+                    className={`px-4 py-1.5 font-pixel text-xs transition-colors whitespace-nowrap ${
+                      playerForint >= activeDialogue.npc.paidHeal.cost
+                        ? 'bg-emerald-700 hover:bg-emerald-600 text-amber-200'
+                        : 'bg-slate-400 hover:bg-slate-500 text-slate-900'
+                    }`}
+                  >
+                    {activeDialogue.npc.paidHeal.label} · {activeDialogue.npc.paidHeal.cost} Ft
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={onAdvanceDialogue}

@@ -33,6 +33,7 @@ export function getZoneMusicTrack(zoneId: ZoneId): MusicTrackId {
     case 'panel_lobby':
       return 'panel';
     case 'panel_trafik':
+    case 'panel_zugkocsma':
       return 'trafik';
     default:
       return 'none';

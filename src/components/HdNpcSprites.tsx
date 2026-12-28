@@ -34,6 +34,7 @@ export const HdNpcSprite: React.FC<{
   gameMinutes?: number;
   season?: SeasonId;
   applyWorldLighting?: boolean;
+  posture?: 'standing' | 'seated';
 }> = ({
   variant,
   npcId,
@@ -50,7 +51,8 @@ export const HdNpcSprite: React.FC<{
   rimTheme = 'panel',
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
-  applyWorldLighting = true
+  applyWorldLighting = true,
+  posture
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const poseRevRef = useRef<number>(0);
@@ -100,7 +102,7 @@ export const HdNpcSprite: React.FC<{
       const lightingOpts = { applyWorldLighting, rimTheme, gameMinutes, season };
       const drawCartoon = (t: number) => {
         if (cancelled) return;
-        const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts, isMoving);
+        const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts, isMoving, posture);
         if (ok) {
           setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);
         } else {
@@ -114,7 +116,8 @@ export const HdNpcSprite: React.FC<{
                 disableDropShadow,
                 getLookDelta(),
                 lightingOpts,
-                isMoving
+                isMoving,
+                posture
               );
               if (drawn) {
                 setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);

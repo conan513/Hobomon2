@@ -347,6 +347,7 @@ export type ZoneId =
   | 'panel_lobby'
   | 'panel_courtyard'
   | 'panel_storage'
+  | 'panel_zugkocsma'
   | 'panel_parking'
   | 'panel_garages'
   | 'panel_garage4'
@@ -395,6 +396,7 @@ export interface MapNpc {
   spriteVariant: 'prof' | 'inspector' | 'shopkeeper' | 'villager' | 'cryptid_shrine' | 'clue_note' | 'pigeon';
   dialogue: string[];
   healsParty?: boolean;
+  paidHeal?: { cost: number; label: string; healText: string };
   opensShop?: boolean;
   opensPawnShop?: boolean;
   givesGiftItem?: { itemId: string; count: number; flagId: string };
@@ -403,6 +405,12 @@ export interface MapNpc {
   cryptidEncounter?: { speciesId: string; level: number };
   /** Optional street presence schedule (morning, noon, afternoon, evening, night). */
   activeWindows?: NpcActiveWindow[];
+  /** Optional resting posture for NPCs seated on stools, benches, or chairs. */
+  posture?: 'standing' | 'seated';
+  /** Fixed body facing direction while seated (head & eyes still track the player). */
+  seatFacing?: 'left' | 'right';
+  /** Optional scale multiplier to fit specific chairs, stools, or foreground depth. */
+  seatScale?: number;
 }
 
 export interface ZoneMap {

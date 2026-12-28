@@ -1,6 +1,11 @@
 import { ZONES } from '../data/maps';
 import { ZoneId } from '../types/game';
-import { BEDROOM_WINDOW_DAY_IMG, OVERWORLD_BACKDROPS, PANEL_GARAGES_CLOSED_IMG } from './hdAssets';
+import {
+  BEDROOM_WINDOW_DAY_IMG,
+  OVERWORLD_BACKDROPS,
+  PANEL_GARAGES_CLOSED_IMG,
+  PANEL_STORAGE_OPEN_IMG
+} from './hdAssets';
 import { PANEL_FLOOR_IDS, isPanelFloorId } from '../components/ElevatorSystem';
 
 export interface ZoneTransitionMeta {
@@ -49,7 +54,12 @@ const ZONE_TRANSITION_META: Record<ZoneId, ZoneTransitionMeta> = {
   panel_storage: {
     code: 'TÁROLÓ',
     title: 'SZEMETES & ÉRTÉKTÁROLÓ',
-    subtitle: 'Rozsdás rács és nehéz lakat · Zárva'
+    subtitle: 'Tároló és a jelöletlen pincei zugkocsma bejárata'
+  },
+  panel_zugkocsma: {
+    code: 'PINCE',
+    title: 'ZUGKOCSMA',
+    subtitle: 'Cigifüst, zenegép és csapolt fröccs (05:00–10:00, 14:00–24:00)'
   },
   panel_parking: {
     code: 'PARKOLÓ',
@@ -121,6 +131,9 @@ function getZoneAssetUrls(zoneId: ZoneId): string[] {
   }
   if (zoneId === 'panel_garages') {
     urls.push(PANEL_GARAGES_CLOSED_IMG);
+  }
+  if (zoneId === 'panel_storage') {
+    urls.push(PANEL_STORAGE_OPEN_IMG);
   }
   return urls.filter(Boolean);
 }

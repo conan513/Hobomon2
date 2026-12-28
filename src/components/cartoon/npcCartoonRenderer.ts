@@ -14,6 +14,18 @@ import {
 } from '../../utils/characterSurfaceFX';
 import { SeasonId } from '../../utils/timeOfDay';
 import { computeCartoonIdleState, drawCartoonIdleFX } from './npcIdleAnimations';
+import pubBartenderBase from '../../assets/images/pub_bartender_base.jpg';
+import pubBartenderSheet from '../../assets/images/pub_bartender_sheet_1798446592471.jpg';
+import pubTattooBase from '../../assets/images/pub_tattoo_fux_base.jpg';
+import pubTattooSheet from '../../assets/images/pub_tattoo_fux_sheet_1798447851773.jpg';
+import pubTattoo2Base from '../../assets/images/pub_tattoo2_fux_base.jpg';
+import pubTattoo2Sheet from '../../assets/images/pub_tattoo2_fux_sheet_1798447850957.jpg';
+import pubPunkBase from '../../assets/images/pub_punk_seated_base.jpg';
+import pubPunkSheet from '../../assets/images/pub_punk_seated_sheet_1798447053948.jpg';
+import pubPunk2Base from '../../assets/images/pub_punk2_seated_base.jpg';
+import pubPunk2Sheet from '../../assets/images/pub_punk2_seated_sheet_1798447055099.jpg';
+import pubBrawlerBase from '../../assets/images/pub_brawler_seated_base.jpg';
+import pubBrawlerSheet from '../../assets/images/pub_brawler_seated_sheet_1798447054607.jpg';
 
 export type CartoonNpcId =
   | 'panel_laci'
@@ -31,7 +43,13 @@ export type CartoonNpcId =
   | 'parking_taxi_sanyi'
   | 'playground_skater_dominik'
   | 'courtyard_night_karcsi'
-  | 'garage4_pawnkeeper';
+  | 'garage4_pawnkeeper'
+  | 'pub_bartender'
+  | 'pub_tattoo'
+  | 'pub_tattoo2'
+  | 'pub_punk'
+  | 'pub_punk2'
+  | 'pub_brawler';
 
 export interface CartoonNpcLightingOpts {
   applyWorldLighting?: boolean;
@@ -66,6 +84,8 @@ interface CartoonNpcSpec {
   steamOrigin?: { x: number; y: number; kind: 'coffee' | 'smoke' };
   emberTip?: { x: number; y: number };
   scaleAdjust?: number;
+  /** Optional default posture for reusable seated NPCs (stools, benches, chairs). */
+  posture?: 'standing' | 'seated';
 }
 
 const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
@@ -334,6 +354,113 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
     skinFallback: '#d89b7e',
     steamOrigin: { x: 0.4092, y: 0.2686, kind: 'smoke' },
     emberTip: { x: 0.4092, y: 0.2686 },
+    scaleAdjust: 1.0
+  },
+  pub_bartender: {
+    id: 'pub_bartender',
+    imageUrl: pubBartenderBase,
+    idleSheetUrl: pubBartenderSheet,
+    nativeFacing: 'left',
+    groundY: 0.962,
+    feetX: [0.40, 0.56],
+    neckPivot: { x: 0.495, y: 0.295 },
+    headBox: { x0: 0.34, x1: 0.66, y0: 0.04, cutY: 0.305 },
+    neckCap: { rx: 0.068, ry: 0.042 },
+    eyes: [
+      { cx: 0.452, cy: 0.186, rx: 0.015, ry: 0.012, pupilR: 0.0044 },
+      { cx: 0.512, cy: 0.186, rx: 0.016, ry: 0.012, pupilR: 0.0046 }
+    ],
+    skinFallback: '#dfab84',
+    scaleAdjust: 1.03
+  },
+  pub_tattoo: {
+    id: 'pub_tattoo',
+    imageUrl: pubTattooBase,
+    idleSheetUrl: pubTattooSheet,
+    nativeFacing: 'left',
+    posture: 'seated',
+    groundY: 0.962,
+    feetX: [0.34, 0.52],
+    neckPivot: { x: 0.53, y: 0.325 },
+    headBox: { x0: 0.44, x1: 0.65, y0: 0.11, cutY: 0.332 },
+    neckCap: { rx: 0.068, ry: 0.042 },
+    eyes: [
+      { cx: 0.486, cy: 0.222, rx: 0.015, ry: 0.008, pupilR: 0.0038 },
+      { cx: 0.545, cy: 0.222, rx: 0.016, ry: 0.008, pupilR: 0.0040 }
+    ],
+    skinFallback: '#9e6c49',
+    scaleAdjust: 1.0
+  },
+  pub_tattoo2: {
+    id: 'pub_tattoo2',
+    imageUrl: pubTattoo2Base,
+    idleSheetUrl: pubTattoo2Sheet,
+    nativeFacing: 'right',
+    posture: 'seated',
+    groundY: 0.962,
+    feetX: [0.46, 0.64],
+    neckPivot: { x: 0.47, y: 0.315 },
+    headBox: { x0: 0.37, x1: 0.57, y0: 0.11, cutY: 0.322 },
+    neckCap: { rx: 0.062, ry: 0.040 },
+    eyes: [
+      { cx: 0.466, cy: 0.229, rx: 0.016, ry: 0.009, pupilR: 0.0040 },
+      { cx: 0.522, cy: 0.233, rx: 0.014, ry: 0.009, pupilR: 0.0038 }
+    ],
+    skinFallback: '#9b6a42',
+    scaleAdjust: 1.0
+  },
+  pub_punk: {
+    id: 'pub_punk',
+    imageUrl: pubPunkBase,
+    idleSheetUrl: pubPunkSheet,
+    nativeFacing: 'left',
+    posture: 'seated',
+    groundY: 0.962,
+    feetX: [0.32, 0.50],
+    neckPivot: { x: 0.515, y: 0.38 },
+    headBox: { x0: 0.34, x1: 0.69, y0: 0.04, cutY: 0.392 },
+    neckCap: { rx: 0.056, ry: 0.038 },
+    eyes: [
+      { cx: 0.487, cy: 0.297, rx: 0.015, ry: 0.009, pupilR: 0.0040 },
+      { cx: 0.542, cy: 0.298, rx: 0.017, ry: 0.009, pupilR: 0.0042 }
+    ],
+    skinFallback: '#e6b290',
+    scaleAdjust: 1.0
+  },
+  pub_punk2: {
+    id: 'pub_punk2',
+    imageUrl: pubPunk2Base,
+    idleSheetUrl: pubPunk2Sheet,
+    nativeFacing: 'left',
+    posture: 'seated',
+    groundY: 0.962,
+    feetX: [0.32, 0.50],
+    neckPivot: { x: 0.505, y: 0.375 },
+    headBox: { x0: 0.34, x1: 0.67, y0: 0.04, cutY: 0.388 },
+    neckCap: { rx: 0.055, ry: 0.038 },
+    eyes: [
+      { cx: 0.476, cy: 0.290, rx: 0.014, ry: 0.008, pupilR: 0.0038 },
+      { cx: 0.531, cy: 0.291, rx: 0.015, ry: 0.008, pupilR: 0.0040 }
+    ],
+    skinFallback: '#e8b594',
+    scaleAdjust: 0.99
+  },
+  pub_brawler: {
+    id: 'pub_brawler',
+    imageUrl: pubBrawlerBase,
+    idleSheetUrl: pubBrawlerSheet,
+    nativeFacing: 'left',
+    posture: 'seated',
+    groundY: 0.962,
+    feetX: [0.32, 0.50],
+    neckPivot: { x: 0.51, y: 0.348 },
+    headBox: { x0: 0.35, x1: 0.69, y0: 0.06, cutY: 0.36 },
+    neckCap: { rx: 0.064, ry: 0.042 },
+    eyes: [
+      { cx: 0.475, cy: 0.241, rx: 0.016, ry: 0.010, pupilR: 0.0042 },
+      { cx: 0.540, cy: 0.242, rx: 0.018, ry: 0.010, pupilR: 0.0044 }
+    ],
+    skinFallback: '#dea684',
     scaleAdjust: 1.0
   }
 };
@@ -769,7 +896,8 @@ function drawGroundShadows(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
-  spec: CartoonNpcSpec
+  spec: CartoonNpcSpec,
+  isSeated = false
 ) {
   const gy = H * (spec.groundY - 0.01);
   const f0 = spec.feetX[0];
@@ -777,6 +905,31 @@ function drawGroundShadows(
   const midX = (f0 + f1) * 0.5;
 
   ctx.save();
+  if (isSeated) {
+    // Compact contact shadow for seated NPCs (feet + under-seat occlusion)
+    const seatGrad = ctx.createRadialGradient(
+      W * 0.5, gy - H * 0.008, W * 0.02,
+      W * 0.5, gy - H * 0.008, W * 0.16
+    );
+    seatGrad.addColorStop(0, 'rgba(8, 10, 14, 0.30)');
+    seatGrad.addColorStop(0.6, 'rgba(10, 12, 16, 0.12)');
+    seatGrad.addColorStop(1, 'rgba(10, 12, 16, 0)');
+    ctx.fillStyle = seatGrad;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, gy - H * 0.008, W * 0.16, H * 0.022, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(6, 8, 12, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(W * f0, gy - H * 0.002, W * 0.048, H * 0.010, -0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(W * f1, gy - H * 0.005, W * 0.050, H * 0.010, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   const castGrad = ctx.createRadialGradient(
     W * (midX + 0.03), gy + H * 0.006, W * 0.02,
     W * (midX + 0.03), gy + H * 0.006, W * 0.21
@@ -877,7 +1030,8 @@ export function renderCartoonNpc(
   /** Live delta from NPC to player in map tiles (+x = player is to the right, +y = player is closer/lower). */
   lookDelta?: { dx: number; dy: number } | null,
   lighting?: CartoonNpcLightingOpts,
-  isMoving = false
+  isMoving = false,
+  posture?: 'standing' | 'seated'
 ): boolean {
   const asset = processedCache.get(npcId);
   if (!asset) {
@@ -887,6 +1041,8 @@ export function renderCartoonNpc(
 
   const { spec, bodyCanvas, headCanvas, skinColor, eyes, idleFrames } = asset;
   if (spec.idleSheetUrl && !idleFrames) ensureIdleSheetLoaded(npcId, asset);
+  const isSeated = (posture ?? spec.posture) === 'seated';
+  const effectiveMoving = isSeated ? false : isMoving;
 
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
@@ -913,7 +1069,7 @@ export function renderCartoonNpc(
   compCtx.imageSmoothingQuality = 'high';
 
   // --- REAL HAND-DRAWN 3-ACTION POSE ANIMATION (when sprite sheet is loaded) ---
-  if (!isMoving && idleFrames && idleFrames.length >= 2) {
+  if (!effectiveMoving && idleFrames && idleFrames.length >= 2) {
     const actionDur = 2.6;
     const baseDur = 1.25;
     const slotDur = actionDur + baseDur;
@@ -932,7 +1088,7 @@ export function renderCartoonNpc(
       const scaleX = (1 - br * 0.004 + pop * 0.9) * sc;
 
       if (!disableDropShadow) {
-        drawGroundShadows(ctx, W, H, spec);
+        drawGroundShadows(ctx, W, H, spec, isSeated);
       }
 
       compCtx.save();
@@ -965,6 +1121,10 @@ export function renderCartoonNpc(
       // Subtle curling smoke on Béla's cigarette poses
       if (npcId === 'panel_bela' && slotIdx === 0) {
         drawSteamOrSmoke(ctx, bodyFlip ? 1 - 0.65 : 0.65, 0.23, W, H, t + seed, 'smoke');
+      }
+      // Subtle curling smoke on pink-mohawk punk's cigarette drag frame
+      if (npcId === 'pub_punk' && slotIdx === 1) {
+        drawSteamOrSmoke(ctx, bodyFlip ? 1 - 0.44 : 0.44, isSeated ? 0.33 : 0.27, W, H, t + seed, 'smoke');
       }
       return true;
     }
@@ -1007,18 +1167,18 @@ export function renderCartoonNpc(
 
   // NPCs with real hand-drawn sprite sheets stay cleanly calm on their base pose (no fake wobble!)
   const hasDrawnIdle = Boolean(idleFrames && idleFrames.length >= 2);
-  const idle = isMoving || hasDrawnIdle ? null : computeCartoonIdleState(npcId, t, seed);
+  const idle = effectiveMoving || hasDrawnIdle ? null : computeCartoonIdleState(npcId, t, seed);
   const br = Math.sin(t * 1.9 + seed);
   const scaleY = (1 + br * 0.009) * (idle ? idle.bodyScaleY : 1);
   const scaleX = (1 - br * 0.0045) * (idle ? idle.bodyScaleX : 1);
 
   if (!disableDropShadow) {
-    drawGroundShadows(ctx, W, H, spec);
+    drawGroundShadows(ctx, W, H, spec, isSeated);
   }
 
-  const walkCycle = isMoving ? t * 10.5 + seed : 0;
-  const walkBobY = isMoving ? -Math.abs(Math.sin(walkCycle)) * H * 0.022 : 0;
-  const walkTilt = isMoving ? Math.sin(walkCycle) * 0.032 : 0;
+  const walkCycle = effectiveMoving ? t * 10.5 + seed : 0;
+  const walkBobY = effectiveMoving ? -Math.abs(Math.sin(walkCycle)) * H * 0.022 : 0;
+  const walkTilt = effectiveMoving ? Math.sin(walkCycle) * 0.032 : 0;
   const idleBodyX = idle ? idle.bodyShiftX * W * (bodyFlip ? -1 : 1) : 0;
   const idleBodyY = idle ? idle.bodyShiftY * H : 0;
   const idleBodyTilt = idle ? idle.bodyTiltRad * (bodyFlip ? -1 : 1) : 0;

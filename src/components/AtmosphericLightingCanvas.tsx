@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ZoneId } from '../types/game';
-import { getTimeBucket, getTrafikOpenStatus } from '../data/worldEncounters';
+import { getTimeBucket, getTrafikOpenStatus, getZugkocsmaOpenStatus } from '../data/worldEncounters';
 import { BEDROOM_WINDOW_DAY_IMG, ZONE_LIGHTING } from '../utils/hdAssets';
 import { getSpritePoseKey } from '../utils/spriteCache';
 import {
@@ -1567,11 +1567,22 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                   { xPct: 0.6883, yPct: 0.3050, radius: 175, color: '255, 198, 108', intensity: 0.42 }
                 ]
               : curZoneId === 'panel_storage'
-              ? [
-                  { xPct: 0.1940, yPct: 0.3059, radius: 165, color: '255, 198, 108', intensity: 0.36 },
-                  { xPct: 0.2847, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 },
-                  { xPct: 0.6883, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 }
-                ]
+              ? (() => {
+                  const baseLamps = [
+                    { xPct: 0.1940, yPct: 0.3059, radius: 165, color: '255, 198, 108', intensity: 0.36 },
+                    { xPct: 0.2847, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 },
+                    { xPct: 0.6883, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 }
+                  ];
+                  if (getZugkocsmaOpenStatus(minutesRef.current) === 'open') {
+                    return [
+                      ...baseLamps,
+                      { xPct: 0.6745, yPct: 0.6330, radius: 85, color: '255, 176, 78', intensity: 0.24 },
+                      { xPct: 0.7870, yPct: 0.4890, radius: 120, color: '255, 168, 72', intensity: 0.28 },
+                      { xPct: 0.9079, yPct: 0.6338, radius: 85, color: '255, 176, 78', intensity: 0.24 }
+                    ];
+                  }
+                  return baseLamps;
+                })()
               : curZoneId === 'panel_parking'
               ? (() => {
                   const tStatus = getTrafikOpenStatus(minutesRef.current);
@@ -1613,6 +1624,16 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                   { xPct: 0.713, yPct: 0.068, radius: 170, color: '255, 224, 172', intensity: 0.34 },
                   { xPct: 0.922, yPct: 0.520, radius: 135, color: '148, 224, 255', intensity: 0.26 }
                 ]
+              : curZoneId === 'panel_zugkocsma'
+              ? [
+                  { xPct: 0.056, yPct: 0.275, radius: 135, color: '132, 186, 240', intensity: 0.24 },
+                  { xPct: 0.390, yPct: 0.250, radius: 95, color: '132, 186, 240', intensity: 0.16 },
+                  { xPct: 0.692, yPct: 0.250, radius: 95, color: '132, 186, 240', intensity: 0.16 },
+                  { xPct: 0.246, yPct: 0.545, radius: 120, color: '255, 138, 172', intensity: 0.24 },
+                  { xPct: 0.376, yPct: 0.258, radius: 165, color: '255, 198, 108', intensity: 0.34 },
+                  { xPct: 0.618, yPct: 0.258, radius: 165, color: '255, 198, 108', intensity: 0.34 },
+                  { xPct: 0.905, yPct: 0.390, radius: 145, color: '255, 188, 96', intensity: 0.28 }
+                ]
               : curZoneId === 'panel_playground'
               ? [
                   { xPct: 0.2815, yPct: 0.2539, radius: 185, color: '255, 198, 108', intensity: 0.44 },
@@ -1650,8 +1671,8 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         if (renderForeground && curZoneId === 'panel_garages' && getTimeBucket(minutesRef.current) === 'ejjel') {
           drawGarage4NightSpill(ctx, w, h, t, prefersReduced);
         }
-        // Thick stale 3 AM cigarette smoke haze inside garage #4 pawnshop
-        if (renderForeground && curZoneId === 'panel_garage4') {
+        // Thick stale cigarette smoke haze inside garage #4 pawnshop & basement zugkocsma
+        if (renderForeground && (curZoneId === 'panel_garage4' || curZoneId === 'panel_zugkocsma')) {
           drawGarage4SmokeHaze(ctx, w, h, t, prefersReduced);
         }
 

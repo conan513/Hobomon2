@@ -44,7 +44,13 @@ const BEAT_DURATION: Record<string, number> = {
   parking_taxi_sanyi: 4.8,
   playground_skater_dominik: 4.4,
   courtyard_night_karcsi: 5.2,
-  garage4_pawnkeeper: 4.5
+  garage4_pawnkeeper: 4.5,
+  pub_bartender: 4.6,
+  pub_tattoo: 4.9,
+  pub_tattoo2: 4.4,
+  pub_punk: 4.3,
+  pub_punk2: 4.5,
+  pub_brawler: 4.7
 };
 
 function bell(p: number): number {
@@ -420,6 +426,106 @@ export function computeCartoonIdleState(
         st.headTiltRad = -0.03 * env;
         st.eyeNudgeX = -0.35 * env;
         st.steamBoost = 0.9 * env;
+      }
+      break;
+
+    case 'pub_bartender':
+      if (beatIdx === 0) {
+        // 0: Krikli törölgetése
+        st.bodyTiltRad = Math.sin(p * Math.PI * 4) * 0.018 * env;
+        st.headTiltRad = -0.04 * env;
+      } else if (beatIdx === 1) {
+        // 1: Nyugodt bólogatás csípőre tett kézzel
+        st.bodyScaleY = 1 + 0.018 * env;
+        st.headTiltRad = 0.05 * Math.sin(p * Math.PI * 2) * env;
+        st.forceBlink = p > 0.35 && p < 0.65;
+      } else {
+        // 2: Bajusz-simítás és vigyor
+        st.headShiftX = -0.012 * env;
+        st.headTiltRad = -0.03 * env;
+        st.eyeNudgeX = -0.25 * env;
+      }
+      break;
+
+    case 'pub_tattoo':
+      if (beatIdx === 0) {
+        // 0: Kártyalapok méregetése
+        st.headTiltRad = 0.045 * env;
+        st.eyeNudgeY = 0.35 * env;
+      } else if (beatIdx === 1) {
+        // 1: Nagy korty sör
+        st.bodyTiltRad = -0.025 * env;
+        st.headTiltRad = -0.065 * env;
+      } else {
+        // 2: Karba tett kézzel szigorú nézés
+        st.bodyScaleX = 1 + 0.02 * env;
+        st.headShiftX = 0.012 * env;
+        st.eyeNudgeX = 0.25 * env;
+      }
+      break;
+
+    case 'pub_tattoo2':
+      if (beatIdx === 0) {
+        // 0: Kártyalapokkal kaján mosoly
+        st.headTiltRad = -0.04 * env;
+        st.eyeNudgeY = 0.3 * env;
+      } else if (beatIdx === 1) {
+        // 1: Beszélgetős gesztikulálás
+        st.bodyTiltRad = 0.025 * env;
+        st.headTiltRad = 0.04 * env;
+      } else {
+        // 2: Korsó emelése
+        st.bodyTiltRad = -0.02 * env;
+        st.headTiltRad = -0.06 * env;
+      }
+      break;
+
+    case 'pub_punk':
+      if (beatIdx === 0) {
+        // 0: Sörösdobozos laza vigyor
+        st.bodyTiltRad = Math.sin(p * Math.PI * 2) * 0.024 * env;
+        st.headTiltRad = -0.04 * env;
+      } else if (beatIdx === 1) {
+        // 1: Cigislukk
+        st.headTiltRad = -0.055 * env;
+        st.steamBoost = 1.9 * env;
+      } else {
+        // 2: Tarhálós vállvonogatás
+        st.bodyShiftY = -0.01 * env;
+        st.headTiltRad = 0.05 * env;
+      }
+      break;
+
+    case 'pub_punk2':
+      if (beatIdx === 0) {
+        // 0: Zsebre dugott kézzel billegés
+        st.bodyTiltRad = Math.sin(p * Math.PI * 2) * 0.026 * env;
+        st.headTiltRad = 0.03 * env;
+      } else if (beatIdx === 1) {
+        // 1: Doboz-emelő koccintás
+        st.bodyScaleY = 1 + 0.016 * env;
+        st.headTiltRad = -0.05 * env;
+      } else {
+        // 2: Tarkóvakargatás
+        st.headShiftX = 0.012 * env;
+        st.eyeNudgeX = -0.35 * env;
+      }
+      break;
+
+    case 'pub_brawler':
+      if (beatIdx === 0) {
+        // 0: Feles emelése és röhögés
+        const laugh = Math.abs(Math.sin(p * Math.PI * 5)) * env;
+        st.bodyShiftY = -0.014 * laugh;
+        st.headTiltRad = -0.06 * env;
+      } else if (beatIdx === 1) {
+        // 1: Hasvakarás
+        st.bodyScaleX = 1 + 0.018 * env;
+        st.headTiltRad = 0.04 * env;
+      } else {
+        // 2: Szájtörlés és vigyorgó mutogatás
+        st.bodyTiltRad = 0.022 * env;
+        st.headShiftX = -0.01 * env;
       }
       break;
   }

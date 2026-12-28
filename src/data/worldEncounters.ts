@@ -83,6 +83,17 @@ export function getTrafikOpenStatus(gameMinutes: number): TrafikOpenStatus {
   return 'closed';
 }
 
+export type ZugkocsmaOpenStatus = 'open' | 'midday_closed' | 'night_closed';
+
+/** Unmarked basement zugkocsma schedule: open 05:00–10:00 and 14:00–24:00, closed 10:00–14:00 and 00:00–05:00. */
+export function getZugkocsmaOpenStatus(gameMinutes: number): ZugkocsmaOpenStatus {
+  const m = ((Math.floor(gameMinutes) % 1440) + 1440) % 1440;
+  if (m >= 300 && m < 600) return 'open';
+  if (m >= 600 && m < 840) return 'midday_closed';
+  if (m >= 840 && m < 1440) return 'open';
+  return 'night_closed';
+}
+
 export const TIME_BUCKET_LABELS: Record<TimeBucket, string> = {
   reggel: 'Reggel',
   nappal: 'Nappal',

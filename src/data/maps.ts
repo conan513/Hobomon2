@@ -572,7 +572,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '###########################',
       '###########################',
-      '############.##############',
+      '############.#########N####',
       '##........................E',
       '##........................E',
       '##.......................##'
@@ -584,6 +584,13 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         targetX: 1,
         targetY: 9,
         label: 'Vissza a panel előtti térre'
+      },
+      {
+        direction: 'north',
+        targetZone: 'panel_zugkocsma',
+        targetX: 2,
+        targetY: 9,
+        label: 'Lemész a zugkocsmába'
       }
     ],
     wildTable: [
@@ -853,6 +860,135 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         dialogue: [
           '„*köhög* Pszt, tesó! Nem kérdezem honnan van — bármit átveszek kp-ban, csak áron alul.”',
           '„Csukd be gyorsan vagy gyere beljebb, hadd maradjon bent a füst… ötkor meg húzom a rolót!”'
+        ]
+      }
+    ]
+  },
+  panel_zugkocsma: {
+    id: 'panel_zugkocsma',
+    name: 'Pincei Zugkocsma',
+    subtitle: 'Cigifüst, zenegép és csapolt fröccs · Nyitva: 05:00–10:00, 14:00–24:00',
+    recommendedLevels: 'Kocsma',
+    ambientTheme: 'panel',
+    // 16x11 basement interior (1376x768, zugkocsma_interior_1798446203958.jpg):
+    // Steep concrete cellar stairs on the left exit A (1,8-9) back up to panel_storage (22,8);
+    // Walkable concrete floor across cols 2..9 (rows 8..10) in front of the jukebox, tattooed table & punk table,
+    // plus open corridor along row 8 (cols 10..11) leading right up to the wooden bar counter & bartender.
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '#A..........####',
+      '#A........######',
+      '##........######'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_storage',
+        targetX: 22,
+        targetY: 8,
+        label: 'Fel a tároló elé'
+      }
+    ],
+    wildTable: [],
+    npcs: [
+      {
+        id: 'pub_bartender',
+        name: 'Bajszos Béci',
+        role: 'Csapos · Pincei Zugkocsma',
+        x: 13.34,
+        y: 7.38,
+        posture: 'standing',
+        spriteVariant: 'shopkeeper',
+        paidHeal: {
+          cost: 300,
+          label: 'Gyógyítás (Fröccs-kör)',
+          healText: '„Egészségedre, öregem! Egy jó fröccs, sör meg két ropi — az egész csapat talpra állt!”'
+        },
+        dialogue: [
+          '„Szervusz, öregem! Fröccs, sör vagy kis feles? Hitel nincs — oda van írva háromszor is!”',
+          '„Reggel öttől tízig toljuk, aztán négy óra pihenés, kettőtől éjfélig megint ég a lámpa. Egy kör 300 Ft, és mindannyian helyrejöttök!”'
+        ]
+      },
+      {
+        id: 'pub_tattoo',
+        name: 'Aranyláncos Sanyi',
+        role: 'Kártyás törzsvendég',
+        x: 4.86,
+        y: 7.56,
+        posture: 'seated',
+        seatFacing: 'right',
+        seatScale: 0.90,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Ne lesd a lapjaimat, tesó! Ha nem akarsz bajt, maradj a pultnál és igyál egy sört.”',
+          '„Évek óta itt kártyázunk minden délután, a zöld ajtó meg mindig csak akkor nyílik, ha meg kell.”'
+        ]
+      },
+      {
+        id: 'pub_tattoo2',
+        name: 'Pecsétgyűrűs Robi',
+        role: 'Kártyás törzsvendég · Bal asztal',
+        x: 7.22,
+        y: 7.58,
+        posture: 'seated',
+        seatFacing: 'left',
+        seatScale: 0.90,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Adjál már egy lapot, Sanyi, ma már a harmadik söröm fogy el, amíg kevered!”',
+          '„Itt a pincében senki nem kérdezi, honnan jöttél — csak az számít, ki fizeti a következő kört.”'
+        ]
+      },
+      {
+        id: 'pub_punk',
+        name: 'Tarajos Gabi',
+        role: 'Tarháló punk · Középső asztal',
+        x: 8.24,
+        y: 7.31,
+        posture: 'seated',
+        seatFacing: 'right',
+        seatScale: 0.92,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Csá, haver! Nincs egy cigid vagy egy százasod a zenegépre? Nyomni kéne egy Omegát!”',
+          '„Egész nap itt ülünk, mert itt olcsóbb a fűtés, mint az albérletben.”'
+        ]
+      },
+      {
+        id: 'pub_punk2',
+        name: 'Kék Tarajú Dani',
+        role: 'Zenegép-szakértő',
+        x: 10.26,
+        y: 7.31,
+        posture: 'seated',
+        seatFacing: 'left',
+        seatScale: 0.92,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„Háromszáz forint ment már a gépbe ma, mégis mindig ugyanazt a számot adja be!”',
+          '„Ha felébred a csapos délután kettőkor, akkor lehet megint kérni a legolcsóbb fröccsöt.”'
+        ]
+      },
+      {
+        id: 'pub_brawler',
+        name: 'Foghíjas Bandi',
+        role: 'Hangos törzsvendég · Jobb asztal',
+        x: 9.75,
+        y: 9.88,
+        posture: 'seated',
+        seatFacing: 'right',
+        seatScale: 0.96,
+        spriteVariant: 'villager',
+        dialogue: [
+          '„*hahotázik* Egészségedre, öcsém! Három fogam maradt, de a sörön úgysem kell rágni!”',
+          '„Ilyen jó kis hely sehol nincs a városban — nézd meg azokat a szép retró naptárakat a falon!”'
         ]
       }
     ]
@@ -1403,6 +1539,7 @@ export const HEAL_CHECKPOINT_LABELS: Record<ZoneId, string> = {
   panel_lobby: 'Panelház földszint (Termosz)',
   panel_courtyard: 'Panelház előtti tér',
   panel_storage: 'Szemetes- és értéktároló',
+  panel_zugkocsma: 'Pincei zugkocsma',
   panel_parking: 'Lakótelepi parkoló',
   panel_garages: 'Garázssor',
   panel_garage4: '4-es garázs (Éjszakai Zacis)',
@@ -1423,6 +1560,7 @@ export const ZONE_ORDER: ZoneId[] = [
   'panel_lobby',
   'panel_courtyard',
   'panel_storage',
+  'panel_zugkocsma',
   'panel_parking',
   'panel_garages',
   'panel_garage4',
