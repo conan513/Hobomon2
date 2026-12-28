@@ -33,7 +33,7 @@ import {
   getTrafikOpenStatus,
   getZugkocsmaOpenStatus
 } from '../data/worldEncounters';
-import { DailyPanelBeggar, getDailyPanelBeggars } from '../utils/panelBeggars';
+import { DailyPanelBeggar, getDailyPanelBeggars, isPanelSpotZone } from '../utils/panelBeggars';
 import { PanelSpotSprite } from './PanelSpotSprite';
 import { PanelSpotForeground } from './PanelSpotForeground';
 import {
@@ -89,6 +89,7 @@ import { CartoonNpcId, getCartoonNpcNativeFacing, isCartoonNpcId } from './carto
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import { HeroDir8, dir8FromVector } from './hero16BitSprite';
 import { EncounterPropSprite } from './PixelSprites';
+import { EvaluatedQuest, DialogueChoice, getNpcQuestMarker } from '../data/quests';
 
 interface OverworldMapProps {
   zoneId: ZoneId;
@@ -102,6 +103,7 @@ interface OverworldMapProps {
     lines: string[];
     lineIdx: number;
     npc?: MapNpc;
+    choices?: DialogueChoice[];
   } | null;
   statusBanner: string;
   playerAppearance?: PlayerAppearance;
@@ -110,6 +112,7 @@ interface OverworldMapProps {
   onMovePlayer: (nx: number, ny: number, newZone?: ZoneId) => void;
   onInteractNpc: (npc: MapNpc) => void;
   onAdvanceDialogue: () => void;
+  onSelectDialogueChoice?: (choice: DialogueChoice) => void;
   onTriggerHealStand: (zoneId: ZoneId, x: number, y: number, label: string) => void;
   onPaidHeal?: (npc: MapNpc) => void;
   playerForint?: number;
@@ -170,6 +173,9 @@ interface OverworldMapProps {
   onSetPartyLead?: (partyIndex: number) => void;
   onMoveToStorage?: (partyIndex: number) => void;
   onWithdrawFromStorage?: (storageIndex: number) => void;
+  evaluatedQuests?: EvaluatedQuest[];
+  trackedQuest?: EvaluatedQuest | null;
+  onOpenQuests?: () => void;
 }
 
 const GRID_W = 16;
@@ -304,45 +310,100 @@ interface SolidRect {
   y1: number;
 }
 
-// Pixel-aligned solid footprints (27x11 grid coords, 2307x768 panel_playground_wide.jpg)
-// matching fence/wall, bushes, seesaw, climbing frame, sandpit+ball, swing, bucket, bench, bin & lamp base.
-const PLAYGROUND_SOLID_RECTS: SolidRect[] = [
-  // Back concrete base wall & iron fence (central gate open at x=12.15..13.95)
-  { x0: 0, y0: 0, x1: 12.15, y1: 6.26 },
-  { x0: 13.95, y0: 0, x1: 27, y1: 6.26 },
-  // Perimeter & fence-line bushes
-  { x0: 0, y0: 6.0, x1: 0.95, y1: 7.45 },
-  { x0: 5.25, y0: 6.0, x1: 7.65, y1: 7.12 },
-  { x0: 19.1, y0: 6.0, x1: 21.3, y1: 7.42 },
-  { x0: 24.65, y0: 6.0, x1: 27, y1: 7.55 },
-  // Rusted climbing frame (mászóka: 660..898, footY 500)
-  { x0: 7.72, y0: 6.0, x1: 10.5, y1: 7.18 },
-  // Wooden sandpit (homokozó: 832..1096, y 504..574) + beach ball on right corner
-  { x0: 9.72, y0: 7.18, x1: 12.83, y1: 8.22 },
-  { x0: 12.8, y0: 7.82, x1: 13.2, y1: 8.2 },
-  // Steel A-frame swing set (hinta: 1256..1542, footY 516)
-  { x0: 14.68, y0: 6.0, x1: 18.08, y1: 7.42 },
-  // White bucket in front-left of bench
-  { x0: 15.52, y0: 7.66, x1: 16.22, y1: 8.32 },
-  // Weathered wooden park bench (pad: 1394..1652, footY 586)
-  { x0: 16.31, y0: 7.4, x1: 19.33, y1: 8.36 },
-  // Green municipal trash bin (kuka: 1654..1750, footY 590)
-  { x0: 19.36, y0: 7.4, x1: 20.48, y1: 8.42 },
-  // Far-right lamp post base
-  { x0: 24.22, y0: 6.2, x1: 24.72, y1: 6.85 }
-];
-
-// Angled seesaw (libikóka) beam + central fulcrum base footprint
-const PLAYGROUND_SOLID_POLYS: [number, number][][] = [
-  [
-    [5.82, 6.98],
-    [6.18, 6.82],
-    [9.15, 7.98],
-    [9.1, 8.24],
-    [7.02, 8.02],
-    [5.82, 7.22]
+// Pixel-aligned solid footprints in grid coordinates (27x11 for 2307x768 panoramas, 16x11 for 1376x768 interiors)
+// so players cannot walk through furniture, counters, crates, dumpsters, parked cars, cones, bikes, or playground equipment.
+const ZONE_SOLID_RECTS: Partial<Record<ZoneId, SolidRect[]>> = {
+  // 2nd floor hallway (panel_f2_panorama_new.jpg): crates by wall & foreground crate blocking barricaded stairs
+  panel_lift: [
+    { x0: 11.15, y0: 7.9, x1: 13.45, y1: 8.84 }, // Wood crate & cardboard box left of pillar
+    { x0: 20.18, y0: 7.85, x1: 22.8, y1: 8.84 }, // Stacked crates right of elevator
+    { x0: 23.72, y0: 9.18, x1: 25.55, y1: 10.02 } // Foreground crate in front of barricaded stairs
+  ],
+  // Ground floor lobby (panel_lobby_panorama_new.jpg): concierge thermos desk (keeps cy <= 8.95 -> still triggers 'H' at row 8!)
+  panel_lobby: [
+    { x0: 11.15, y0: 7.9, x1: 13.65, y1: 8.76 }
+  ],
+  // Courtyard (panel_courtyard_wide.jpg): cart+bike, blue bin+bench, planter+CRT TV+dumpster+bottle bag, traffic cone
+  panel_courtyard: [
+    { x0: 4.82, y0: 8.0, x1: 7.95, y1: 9.02 }, // Shopping cart & chained bicycle
+    { x0: 8.48, y0: 7.85, x1: 11.55, y1: 8.68 }, // Blue recycling bin & park bench
+    { x0: 15.72, y0: 7.85, x1: 18.0, y1: 8.64 }, // Concrete planter & broken chair
+    { x0: 18.78, y0: 7.85, x1: 21.15, y1: 8.92 }, // CRT TV, green dumpster & bottle bag
+    { x0: 15.88, y0: 9.48, x1: 16.82, y1: 10.08 } // Yellow pothole traffic cone
+  ],
+  // Storage annex (panel_storage_zugkocsma_open.jpg): bike rack+pallet+tires, trash bags+recycling bin, ashtray
+  panel_storage: [
+    { x0: 5.65, y0: 7.8, x1: 11.45, y1: 8.85 }, // Bike rack, pallet, bottle bag & tire stack
+    { x0: 14.7, y0: 7.8, x1: 17.35, y1: 8.72 }, // Black trash bags & gray recycling bin
+    { x0: 19.65, y0: 7.85, x1: 20.52, y1: 8.62 } // Standing metal ashtray
+  ],
+  // Parking lot (panel_parking_pest_wide.jpg): courtyard fence, parked cars + Foglalt hely sign, striped bollard + tires
+  // Keeps left-mid garage road (x=4.5..8.7), sidewalk (y >= 8.72), REpont gap, and Trafik doorway clear!
+  panel_parking: [
+    { x0: 1.05, y0: 7.6, x1: 4.18, y1: 8.46 }, // Courtyard barred iron fence base
+    { x0: 9.3, y0: 7.6, x1: 12.65, y1: 8.34 }, // Rusty yellow Lada
+    { x0: 13.45, y0: 7.6, x1: 16.65, y1: 8.5 }, // Green VW Golf & "Foglalt hely" sign
+    { x0: 17.05, y0: 7.6, x1: 20.42, y1: 8.32 }, // White utility van
+    { x0: 18.95, y0: 8.32, x1: 20.72, y1: 8.92 } // Striped bollard & stacked tires
+  ],
+  // Garage #4 pawnshop interior (garage4_v3_clean_door.jpg): left shelves+phone box, VHS milk crate, Gyula's desk
+  panel_garage4: [
+    { x0: 3.72, y0: 0, x1: 7.12, y1: 8.55 }, // Left display shelf & telephone box
+    { x0: 7.45, y0: 9.48, x1: 9.35, y1: 10.85 }, // Foreground VHS milk crate
+    { x0: 8.92, y0: 0, x1: 12.25, y1: 10.65 } // Pawn desk & stool
+  ],
+  // Basement zugkocsma interior (zugkocsma_windows_bg_1798448099901.jpg): jukebox, foreground table & right bar counter
+  panel_zugkocsma: [
+    { x0: 3.05, y0: 0, x1: 4.92, y1: 8.52 }, // Jukebox & bottle bin
+    { x0: 10.05, y0: 9.15, x1: 13.85, y1: 11.0 }, // Foreground right table & stools
+    { x0: 11.45, y0: 0, x1: 16.0, y1: 9.45 } // Right bar counter
+  ],
+  // Nemzeti Dohánybolt interior (panel_trafik_interior_1798208803874.jpg): checkout counter & beverage cooler fridge
+  panel_trafik: [
+    { x0: 2.9, y0: 0, x1: 11.9, y1: 8.48 }, // Checkout counter
+    { x0: 13.75, y0: 0, x1: 16.0, y1: 9.8 } // Beverage cooler fridge
+  ],
+  // Playground (27x11 grid coords, 2307x768 panel_playground_wide_v3.jpg)
+  panel_playground: [
+    // Back concrete base wall & iron fence (central gate open at x=12.15..13.95)
+    { x0: 0, y0: 0, x1: 12.15, y1: 6.26 },
+    { x0: 13.95, y0: 0, x1: 27, y1: 6.26 },
+    // Perimeter & fence-line bushes
+    { x0: 0, y0: 6.0, x1: 0.95, y1: 7.45 },
+    { x0: 5.25, y0: 6.0, x1: 7.65, y1: 7.12 },
+    { x0: 19.1, y0: 6.0, x1: 21.3, y1: 7.42 },
+    { x0: 24.65, y0: 6.0, x1: 27, y1: 7.55 },
+    // Rusted climbing frame (mászóka: 660..898, footY 500)
+    { x0: 7.72, y0: 6.0, x1: 10.5, y1: 7.18 },
+    // Wooden sandpit (homokozó: 832..1096, y 504..574) + beach ball on right corner
+    { x0: 9.72, y0: 7.18, x1: 12.83, y1: 8.22 },
+    { x0: 12.8, y0: 7.82, x1: 13.2, y1: 8.2 },
+    // Steel A-frame swing set (hinta: 1256..1542, footY 516)
+    { x0: 14.68, y0: 6.0, x1: 18.08, y1: 7.42 },
+    // White bucket in front-left of bench
+    { x0: 15.52, y0: 7.66, x1: 16.22, y1: 8.32 },
+    // Weathered wooden park bench (pad: 1394..1652, footY 586)
+    { x0: 16.31, y0: 7.4, x1: 19.33, y1: 8.36 },
+    // Green municipal trash bin (kuka: 1654..1750, footY 590)
+    { x0: 19.36, y0: 7.4, x1: 20.48, y1: 8.42 },
+    // Far-right lamp post base
+    { x0: 24.22, y0: 6.2, x1: 24.72, y1: 6.85 }
   ]
-];
+};
+
+const ZONE_SOLID_POLYS: Partial<Record<ZoneId, [number, number][][]>> = {
+  // Angled seesaw (libikóka) beam + central fulcrum base footprint
+  panel_playground: [
+    [
+      [5.82, 6.98],
+      [6.18, 6.82],
+      [9.15, 7.98],
+      [9.1, 8.24],
+      [7.02, 8.02],
+      [5.82, 7.22]
+    ]
+  ]
+};
 
 function hitsZoneSolidObstacle(
   zoneId: ZoneId,
@@ -351,25 +412,30 @@ function hitsZoneSolidObstacle(
   maxX: number,
   maxY: number
 ): boolean {
-  if (zoneId !== 'panel_playground') return false;
-  for (let i = 0; i < PLAYGROUND_SOLID_RECTS.length; i++) {
-    const r = PLAYGROUND_SOLID_RECTS[i];
-    if (maxX > r.x0 && minX < r.x1 && maxY > r.y0 && minY < r.y1) return true;
-  }
-  const corners: [number, number][] = [
-    [minX, minY],
-    [maxX, minY],
-    [maxX, maxY],
-    [minX, maxY]
-  ];
-  for (let p = 0; p < PLAYGROUND_SOLID_POLYS.length; p++) {
-    const poly = PLAYGROUND_SOLID_POLYS[p];
-    for (let c = 0; c < 4; c++) {
-      if (pointInPolygon(corners[c][0], corners[c][1], poly)) return true;
+  const rects = ZONE_SOLID_RECTS[zoneId];
+  if (rects) {
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (maxX > r.x0 && minX < r.x1 && maxY > r.y0 && minY < r.y1) return true;
     }
-    for (let v = 0; v < poly.length; v++) {
-      const [vx, vy] = poly[v];
-      if (vx >= minX && vx <= maxX && vy >= minY && vy <= maxY) return true;
+  }
+  const polys = ZONE_SOLID_POLYS[zoneId];
+  if (polys) {
+    const corners: [number, number][] = [
+      [minX, minY],
+      [maxX, minY],
+      [maxX, maxY],
+      [minX, maxY]
+    ];
+    for (let p = 0; p < polys.length; p++) {
+      const poly = polys[p];
+      for (let c = 0; c < 4; c++) {
+        if (pointInPolygon(corners[c][0], corners[c][1], poly)) return true;
+      }
+      for (let v = 0; v < poly.length; v++) {
+        const [vx, vy] = poly[v];
+        if (vx >= minX && vx <= maxX && vy >= minY && vy <= maxY) return true;
+      }
     }
   }
   return false;
@@ -410,6 +476,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onMovePlayer,
   onInteractNpc,
   onAdvanceDialogue,
+  onSelectDialogueChoice,
   onTriggerHealStand,
   onPaidHeal,
   playerForint = 0,
@@ -465,7 +532,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onPigeonEventComplete,
   onSetPartyLead,
   onMoveToStorage,
-  onWithdrawFromStorage
+  onWithdrawFromStorage,
+  evaluatedQuests = [],
+  trackedQuest = null,
+  onOpenQuests
 }) => {
   const zone = ZONES[zoneId];
   const heroGender = playerBackstory?.gender ?? playerAppearance?.gender ?? 'fiú';
@@ -480,6 +550,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   }, [playerAppearance, heroGender]);
   const gridW = zone.grid[0]?.length ?? GRID_W;
   const isWidePanel = isWidePanelFloor(zoneId);
+  const hasRouteTrashSpots = isPanelSpotZone(zoneId);
   const isWideScroll = isWideScrollingZone(zoneId);
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [dir8, setDir8] = useState<HeroDir8>('south-east');
@@ -558,7 +629,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const panelSpots = useMemo(
     () =>
-      isWidePanel
+      hasRouteTrashSpots
         ? getDailyPanelBeggars(
             gameDay,
             zone,
@@ -568,7 +639,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             Date.now()
           )
         : [],
-    [isWidePanel, gameDay, zone, knockedOutBeggars, clearedEncounters, panelSpotCooldowns, spotCooldownTick]
+    [
+      hasRouteTrashSpots,
+      gameDay,
+      zone,
+      knockedOutBeggars,
+      clearedEncounters,
+      panelSpotCooldowns,
+      spotCooldownTick
+    ]
   );
   const panelSpotsRef = React.useRef<{
     list: DailyPanelBeggar[];
@@ -1620,6 +1699,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       return;
     }
     if (s.activeDialogue) {
+      const hasActiveChoices =
+        s.activeDialogue.lineIdx === s.activeDialogue.lines.length - 1 &&
+        Boolean(s.activeDialogue.choices && s.activeDialogue.choices.length > 0);
+      if (hasActiveChoices) return;
       s.onAdvanceDialogue();
       return;
     }
@@ -1903,11 +1986,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           // Trash-rummaging particles & hidden random X-step trigger when walking inside piles
           const gwMove = s.zone.grid[0]?.length ?? GRID_W;
           let insidePile: DailyPanelBeggar | null = null;
-          if (isWidePanelFloor(s.zoneId)) {
+          if (isPanelSpotZone(s.zoneId)) {
+            const halfW = isWidePanelFloor(s.zoneId) ? 1.58 : 0.92;
             for (const sp of panelSpotsRef.current.list) {
               if (sp.isKnockedOut) continue;
-              // Strictly row 8 band so rows 9 & 10 remain 100% clear and avoidable!
-              if (Math.abs(nx - sp.x) < 1.58 && ny < 8.62) {
+              // Tight edge-pile hitbox around each pile's own (x, y) so adjacent bypass lanes stay 100% clear!
+              if (Math.abs(nx - sp.x) < halfW && Math.abs(ny - sp.y) < 0.62) {
                 insidePile = sp;
                 break;
               }
@@ -2913,17 +2997,21 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           )}
         </div>
 
-        {/* Y-Sorted Avoidable Cartoon Panel Hallway Encounter Spots (strictly row 8 wall-hugging; rows 9-10 always clear!) */}
-        {isWidePanel &&
+        {/* Y-Sorted Avoidable Randomized Edge Trash/Encounter Piles (Route 1 panel corridors + Route 2 outdoor panel district) */}
+        {hasRouteTrashSpots &&
           panelSpots.map((b) => {
             const isAmbushingHere = Boolean(
               pendingAmbush && pendingAmbush.tileX === b.x && pendingAmbush.tileY === b.y
             );
             const distToHero = Math.hypot(playerX - b.x, playerY - b.y);
-            const isNear = !b.isKnockedOut && distToHero < 2.05;
+            const isNear = !b.isKnockedOut && distToHero < (isWidePanel ? 2.05 : 1.75);
             const isRummaging = !b.isKnockedOut && rummagingSpotId === b.id;
-            // Generous Hungarian lomtalanítás heights relative to the ~4.3-row-tall hero
-            const spotHeightRows =
+            const zoneScale = isWidePanel
+              ? 1
+              : (ZONE_CHARACTER_SCALE[zoneId].heroHeightPct / 505) *
+                (zoneId === 'panel_garages' ? getDepthScale(zoneId, b.y + 0.88) : 1) *
+                0.76;
+            const baseSpotHeightRows =
               b.propType === 'box_stack'
                 ? 3.70
                 : b.propType === 'cardboard_box'
@@ -2933,17 +3021,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 : b.propType === 'trash_bags'
                 ? 3.22
                 : 3.05;
-
-            const fgHeightRows =
+            const baseFgHeightRows =
               b.propType === 'bottle_bag'
                 ? 1.58
                 : b.propType === 'cardboard_box' || b.propType === 'box_stack'
                 ? 1.68
                 : 1.56;
+            const spotHeightRows = baseSpotHeightRows * zoneScale;
+            const fgHeightRows = baseFgHeightRows * zoneScale;
+            const spotSurfaceTheme = isWidePanel ? 'panel' : 'urban';
+            const fgFootOffset = isWidePanel ? 1.24 : 1.08;
 
             return (
               <React.Fragment key={`panel-spot-${b.id}-${gameDay}`}>
-                {/* Back tall pile (behind hero even when wading on row 8) */}
+                {/* Back tall pile (behind hero even when wading through its edge tile) */}
                 <div
                   className={`absolute flex flex-col items-center justify-end ${
                     b.isKnockedOut ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
@@ -2977,21 +3068,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       rummaging={isRummaging}
                       cleared={b.isKnockedOut}
                       showEyes={b.outcome === 'battle'}
+                      surfaceTheme={spotSurfaceTheme}
                       gameMinutes={gameMinutes}
                       season={season}
                     />
                   </div>
                 </div>
 
-                {/* Spatial foreground debris extension: covers hero's legs up to knee–waist height on row 8, while staying BEHIND hero walking on rows 9 & 10! */}
+                {/* Spatial foreground debris extension: covers hero's legs up to knee–waist height on the pile tile, while staying BEHIND hero walking on bypass lanes! */}
                 <div
                   className="absolute pointer-events-none flex items-end justify-center"
                   style={{
                     left: `${((b.x + 0.5) / gridW) * 100}%`,
-                    top: `${((b.y + 1.24 - fgHeightRows) / GRID_H) * 100}%`,
+                    top: `${((b.y + fgFootOffset - fgHeightRows) / GRID_H) * 100}%`,
                     height: `${(fgHeightRows / GRID_H) * 100}%`,
                     transform: 'translateX(-50%)',
-                    zIndex: rowFootZ(b.y + 0.65)
+                    zIndex: rowFootZ(b.y + (isWidePanel ? 0.65 : 0.48))
                   }}
                 >
                   <PanelSpotForeground
@@ -2999,6 +3091,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     seed={b.variantSeed}
                     rummaging={isRummaging}
                     cleared={b.isKnockedOut}
+                    surfaceTheme={spotSurfaceTheme}
                     gameMinutes={gameMinutes}
                     season={season}
                   />
@@ -3009,7 +3102,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         <TrashRummageParticles ref={trashParticlesRef} />
         {zone.grid.map((row, y) =>
           row.split('').map((ch, x) => {
-            if (isWidePanel || charToTile(ch) !== 'ambush') return null;
+            if (hasRouteTrashSpots || charToTile(ch) !== 'ambush') return null;
             const isUrban = zone.ambientTheme === 'urban';
             const urbanTypes = [
               'lomtalanitas_pile',
@@ -3224,6 +3317,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   ZACIS
                 </span>
               )}
+              {!isShiftMoving &&
+                npc.spriteVariant !== 'clue_note' &&
+                !npc.cryptidEncounter &&
+                !(npc.trainerTeam && !defeatedTrainers[npc.id]) &&
+                getNpcQuestMarker(npc.id, evaluatedQuests) === 'clue' && (
+                  <span className="font-pixel text-[9px] text-amber-950 bg-amber-300/95 border border-amber-100 px-1.5 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.85)] whitespace-nowrap animate-pulse">
+                    NYOM ?
+                  </span>
+                )}
               {(() => {
                 const isHumanoidNpc =
                   !isCartoonNpcId(npc.id) &&
@@ -3941,6 +4043,39 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
+        {/* Compact Floating Story Direction Compass (top-left, clickable -> opens Phone › Történet) */}
+        {trackedQuest &&
+          !pendingAmbush &&
+          !activeDialogue &&
+          !showElevatorPanel &&
+          !showClockModal &&
+          !isBagOpen &&
+          !showMirrorEditor &&
+          !showPigeonPc &&
+          !pigeonCutsceneActive && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playSelect();
+                onOpenQuests?.();
+              }}
+              title="Történet és jelenlegi irány megnyitása"
+              className="fixed top-3 left-3 z-[1520] max-w-[min(300px,calc(100vw-24px))] px-3 py-2 rounded-xl border-2 text-left transition-colors cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-sm bg-[#0e1422]/88 hover:bg-[#172136]/95 border-amber-400/55 text-slate-100"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-pixel text-[10px] tracking-wide text-amber-300 truncate">
+                  ◆ {trackedQuest.def.shortTitle}
+                </span>
+                <span className="font-mono-num text-[9.5px] text-sky-300 shrink-0">
+                  {trackedQuest.doneCount}/{trackedQuest.totalCount}
+                </span>
+              </div>
+              <div className="text-[10.5px] text-slate-100/95 leading-snug truncate mt-0.5">
+                {trackedQuest.objectives.find((o) => !o.done)?.label || trackedQuest.def.title}
+              </div>
+            </button>
+          )}
+
         {/* Transient Auto-Hiding Status Toast (no permanent bar!) */}
         {toastText && !pendingAmbush && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
@@ -4125,37 +4260,75 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             <p className="text-sm sm:text-base font-medium leading-relaxed">
               {activeDialogue.lines[activeDialogue.lineIdx]}
             </p>
-            <div className="flex justify-end gap-2 mt-2.5 flex-wrap">
-              {activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
-                activeDialogue.npc?.paidHeal &&
-                onPaidHeal && (
+            {(() => {
+              const showChoices =
+                activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+                Boolean(activeDialogue.choices && activeDialogue.choices.length > 0);
+              if (showChoices) {
+                return (
+                  <div className="flex flex-col sm:flex-row flex-wrap gap-2 mt-3 pt-2.5 border-t border-amber-400/40">
+                    {activeDialogue.choices!.map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        onClick={() => onSelectDialogueChoice?.(choice)}
+                        className={`flex items-center gap-2 px-3.5 py-2 text-left text-xs sm:text-sm font-semibold border-2 transition-colors cursor-pointer ${
+                          choice.isClueChoice
+                            ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-600 shadow'
+                            : 'bg-slate-900 hover:bg-slate-800 text-amber-100 border-slate-700'
+                        }`}
+                      >
+                        {choice.badge && (
+                          <span
+                            className={`px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide shrink-0 ${
+                              choice.isClueChoice
+                                ? 'bg-red-700 text-amber-100'
+                                : 'bg-slate-700 text-slate-200'
+                            }`}
+                          >
+                            {choice.badge}
+                          </span>
+                        )}
+                        <span>{choice.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              }
+              return (
+                <div className="flex justify-end gap-2 mt-2.5 flex-wrap">
+                  {activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+                    activeDialogue.npc?.paidHeal &&
+                    onPaidHeal && (
+                      <button
+                        type="button"
+                        onClick={() => onPaidHeal(activeDialogue.npc!)}
+                        className={`px-4 py-1.5 font-pixel text-xs transition-colors whitespace-nowrap ${
+                          playerForint >= activeDialogue.npc.paidHeal.cost
+                            ? 'bg-emerald-700 hover:bg-emerald-600 text-amber-200'
+                            : 'bg-slate-400 hover:bg-slate-500 text-slate-900'
+                        }`}
+                      >
+                        {activeDialogue.npc.paidHeal.label} · {activeDialogue.npc.paidHeal.cost} Ft
+                      </button>
+                    )}
                   <button
                     type="button"
-                    onClick={() => onPaidHeal(activeDialogue.npc!)}
-                    className={`px-4 py-1.5 font-pixel text-xs transition-colors whitespace-nowrap ${
-                      playerForint >= activeDialogue.npc.paidHeal.cost
-                        ? 'bg-emerald-700 hover:bg-emerald-600 text-amber-200'
-                        : 'bg-slate-400 hover:bg-slate-500 text-slate-900'
-                    }`}
+                    onClick={onAdvanceDialogue}
+                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    {activeDialogue.npc.paidHeal.label} · {activeDialogue.npc.paidHeal.cost} Ft
+                    {activeDialogue.lineIdx < activeDialogue.lines.length - 1
+                      ? 'Tovább ▶'
+                      : activeDialogue.npc?.trainerTeam &&
+                        !defeatedTrainers[activeDialogue.npc.id]
+                      ? 'Párbaj Indítása!'
+                      : activeDialogue.npc?.cryptidEncounter
+                      ? 'Kriptid Megidézése! ★'
+                      : 'Bezárás'}
                   </button>
-                )}
-              <button
-                type="button"
-                onClick={onAdvanceDialogue}
-                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs transition-colors whitespace-nowrap"
-              >
-                {activeDialogue.lineIdx < activeDialogue.lines.length - 1
-                  ? 'Tovább ▶'
-                  : activeDialogue.npc?.trainerTeam &&
-                    !defeatedTrainers[activeDialogue.npc.id]
-                  ? 'Párbaj Indítása!'
-                  : activeDialogue.npc?.cryptidEncounter
-                  ? 'Kriptid Megidézése! ★'
-                  : 'Bezárás'}
-              </button>
-            </div>
+                </div>
+              );
+            })()}
           </div>
         )}
         {/* Pigeon Window-Crash Cutscene RPG Dialogue Box */}

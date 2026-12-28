@@ -316,7 +316,7 @@ export interface NatureDef {
   flavor: string;
 }
 
-export type ItemCategory = 'capture' | 'heal' | 'charm' | 'bag';
+export type ItemCategory = 'capture' | 'heal' | 'charm' | 'bag' | 'key';
 
 export interface GameItem {
   id: string;
@@ -818,3 +818,22 @@ export interface DroppedGroundPile {
   createdAt: number;
   origin?: 'player' | 'npc';
 }
+
+export interface QuestProgressState {
+  claimedQuestIds: Record<string, boolean>;
+  talkedNpcs: Record<string, boolean>;
+  visitedZones: Record<string, boolean>;
+  trackedQuestId: string | null;
+  landlordSmsSent?: boolean;
+  rivalLeadsSmsSent?: boolean;
+  rivalCliffhangerSmsSent?: boolean;
+  act1CompleteNotified?: boolean;
+}
+
+export const DEFAULT_QUEST_PROGRESS: QuestProgressState = {
+  claimedQuestIds: {},
+  talkedNpcs: {},
+  visitedZones: { bathroom: true },
+  trackedQuestId: 'q1_leave_home'
+};
+

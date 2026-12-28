@@ -398,7 +398,8 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
   // Validate if an item can be placed at a destination slot (includes bag weight cap!)
   const canDropAt = (item: DragItem, targetLoc: GridLocation, x: number, y: number): boolean => {
     if (item.itemId === 'cash_forint') return targetLoc !== 'container' || item.source === 'container';
-    if (item.itemId === 'kaparos_sorsjegy' && targetLoc === 'container') return false;
+    const isProtected = (id: string) => id === 'kaparos_sorsjegy' || ITEMS[id]?.category === 'key';
+    if (isProtected(item.itemId) && targetLoc === 'container') return false;
     const sameSrc = item.source === targetLoc;
 
     if (targetLoc === 'backpack') {
@@ -417,7 +418,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       const hand: BagHand = targetLoc === 'right_bag' ? 'right' : 'left';
       const bag = getBagStateByHand(inventoryState, hand);
       if (!bag) return false;
-      if (item.itemId === 'kaparos_sorsjegy') return false;
+      if (isProtected(item.itemId)) return false;
       const dims = getBagGridDims(bag.bagItemId);
       const fitsGrid = canPlaceInBagGrid(
         dims.cols,
@@ -473,9 +474,13 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return;
     }
 
-    if (item.itemId === 'kaparos_sorsjegy' && targetLoc === 'container') {
+    if ((item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') && targetLoc === 'container') {
       soundFx.playRepontReject();
-      onStatusMessage('A Shiny Sorsjegyet nem lehet letenni a földre!');
+      onStatusMessage(
+        ITEMS[item.itemId]?.category === 'key'
+          ? 'Ez fontos bizonyíték — maradjon a táskádban!'
+          : 'A Shiny Sorsjegyet nem lehet letenni a földre!'
+      );
       return;
     }
 
@@ -654,9 +659,13 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
         onStatusMessage(`Nincs szatyor a ${HAND_LABELS[hand].toLowerCase()}ben!`);
         return;
       }
-      if (item.itemId === 'kaparos_sorsjegy') {
+      if (item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') {
         soundFx.playRepontReject();
-        onStatusMessage('A Shiny Sorsjegy maradjon a hátizsákban!');
+        onStatusMessage(
+          ITEMS[item.itemId]?.category === 'key'
+            ? 'Ez a bizonyíték maradjon a hátizsákban!'
+            : 'A Shiny Sorsjegy maradjon a hátizsákban!'
+        );
         return;
       }
       const maxG = getBagMaxWeightG(bag.bagItemId);
@@ -677,9 +686,13 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     }
 
     if (to === 'container') {
-      if (item.itemId === 'kaparos_sorsjegy') {
+      if (item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') {
         soundFx.playRepontReject();
-        onStatusMessage('A Shiny Sorsjegyet nem lehet eldobni!');
+        onStatusMessage(
+          ITEMS[item.itemId]?.category === 'key'
+            ? 'Ez fontos bizonyíték — nem lehet eldobni!'
+            : 'A Shiny Sorsjegyet nem lehet eldobni!'
+        );
         return;
       }
       const cols = activeLootContainer?.cols ?? LOOT_CONTAINER_COLS;
@@ -1825,7 +1838,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                             Táskába
                           </button>
                         )}
-                        {rightHandBag && selectedDetails.source !== 'right_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && (
+                        {rightHandBag && selectedDetails.source !== 'right_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1836,7 +1849,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                             Jobb szatyorba
                           </button>
                         )}
-                        {leftHandBag && selectedDetails.source !== 'left_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && (
+                        {leftHandBag && selectedDetails.source !== 'left_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1849,7 +1862,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                         )}
                       </>
                     )}
-                    {selectedDetails.source !== 'container' && selectedDetails.itemId !== 'kaparos_sorsjegy' && (
+                    {selectedDetails.source !== 'container' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
                       <button
                         type="button"
                         onClick={() =>

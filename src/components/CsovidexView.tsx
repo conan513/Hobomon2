@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { getAbility } from '../data/abilities';
 import { CREATURE_LIST, CREATURES } from '../data/creatures';
+import { STARTER_ONLY_IDS, getSpeciesHabitats } from '../data/kantoRoutes';
 import { getSpeciesLearnset } from '../data/learnsets';
 import { MOVES, getMoveEffectTags } from '../data/moves';
 import { ALL_TYPES, TYPE_META, getDefensiveMatchups } from '../data/types';
@@ -543,6 +544,51 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                   : 'Még felfedezésre vár'}
               </span>
             </div>
+
+            {(() => {
+              const habitats = getSpeciesHabitats(activeSpecies.id);
+              const isStarter = STARTER_ONLY_IDS.has(activeSpecies.id);
+              return (
+                <div className="pt-1">
+                  <span className="text-slate-400">Élőhely (Route): </span>
+                  {isStarter ? (
+                    <span className="text-emerald-300 font-semibold">
+                      Csak kezdőtárs (vadon nem spawnol)
+                    </span>
+                  ) : habitats.length === 0 ? (
+                    <span className="text-slate-300">
+                      {activeSpecies.evolvesFrom
+                        ? 'Fejlesztéssel szerezhető (vadon nem spawnol)'
+                        : 'Különleges találkozás / bővítés'}
+                    </span>
+                  ) : (
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {habitats.map((h) => (
+                        <span
+                          key={`${h.zoneId}-${h.isShrine ? 'shrine' : 'wild'}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10.5px] font-mono-num ${
+                            h.isShrine
+                              ? 'bg-purple-950/60 border-purple-500/45 text-purple-200'
+                              : h.isExpansionPreview
+                              ? 'bg-slate-900 border-slate-700 text-slate-400'
+                              : h.totalRate <= 5
+                              ? 'bg-amber-950/45 border-amber-500/45 text-amber-200'
+                              : 'bg-sky-950/45 border-sky-500/35 text-sky-200'
+                          }`}
+                        >
+                          <span className="font-sans font-semibold">{h.displayLabel}</span>
+                          <span>
+                            {h.isShrine
+                              ? `Oltár · Lv.${h.minLv}`
+                              : `${h.totalRate}% · Lv.${h.minLv === h.maxLv ? h.minLv : `${h.minLv}–${h.maxLv}`}`}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {activeSpecies.abilities && activeSpecies.abilities.length > 0 && (
               <div className="pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">

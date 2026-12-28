@@ -353,6 +353,34 @@ export const ITEM_TETRIS_SPECS: Record<string, ItemTetrisSpec> = {
     bgTint: 'rgba(6, 95, 70, 0.48)',
     borderTint: 'rgba(52, 211, 153, 0.88)',
     accentHex: '#34d399'
+  },
+  k_sorosalatet: {
+    id: 'k_sorosalatet',
+    label: '„K.” sörösalátét & cédula',
+    shortLabel: '„K.” alátét',
+    w: 1,
+    h: 1,
+    weightG: 12,
+    maxStack: 1,
+    physRadius: 0.14,
+    physAspect: 1.0,
+    bgTint: 'rgba(127, 29, 29, 0.45)',
+    borderTint: 'rgba(248, 113, 113, 0.90)',
+    accentHex: '#f87171'
+  },
+  zalogcedula_garazs4: {
+    id: 'zalogcedula_garazs4',
+    label: '4-es garázs zálogcédulája',
+    shortLabel: 'Zálogcédula',
+    w: 1,
+    h: 1,
+    weightG: 8,
+    maxStack: 1,
+    physRadius: 0.13,
+    physAspect: 0.72,
+    bgTint: 'rgba(120, 53, 15, 0.45)',
+    borderTint: 'rgba(251, 191, 36, 0.92)',
+    accentHex: '#fbbf24'
   }
 };
 

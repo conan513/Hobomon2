@@ -53,7 +53,7 @@ export const PawnShopView: React.FC<PawnShopViewProps> = ({
   onClose
 }) => {
   const entries = Object.entries(inventory)
-    .filter(([, qty]) => qty > 0)
+    .filter(([itemId, qty]) => qty > 0 && ITEMS[itemId]?.category !== 'key')
     .sort(([aId], [bId]) => getPawnSellPrice(bId) - getPawnSellPrice(aId));
 
   return (

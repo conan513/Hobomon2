@@ -1,5 +1,5 @@
 import { charToTile, isTileWalkable } from '../data/maps';
-import { ZoneMap } from '../types/game';
+import { ZoneId, ZoneMap } from '../types/game';
 
 export const PANEL_SPOT_COOLDOWN_MS = 60_000;
 
@@ -17,7 +17,7 @@ export interface DailyPanelBeggar {
   pose: number;
   variantSeed: number;
   isKnockedOut: boolean;
-  /** Cartoon hallway prop rendered tightly against the back wall (row 8) so rows 9-10 stay completely avoidable. */
+  /** Cartoon trash/lomtalanítás pile rendered strictly along walkable path edges so players can always walk around it. */
   propType: PanelSpotPropType;
   outcome: 'battle' | 'bottles';
   bottleCount: number;
@@ -25,68 +25,203 @@ export interface DailyPanelBeggar {
   bonusItemId?: 'toltott_cigi' | 'apropenz';
   cueLabel: string;
   title: string;
-  /** Persistence key inside `clearedEncounters` for bottle/loot pickups. */
+  /** Persistence key inside `clearedEncounters` / `panelSpotCooldowns` (stable per slot so zone-hopping can't skip cooldown). */
   clearKey: string;
 }
 
-// Curated wall-side hallway columns known to sit clear of doors, elevator, and stairwells
-// on the seamless 27x11 panoramic panelház corridors (4th, 3rd & 2nd floor).
-// Placed strictly on ROW 8 (back wall) so rows 9 and 10 stay 100% open & avoidable!
-// F4: x=10 sits dead-center under the framed landscape painting (clear of Door #18 & fire hose);
-//     x=21 sits squarely under the fuse box (clear of elevator button & radiator at 22.5+).
-const F4_WEST_CANDIDATES = [10];
-const F4_EAST_CANDIDATES = [21, 20];
-
-// F3: x=4 leans in front of the left radiator (clear of stairwell & Door #13);
-//     x=20/21 sits cleanly under the electrical box (clear of elevator, broom & radiator).
-const F3_WEST_CANDIDATES = [4];
-const F3_EAST_CANDIDATES = [20, 21];
-
-// F2: x=4 leans in front of the left radiator; x=10 sits on open wall beside the existing crates.
-const F2_WEST_CANDIDATES = [4];
-const F2_MID_CANDIDATES = [10, 9];
-
-// Explicit structural keep-out zones on the wide panoramic backdrops (in grid columns):
-// F4: 0..5 hero door/radiator, 6..8 neighbor door, 11.5..15 fire-hose/pillar, 16..19 elevator, 22..26 radiator/stairwell
-// F3: 0..2 UP stairwell, 6..8 door #13, 9..13 frosted window & Csepel bike, 14..19 pillar/Béla/elevator, 22..26 radiator/DOWN stairwell
-// F2: 0..2 UP stairwell, 6..8 door #9, 11..19 shelf crates/Jani/pillar/elevator/Pista, 20..26 stacked crates/barricaded stairwell
-function isExcludedByBackdrop(zoneId: string, x: number): boolean {
-  if (zoneId === 'panel_f3') {
-    return (
-      (x >= 0 && x <= 2) ||
-      (x >= 6 && x <= 8) ||
-      (x >= 9 && x <= 13) ||
-      (x >= 14 && x <= 19) ||
-      x >= 22
-    );
-  }
-  if (zoneId === 'panel_lift') {
-    return (
-      (x >= 0 && x <= 2) ||
-      (x >= 6 && x <= 8) ||
-      (x >= 11 && x <= 19) ||
-      x >= 20
-    );
-  }
-  return (
-    (x >= 0 && x <= 5) ||
-    (x >= 6 && x <= 8) ||
-    (x >= 12 && x <= 19) ||
-    x >= 22
-  );
+interface EdgeCandidate {
+  x: number;
+  y: number;
 }
+
+/** Route 1 (panel indoor corridors) + Route 2 (outdoor panel district) zones with edge-spawning trash piles. */
+export const PANEL_SPOT_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
+  // Route 1 — Panelház belseje
+  'panel',
+  'panel_f3',
+  'panel_lift',
+  'panel_lobby',
+  // Route 2 — Panel környéke
+  'panel_courtyard',
+  'panel_storage',
+  'panel_parking',
+  'panel_garages',
+  'panel_playground'
+]);
+
+export function isPanelSpotZone(zoneId: ZoneId): boolean {
+  return PANEL_SPOT_ZONES.has(zoneId);
+}
+
+interface ZoneEdgePools {
+  idPrefix: string;
+  poolA: EdgeCandidate[];
+  poolB: EdgeCandidate[];
+  /** Minimum horizontal separation between two spawned piles (in grid columns). */
+  minSpacingX?: number;
+  /** Minimum 2D Euclidean separation between two spawned piles. */
+  minDist?: number;
+}
+
+// Curated edge-of-walkway candidate coordinates for every Route 1 & Route 2 zone.
+// Every single slot sits tight against a wall, fence, curb, or outer sidewalk border so:
+//   - central / adjacent walkable lanes remain 100% open & avoidable,
+//   - portals, doorways, elevator, NPCs, REpont kiosk, and solid playground props are never blocked.
+const ZONE_EDGE_POOLS: Partial<Record<ZoneId, ZoneEdgePools>> = {
+  // ── Route 1: Panelház belseje (27x11 corridors; y=8 back wall, rows 9-10 always clear, >=3 tiles from portals!) ──
+  panel: {
+    idPrefix: 'panel_beggar',
+    poolA: [
+      { x: 4, y: 8 },
+      { x: 5, y: 8 },
+      { x: 9, y: 8 },
+      { x: 10, y: 8 },
+      { x: 11, y: 8 }
+    ],
+    poolB: [
+      { x: 12, y: 8 },
+      { x: 13, y: 8 },
+      { x: 20, y: 8 },
+      { x: 21, y: 8 },
+      { x: 22, y: 8 }
+    ],
+    minDist: 4
+  },
+  panel_f3: {
+    idPrefix: 'panel_f3_beggar',
+    poolA: [
+      { x: 4, y: 8 },
+      { x: 9, y: 8 },
+      { x: 10, y: 8 },
+      { x: 11, y: 8 }
+    ],
+    poolB: [
+      { x: 12, y: 8 },
+      { x: 20, y: 8 },
+      { x: 21, y: 8 },
+      { x: 22, y: 8 }
+    ],
+    minDist: 4
+  },
+  panel_lift: {
+    idPrefix: 'panel_f2_beggar',
+    poolA: [
+      { x: 4, y: 8 },
+      { x: 5, y: 8 }
+    ],
+    poolB: [
+      { x: 9, y: 8 },
+      { x: 10, y: 8 }
+    ],
+    minDist: 4
+  },
+  panel_lobby: {
+    idPrefix: 'panel_lobby_beggar',
+    poolA: [
+      { x: 3, y: 8 },
+      { x: 4, y: 8 },
+      { x: 9, y: 8 }
+    ],
+    poolB: [
+      { x: 20, y: 8 },
+      { x: 21, y: 8 },
+      { x: 22, y: 8 }
+    ],
+    minDist: 4
+  },
+
+  // ── Route 2: Panel környéke (outer edges of walkable paths, well clear of teleport zones!) ──
+  // Courtyard (27x11): keeps west alley A(0-3,7), north door NN(12-13,7), south gate DD(12-13,10) & east exit E(26) wide clear (>=3 tiles!).
+  panel_courtyard: {
+    idPrefix: 'route2_courtyard',
+    poolA: [
+      { x: 17, y: 9 },
+      { x: 19, y: 9 }
+    ],
+    poolB: [
+      { x: 21, y: 8 },
+      { x: 22, y: 8 },
+      { x: 23, y: 8 }
+    ],
+    minDist: 4
+  },
+  // Storage (27x11): left wall edge (y=8) + outer south sidewalk edge (y=10); row 9, bike/tires, bins, zugkocsma door (22,7) & east exit E(26) clear!
+  panel_storage: {
+    idPrefix: 'route2_storage',
+    poolA: [
+      { x: 2, y: 8 },
+      { x: 3, y: 8 },
+      { x: 4, y: 8 }
+    ],
+    poolB: [
+      { x: 14, y: 10 },
+      { x: 15, y: 10 },
+      { x: 16, y: 10 },
+      { x: 17, y: 10 }
+    ],
+    minDist: 4
+  },
+  // Parking (27x11): y=8 fence & parked cars edge; rows 9-10, west A(0), garage road N(5-7), REpont (19-22), Trafik E(25-26) wide clear!
+  panel_parking: {
+    idPrefix: 'route2_parking',
+    poolA: [
+      { x: 3, y: 8 },
+      { x: 9, y: 8 }
+    ],
+    poolB: [
+      { x: 13, y: 8 },
+      { x: 14, y: 8 },
+      { x: 16, y: 8 },
+      { x: 17, y: 8 },
+      { x: 18, y: 8 }
+    ],
+    minDist: 4
+  },
+  // Garages (16x11 narrow 1-point perspective alley): far outer corners away from E(11,7) and DDDDDD(5-10,10); central lane 5..9 ALWAYS clear!
+  panel_garages: {
+    idPrefix: 'route2_garages',
+    poolA: [
+      { x: 2, y: 9 },
+      { x: 2, y: 10 }
+    ],
+    poolB: [
+      { x: 13, y: 9 },
+      { x: 13, y: 10 }
+    ],
+    minDist: 5
+  },
+  // Playground (27x11): open grass/fence edges (y=6-7) >=3 tiles from south exit (2-24,10) & north gate (12-13,5),
+  // avoiding all solid playground props, bushes, and NPCs.
+  panel_playground: {
+    idPrefix: 'route2_playground',
+    poolA: [
+      { x: 2, y: 6 },
+      { x: 3, y: 6 },
+      { x: 4, y: 6 },
+      { x: 2, y: 7 },
+      { x: 3, y: 7 }
+    ],
+    poolB: [
+      { x: 22, y: 6 },
+      { x: 23, y: 6 },
+      { x: 22, y: 7 },
+      { x: 23, y: 7 }
+    ],
+    minDist: 5
+  }
+};
 
 function isSafePanelBeggarTile(
   zone: ZoneMap,
   x: number,
   y: number,
-  existing: DailyPanelBeggar[]
+  existing: DailyPanelBeggar[],
+  minDist: number
 ): boolean {
   if (y < 0 || y >= zone.grid.length || x < 0 || x >= (zone.grid[y]?.length ?? 0)) return false;
-  if (isExcludedByBackdrop(zone.id, x)) return false;
   if (!isTileWalkable(charToTile(zone.grid[y][x]))) return false;
 
-  // Never block any doorway portal tile
+  // Never block any doorway, portal, or heal station tile
   for (let py = 0; py < zone.grid.length; py++) {
     for (let px = 0; px < zone.grid[py].length; px++) {
       const t = charToTile(zone.grid[py][px]);
@@ -98,19 +233,35 @@ function isSafePanelBeggarTile(
         t === 'shop_door' ||
         t === 'heal_stand'
       ) {
-        if (Math.abs(x - px) < 2) return false;
+        if (Math.hypot(x - px, y - py) < 2.8) return false;
       }
     }
   }
 
-  // Never crowd any NPC
+  // Never crowd any NPC (even scheduled ones that may appear later)
   for (const npc of zone.npcs) {
-    if (Math.abs(x - npc.x) < 2) return false;
+    if (Math.hypot(x - npc.x, y - npc.y) < 1.35) return false;
   }
 
-  // Keep spots comfortably separated
+  // Guarantee at least one immediately adjacent walkable bypass tile (never plug a 1-tile pinch point)
+  const neighbors: EdgeCandidate[] = [
+    { x: x - 1, y },
+    { x: x + 1, y },
+    { x, y: y - 1 },
+    { x, y: y + 1 }
+  ];
+  let openNeighbors = 0;
+  for (const nb of neighbors) {
+    const ch = zone.grid[nb.y]?.[nb.x];
+    if (!ch || !isTileWalkable(charToTile(ch))) continue;
+    const occupied = existing.some((other) => other.x === nb.x && other.y === nb.y);
+    if (!occupied) openNeighbors++;
+  }
+  if (openNeighbors < 2) return false;
+
+  // Keep spots comfortably separated so two piles never pinch off a corridor
   for (const other of existing) {
-    if (Math.abs(x - other.x) < 4) return false;
+    if (Math.hypot(x - other.x, y - other.y) < minDist) return false;
   }
 
   return true;
@@ -125,6 +276,19 @@ function hashSpot(str: string): number {
   return h >>> 0;
 }
 
+function seededShuffle<T>(items: T[], seed: number): T[] {
+  const arr = items.slice();
+  let state = (seed ^ 0x9e3779b9) >>> 0;
+  for (let i = arr.length - 1; i > 0; i--) {
+    state = (Math.imul(state ^ (state >>> 15), 0x85ebca6b) + 0xc2b2ae35) >>> 0;
+    const j = state % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 const PROP_META: Record<PanelSpotPropType, { cueLabel: string; title: string }> = {
   trash_bags: { cueLabel: 'ZÖRÖG', title: 'Kukazsák-kupac' },
   cardboard_box: { cueLabel: 'KOPOG', title: 'Hűtődoboz-bunker' },
@@ -137,40 +301,39 @@ function buildSpotDetails(
   zoneId: string,
   gameDay: number,
   slotIdx: 0 | 1,
-  id: string
+  id: string,
+  visitSeed: number
 ): Pick<
   DailyPanelBeggar,
   'propType' | 'outcome' | 'bottleCount' | 'forintReward' | 'bonusItemId' | 'cueLabel' | 'title' | 'clearKey'
 > {
   const clearKey = `panel_spot:${zoneId}:${id}`;
-  const h = hashSpot(`${zoneId}:${gameDay}:${slotIdx}`);
+  const h = hashSpot(`${zoneId}:${gameDay}:${slotIdx}:${visitSeed}`);
+
+  const types: PanelSpotPropType[] = [
+    'lomtalanitas_pile',
+    'box_stack',
+    'trash_bags',
+    'bottle_bag',
+    'cardboard_box'
+  ];
 
   let propType: PanelSpotPropType;
   let outcome: 'battle' | 'bottles';
 
-  if (gameDay <= 1) {
-    // Day 1 curated mix showcasing huge iconic lomtalanítás heaps alongside bottle loot piles
-    if (zoneId === 'panel') {
-      propType = slotIdx === 0 ? 'lomtalanitas_pile' : 'bottle_bag';
-      outcome = slotIdx === 0 ? 'battle' : 'bottles';
-    } else if (zoneId === 'panel_f3') {
-      propType = slotIdx === 0 ? 'trash_bags' : 'box_stack';
-      outcome = 'battle';
+  if (gameDay <= 1 && visitSeed === 0) {
+    // Clean default mix on first frame: one battle pile + one bottle-loot pile
+    if (slotIdx === 0) {
+      propType = zoneId === 'panel_f3' ? 'trash_bags' : zoneId === 'panel_lift' ? 'bottle_bag' : 'lomtalanitas_pile';
+      outcome = zoneId === 'panel_lift' ? 'bottles' : 'battle';
     } else {
-      propType = slotIdx === 0 ? 'bottle_bag' : 'lomtalanitas_pile';
-      outcome = slotIdx === 0 ? 'bottles' : 'battle';
+      propType = zoneId === 'panel_f3' ? 'box_stack' : zoneId === 'panel_lift' ? 'lomtalanitas_pile' : 'bottle_bag';
+      outcome = zoneId === 'panel_f3' ? 'battle' : zoneId === 'panel_lift' ? 'battle' : 'bottles';
     }
   } else {
-    const types: PanelSpotPropType[] = [
-      'lomtalanitas_pile',
-      'box_stack',
-      'trash_bags',
-      'bottle_bag',
-      'cardboard_box'
-    ];
     propType = types[h % types.length];
     const roll = ((h >>> 8) % 100) / 100;
-    // Discarded bottle bags often contain real 50 Ft PET bottles; giant junk/box heaps lean toward battles
+    // Discarded bottle bags often contain real 50 Ft PET bottles; giant junk/box heaps lean toward Route wild encounters
     const bottleChance = propType === 'bottle_bag' ? 0.65 : propType === 'lomtalanitas_pile' ? 0.28 : 0.22;
     outcome = roll < bottleChance ? 'bottles' : 'battle';
   }
@@ -201,8 +364,9 @@ function buildSpotDetails(
 }
 
 /**
- * Returns the deterministic daily wall-hugging panelház encounter spots (4th, 3rd & 2nd floor).
- * Always placed along row 8 (back wall) so rows 9 & 10 remain completely clear and avoidable.
+ * Returns randomized edge-of-walkway trash/encounter piles for Route 1 (panel indoor corridors)
+ * and Route 2 (outdoor panel district zones). Piles are strictly placed along walkway edges so
+ * players can always bypass them cleanly.
  */
 export function getDailyPanelBeggars(
   gameDay: number,
@@ -210,21 +374,17 @@ export function getDailyPanelBeggars(
   _knockedOutBeggars: Record<string, number> = {},
   _clearedEncounters: Record<string, boolean> = {},
   spotCooldowns: Record<string, number> = {},
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  visitSeed: number = 0
 ): DailyPanelBeggar[] {
-  const isF3 = zone.id === 'panel_f3';
-  const isF2 = zone.id === 'panel_lift';
-  const day = Math.max(0, Math.floor(gameDay) - 1);
-  const row = 8; // Back-wall lane so rows 9 & 10 are 100% avoidable
+  const cfg = ZONE_EDGE_POOLS[zone.id];
+  if (!cfg) return [];
+
+  const minDist = cfg.minDist ?? 4;
   const result: DailyPanelBeggar[] = [];
-
-  const westPool = isF2 ? F2_WEST_CANDIDATES : isF3 ? F3_WEST_CANDIDATES : F4_WEST_CANDIDATES;
-  const eastPool = isF2 ? F2_MID_CANDIDATES : isF3 ? F3_EAST_CANDIDATES : F4_EAST_CANDIDATES;
-  const idPrefix = isF2 ? 'panel_f2_beggar' : isF3 ? 'panel_f3_beggar' : 'panel_beggar';
-  const dayOffset = isF2 ? day + 1 : isF3 ? day + 2 : day;
-
-  const westOrder = westPool.map((_, idx) => westPool[(idx + dayOffset) % westPool.length]);
-  const eastOrder = eastPool.map((_, idx) => eastPool[(idx + dayOffset) % eastPool.length]);
+  const seedBase = hashSpot(`${zone.id}:${gameDay}:${visitSeed}`);
+  const poolAOrder = seededShuffle(cfg.poolA, seedBase);
+  const poolBOrder = seededShuffle(cfg.poolB, seedBase ^ 0x5bd1e995);
 
   const posePairs: [number, number][] = [
     [0, 2],
@@ -232,38 +392,38 @@ export function getDailyPanelBeggars(
     [2, 0],
     [3, 1]
   ];
-  const [pose0, pose1] = posePairs[dayOffset % posePairs.length];
+  const [pose0, pose1] = posePairs[seedBase % posePairs.length];
 
   const isOnCooldown = (clearKey: string) => {
     const until = spotCooldowns[clearKey] ?? 0;
     return until > nowMs;
   };
 
-  const westX = westOrder.find((x) => isSafePanelBeggarTile(zone, x, row, result));
-  if (westX !== undefined) {
-    const id = `${idPrefix}_0`;
-    const details = buildSpotDetails(zone.id, gameDay, 0, id);
+  const spotA = poolAOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist));
+  if (spotA) {
+    const id = `${cfg.idPrefix}_0`;
+    const details = buildSpotDetails(zone.id, gameDay, 0, id, visitSeed);
     result.push({
       id,
-      x: westX,
-      y: row,
+      x: spotA.x,
+      y: spotA.y,
       pose: pose0,
-      variantSeed: westX * 7 + row * 13 + dayOffset * 5 + (isF2 ? 73 : isF3 ? 31 : 0),
+      variantSeed: spotA.x * 7 + spotA.y * 13 + (seedBase % 97),
       isKnockedOut: isOnCooldown(details.clearKey),
       ...details
     });
   }
 
-  const eastX = eastOrder.find((x) => isSafePanelBeggarTile(zone, x, row, result));
-  if (eastX !== undefined) {
-    const id = `${idPrefix}_1`;
-    const details = buildSpotDetails(zone.id, gameDay, 1, id);
+  const spotB = poolBOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist));
+  if (spotB) {
+    const id = `${cfg.idPrefix}_1`;
+    const details = buildSpotDetails(zone.id, gameDay, 1, id, visitSeed);
     result.push({
       id,
-      x: eastX,
-      y: row,
+      x: spotB.x,
+      y: spotB.y,
       pose: pose1,
-      variantSeed: eastX * 7 + row * 13 + dayOffset * 11 + (isF2 ? 89 : isF3 ? 47 : 0),
+      variantSeed: spotB.x * 7 + spotB.y * 13 + ((seedBase >>> 7) % 97) + 31,
       isKnockedOut: isOnCooldown(details.clearKey),
       ...details
     });

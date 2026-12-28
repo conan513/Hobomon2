@@ -154,6 +154,24 @@ export const ITEMS: Record<string, GameItem> = {
     bagStripeColor: '#0284c7',
     bagPrintText: 'PIACI LEGEND',
     description: 'Legendás, sűrűn szőtt piaci bevásárlószatyor. 5×4 rácsos kézi tároló, akár 6,2 kg súlyig.'
+  },
+  k_sorosalatet: {
+    id: 'k_sorosalatet',
+    name: '„K.”-pecsétes sörösalátét & cédula',
+    shortName: '„K.” sörösalátét',
+    category: 'key',
+    price: 0,
+    description:
+      'A földszinti postaládák alól szedted össze: egy ázott „Pincei Zugkocsma” sörösalátét vörös „K.” pecsétfolttal és a rejtélyes üzenettel. Mutasd meg a csaposnak vagy a törzsvendégeknek!'
+  },
+  zalogcedula_garazs4: {
+    id: 'zalogcedula_garazs4',
+    name: '4-es garázs zálogcédulája',
+    shortName: 'Zálogcédula (4-es)',
+    category: 'key',
+    price: 0,
+    description:
+      'A kapucnis futár ejtette el Trafikos Pityu pultjánál. A hátulján „4-ES GARÁZS” pecsét és egy rézsíp-tartozék sorszáma áll — mutasd meg éjjel Zacis Gyulának (22:00–05:00)!'
   }
 };
 

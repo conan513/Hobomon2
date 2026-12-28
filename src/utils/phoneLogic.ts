@@ -111,11 +111,17 @@ export interface CallResolution {
   transcript: string;
 }
 
+export interface CallStoryContext {
+  foundWhistleNote?: boolean;
+  act1Complete?: boolean;
+}
+
 export function resolvePhoneCall(
   number: string,
   contact: PhoneContact | undefined,
   hrBlocked: boolean,
-  backstory?: PlayerBackstory
+  backstory?: PlayerBackstory,
+  storyContext?: CallStoryContext
 ): CallResolution {
   const digits = number.replace(/[^\d+]/g, '');
   const safeCompany =
@@ -135,6 +141,20 @@ export function resolvePhoneCall(
   }
 
   if (contact?.id === 'rival') {
+    if (storyContext?.act1Complete) {
+      return {
+        status: 'válaszolt',
+        transcript:
+          '„Tesó, már itt vagyok a Blaha aluljáró szélén! Egyre több ilyen vörös ‚K.’-pecsétes cédula sodródik fel a lépcsőn, és megint hallani a rézsípot. Amint megnyílik a kapu, gyere át!”'
+      };
+    }
+    if (storyContext?.foundWhistleNote) {
+      return {
+        status: 'válaszolt',
+        transcript:
+          '„Hali! Én most a Blaha környékén vagyok — errefelé is egy furcsa vörös ‚K.’ pecsétet láttam az aluljáróban. Nálatok a lakótelepen is feltűnt valami fura? Nézz szét, én meg figyelem itt a teret!”'
+      };
+    }
     return {
       status: 'hangposta',
       transcript:
@@ -143,6 +163,13 @@ export function resolvePhoneCall(
   }
 
   if (contact?.id === 'landlord') {
+    if (storyContext?.foundWhistleNote) {
+      return {
+        status: 'válaszolt',
+        transcript:
+          '„Jaj, nekem csak annyit mondj, mi volt az a fura sípszó az éjjel! Mindenesetre a közös költséget hozd péntekig, és vigyázz lent a sötétben!”'
+      };
+    }
     return {
       status: 'válaszolt',
       transcript:

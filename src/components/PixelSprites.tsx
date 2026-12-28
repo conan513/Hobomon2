@@ -1346,6 +1346,35 @@ function drawItemIcon(ctx: CanvasRenderingContext2D, itemId: string) {
       px(ctx, 2, 8, 12, 2, '#dc2626');
       px(ctx, 2, 11, 12, 1, '#0284c7');
       break;
+    case 'k_sorosalatet':
+      // Soggy circular/octagonal beer coaster with crimson "K." wax stamp mark
+      outlineRect(ctx, 2, 2, 12, 12, '#d6b482', o, '#f3e1c3', '#a68252');
+      px(ctx, 3, 3, 10, 10, '#e9d3ad');
+      // Subtle wine stain ring
+      px(ctx, 9, 9, 3, 3, '#9f1239');
+      px(ctx, 10, 10, 2, 2, '#be123c');
+      // Bold red "K" stamp
+      px(ctx, 4, 4, 2, 8, '#b91c1c');
+      px(ctx, 6, 7, 1, 2, '#b91c1c');
+      px(ctx, 7, 5, 2, 2, '#b91c1c');
+      px(ctx, 7, 9, 2, 2, '#b91c1c');
+      px(ctx, 9, 4, 1, 1, '#b91c1c');
+      px(ctx, 9, 11, 1, 1, '#b91c1c');
+      // Dot after K
+      px(ctx, 11, 10, 2, 2, '#991b1b');
+      break;
+    case 'zalogcedula_garazs4':
+      // Cream paper pawn receipt with dark "4" stamp & lines
+      outlineRect(ctx, 3, 1, 10, 14, '#fef3c7', o, '#fffbeb', '#d6c18a');
+      px(ctx, 4, 3, 8, 1, '#78350f');
+      px(ctx, 4, 5, 6, 1, '#92400e');
+      px(ctx, 4, 7, 5, 1, '#b45309');
+      // Stamp seal at bottom right ("4")
+      outlineRect(ctx, 7, 9, 5, 5, '#dc2626', '#7f1d1d', '#ef4444', '#991b1b');
+      px(ctx, 8, 10, 1, 2, '#fef08a');
+      px(ctx, 10, 10, 1, 3, '#fef08a');
+      px(ctx, 8, 11, 3, 1, '#fef08a');
+      break;
     default:
       outlineRect(ctx, 2, 4, 12, 8, '#eab308', o, '#fef08a', '#854d0e');
       px(ctx, 4, 6, 3, 4, '#10b981');

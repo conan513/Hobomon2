@@ -1,6 +1,7 @@
 import { ZoneId } from '../types/game';
 import { SeasonId } from '../utils/timeOfDay';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
+import { getRouteSummaryEntries } from './kantoRoutes';
 
 export type TimeBucket = 'reggel' | 'nappal' | 'este' | 'ejjel';
 
@@ -694,32 +695,29 @@ export function getActiveWorldEncounters(
     if (idx >= 0) pool.splice(idx, 1);
   }
 
-  // Build species pool blending zone + time-of-day + season + daily event
-  const speciesPool: SpeciesEntry[] = [
-    ...(BASE_ZONE_POOL[zoneId] || BASE_ZONE_POOL.panel_courtyard),
-    ...TIME_BONUS_POOL[timeBucket],
-    ...SEASON_BONUS_POOL[season]
-  ];
-
-  if (dailyEvent.id === 'galambinvazio') {
-    speciesPool.push(
-      { speciesId: 'galamb_geza', weight: 42, minLv: 2, maxLv: 4 },
-      { speciesId: 'postagalamb_pali', weight: 22, minLv: 3, maxLv: 5, rare: true },
-      { speciesId: 'galambcsaszar_gusztav', weight: 7, minLv: 5, maxLv: 7, rare: true }
-    );
-  } else if (dailyEvent.id === 'kodos_ejjel' && (timeBucket === 'este' || timeBucket === 'ejjel')) {
-    speciesPool.push(
-      { speciesId: 'ludverc', weight: 14, minLv: 4, maxLv: 6, rare: true },
-      { speciesId: 'fanyuvo', weight: 10, minLv: 5, maxLv: 7, rare: true },
-      { speciesId: 'ejszakai_erwin', weight: 24, minLv: 3, maxLv: 5 }
-    );
-  } else if (dailyEvent.id === 'lomtalanitas') {
-    speciesPool.push(
-      { speciesId: 'kuka_karcsi', weight: 28, minLv: 2, maxLv: 4 },
-      { speciesId: 'doboz_dani', weight: 24, minLv: 2, maxLv: 4 },
-      { speciesId: 'repont_kiraly', weight: 9, minLv: 4, maxLv: 6, rare: true }
-    );
-  }
+  // Strictly use the zone's authentic FireRed 12-slot Route spawn table
+  const routeSummary = getRouteSummaryEntries(zoneId);
+  const speciesPool: SpeciesEntry[] =
+    routeSummary.length > 0
+      ? routeSummary.map((entry) => {
+          let weight = entry.totalRate;
+          // Daily district events slightly nudge existing in-route species without leaking foreign spawns
+          if (dailyEvent.id === 'kodos_ejjel' && (timeBucket === 'este' || timeBucket === 'ejjel') && entry.isRare) {
+            weight = Math.round(weight * 2.2);
+          } else if (dailyEvent.id === 'galambinvazio' && (entry.speciesId === 'galamb_geza' || entry.speciesId === 'vereb_viki')) {
+            weight = Math.round(weight * 1.45);
+          } else if (dailyEvent.id === 'lomtalanitas' && (entry.speciesId === 'kuka_karcsi' || entry.speciesId === 'csikk_csaba' || entry.speciesId === 'kavics_karol')) {
+            weight = Math.round(weight * 1.4);
+          }
+          return {
+            speciesId: entry.speciesId,
+            weight,
+            minLv: entry.minLv,
+            maxLv: entry.maxLv,
+            rare: entry.isRare
+          };
+        })
+      : BASE_ZONE_POOL[zoneId] || BASE_ZONE_POOL.panel_courtyard;
 
   const out: ActiveWorldEncounter[] = [];
 

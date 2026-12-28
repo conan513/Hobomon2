@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   Ban,
   BookOpen,
+  CheckCircle2,
   ChevronLeft,
+  Circle,
   Clock,
   Compass,
   Delete,
+  FileSearch,
   Flower2,
   Gamepad2,
   HeartPulse,
@@ -13,6 +16,7 @@ import {
   Home,
   IdCard,
   Leaf,
+  Lock,
   Map as MapIcon,
   MessageSquare,
   Moon,
@@ -23,6 +27,7 @@ import {
   PhoneOff,
   Play,
   Recycle,
+  ScrollText,
   Send,
   ShoppingBag,
   Signal,
@@ -41,6 +46,14 @@ import {
   X
 } from 'lucide-react';
 import { ZONE_ORDER, ZONES } from '../data/maps';
+import { CREATURES } from '../data/creatures';
+import { ZONE_ROUTES, getRouteSummaryEntries } from '../data/kantoRoutes';
+import {
+  CAMPAIGN_ACTS,
+  CampaignActId,
+  DossierClue,
+  EvaluatedQuest
+} from '../data/quests';
 import {
   ActiveTab,
   Checkpoint,
@@ -96,6 +109,7 @@ export type PhoneScreen =
   | 'travel'
   | 'clock'
   | 'profile'
+  | 'quests'
   | 'sms'
   | 'sms_thread'
   | 'calls'
@@ -143,6 +157,12 @@ interface GamePhoneDrawerProps {
   playerBackstory?: PlayerBackstory;
   smsThreads?: PhoneSmsThread[];
   callLog?: PhoneCallLogEntry[];
+  evaluatedQuests?: EvaluatedQuest[];
+  dossierClues?: DossierClue[];
+  trackedQuestId?: string | null;
+  foundWhistleNote?: boolean;
+  act1Complete?: boolean;
+  onTrackQuest?: (questId: string) => void;
   initialScreen?: PhoneScreen;
   initialThreadId?: string | null;
   onMarkThreadRead?: (threadId: string) => void;
@@ -208,7 +228,13 @@ export const GamePhoneButton: React.FC<{
   season?: SeasonId;
   unreadSmsCount?: number;
   onClick: () => void;
-}> = ({ open, gameMinutes, season = DEFAULT_SEASON, unreadSmsCount = 0, onClick }) => {
+}> = ({
+  open,
+  gameMinutes,
+  season = DEFAULT_SEASON,
+  unreadSmsCount = 0,
+  onClick
+}) => {
   const tod = getTimeOfDayLighting(gameMinutes, season);
   return (
     <button
@@ -217,7 +243,9 @@ export const GamePhoneButton: React.FC<{
       aria-label={
         open
           ? 'Telefon elrakása'
-          : `Telefon megnyitása (${tod.clockText})${unreadSmsCount > 0 ? ` — ${unreadSmsCount} új SMS` : ''}`
+          : `Telefon megnyitása (${tod.clockText})${
+              unreadSmsCount > 0 ? ` — ${unreadSmsCount} új SMS` : ''
+            }`
       }
       title={open ? 'Bezárás (Esc / P)' : `Telefon · ${tod.clockText} (P / B / Tab)`}
       className={`fixed bottom-4 right-4 z-[3200] w-14 h-16 flex flex-col items-center justify-center rounded-xl border-2 transition-colors cursor-pointer select-none ${
@@ -227,7 +255,7 @@ export const GamePhoneButton: React.FC<{
       }`}
     >
       {!open && unreadSmsCount > 0 && (
-        <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-red-600 border-2 border-[#080c14] text-white font-mono-num text-[10px] font-bold flex items-center justify-center shadow-[0_0_12px_rgba(239,68,68,0.85)] animate-pulse">
+        <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full border-2 border-[#080c14] bg-red-600 shadow-[0_0_12px_rgba(239,68,68,0.85)] text-white font-mono-num text-[10px] font-bold flex items-center justify-center animate-pulse">
           {unreadSmsCount}
         </span>
       )}
@@ -285,6 +313,12 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   playerBackstory,
   smsThreads = [],
   callLog = [],
+  evaluatedQuests = [],
+  dossierClues = [],
+  trackedQuestId = null,
+  foundWhistleNote = false,
+  act1Complete = false,
+  onTrackQuest,
   initialScreen,
   initialThreadId = null,
   onMarkThreadRead,
@@ -309,6 +343,10 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   const [screen, setScreen] = useState<PhoneScreen>('home');
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [callsTab, setCallsTab] = useState<CallsTab>('contacts');
+  const [questActTab, setQuestActTab] = useState<CampaignActId>('act1');
+  const [questViewMode, setQuestViewMode] = useState<'list' | 'dossier'>('list');
+  const [travelViewMode, setTravelViewMode] = useState<'travel' | 'routes'>('travel');
+  const [inspectedRouteZone, setInspectedRouteZone] = useState<ZoneId>(zoneId);
   const [dialValue, setDialValue] = useState<string>('');
   const [activeCall, setActiveCall] = useState<{
     name: string;
@@ -340,7 +378,8 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
     } else if (initialScreen) {
       setScreen(initialScreen);
     }
-  }, [open, initialScreen, initialThreadId]);
+    setInspectedRouteZone(zoneId);
+  }, [open, initialScreen, initialThreadId, zoneId]);
 
   useEffect(() => {
     return () => clearCallTimer();
@@ -374,7 +413,10 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
     });
     setScreen('calling');
 
-    const resolution = resolvePhoneCall(displayNumber, contact, hrBlocked, playerBackstory);
+    const resolution = resolvePhoneCall(displayNumber, contact, hrBlocked, playerBackstory, {
+      foundWhistleNote,
+      act1Complete
+    });
     if (resolution.status === 'letiltva' || resolution.status === 'nincs kapcsolat') {
       soundFx.playPhoneBusy();
       setActiveCall({
@@ -485,9 +527,20 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
     label: string;
     icon: React.ReactNode;
     gradient: string;
+    badge?: number;
     active?: boolean;
     onClick: () => void;
   }[] = [
+    {
+      id: 'quests',
+      label: 'Történet',
+      icon: <ScrollText className="w-[21px] h-[21px]" />,
+      gradient: 'from-amber-400 to-orange-600',
+      onClick: () => {
+        soundFx.playSelect();
+        setScreen('quests');
+      }
+    },
     {
       id: 'bag',
       label: 'Táska',
@@ -898,11 +951,16 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                         className="flex flex-col items-center gap-1 group cursor-pointer"
                       >
                         <div
-                          className={`w-[46px] h-[46px] rounded-[15px] bg-gradient-to-br ${app.gradient} flex items-center justify-center shadow-md transition-transform group-hover:scale-105 group-active:scale-95 ${
+                          className={`relative w-[46px] h-[46px] rounded-[15px] bg-gradient-to-br ${app.gradient} flex items-center justify-center shadow-md transition-transform group-hover:scale-105 group-active:scale-95 ${
                             app.active ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-950' : ''
                           }`}
                         >
                           {app.icon}
+                          {app.badge && app.badge > 0 && (
+                            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 border-2 border-[#161c28] text-white font-mono-num text-[9px] font-bold flex items-center justify-center shadow animate-pulse">
+                              {app.badge}
+                            </span>
+                          )}
                         </div>
                         <span className="text-[9.5px] font-medium text-white/90 leading-none truncate max-w-full drop-shadow">
                           {app.label}
@@ -940,73 +998,232 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                 </div>
               )}
 
-              {screen === 'travel' && (
-                <div className="p-3 space-y-2.5">
-                  <div className="flex items-center gap-2 pb-1.5 border-b border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setScreen('home')}
-                      className="p-1 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
-                      aria-label="Vissza"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <Train className="w-4 h-4 text-indigo-300" />
-                    <span className="text-sm font-semibold text-white">MÁV Utazás</span>
-                  </div>
+              {screen === 'travel' && (() => {
+                const inspectedRoute = ZONE_ROUTES[inspectedRouteZone];
+                const inspectedSummary = getRouteSummaryEntries(inspectedRouteZone);
+                return (
+                  <div className="p-3 space-y-2.5">
+                    <div className="flex items-center gap-2 pb-1.5 border-b border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setScreen('home')}
+                        className="p-1 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                        aria-label="Vissza"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <Train className="w-4 h-4 text-indigo-300" />
+                      <span className="text-sm font-semibold text-white">MÁV & Route-ok</span>
+                    </div>
 
-                  <div className="px-3 py-2 rounded-2xl bg-emerald-950/55 border border-emerald-500/35 text-[10.5px] text-emerald-200 truncate">
-                    Checkpoint: {activeCheckpoint.label}
-                  </div>
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0d121d] border border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.playMenuMove();
+                          setTravelViewMode('travel');
+                        }}
+                        className={`py-1.5 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          travelViewMode === 'travel'
+                            ? 'bg-indigo-500 text-white'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Utazás
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.playMenuMove();
+                          setInspectedRouteZone(zoneId);
+                          setTravelViewMode('routes');
+                        }}
+                        className={`py-1.5 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          travelViewMode === 'routes'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Route-spawnok
+                      </button>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {ZONE_ORDER.map((zId) => {
-                      const active = zId === zoneId && activeTab === 'map';
-                      const hasCp = activeCheckpoint.zoneId === zId;
-                      const demoLocked = zId === 'blaha';
-                      return (
-                        <button
-                          key={zId}
-                          type="button"
-                          onClick={() => {
-                            onTravelZone(zId);
-                            onClose();
-                          }}
-                          className={`px-2.5 py-2.5 rounded-2xl border text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
-                            active
-                              ? 'bg-indigo-500 text-white border-indigo-300 font-bold'
-                              : demoLocked
-                              ? 'bg-[#181e2c] text-slate-400 border-red-500/30 hover:bg-[#1f2738]'
-                              : 'bg-[#181e2c] hover:bg-[#212a3d] text-slate-100 border-white/8'
-                          }`}
-                        >
-                          {hasCp && (
-                            <span
-                              aria-hidden="true"
-                              className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                                active ? 'bg-white' : 'bg-emerald-400'
-                              }`}
-                            />
-                          )}
-                          <div className="min-w-0 leading-tight">
-                            <div className="text-[11px] font-semibold truncate">
-                              {SHORT_ZONE_LABELS[zId]}
-                              {demoLocked ? ' · Zárva' : ''}
+                    {travelViewMode === 'travel' ? (
+                      <>
+                        <div className="px-3 py-2 rounded-2xl bg-emerald-950/55 border border-emerald-500/35 text-[10.5px] text-emerald-200 truncate">
+                          Checkpoint: {activeCheckpoint.label}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {ZONE_ORDER.map((zId) => {
+                            const active = zId === zoneId && activeTab === 'map';
+                            const hasCp = activeCheckpoint.zoneId === zId;
+                            const demoLocked = zId === 'blaha';
+                            const route = ZONE_ROUTES[zId];
+                            return (
+                              <button
+                                key={zId}
+                                type="button"
+                                onClick={() => {
+                                  onTravelZone(zId);
+                                  onClose();
+                                }}
+                                className={`px-2.5 py-2 rounded-2xl border text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
+                                  active
+                                    ? 'bg-indigo-500 text-white border-indigo-300 font-bold'
+                                    : demoLocked
+                                    ? 'bg-[#181e2c] text-slate-400 border-red-500/30 hover:bg-[#1f2738]'
+                                    : 'bg-[#181e2c] hover:bg-[#212a3d] text-slate-100 border-white/8'
+                                }`}
+                              >
+                                {hasCp && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                                      active ? 'bg-white' : 'bg-emerald-400'
+                                    }`}
+                                  />
+                                )}
+                                <div className="min-w-0 leading-tight">
+                                  <div className="text-[11px] font-semibold truncate">
+                                    {SHORT_ZONE_LABELS[zId]}
+                                    {demoLocked ? ' · Zárva' : ''}
+                                  </div>
+                                  <div
+                                    className={`text-[9px] truncate ${
+                                      active ? 'text-indigo-100' : 'text-amber-300/85'
+                                    }`}
+                                  >
+                                    {route.routeCode}
+                                    {!route.isSafeZone ? ` · ${route.levelRangeLabel}` : ''}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-1">
+                          {ZONE_ORDER.filter((z) => !ZONE_ROUTES[z].isSafeZone).map((zId) => {
+                            const r = ZONE_ROUTES[zId];
+                            const selected = zId === inspectedRouteZone;
+                            const isHere = zId === zoneId;
+                            return (
+                              <button
+                                key={zId}
+                                type="button"
+                                onClick={() => {
+                                  soundFx.playMenuMove();
+                                  setInspectedRouteZone(zId);
+                                }}
+                                className={`px-2 py-1 rounded-lg border text-[9.5px] font-semibold cursor-pointer transition-colors ${
+                                  selected
+                                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                                    : r.isExpansionPreview
+                                    ? 'bg-[#141a26] text-slate-400 border-white/8 hover:text-slate-200'
+                                    : 'bg-[#181f2e] text-slate-200 border-white/10 hover:border-amber-400/40'
+                                }`}
+                              >
+                                {isHere ? '● ' : ''}
+                                {SHORT_ZONE_LABELS[zId]}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="p-2.5 rounded-[18px] bg-[#181f2e] border border-amber-400/30 space-y-2">
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11.5px] font-bold text-amber-200 truncate">
+                                {inspectedRoute.displayLabel}
+                              </span>
+                              <span className="font-mono-num text-[9.5px] text-emerald-300 shrink-0">
+                                {inspectedRoute.levelRangeLabel}
+                              </span>
                             </div>
-                            <div
-                              className={`text-[9px] truncate ${
-                                active ? 'text-indigo-100' : 'text-slate-400'
-                              }`}
-                            >
-                              {ZONES[zId].name.split('·')[0].trim()}
+                            <div className="text-[9px] text-slate-400">
+                              {inspectedRoute.kantoRef}
+                              {inspectedRoute.isExpansionPreview ? ' · Hamarosan' : ''}
                             </div>
+                            <p className="text-[9.5px] text-slate-300 leading-snug mt-1">
+                              {inspectedRoute.description}
+                            </p>
                           </div>
-                        </button>
-                      );
-                    })}
+
+                          {inspectedSummary.length === 0 ? (
+                            <div className="py-2 text-[10px] text-emerald-300">
+                              Biztonságos zóna — itt nem spawnol vad Csövimon.
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              {inspectedSummary.map((entry) => {
+                                const sp = CREATURES[entry.speciesId];
+                                if (!sp) return null;
+                                return (
+                                  <div
+                                    key={entry.speciesId}
+                                    className={`flex items-center justify-between gap-2 px-2 py-1 rounded-xl border ${
+                                      entry.isRare
+                                        ? 'bg-amber-950/35 border-amber-400/45'
+                                        : 'bg-black/30 border-white/6'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <CreatureSprite
+                                        speciesId={sp.id}
+                                        size={24}
+                                        showSparkles={false}
+                                        staticFrame={true}
+                                      />
+                                      <div className="min-w-0 leading-tight">
+                                        <div className="text-[10px] font-semibold text-white truncate">
+                                          {sp.name}
+                                        </div>
+                                        <div className="text-[8.5px] font-mono-num text-slate-400">
+                                          Lv.{entry.minLv === entry.maxLv ? entry.minLv : `${entry.minLv}–${entry.maxLv}`}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`font-mono-num text-[10px] font-bold shrink-0 ${
+                                        entry.isRare ? 'text-amber-300' : 'text-sky-300'
+                                      }`}
+                                    >
+                                      {entry.totalRate}%
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {inspectedRoute.fixedShrines && inspectedRoute.fixedShrines.length > 0 && (
+                            <div className="pt-1.5 border-t border-white/10 space-y-1">
+                              <div className="text-[9px] font-semibold uppercase tracking-wide text-purple-300">
+                                Fix oltár (Kriptid)
+                              </div>
+                              {inspectedRoute.fixedShrines.map((sh) => {
+                                const sp = CREATURES[sh.speciesId];
+                                return (
+                                  <div
+                                    key={sh.speciesId}
+                                    className="flex items-center justify-between gap-2 text-[9.5px] text-purple-200"
+                                  >
+                                    <span className="truncate">{sp?.name || sh.speciesId}</span>
+                                    <span className="font-mono-num shrink-0">Lv.{sh.level}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {screen === 'clock' && (
                 <div className="p-3.5 space-y-3">
@@ -1220,6 +1437,219 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                   </div>
                 </div>
               )}
+
+              {screen === 'quests' && (() => {
+                const actQuests = evaluatedQuests.filter((q) => q.def.act === questActTab);
+                const act1Quests = evaluatedQuests.filter((q) => q.def.act === 'act1');
+                const act1Done = act1Quests.filter((q) => q.isComplete).length;
+                const act1Pct = act1Quests.length > 0 ? Math.round((act1Done / act1Quests.length) * 100) : 0;
+
+                return (
+                  <div className="p-3 space-y-2.5 flex-1">
+                    <div className="flex items-center gap-2 pb-1.5 border-b border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setScreen('home')}
+                        className="p-1 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                        aria-label="Vissza"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <ScrollText className="w-4 h-4 text-amber-300" />
+                      <span className="text-sm font-semibold text-white flex-1">Történet</span>
+                    </div>
+
+                    {/* I. Felvonás Progress Header */}
+                    <div className="p-2.5 rounded-[18px] bg-[#181f2e] border border-amber-400/25 space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-bold text-amber-200">A Blahai Síp Ügye</span>
+                        <span className="font-mono-num text-slate-300">
+                          I. felv.: {act1Done}/{act1Quests.length}
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                          style={{ width: `${act1Pct}%` }}
+                        />
+                      </div>
+                      {/* Toggle Guide vs Dossier */}
+                      <div className="grid grid-cols-2 gap-1 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playMenuMove();
+                            setQuestViewMode('list');
+                          }}
+                          className={`py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                            questViewMode === 'list'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-white/6 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <Compass className="w-3 h-3" />
+                          Útvonal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playMenuMove();
+                            setQuestViewMode('dossier');
+                          }}
+                          className={`py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                            questViewMode === 'dossier'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-white/6 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <FileSearch className="w-3 h-3" />
+                          Nyomok ({dossierClues.length})
+                        </button>
+                      </div>
+                    </div>
+
+                    {questViewMode === 'list' ? (
+                      <>
+                        {/* Act Selector Tabs */}
+                        <div className="grid grid-cols-3 gap-1">
+                          {CAMPAIGN_ACTS.map((act) => {
+                            const qs = evaluatedQuests.filter((q) => q.def.act === act.id);
+                            const done = qs.filter((q) => q.isComplete).length;
+                            const active = questActTab === act.id;
+                            return (
+                              <button
+                                key={act.id}
+                                type="button"
+                                onClick={() => {
+                                  soundFx.playMenuMove();
+                                  setQuestActTab(act.id);
+                                }}
+                                className={`py-1.5 px-1 rounded-xl border text-center cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-[#253048] border-amber-400/70 text-amber-200'
+                                    : 'bg-[#151c2a] border-white/8 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                <div className="text-[10px] font-bold leading-tight truncate">
+                                  {act.label}
+                                </div>
+                                <div className="text-[8.5px] font-mono-num text-slate-400">
+                                  {done}/{qs.length}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Quest Cards */}
+                        <div className="space-y-2">
+                          {actQuests.map((q) => {
+                            const isCurrent = trackedQuestId === q.def.id && !q.isComplete;
+                            const lockedPreview = Boolean(q.def.isExpansionPreview && !q.isComplete);
+                            return (
+                              <div
+                                key={q.def.id}
+                                className={`p-2.5 rounded-[18px] border space-y-2 transition-colors ${
+                                  q.isComplete
+                                    ? 'bg-[#141a26]/80 border-emerald-500/30 opacity-85'
+                                    : isCurrent
+                                    ? 'bg-[#1c263b] border-amber-400/70 shadow-[0_0_14px_rgba(251,191,36,0.12)]'
+                                    : 'bg-[#181f2e] border-white/8'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="text-[8.5px] font-semibold uppercase tracking-wide text-amber-300/85">
+                                      {q.def.chapterLabel}
+                                    </div>
+                                    <div className="text-[12px] font-bold text-white leading-snug">
+                                      {q.def.title}
+                                    </div>
+                                  </div>
+                                  {q.isComplete ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                  ) : !q.isUnlocked || lockedPreview ? (
+                                    <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-1" />
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/45 text-amber-200 text-[8.5px] font-bold shrink-0">
+                                      Most
+                                    </span>
+                                  )}
+                                </div>
+
+                                {!q.isUnlocked && !q.def.isExpansionPreview ? (
+                                  <p className="text-[10px] text-slate-400 italic leading-snug">
+                                    Előbb kövesd az aktuális nyomot, hogy kiderüljön, merre vezet tovább a szál.
+                                  </p>
+                                ) : (
+                                  <>
+                                    <p className="text-[10px] text-slate-300 leading-snug">
+                                      {q.def.summary}
+                                    </p>
+
+                                    {/* Guide checkpoints */}
+                                    <div className="space-y-1 pt-0.5">
+                                      {q.objectives.map((obj) => (
+                                        <div
+                                          key={obj.id}
+                                          className={`flex items-start gap-1.5 text-[10px] leading-snug ${
+                                            obj.done ? 'text-emerald-300/90 line-through' : 'text-slate-100'
+                                          }`}
+                                        >
+                                          {obj.done ? (
+                                            <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                                          ) : (
+                                            <Circle className="w-3 h-3 text-amber-400/80 shrink-0 mt-0.5" />
+                                          )}
+                                          <span>{obj.label}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      /* Dossier: Collected clues about "K." */
+                      <div className="space-y-2">
+                        {dossierClues.length === 0 ? (
+                          <div className="p-4 rounded-[20px] bg-[#181f2e] border border-white/8 text-center space-y-1.5">
+                            <FileSearch className="w-7 h-7 text-slate-500 mx-auto" />
+                            <div className="text-xs font-semibold text-slate-200">
+                              Üres „K.” dosszié
+                            </div>
+                            <p className="text-[10px] text-slate-400 leading-snug">
+                              Teljesíts küldetéseket, és minden feltárt bizonyíték bekerül ide!
+                            </p>
+                          </div>
+                        ) : (
+                          dossierClues.map((clue) => (
+                            <div
+                              key={clue.id}
+                              className="p-3 rounded-[18px] bg-[#181f2e] border border-amber-400/30 space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-amber-200">
+                                  {clue.title}
+                                </span>
+                              </div>
+                              <div className="text-[9px] font-semibold text-sky-300/90">
+                                Forrás: {clue.source}
+                              </div>
+                              <p className="text-[10.5px] text-slate-200 leading-snug">
+                                {clue.text}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {screen === 'sms' && (
                 <div className="p-3 space-y-2.5 flex-1">

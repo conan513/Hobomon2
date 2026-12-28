@@ -1,5 +1,5 @@
 import { TileKind, ZoneId, ZoneMap } from '../types/game';
-import { EXTENDED_WILD_TABLES } from './extendedCreatures';
+import { getRouteWildTable } from './kantoRoutes';
 
 // Legend for 16x11 top-down map collision & interaction strings:
 // '#' = wall / building facade / fence / dense pine trees
@@ -89,7 +89,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Kilépés a 4. emeleti folyosóra'
       }
     ],
-    wildTable: [],
+    wildTable: getRouteWildTable('room'),
     npcs: []
   },
 
@@ -125,7 +125,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Vissza a szobába'
       }
     ],
-    wildTable: [],
+    wildTable: getRouteWildTable('bathroom'),
     npcs: []
   },
 
@@ -167,11 +167,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Lépcsőn le a 3. emeletre'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 50, minLv: 2, maxLv: 2 },
-      { speciesId: 'szotyis_sanyi', weight: 30, minLv: 2, maxLv: 2 },
-      { speciesId: 'toltottcigis_toni', weight: 20, minLv: 2, maxLv: 2 }
-    ],
+    wildTable: getRouteWildTable('panel'),
     npcs: [
       {
         id: 'panel_laci',
@@ -233,11 +229,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Le a 2. emeleti lifttérbe'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 40, minLv: 2, maxLv: 3 },
-      { speciesId: 'toltottcigis_toni', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'szotyis_sanyi', weight: 25, minLv: 2, maxLv: 3 }
-    ],
+    wildTable: getRouteWildTable('panel_f3'),
     npcs: [
       {
         id: 'panel_bela',
@@ -295,11 +287,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Lifttel le a földszintre'
       }
     ],
-    wildTable: [
-      { speciesId: 'toltottcigis_toni', weight: 40, minLv: 2, maxLv: 3 },
-      { speciesId: 'repontos_robi', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'szotyis_sanyi', weight: 25, minLv: 2, maxLv: 3 }
-    ],
+    wildTable: getRouteWildTable('panel_lift'),
     npcs: [
       {
         id: 'panel_jani',
@@ -371,11 +359,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Kilépés a panel előtti térre'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 40, minLv: 2, maxLv: 3 },
-      { speciesId: 'toltottcigis_toni', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'szotyis_sanyi', weight: 25, minLv: 2, maxLv: 3 }
-    ],
+    wildTable: getRouteWildTable('panel_lobby'),
     npcs: [
       {
         id: 'panel_clue_note',
@@ -452,12 +436,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Lefele: Panel előtti játszótér'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 38, minLv: 2, maxLv: 3 },
-      { speciesId: 'toltottcigis_toni', weight: 32, minLv: 2, maxLv: 4 },
-      { speciesId: 'szotyis_sanyi', weight: 20, minLv: 2, maxLv: 3 },
-      { speciesId: 'harmonikas_huba', weight: 10, minLv: 3, maxLv: 4 }
-    ],
+    wildTable: getRouteWildTable('panel_courtyard'),
     npcs: [
       {
         id: 'courtyard_pigeon_1',
@@ -593,11 +572,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Lemész a zugkocsmába'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 45, minLv: 2, maxLv: 3 },
-      { speciesId: 'szotyis_sanyi', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'toltottcigis_toni', weight: 20, minLv: 2, maxLv: 4 }
-    ],
+    wildTable: getRouteWildTable('panel_storage'),
     npcs: [
       {
         id: 'storage_locked_gate',
@@ -688,12 +663,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Belépés a Nemzeti Dohányboltba'
       }
     ],
-    wildTable: [
-      { speciesId: 'toltottcigis_toni', weight: 38, minLv: 2, maxLv: 4 },
-      { speciesId: 'repontos_robi', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'harmonikas_huba', weight: 17, minLv: 3, maxLv: 4 },
-      { speciesId: 'szotyis_sanyi', weight: 10, minLv: 2, maxLv: 3 }
-    ],
+    wildTable: getRouteWildTable('panel_parking'),
     npcs: [
       {
         id: 'parking_pigeon_1',
@@ -780,12 +750,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Belépés: Éjszakai Zacis (4-es garázs)'
       }
     ],
-    wildTable: [
-      { speciesId: 'toltottcigis_toni', weight: 32, minLv: 2, maxLv: 4 },
-      { speciesId: 'repontos_robi', weight: 30, minLv: 2, maxLv: 3 },
-      { speciesId: 'harmonikas_huba', weight: 20, minLv: 3, maxLv: 4 },
-      { speciesId: 'szotyis_sanyi', weight: 18, minLv: 2, maxLv: 3 }
-    ],
+    wildTable: getRouteWildTable('panel_garages'),
     npcs: [
       {
         id: 'parking_taxi_sanyi',
@@ -847,7 +812,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Vissza a garázsközbe'
       }
     ],
-    wildTable: [],
+    wildTable: getRouteWildTable('panel_garage4'),
     npcs: [
       {
         id: 'garage4_pawnkeeper',
@@ -896,7 +861,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Fel a tároló elé'
       }
     ],
-    wildTable: [],
+    wildTable: getRouteWildTable('panel_zugkocsma'),
     npcs: [
       {
         id: 'pub_bartender',
@@ -1024,7 +989,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Vissza a parkolóba'
       }
     ],
-    wildTable: [],
+    wildTable: getRouteWildTable('panel_trafik'),
     npcs: [
       {
         id: 'trafik_shopkeeper',
@@ -1080,12 +1045,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Blaha Lujza Tér (a demo még nem tartalmazza)'
       }
     ],
-    wildTable: [
-      { speciesId: 'szotyis_sanyi', weight: 35, minLv: 2, maxLv: 3 },
-      { speciesId: 'repontos_robi', weight: 32, minLv: 2, maxLv: 3 },
-      { speciesId: 'toltottcigis_toni', weight: 23, minLv: 2, maxLv: 4 },
-      { speciesId: 'harmonikas_huba', weight: 10, minLv: 3, maxLv: 4 }
-    ],
+    wildTable: getRouteWildTable('panel_playground'),
     npcs: [
       {
         id: 'playground_pigeon_1',
@@ -1199,15 +1159,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Kőbánya-Alsó felé'
       }
     ],
-    wildTable: [
-      { speciesId: 'repontos_robi', weight: 30, minLv: 2, maxLv: 5 },
-      { speciesId: 'toltottcigis_toni', weight: 28, minLv: 2, maxLv: 5 },
-      { speciesId: 'harmonikas_huba', weight: 20, minLv: 3, maxLv: 5 },
-      { speciesId: 'aluljaro_arpi', weight: 10, minLv: 3, maxLv: 5 },
-      { speciesId: 'szotyis_sanyi', weight: 10, minLv: 3, maxLv: 5 },
-      { speciesId: 'flakonos_feri', weight: 10, minLv: 3, maxLv: 5 },
-      ...EXTENDED_WILD_TABLES.blaha
-    ],
+    wildTable: getRouteWildTable('blaha'),
     npcs: [
       {
         id: 'prof_tibi',
@@ -1304,15 +1256,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Mátra & Tihany felé'
       }
     ],
-    wildTable: [
-      { speciesId: 'kobanyai_karesz', weight: 28, minLv: 5, maxLv: 8 },
-      { speciesId: 'kockasfulu_kalman', weight: 24, minLv: 5, maxLv: 8 },
-      { speciesId: 'bevasarlokocsis_bandi', weight: 20, minLv: 6, maxLv: 9 },
-      { speciesId: 'toltottcigis_toni', weight: 15, minLv: 5, maxLv: 8 },
-      { speciesId: 'repontos_robi', weight: 13, minLv: 5, maxLv: 8 },
-      { speciesId: 'kobanyai_szopofantom', weight: 3, minLv: 14, maxLv: 16 },
-      ...EXTENDED_WILD_TABLES.kobanya
-    ],
+    wildTable: getRouteWildTable('kobanya'),
     npcs: [
       {
         id: 'kozter_geza',
@@ -1395,15 +1339,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Mátra & Tihany felé'
       }
     ],
-    wildTable: [
-      { speciesId: 'bogracsos_bela', weight: 26, minLv: 8, maxLv: 11 },
-      { speciesId: 'langoslovag_lajos', weight: 24, minLv: 8, maxLv: 12 },
-      { speciesId: 'kurtoskalacsos_kelemen', weight: 22, minLv: 8, maxLv: 11 },
-      { speciesId: 'pirosarany_pista', weight: 14, minLv: 9, maxLv: 12 },
-      { speciesId: 'kannas_kazmer', weight: 11, minLv: 9, maxLv: 12 },
-      { speciesId: 'rezfaszu_bagoly', weight: 3, minLv: 15, maxLv: 17 },
-      ...EXTENDED_WILD_TABLES.hortobagy
-    ],
+    wildTable: getRouteWildTable('hortobagy'),
     npcs: [
       {
         id: 'csardas_icuka',
@@ -1483,16 +1419,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         label: 'Kőbánya-Alsó felé'
       }
     ],
-    wildTable: [
-      { speciesId: 'blaha_baroja', weight: 22, minLv: 11, maxLv: 15 },
-      { speciesId: 'kannas_kazmer', weight: 22, minLv: 11, maxLv: 15 },
-      { speciesId: 'pirosarany_pista', weight: 20, minLv: 11, maxLv: 15 },
-      { speciesId: 'langoslovag_lajos', weight: 16, minLv: 11, maxLv: 14 },
-      { speciesId: 'kurtoskalacsos_kelemen', weight: 12, minLv: 11, maxLv: 14 },
-      { speciesId: 'matrai_farkasember', weight: 4, minLv: 16, maxLv: 18 },
-      { speciesId: 'balatoni_harcsaszorny', weight: 4, minLv: 16, maxLv: 18 },
-      ...EXTENDED_WILD_TABLES.matra_balaton
-    ],
+    wildTable: getRouteWildTable('matra_balaton'),
     npcs: [
       {
         id: 'shrine_farkasember',

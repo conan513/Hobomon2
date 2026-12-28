@@ -26,6 +26,7 @@ import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatur
 import { ITEMS } from './data/items';
 import { MOVES } from './data/moves';
 import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile } from './data/maps';
+import { ZONE_ROUTES, rollRouteEncounter } from './data/kantoRoutes';
 import { PanelSecretReward } from './data/panelThoughts';
 import {
   computeAllStats,
@@ -40,6 +41,7 @@ import {
   CsovidexRecord,
   DEFAULT_PLAYER_APPEARANCE,
   DEFAULT_PLAYER_BACKSTORY,
+  DEFAULT_QUEST_PROGRESS,
   MapNpc,
   NatureId,
   PendingAmbush,
@@ -49,8 +51,21 @@ import {
   PhoneSmsThread,
   PlayerAppearance,
   PlayerBackstory,
+  QuestProgressState,
   ZoneId
 } from './types/game';
+import {
+  DialogueChoice,
+  KEY_ITEM_IDS,
+  QUEST_WITNESS_FLAGS,
+  buildSyncedNpcDialogue,
+  createLandlordSmsThread,
+  createRivalCliffhangerSmsThread,
+  createRivalLeadsSmsThread,
+  evaluateAllQuests,
+  getUnlockedDossierClues,
+  pickDefaultTrackedQuestId
+} from './data/quests';
 import {
   ZoneTransitionOverlay,
   ZoneTransitionPhase
@@ -165,6 +180,7 @@ interface SavedGameData {
   hrTerminationSmsSent?: boolean;
   tetrisInventory?: InventoryState;
   droppedPiles?: DroppedGroundPile[];
+  questProgress?: QuestProgressState;
 }
 
 const PANEL_INDOOR_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
@@ -388,6 +404,28 @@ export function App() {
   const [hrTerminationSmsSent, setHrTerminationSmsSent] = useState<boolean>(
     Boolean(existingSave?.hrTerminationSmsSent)
   );
+  const [questProgress, setQuestProgress] = useState<QuestProgressState>(() => {
+    const saved = existingSave?.questProgress;
+    if (saved && typeof saved === 'object') {
+      return {
+        claimedQuestIds: saved.claimedQuestIds || {},
+        talkedNpcs: saved.talkedNpcs || {},
+        visitedZones: { bathroom: true, ...(saved.visitedZones || {}) },
+        trackedQuestId: saved.trackedQuestId ?? 'q1_leave_home',
+        landlordSmsSent: Boolean(saved.landlordSmsSent),
+        rivalLeadsSmsSent: Boolean(saved.rivalLeadsSmsSent),
+        rivalCliffhangerSmsSent: Boolean(saved.rivalCliffhangerSmsSent),
+        act1CompleteNotified: Boolean(saved.act1CompleteNotified)
+      };
+    }
+    return {
+      ...DEFAULT_QUEST_PROGRESS,
+      claimedQuestIds: {},
+      talkedNpcs: {},
+      visitedZones: { bathroom: true }
+    };
+  });
+  const notifiedCompletedQuestsRef = useRef<Set<string>>(new Set());
   const [phoneInitialScreen, setPhoneInitialScreen] = useState<PhoneScreen | undefined>(undefined);
   const [phoneInitialThreadId, setPhoneInitialThreadId] = useState<string | null>(null);
   const [smsToast, setSmsToast] = useState<{
@@ -406,6 +444,8 @@ export function App() {
     lines: string[];
     lineIdx: number;
     npc?: MapNpc;
+    choices?: DialogueChoice[];
+    afterAction?: 'shop' | 'pawn' | 'close';
   } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleContext | null>(null);
   const [activeShrineId, setActiveShrineId] = useState<string | null>(null);
@@ -952,7 +992,8 @@ export function App() {
       callLog,
       hrTerminationSmsSent,
       tetrisInventory: inventoryState,
-      droppedPiles
+      droppedPiles,
+      questProgress
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -991,7 +1032,8 @@ export function App() {
     encounterStreak,
     smsThreads,
     callLog,
-    hrTerminationSmsSent
+    hrTerminationSmsSent,
+    questProgress
   ]);
 
   // Automatically deliver the satirical HR termination SMS on Day 1 at 08:00 AM
@@ -1026,6 +1068,205 @@ export function App() {
     playerAppearance.name,
     playerBackstory
   ]);
+
+  // Evaluate campaign quests dynamically from live game state
+  const totalCaughtForQuests = useMemo(
+    () => CREATURE_LIST.filter((c) => csovidex[c.id]?.caught).length,
+    [csovidex]
+  );
+
+  const evaluatedQuests = useMemo(
+    () =>
+      evaluateAllQuests({
+        questProgress,
+        defeatedTrainers,
+        claimedGifts,
+        caughtCryptidShrines,
+        smsThreads,
+        zoneId,
+        partyCount: party.length,
+        totalCaught: totalCaughtForQuests
+      }),
+    [
+      questProgress,
+      defeatedTrainers,
+      claimedGifts,
+      caughtCryptidShrines,
+      smsThreads,
+      zoneId,
+      party.length,
+      totalCaughtForQuests
+    ]
+  );
+
+  const dossierClues = useMemo(
+    () => getUnlockedDossierClues(evaluatedQuests),
+    [evaluatedQuests]
+  );
+
+  const effectiveTrackedQuestId = useMemo(
+    () => pickDefaultTrackedQuestId(evaluatedQuests, questProgress.trackedQuestId),
+    [evaluatedQuests, questProgress.trackedQuestId]
+  );
+
+  const trackedQuest = useMemo(
+    () => evaluatedQuests.find((q) => q.def.id === effectiveTrackedQuestId) || null,
+    [evaluatedQuests, effectiveTrackedQuestId]
+  );
+
+  const foundWhistleNote = Boolean(
+    evaluatedQuests.find((q) => q.def.id === 'q3_lobby_whistle')?.isComplete
+  );
+  const act1Complete = Boolean(
+    evaluatedQuests.find((q) => q.def.id === 'q7_playground_gate')?.isComplete
+  );
+
+  // Track visited zones automatically while playing
+  useEffect(() => {
+    if (screenMode !== 'game') return;
+    setQuestProgress((prev) =>
+      prev.visitedZones[zoneId]
+        ? prev
+        : { ...prev, visitedZones: { ...prev.visitedZones, [zoneId]: true } }
+    );
+  }, [screenMode, zoneId]);
+
+  // Backward compatibility: ensure saves that already picked up the lobby note
+  // or Trafik pawn receipt actually possess the physical evidence key items.
+  const backfilledKeyItemsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (screenMode !== 'game') return;
+    const hasItemOrPending = (itemId: string) =>
+      (inventory[itemId] || 0) > 0 ||
+      inventoryState.pendingLoot.some((p) => p.itemId === itemId) ||
+      backfilledKeyItemsRef.current.has(itemId);
+    const needsCoaster =
+      Boolean(questProgress.talkedNpcs.panel_clue_note || claimedGifts.gift_panel_clue) &&
+      !hasItemOrPending(KEY_ITEM_IDS.coaster);
+    const needsReceipt =
+      Boolean(questProgress.talkedNpcs[QUEST_WITNESS_FLAGS.trafik]) &&
+      !hasItemOrPending(KEY_ITEM_IDS.pawnReceipt);
+    if (!needsCoaster && !needsReceipt) return;
+    if (needsCoaster) backfilledKeyItemsRef.current.add(KEY_ITEM_IDS.coaster);
+    if (needsReceipt) backfilledKeyItemsRef.current.add(KEY_ITEM_IDS.pawnReceipt);
+    setInventoryState((prev) => {
+      let next = prev;
+      if (needsCoaster) next = addItemToInventoryState(next, KEY_ITEM_IDS.coaster, 1).next;
+      if (needsReceipt) next = addItemToInventoryState(next, KEY_ITEM_IDS.pawnReceipt, 1).next;
+      return next;
+    });
+  }, [
+    screenMode,
+    questProgress.talkedNpcs,
+    claimedGifts.gift_panel_clue,
+    inventory,
+    inventoryState.pendingLoot
+  ]);
+
+  // Notify player cleanly when a campaign quest becomes complete (ready to claim)
+  const initialQuestSeededRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (screenMode !== 'game') return;
+    if (!initialQuestSeededRef.current) {
+      initialQuestSeededRef.current = true;
+      evaluatedQuests.forEach((q) => {
+        if (q.isComplete) notifiedCompletedQuestsRef.current.add(q.def.id);
+      });
+      return;
+    }
+    for (const q of evaluatedQuests) {
+      if (q.isComplete && !notifiedCompletedQuestsRef.current.has(q.def.id)) {
+        notifiedCompletedQuestsRef.current.add(q.def.id);
+        setStatusBanner(q.def.completionToast);
+        soundFx.playSelect();
+      }
+    }
+  }, [screenMode, evaluatedQuests]);
+
+  // Story SMS Beat 1: Bözsi néni (Landlord) after stepping out into the courtyard
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle || questProgress.landlordSmsSent) return;
+    if (!questProgress.visitedZones.panel_courtyard) return;
+    const timeText = formatGameClock(gameMinutes);
+    const thread = createLandlordSmsThread(playerAppearance.name, gameDay, timeText);
+    setQuestProgress((prev) => ({ ...prev, landlordSmsSent: true }));
+    setSmsThreads((prev) => (prev.some((t) => t.id === thread.id) ? prev : [thread, ...prev]));
+    soundFx.playSmsReceive();
+    setSmsToast((cur) =>
+      cur || {
+        threadId: thread.id,
+        sender: thread.senderName,
+        preview: thread.messages[0].text.replace(/\n+/g, ' '),
+        timeText
+      }
+    );
+  }, [
+    screenMode,
+    activeBattle,
+    questProgress.landlordSmsSent,
+    questProgress.visitedZones.panel_courtyard,
+    gameDay,
+    gameMinutes,
+    playerAppearance.name
+  ]);
+
+  // Story SMS Beat 2: Rival sends neighborhood witness leads after reading the whistle note
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle || questProgress.rivalLeadsSmsSent) return;
+    if (!foundWhistleNote) return;
+    const timeText = formatGameClock(gameMinutes);
+    const thread = createRivalLeadsSmsThread(playerBackstory, gameDay, timeText);
+    setQuestProgress((prev) => ({ ...prev, rivalLeadsSmsSent: true }));
+    setSmsThreads((prev) => (prev.some((t) => t.id === thread.id) ? prev : [thread, ...prev]));
+    soundFx.playSmsReceive();
+    setSmsToast({
+      threadId: thread.id,
+      sender: thread.senderName,
+      preview: thread.messages[0].text.replace(/\n+/g, ' '),
+      timeText
+    });
+  }, [
+    screenMode,
+    activeBattle,
+    questProgress.rivalLeadsSmsSent,
+    foundWhistleNote,
+    gameDay,
+    gameMinutes,
+    playerBackstory
+  ]);
+
+  // Story SMS Beat 3: Rival cliffhanger SMS after completing Act I
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle || questProgress.rivalCliffhangerSmsSent) return;
+    if (!act1Complete) return;
+    const timeText = formatGameClock(gameMinutes);
+    const thread = createRivalCliffhangerSmsThread(playerBackstory, gameDay, timeText);
+    setQuestProgress((prev) => ({
+      ...prev,
+      rivalCliffhangerSmsSent: true,
+      act1CompleteNotified: true
+    }));
+    setSmsThreads((prev) => (prev.some((t) => t.id === thread.id) ? prev : [thread, ...prev]));
+    soundFx.playSmsReceive();
+    setSmsToast({
+      threadId: thread.id,
+      sender: thread.senderName,
+      preview: thread.messages[0].text.replace(/\n+/g, ' '),
+      timeText
+    });
+  }, [
+    screenMode,
+    activeBattle,
+    questProgress.rivalCliffhangerSmsSent,
+    act1Complete,
+    gameDay,
+    gameMinutes,
+    playerBackstory
+  ]);
+
+  const handleTrackQuest = (questId: string) => {
+    setQuestProgress((prev) => ({ ...prev, trackedQuestId: questId }));
+  };
 
   const handleMarkSmsThreadRead = (threadId: string) => {
     setSmsThreads((prev) =>
@@ -1168,6 +1409,14 @@ export function App() {
     setSmsThreads([]);
     setCallLog([]);
     setHrTerminationSmsSent(false);
+    setQuestProgress({
+      ...DEFAULT_QUEST_PROGRESS,
+      claimedQuestIds: {},
+      talkedNpcs: {},
+      visitedZones: { bathroom: true }
+    });
+    notifiedCompletedQuestsRef.current.clear();
+    initialQuestSeededRef.current = false;
     setPhoneInitialScreen(undefined);
     setPhoneInitialThreadId(null);
     setSmsToast(null);
@@ -1375,26 +1624,16 @@ export function App() {
     ambushTile?: { x: number; y: number; beggarId?: string }
   ) => {
     const z = ZONES[targetZoneId];
-    if (!z.wildTable || z.wildTable.length === 0) {
+    const route = ZONE_ROUTES[targetZoneId];
+    const rolled = rollRouteEncounter(targetZoneId);
+    if (!rolled) {
       setStatusBanner('Ez a hely biztonságos menedék — itt nem bukkannak fel vad Csövimonok!');
       return;
     }
-    const totalWeight = z.wildTable.reduce((acc, row) => acc + row.weight, 0);
-    let roll = Math.random() * totalWeight;
-    let picked = z.wildTable[0];
-    for (const entry of z.wildTable) {
-      roll -= entry.weight;
-      if (roll <= 0) {
-        picked = entry;
-        break;
-      }
-    }
 
-    const lv =
-      picked.minLv + Math.floor(Math.random() * (picked.maxLv - picked.minLv + 1));
-    const wildMon = createCreatureInstance(picked.speciesId, lv, {
+    const wildMon = createCreatureInstance(rolled.speciesId, rolled.level, {
       hasShinyCharm,
-      caughtZone: z.name
+      caughtZone: `${route.routeCode} · ${z.name}`
     });
     const sp = CREATURES[wildMon.speciesId];
     const battlePayload: BattleContext = {
@@ -1442,11 +1681,28 @@ export function App() {
     if (pendingAmbush || battleTransition || zoneTransitionRef.current) return;
     if (newZone) {
       if (newZone === 'blaha') {
+        const garageLeadDone = Boolean(
+          evaluatedQuests.find((q) => q.def.id === 'q6_garage4_lead')?.isComplete
+        );
+        if (garageLeadDone) {
+          setQuestProgress((prev) =>
+            prev.talkedNpcs[QUEST_WITNESS_FLAGS.blahaGate]
+              ? prev
+              : {
+                  ...prev,
+                  talkedNpcs: { ...prev.talkedNpcs, [QUEST_WITNESS_FLAGS.blahaGate]: true }
+                }
+          );
+        }
         const now = Date.now();
         if (now - blahaLockToastAtRef.current > 1500) {
           blahaLockToastAtRef.current = now;
-          soundFx.playSelect();
-          setStatusBanner('A Blaha Lujza tér felé vezető út egyelőre le van zárva — a demo még nem tartalmazza.');
+          soundFx.playMysteryWhistle();
+          setStatusBanner(
+            garageLeadDone
+              ? 'A Blaha felé vezető lezárt rács mögül halk rézsípszó hallatszik… (I. Felvonás vége — a II. Felvonás hamarosan nyílik!)'
+              : 'A Blaha Lujza tér felé vezető kapu zárva van — előbb kövesd a „K.”-s nyomokat a lakótelepen!'
+          );
         }
         return;
       }
@@ -2026,27 +2282,63 @@ export function App() {
   };
 
   const handleInteractNpc = (npc: MapNpc) => {
+    const isDefeated = Boolean(npc.trainerTeam && defeatedTrainers[npc.id]);
+    const giftAlreadyClaimed = Boolean(
+      npc.givesGiftItem && claimedGifts[npc.givesGiftItem.flagId]
+    );
+
+    const { lines, extraFlags, extraItems, extraToast, choices } = buildSyncedNpcDialogue(
+      npc,
+      evaluatedQuests,
+      {
+        defeated: isDefeated,
+        giftAlreadyClaimed,
+        zoneAmbientTheme: ZONES[zoneId].ambientTheme,
+        inventory
+      }
+    );
+
+    // Record NPC interaction & any active quest-stage witness flags
+    setQuestProgress((prev) => {
+      const nextFlags = [npc.id, ...extraFlags];
+      if (nextFlags.every((f) => prev.talkedNpcs[f])) return prev;
+      const updatedTalked = { ...prev.talkedNpcs };
+      for (const f of nextFlags) updatedTalked[f] = true;
+      return { ...prev, talkedNpcs: updatedTalked };
+    });
+
     // Handle one-time item gift
-    if (npc.givesGiftItem && !claimedGifts[npc.givesGiftItem.flagId]) {
+    if (npc.givesGiftItem && !giftAlreadyClaimed) {
       const { itemId, count, flagId } = npc.givesGiftItem;
       setClaimedGifts((prev) => ({ ...prev, [flagId]: true }));
       setInventoryState((prev) => addItemToInventoryState(prev, itemId, count).next);
       soundFx.playCoin();
     }
 
+    // Grant any physical evidence key items discovered immediately on inspect
+    if (extraItems && extraItems.length > 0) {
+      setInventoryState((prev) => {
+        let next = prev;
+        for (const it of extraItems) {
+          next = addItemToInventoryState(next, it.itemId, it.count).next;
+        }
+        return next;
+      });
+      soundFx.playCoin();
+    }
+    if (extraToast) {
+      setStatusBanner(extraToast);
+    }
+
     if (npc.spriteVariant === 'clue_note' && npc.id !== 'storage_locked_gate') {
       soundFx.playMysteryWhistle();
     }
 
-    if (npc.trainerTeam && defeatedTrainers[npc.id]) {
+    if (isDefeated) {
       setActiveDialogue({
         speaker: npc.name,
         role: npc.role,
-        lines: [
-          ZONES[zoneId].ambientTheme === 'panel'
-            ? '„Meggyőztél, mehetsz lefelé! Valaki viszont tényleg furcsa síppal csalta ide a csapatot...”'
-            : '„Rendben van, ma már igazoltattalak, mehetsz tovább békében!”'
-        ],
+        lines,
         lineIdx: 0
       });
       return;
@@ -2055,15 +2347,65 @@ export function App() {
     setActiveDialogue({
       speaker: npc.name,
       role: npc.role,
-      lines: npc.dialogue,
+      lines,
       lineIdx: 0,
-      npc
+      npc,
+      choices
+    });
+  };
+
+  const handleSelectDialogueChoice = (choice: DialogueChoice) => {
+    if (!activeDialogue) return;
+    soundFx.playSelect();
+
+    if (choice.grantFlags && choice.grantFlags.length > 0) {
+      setQuestProgress((prev) => {
+        const updatedTalked = { ...prev.talkedNpcs };
+        for (const f of choice.grantFlags!) updatedTalked[f] = true;
+        return { ...prev, talkedNpcs: updatedTalked };
+      });
+    }
+
+    if (choice.grantItems && choice.grantItems.length > 0) {
+      setInventoryState((prev) => {
+        let next = prev;
+        for (const it of choice.grantItems!) {
+          next = addItemToInventoryState(next, it.itemId, it.count).next;
+        }
+        return next;
+      });
+      soundFx.playCoin();
+    }
+
+    if (choice.toastText) {
+      setStatusBanner(choice.toastText);
+    }
+
+    if (choice.responseLines.length === 0) {
+      setActiveDialogue(null);
+      if (choice.afterAction === 'shop') setActiveTab('shop');
+      if (choice.afterAction === 'pawn') setShowPawnShop(true);
+      return;
+    }
+
+    setActiveDialogue({
+      speaker: activeDialogue.speaker,
+      role: activeDialogue.role,
+      lines: choice.responseLines,
+      lineIdx: 0,
+      npc: activeDialogue.npc,
+      afterAction: choice.afterAction
     });
   };
 
   const handleAdvanceDialogue = () => {
     if (!activeDialogue) return;
     soundFx.playSelect();
+
+    const hasChoicesWaiting =
+      activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+      Boolean(activeDialogue.choices && activeDialogue.choices.length > 0);
+    if (hasChoicesWaiting) return;
 
     if (activeDialogue.lineIdx < activeDialogue.lines.length - 1) {
       setActiveDialogue({
@@ -2074,7 +2416,18 @@ export function App() {
     }
 
     const npc = activeDialogue.npc;
+    const explicitAction = activeDialogue.afterAction;
     setActiveDialogue(null);
+
+    if (explicitAction === 'close') return;
+    if (explicitAction === 'shop') {
+      setActiveTab('shop');
+      return;
+    }
+    if (explicitAction === 'pawn') {
+      setShowPawnShop(true);
+      return;
+    }
 
     if (!npc) return;
 
@@ -2556,6 +2909,7 @@ export function App() {
                 onMovePlayer={handleMovePlayer}
                 onInteractNpc={handleInteractNpc}
                 onAdvanceDialogue={handleAdvanceDialogue}
+                onSelectDialogueChoice={handleSelectDialogueChoice}
                 onTriggerHealStand={handleInteractHealStand}
                 onPaidHeal={handlePaidHeal}
                 playerForint={forint}
@@ -2672,6 +3026,13 @@ export function App() {
                     `${CREATURES[moving.speciesId].name} visszatért a csapatodba (${party.length + 1}/6)!`
                   );
                 }}
+                evaluatedQuests={evaluatedQuests}
+                trackedQuest={trackedQuest}
+                onOpenQuests={() => {
+                  setPhoneInitialScreen('quests');
+                  setPhoneInitialThreadId(null);
+                  setBagOpen(true);
+                }}
               />
             )}
 
@@ -2770,7 +3131,7 @@ export function App() {
       </main>
 
       {/* Compact persistent quick-access HUD badge for Equipment, Tarkov backpack & dual held szatyrok */}
-      {!activeBattle && activeTab === 'map' && (() => {
+      {!activeBattle && activeTab === 'map' && !activeDialogue && (() => {
         const leftBag = inventoryState.leftHandBag;
         const rightBag = inventoryState.rightHandBag;
         const bagCount = (leftBag ? 1 : 0) + (rightBag ? 1 : 0);
@@ -2905,6 +3266,12 @@ export function App() {
             playerBackstory={playerBackstory}
             smsThreads={smsThreads}
             callLog={callLog}
+            evaluatedQuests={evaluatedQuests}
+            dossierClues={dossierClues}
+            trackedQuestId={effectiveTrackedQuestId}
+            foundWhistleNote={foundWhistleNote}
+            act1Complete={act1Complete}
+            onTrackQuest={handleTrackQuest}
             initialScreen={phoneInitialScreen}
             initialThreadId={phoneInitialThreadId}
             onMarkThreadRead={handleMarkSmsThreadRead}
