@@ -1,7 +1,16 @@
 import { ZoneId } from '../types/game';
 import { SeasonId } from '../utils/timeOfDay';
+import { LootContainerEntryInput } from '../utils/inventoryTetris';
 
 export type TimeBucket = 'reggel' | 'nappal' | 'este' | 'ejjel';
+
+/** Outdoor zones where random ground loot is dynamically dropped by roaming NPCs and cleaned up by scavengers. */
+export const NPC_LOOT_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
+  'panel_courtyard',
+  'panel_storage',
+  'panel_parking',
+  'panel_playground'
+]);
 
 export type DistrictEventId =
   | 'csendes_nap'
@@ -656,10 +665,19 @@ export function getActiveWorldEncounters(
     const key = `${zoneId}:${gameDay}:${timeBucket}:${sl.id}`;
     if (clearedEncounters[key]) continue;
 
-    // Decide outcome kind with gentle variety (avoid all battles!)
+    // Decide outcome kind with gentle variety (in NPC_LOOT_ZONES, free ground loot comes from roaming NPC drops!)
+    const usesNpcLoot = NPC_LOOT_ZONES.has(zoneId);
     let kind: EncounterOutcomeKind;
     const roll = rng();
-    if (sl.bias === 'bottles' && roll < 0.72) {
+    if (usesNpcLoot) {
+      if (sl.bias === 'beggar_tip' && roll < 0.55) {
+        kind = 'beggar_tip';
+      } else if (roll < 0.86) {
+        kind = 'battle';
+      } else {
+        kind = 'beggar_tip';
+      }
+    } else if (sl.bias === 'bottles' && roll < 0.72) {
       kind = 'bottles';
     } else if (sl.bias === 'mystery_bag' && roll < 0.65) {
       kind = 'mystery_bag';
@@ -712,7 +730,7 @@ export function getActiveWorldEncounters(
         propHint: sl.propHint,
         accent: 'sky',
         forintReward: payout,
-        flavorText: `Találtál ${bottles} db hibátlan PET-palackot! Azonnal félretetted (+${payout} Ft).`
+        flavorText: `Vizsgáld át a kupacot (${bottles} db visszaváltható gyanús palack)!`
       });
     } else if (kind === 'mystery_bag') {
       const bonus = BAG_ITEMS[Math.floor(rng() * BAG_ITEMS.length)];
@@ -732,7 +750,7 @@ export function getActiveWorldEncounters(
         forintReward: ft,
         itemId: bonus.itemId,
         itemCount: bonus.count,
-        flavorText: `Az elhagyott szatyorban találtál ${bonus.count} db ${bonus.label} és ${ft} Ft aprót!`
+        flavorText: 'Egy elhagyott szatyor — kattints a ? tárgyakra az átvizsgáláshoz!'
       });
     } else {
       const tip = PASSERBY_TIPS[Math.floor(rng() * PASSERBY_TIPS.length)];
@@ -759,3 +777,52 @@ export function getActiveWorldEncounters(
 
   return out;
 }
+
+/**
+ * Generates random ground loot dropped by a passing NPC (starts unexamined `?` in Tarkov loot view).
+ */
+export function rollNpcDroppedLoot(
+  timeBucket: TimeBucket,
+  eventId: DistrictEventId
+): LootContainerEntryInput[] {
+  const entries: LootContainerEntryInput[] = [];
+  const countRoll = Math.random();
+  const baseCount =
+    eventId === 'lomtalanitas'
+      ? 2 + (countRoll < 0.45 ? 2 : countRoll < 0.82 ? 1 : 0)
+      : 1 + (countRoll < 0.25 ? 2 : countRoll < 0.68 ? 1 : 0);
+
+  for (let i = 0; i < baseCount; i++) {
+    const r = Math.random();
+    if (r < 0.29) {
+      entries.push({ itemId: 'bottle_pet', qty: 1 });
+    } else if (r < 0.48) {
+      entries.push({ itemId: 'bottle_alu', qty: 1 });
+    } else if (r < 0.61) {
+      entries.push({ itemId: 'bottle_glass', qty: 1 });
+    } else if (r < 0.72) {
+      const bonus = eventId === 'nyugdij_akcio' ? 120 : 0;
+      const amt = (3 + Math.floor(Math.random() * 8)) * 20 + bonus;
+      entries.push({ itemId: 'cash_forint', qty: 1, cashAmount: amt });
+    } else if (r < 0.82) {
+      entries.push({ itemId: 'toltott_cigi', qty: 1 + (Math.random() < 0.35 ? 1 : 0) });
+    } else if (r < 0.90) {
+      entries.push({ itemId: 'apropenz', qty: 1 + (Math.random() < 0.4 ? 1 : 0) });
+    } else if (r < 0.95) {
+      entries.push({ itemId: Math.random() < 0.55 ? 'langos' : 'piros_arany', qty: 1 });
+    } else if (r < 0.985) {
+      entries.push({
+        itemId: eventId === 'lomtalanitas' && Math.random() < 0.5 ? 'szatyor_eros' : 'szatyor_nejlon',
+        qty: 1
+      });
+    } else {
+      entries.push({
+        itemId: timeBucket === 'ejjel' ? 'futyulos' : 'csabai_kolbasz',
+        qty: 1
+      });
+    }
+  }
+
+  return entries;
+}
+

@@ -612,6 +612,75 @@ class ChiptuneAudio {
     g.connect(ctx.destination);
     src.start();
   }
+
+  public playBagRustle(intensity = 0.5) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const dur = 0.09 + intensity * 0.07;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const env = Math.sin((i / d.length) * Math.PI);
+      d[i] = (Math.random() * 2 - 1) * env * (Math.random() > 0.35 ? 1 : 0.2);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2800 + Math.random() * 900, ctx.currentTime);
+    hp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.03 + intensity * 0.035, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(ctx.destination);
+    src.start();
+  }
+
+  public playBagCreak(intensity = 0.7) {
+    const freq = 180 + intensity * 260;
+    this.tone(freq, 0.055, 0, 'sawtooth', 0.02 + intensity * 0.025);
+    this.tone(freq * 1.18, 0.04, 0.045, 'sawtooth', 0.015 + intensity * 0.02);
+  }
+
+  public playBagTear() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const dur = 0.36;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / d.length;
+      const flutter = Math.sin(t * 95) * 0.45 + 0.55;
+      d[i] = (Math.random() * 2 - 1) * (1 - t * 0.7) * flutter;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1900, ctx.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + dur);
+    bp.Q.value = 0.9;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.18, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start();
+    this.tone(110, 0.14, 0.06, 'triangle', 0.09);
+  }
+
+  public playItemDrop(heavy = false) {
+    if (heavy) {
+      this.tone(115, 0.08, 0, 'triangle', 0.08);
+      this.tone(82, 0.06, 0.03, 'sine', 0.06);
+    } else {
+      this.tone(360, 0.045, 0, 'triangle', 0.045);
+      this.tone(520, 0.035, 0.025, 'sine', 0.03);
+    }
+  }
 }
 
 export const soundFx = new ChiptuneAudio();

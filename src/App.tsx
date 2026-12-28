@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BattleArena } from './components/BattleArena';
 import {
   BattleTransitionOverlay,
@@ -11,6 +11,7 @@ import {
   GameBootTransitionState
 } from './components/GameBootTransitionOverlay';
 import { GuideView } from './components/GuideView';
+import { InventoryAndBagView } from './components/InventoryAndBagView';
 import { IntroStoryScene } from './components/IntroStoryScene';
 import { OverworldMap, SAFE_SPAWN } from './components/OverworldMap';
 import { PartyAndStorageView } from './components/PartyAndStorageView';
@@ -55,8 +56,14 @@ import {
 } from './components/ZoneTransitionOverlay';
 import {
   ActiveWorldEncounter,
-  getDailyDistrictEvent
+  getDailyDistrictEvent,
+  getTimeBucket
 } from './data/worldEncounters';
+import {
+  mergeAdjacentDroppedPiles,
+  seedInitialOffscreenPiles,
+  simulateOffscreenZonesTick
+} from './utils/offscreenNpcSim';
 import {
   DailyPanelBeggar,
   PANEL_SPOT_COOLDOWN_MS
@@ -97,7 +104,27 @@ import {
   rollBottleLoot
 } from './utils/repontLogic';
 import { RepontMachineModal } from './components/RepontMachineModal';
-import { RepontBag, RepontReceipt } from './types/game';
+import { BaitItemSprite } from './components/PixelSprites';
+import { ActiveLootContainer, DroppedGroundPile, InventoryState, LootContainerItem, LootContainerKind, RepontBag, RepontReceipt } from './types/game';
+import {
+  addItemToInventoryState,
+  buildHeroHeldBagsProp,
+  buildInitialInventoryState,
+  computeDerivedInventoryCounts,
+  computeDerivedRepontBag,
+  createLootContainer,
+  findFreeSlotInLootGrid,
+  formatWeightKg,
+  getHeldBagMaxWeightG,
+  getHeldBagWeightG,
+  getItemDims,
+  LOOT_CONTAINER_COLS,
+  LOOT_CONTAINER_ROWS,
+  LootContainerEntryInput,
+  nextInvUid,
+  normalizeInventoryState,
+  removeItemFromInventoryState
+} from './utils/inventoryTetris';
 
 const SAVE_STORAGE_KEY = 'csovimon_blaha_save_v1';
 
@@ -133,6 +160,8 @@ interface SavedGameData {
   smsThreads?: PhoneSmsThread[];
   callLog?: PhoneCallLogEntry[];
   hrTerminationSmsSent?: boolean;
+  tetrisInventory?: InventoryState;
+  droppedPiles?: DroppedGroundPile[];
 }
 
 const PANEL_INDOOR_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
@@ -239,9 +268,49 @@ export function App() {
   const [storage, setStorage] = useState<CreatureInstance[]>(() =>
     (existingSave?.storage || []).map((c) => ensureCreatureStats(c, CREATURES[c.speciesId] || CREATURES.flakonos_feri))
   );
-  const [inventory, setInventory] = useState<Record<string, number>>(
-    existingSave?.inventory || DEFAULT_INVENTORY
+  const [inventoryState, setInventoryState] = useState<InventoryState>(() => {
+    const saved = existingSave?.tetrisInventory;
+    if (
+      saved &&
+      typeof saved.gridCols === 'number' &&
+      typeof saved.gridRows === 'number' &&
+      Array.isArray(saved.gridItems)
+    ) {
+      return normalizeInventoryState(saved);
+    }
+    const legacyRepont: RepontBag =
+      existingSave?.repontBag &&
+      typeof existingSave.repontBag.pet === 'number' &&
+      typeof existingSave.repontBag.alu === 'number' &&
+      typeof existingSave.repontBag.glass === 'number'
+        ? existingSave.repontBag
+        : { ...DEFAULT_REPONT_BAG };
+    return buildInitialInventoryState(existingSave?.inventory || DEFAULT_INVENTORY, legacyRepont);
+  });
+  const inventory = useMemo(
+    () => computeDerivedInventoryCounts(inventoryState),
+    [inventoryState]
   );
+  const repontBag = useMemo(
+    () => computeDerivedRepontBag(inventoryState),
+    [inventoryState]
+  );
+  const heroHeldBags = useMemo(
+    () => buildHeroHeldBagsProp(inventoryState),
+    [inventoryState]
+  );
+  const [activeLootContainer, setActiveLootContainer] = useState<ActiveLootContainer | null>(null);
+  const [droppedPiles, setDroppedPiles] = useState<DroppedGroundPile[]>(() => {
+    const initialBucket = getTimeBucket(existingSave?.gameMinutes ?? START_GAME_MINUTES);
+    const initialEvent = getDailyDistrictEvent(existingSave?.gameDay ?? 1).id;
+    const saved = Array.isArray(existingSave?.droppedPiles)
+      ? mergeAdjacentDroppedPiles(existingSave.droppedPiles)
+      : [];
+    // If a save has never been populated with off-screen piles yet (e.g. fresh start or older save),
+    // seed realistic initial piles so outdoor zones feel lived-in right away.
+    const hasAnyNpcPile = saved.some((p) => p.origin === 'npc');
+    return hasAnyNpcPile ? saved : seedInitialOffscreenPiles(saved, initialBucket, initialEvent);
+  });
   const [csovidex, setCsovidex] = useState<Record<string, CsovidexRecord>>(
     existingSave?.csovidex || {}
   );
@@ -257,13 +326,6 @@ export function App() {
   const [stepsSinceRepont, setStepsSinceRepont] = useState<number>(
     existingSave?.stepsSinceRepont ?? 10
   );
-  const [repontBag, setRepontBag] = useState<RepontBag>(() => {
-    const sb = existingSave?.repontBag;
-    if (sb && typeof sb.pet === 'number' && typeof sb.alu === 'number' && typeof sb.glass === 'number') {
-      return sb;
-    }
-    return { ...DEFAULT_REPONT_BAG };
-  });
   const [repontHistory, setRepontHistory] = useState<RepontReceipt[]>(() =>
     Array.isArray(existingSave?.repontHistory) ? existingSave.repontHistory : []
   );
@@ -760,15 +822,28 @@ export function App() {
         e.preventDefault();
         soundFx.playSelect();
         setBagOpen((v) => !v);
+      } else if (e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        soundFx.playSelect();
+        setBagOpen(false);
+        if (activeTab === 'bag') {
+          closeLootViewAndCommit();
+        } else {
+          openInventoryWithNearbyGround();
+        }
       } else if (e.key === 'Escape' && bagOpen) {
         e.preventDefault();
         soundFx.playSelect();
         setBagOpen(false);
+      } else if (e.key === 'Escape' && activeTab === 'bag') {
+        e.preventDefault();
+        soundFx.playSelect();
+        closeLootViewAndCommit();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screenMode, activeBattle, bagOpen, battleTransition, zoneTransition, pendingAmbush]);
+  }, [screenMode, activeBattle, bagOpen, activeTab, battleTransition, zoneTransition, pendingAmbush, activeLootContainer, droppedPiles, zoneId, playerX, playerY]);
 
   // Natural in-game clock progression (starts at 03:33; +1 minute every 2.5s while exploring; rolls gameDay at midnight)
   useEffect(() => {
@@ -784,6 +859,58 @@ export function App() {
     }, 2500);
     return () => window.clearInterval(timer);
   }, [screenMode, timePaused, activeBattle]);
+
+  // Background off-screen NPC simulation: litterers and scavengers stay active in non-visible zones
+  const liveZoneRef = useRef<ZoneId>(zoneId);
+  const liveTimeBucketRef = useRef(getTimeBucket(gameMinutes));
+  const liveEventIdRef = useRef(dailyEvent.id);
+  const droppedPilesRef = useRef<DroppedGroundPile[]>(droppedPiles);
+  const lastSimAbsMinRef = useRef<number>(gameDay * MINUTES_PER_DAY + gameMinutes);
+  liveZoneRef.current = zoneId;
+  liveTimeBucketRef.current = getTimeBucket(gameMinutes);
+  liveEventIdRef.current = dailyEvent.id;
+  droppedPilesRef.current = droppedPiles;
+
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle) return;
+    const timer = window.setInterval(() => {
+      const res = simulateOffscreenZonesTick(
+        droppedPilesRef.current,
+        liveZoneRef.current,
+        liveTimeBucketRef.current,
+        liveEventIdRef.current,
+        0.72
+      );
+      if (res.nextPiles !== droppedPilesRef.current) {
+        setDroppedPiles(res.nextPiles);
+      }
+      if (res.playerPileTaken) {
+        const zName = ZONES[res.playerPileTaken.zoneId]?.name ?? 'egyik terület';
+        setStatusBanner(
+          `Egy guberáló (${zName}) felszedett ${res.playerPileTaken.count} tárgyat a lerakott kupacodból.`
+        );
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [screenMode, activeBattle]);
+
+  // Catch up off-screen NPC activity whenever the player skips time or advances to the next day
+  useEffect(() => {
+    const absMin = gameDay * MINUTES_PER_DAY + gameMinutes;
+    const delta = absMin - lastSimAbsMinRef.current;
+    lastSimAbsMinRef.current = absMin;
+    if (screenMode !== 'game' || delta < 15) return;
+    const steps = Math.min(8, Math.max(1, Math.floor(delta / 25)));
+    const bucket = getTimeBucket(gameMinutes);
+    const evId = getDailyDistrictEvent(gameDay).id;
+    setDroppedPiles((prev) => {
+      let list = prev;
+      for (let s = 0; s < steps; s++) {
+        list = simulateOffscreenZonesTick(list, liveZoneRef.current, bucket, evId, 0.85).nextPiles;
+      }
+      return list;
+    });
+  }, [screenMode, gameDay, gameMinutes]);
 
   // Auto-save whenever state changes after starting
   useEffect(() => {
@@ -819,7 +946,9 @@ export function App() {
       encounterStreak,
       smsThreads,
       callLog,
-      hrTerminationSmsSent
+      hrTerminationSmsSent,
+      tetrisInventory: inventoryState,
+      droppedPiles
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -834,6 +963,8 @@ export function App() {
     party,
     storage,
     inventory,
+    inventoryState,
+    droppedPiles,
     csovidex,
     defeatedTrainers,
     claimedGifts,
@@ -1017,7 +1148,7 @@ export function App() {
     setForint(1400);
     setParty([]);
     setStorage([]);
-    setInventory({ ...DEFAULT_INVENTORY });
+    setInventoryState(buildInitialInventoryState(DEFAULT_INVENTORY, DEFAULT_REPONT_BAG));
     setCsovidex({});
     setDefeatedTrainers({});
     setClaimedGifts({});
@@ -1196,10 +1327,7 @@ export function App() {
     } else if (pendingAmbush.demandItemId) {
       const id = pendingAmbush.demandItemId;
       if ((inventory[id] || 0) <= 0) return;
-      setInventory((prev) => ({
-        ...prev,
-        [id]: Math.max(0, (prev[id] || 0) - 1)
-      }));
+      setInventoryState((prev) => removeItemFromInventoryState(prev, id, 1));
       soundFx.playCoin();
       setStatusBanner(pendingAmbush.giveSuccessText);
     } else if (pendingAmbush.demandForint) {
@@ -1419,6 +1547,256 @@ export function App() {
     );
   };
 
+  const commitGroundContainer = (container: ActiveLootContainer | null) => {
+    if (!container) return;
+    if (container.kind === 'ground') {
+      setDroppedPiles((prev) => {
+        const idx = prev.findIndex((p) => p.id === container.id);
+        if (container.items.length === 0) {
+          return idx >= 0 ? prev.filter((p) => p.id !== container.id) : prev;
+        }
+        const nextList = [...prev];
+        if (idx >= 0) {
+          nextList[idx] = {
+            ...nextList[idx],
+            cols: container.cols,
+            rows: container.rows,
+            items: container.items
+          };
+        } else {
+          nextList.push({
+            id: container.id,
+            zoneId,
+            x: playerX,
+            y: playerY,
+            cols: container.cols,
+            rows: container.rows,
+            items: container.items,
+            createdAt: Date.now(),
+            origin: 'player'
+          });
+        }
+        return mergeAdjacentDroppedPiles(nextList);
+      });
+      return;
+    }
+
+    // If the player dropped their own items while inspecting a non-ground container, persist them as a ground pile at their feet.
+    const droppedByPlayer = container.items.filter((it) => it.playerDropped);
+    if (droppedByPlayer.length > 0) {
+      setDroppedPiles((prev) => {
+        const items: LootContainerItem[] = [];
+        let rows = LOOT_CONTAINER_ROWS;
+        for (const it of droppedByPlayer) {
+          let slot = findFreeSlotInLootGrid(LOOT_CONTAINER_COLS, rows, items, it.itemId, it.rotated);
+          if (!slot) {
+            const d = getItemDims(it.itemId, it.rotated);
+            rows += Math.max(d.w, d.h);
+            slot = findFreeSlotInLootGrid(LOOT_CONTAINER_COLS, rows, items, it.itemId, false);
+          }
+          if (!slot) continue;
+          items.push({
+            ...it,
+            uid: nextInvUid('loot'),
+            x: slot.x,
+            y: slot.y,
+            rotated: slot.rotated,
+            revealed: true,
+            playerDropped: true
+          });
+        }
+        return mergeAdjacentDroppedPiles([
+          ...prev,
+          {
+            id: nextInvUid('ground'),
+            zoneId,
+            x: playerX,
+            y: playerY,
+            cols: LOOT_CONTAINER_COLS,
+            rows,
+            items,
+            createdAt: Date.now(),
+            origin: 'player'
+          }
+        ]);
+      });
+    }
+  };
+
+  // Keep open ground container synced immediately with the world pile so emptying deletes it right away
+  useEffect(() => {
+    if (!activeLootContainer || activeLootContainer.kind !== 'ground') return;
+    setDroppedPiles((prev) => {
+      const idx = prev.findIndex((p) => p.id === activeLootContainer.id);
+      if (activeLootContainer.items.length === 0) {
+        return idx >= 0 ? prev.filter((p) => p.id !== activeLootContainer.id) : prev;
+      }
+      if (idx >= 0) {
+        const cur = prev[idx];
+        if (
+          cur.items === activeLootContainer.items &&
+          cur.rows === activeLootContainer.rows &&
+          cur.cols === activeLootContainer.cols
+        ) {
+          return prev;
+        }
+        const copy = [...prev];
+        copy[idx] = {
+          ...cur,
+          cols: activeLootContainer.cols,
+          rows: activeLootContainer.rows,
+          items: activeLootContainer.items
+        };
+        return copy;
+      }
+      return [
+        ...prev,
+        {
+          id: activeLootContainer.id,
+          zoneId,
+          x: playerX,
+          y: playerY,
+          cols: activeLootContainer.cols,
+          rows: activeLootContainer.rows,
+          items: activeLootContainer.items,
+          createdAt: Date.now()
+        }
+      ];
+    });
+  }, [activeLootContainer, zoneId, playerX, playerY]);
+
+  const openInventoryWithNearbyGround = () => {
+    const nearby = droppedPiles.find(
+      (p) => p.zoneId === zoneId && p.items.length > 0 && Math.hypot(p.x - playerX, p.y - playerY) < 1.45
+    );
+    if (nearby) {
+      setActiveLootContainer({
+        id: nearby.id,
+        title: 'Föld',
+        subtitle: nearby.origin === 'npc' ? 'Eldobott szemétkupac' : 'Korábban letett kupac',
+        kind: 'ground',
+        cols: nearby.cols,
+        rows: nearby.rows,
+        items: nearby.items
+      });
+    } else {
+      setActiveLootContainer(null);
+    }
+    setActiveTab('bag');
+  };
+
+  const handleOpenDroppedPile = (pile: DroppedGroundPile) => {
+    soundFx.playBagRustle(0.45);
+    setBagOpen(false);
+    setActiveLootContainer({
+      id: pile.id,
+      title: 'Föld',
+      subtitle: pile.origin === 'npc' ? 'Eldobott szemétkupac' : 'Korábban letett kupac',
+      kind: 'ground',
+      cols: pile.cols,
+      rows: pile.rows,
+      items: pile.items
+    });
+    setActiveTab('bag');
+  };
+
+  const handleNpcDropLoot = (x: number, y: number, entries: LootContainerEntryInput[]) => {
+    if (entries.length === 0) return;
+    const lootTemplate = createLootContainer({
+      title: 'Föld',
+      kind: 'ground',
+      entries,
+      startRevealed: false
+    });
+    if (lootTemplate.items.length === 0) return;
+
+    setDroppedPiles((prev) =>
+      mergeAdjacentDroppedPiles([
+        ...prev,
+        {
+          id: lootTemplate.id,
+          zoneId,
+          x,
+          y,
+          cols: lootTemplate.cols,
+          rows: lootTemplate.rows,
+          items: lootTemplate.items,
+          createdAt: Date.now(),
+          origin: 'npc'
+        }
+      ])
+    );
+  };
+
+  const handleNpcScavengePile = (pileId: string, maxItems: number): number => {
+    const existing = droppedPiles.find((p) => p.id === pileId);
+    if (!existing || existing.items.length === 0) return 0;
+    const take = Math.max(1, Math.min(maxItems, existing.items.length));
+    setDroppedPiles((prev) => {
+      const idx = prev.findIndex((p) => p.id === pileId);
+      if (idx < 0) return prev;
+      const target = prev[idx];
+      if (target.items.length === 0) return prev.filter((p) => p.id !== pileId);
+      const actualTake = Math.max(1, Math.min(maxItems, target.items.length));
+      const remaining = target.items.slice(0, target.items.length - actualTake);
+      if (remaining.length === 0) {
+        return prev.filter((p) => p.id !== pileId);
+      }
+      const copy = [...prev];
+      copy[idx] = { ...target, items: remaining };
+      return copy;
+    });
+    if (existing.origin !== 'npc') {
+      setStatusBanner(
+        `Egy guberáló felszedett ${take} tárgyat az egyik lerakott kupacodból!`
+      );
+    }
+    return take;
+  };
+
+  const closeLootViewAndCommit = () => {
+    if (activeLootContainer) {
+      commitGroundContainer(activeLootContainer);
+      if (activeLootContainer.kind === 'ground' && activeLootContainer.items.length > 0) {
+        setStatusBanner(`A földön maradt ${activeLootContainer.items.length} tárgy a kupacban.`);
+      } else if (activeLootContainer.kind !== 'ground' && activeLootContainer.items.length > 0) {
+        const droppedCount = activeLootContainer.items.filter((it) => it.playerDropped).length;
+        if (droppedCount > 0) {
+          setStatusBanner(`Kidobtál ${droppedCount} tárgyat a földre.`);
+        } else {
+          setStatusBanner(`Otthagytál ${activeLootContainer.items.length} tárgyat (${activeLootContainer.title}).`);
+        }
+      }
+    }
+    setActiveLootContainer(null);
+    setActiveTab('map');
+  };
+
+  const openLootContainer = (params: {
+    title: string;
+    subtitle?: string;
+    kind: LootContainerKind;
+    entries: LootContainerEntryInput[];
+    sourceKey?: string;
+  }) => {
+    const container = createLootContainer({
+      title: params.title,
+      subtitle: params.subtitle,
+      kind: params.kind,
+      entries: params.entries,
+      sourceKey: params.sourceKey
+    });
+    setActiveLootContainer(container);
+    setBagOpen(false);
+    setActiveTab('bag');
+    soundFx.playBagRustle(0.5);
+  };
+
+  const handleCloseLootView = () => {
+    soundFx.playSelect();
+    closeLootViewAndCommit();
+  };
+
   const handleClaimWorldEncounterReward = (
     enc: ActiveWorldEncounter,
     payCost = 0,
@@ -1431,25 +1809,54 @@ export function App() {
         return false;
       }
       setForint((f) => f - payCost);
+      const rewardItemId = enc.giftItemId;
+      const rewardItemCount = enc.giftItemCount ?? 1;
+      if (rewardItemId && ITEMS[rewardItemId]) {
+        setInventoryState((prev) => addItemToInventoryState(prev, rewardItemId, rewardItemCount).next);
+      }
+      setClearedEncounters((prev) => ({ ...prev, [enc.key]: true }));
+      soundFx.playCoin();
+      if (customMessage) setStatusBanner(customMessage);
+      return true;
     }
-    if (enc.forintReward && enc.forintReward > 0 && payCost === 0) {
-      setForint((f) => f + enc.forintReward!);
-    }
-    const rewardItemId = payCost > 0 ? enc.giftItemId : enc.itemId;
-    const rewardItemCount = payCost > 0 ? enc.giftItemCount ?? 1 : enc.itemCount ?? 1;
-    if (rewardItemId && ITEMS[rewardItemId]) {
-      setInventory((prev) => ({
-        ...prev,
-        [rewardItemId]: (prev[rewardItemId] || 0) + rewardItemCount
-      }));
-    }
+
+    // Free world loot (bottles, mystery_bag) opens a Tarkov-style container with ? unexamined items!
     setClearedEncounters((prev) => ({ ...prev, [enc.key]: true }));
-    soundFx.playCoin();
-    if (customMessage) {
-      setStatusBanner(customMessage);
-    } else if (enc.flavorText) {
-      setStatusBanner(enc.flavorText);
+    const entries: LootContainerEntryInput[] = [];
+    let containerKind: LootContainerKind = 'ground';
+
+    if (enc.kind === 'bottles') {
+      const approxCount = Math.max(2, Math.min(6, Math.round((enc.forintReward || 150) / 50)));
+      for (let i = 0; i < approxCount; i++) {
+        const r = Math.random();
+        entries.push({
+          itemId: r < 0.55 ? 'bottle_pet' : r < 0.85 ? 'bottle_alu' : 'bottle_glass',
+          qty: 1
+        });
+      }
+      containerKind = 'trash';
+    } else if (enc.kind === 'mystery_bag') {
+      if (enc.itemId && ITEMS[enc.itemId]) {
+        entries.push({ itemId: enc.itemId, qty: enc.itemCount ?? 1 });
+      }
+      if (enc.forintReward && enc.forintReward > 0) {
+        entries.push({ itemId: 'cash_forint', qty: 1, cashAmount: enc.forintReward });
+      }
+      containerKind = 'bag';
     }
+
+    if (entries.length > 0) {
+      openLootContainer({
+        title: enc.propTitle || (enc.kind === 'mystery_bag' ? 'Elhagyott szatyor' : 'Föld / Palackok'),
+        subtitle: enc.propHint,
+        kind: containerKind,
+        entries,
+        sourceKey: enc.key
+      });
+      return true;
+    }
+
+    if (customMessage) setStatusBanner(customMessage);
     return true;
   };
 
@@ -1468,31 +1875,35 @@ export function App() {
     if (cd && cd.zoneId === zoneId && cd.x === spot.x && cd.y === spot.y && now < cd.until) {
       return;
     }
-    // Exhaust this pile for exactly 1 minute (full opacity, motionless)
+    // Exhaust this pile for 1 minute while player searches it
     setPanelSpotCooldowns((prev) => ({
       ...prev,
       [spot.clearKey]: now + PANEL_SPOT_COOLDOWN_MS
     }));
     if (spot.outcome === 'bottles') {
       const loot = rollBottleLoot();
-      setRepontBag((prev) => ({
-        pet: prev.pet + loot.pet,
-        alu: prev.alu + loot.alu,
-        glass: prev.glass + loot.glass
-      }));
-      let bonusText = '';
+      const entries: LootContainerEntryInput[] = [];
+      for (let i = 0; i < loot.pet; i++) entries.push({ itemId: 'bottle_pet', qty: 1 });
+      for (let i = 0; i < loot.alu; i++) entries.push({ itemId: 'bottle_alu', qty: 1 });
+      for (let i = 0; i < loot.glass; i++) entries.push({ itemId: 'bottle_glass', qty: 1 });
       if (spot.bonusItemId && ITEMS[spot.bonusItemId]) {
-        const bId = spot.bonusItemId;
-        setInventory((prev) => ({
-          ...prev,
-          [bId]: (prev[bId] || 0) + 1
-        }));
-        bonusText = ` + 1x ${ITEMS[bId].shortName}`;
+        entries.push({ itemId: spot.bonusItemId, qty: 1 });
       }
-      soundFx.playCoin();
-      setStatusBanner(
-        `Találtál: ${formatBagSummary(loot)}${bonusText}! Vidd el a REpont automatához (parkoló, trafik mellett balra)!`
-      );
+      const kind: LootContainerKind =
+        spot.propType === 'trash_bags'
+          ? 'trash'
+          : spot.propType === 'cardboard_box' || spot.propType === 'box_stack'
+          ? 'crate'
+          : spot.propType === 'bottle_bag'
+          ? 'bag'
+          : 'ground';
+      openLootContainer({
+        title: spot.title,
+        subtitle: 'Vizsgáld át a ? mezőket!',
+        kind,
+        entries,
+        sourceKey: spot.clearKey
+      });
       return;
     }
     triggerWildBattleInZone(zoneId, { x: spot.x, y: spot.y, beggarId: spot.id });
@@ -1512,23 +1923,20 @@ export function App() {
     charityRewardItemId?: 'langos' | 'apropenz';
     statusText: string;
   }) => {
-    setRepontBag((prev) => ({
-      pet: Math.max(0, prev.pet - params.returnedPet),
-      alu: Math.max(0, prev.alu - params.returnedAlu),
-      glass: Math.max(0, prev.glass - params.returnedGlass)
-    }));
+    setInventoryState((prev) => {
+      let next = removeItemFromInventoryState(prev, 'bottle_pet', params.returnedPet, true);
+      next = removeItemFromInventoryState(next, 'bottle_alu', params.returnedAlu, true);
+      next = removeItemFromInventoryState(next, 'bottle_glass', params.returnedGlass, true);
+      if (params.charityRewardItemId) {
+        next = addItemToInventoryState(next, params.charityRewardItemId, 1).next;
+      }
+      return next;
+    });
     if (params.payoutForint > 0) {
       setForint((f) => f + params.payoutForint);
     }
     if (params.payoutMethod === 'charity') {
       setRepontDonatedTotal((v) => v + params.receipt.totalForint);
-    }
-    if (params.charityRewardItemId) {
-      const rId = params.charityRewardItemId;
-      setInventory((prev) => ({
-        ...prev,
-        [rId]: (prev[rId] || 0) + 1
-      }));
     }
     setRepontHistory((prev) => [params.receipt, ...prev].slice(0, 30));
     setStepsSinceRepont(0);
@@ -1538,15 +1946,22 @@ export function App() {
   const handleClaimSecret = (reward: PanelSecretReward) => {
     if (claimedGifts[reward.flagId]) return;
     setClaimedGifts((prev) => ({ ...prev, [reward.flagId]: true }));
-    if (reward.forint) {
-      setForint((f) => f + reward.forint!);
+    const entries: LootContainerEntryInput[] = [];
+    if (reward.itemId && ITEMS[reward.itemId]) {
+      entries.push({ itemId: reward.itemId, qty: reward.count ?? 1 });
     }
-    if (reward.itemId) {
-      const addCount = reward.count ?? 1;
-      setInventory((prev) => ({
-        ...prev,
-        [reward.itemId!]: (prev[reward.itemId!] || 0) + addCount
-      }));
+    if (reward.forint && reward.forint > 0) {
+      entries.push({ itemId: 'cash_forint', qty: 1, cashAmount: reward.forint });
+    }
+    if (entries.length > 0) {
+      openLootContainer({
+        title: 'Rejtekhely / Föld',
+        subtitle: reward.foundText.replace(/^[„"]|[”"]$/g, ''),
+        kind: 'secret',
+        entries,
+        sourceKey: reward.flagId
+      });
+      return;
     }
     soundFx.playCoin();
     setStatusBanner(`Titkos lelet! ${reward.foundText.replace(/^[„"]|[”"]$/g, '')}`);
@@ -1557,7 +1972,7 @@ export function App() {
     if (npc.givesGiftItem && !claimedGifts[npc.givesGiftItem.flagId]) {
       const { itemId, count, flagId } = npc.givesGiftItem;
       setClaimedGifts((prev) => ({ ...prev, [flagId]: true }));
-      setInventory((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + count }));
+      setInventoryState((prev) => addItemToInventoryState(prev, itemId, count).next);
       soundFx.playCoin();
     }
 
@@ -1658,10 +2073,7 @@ export function App() {
   };
 
   const handleConsumeItem = (itemId: string) => {
-    setInventory((prev) => ({
-      ...prev,
-      [itemId]: Math.max(0, (prev[itemId] || 0) - 1)
-    }));
+    setInventoryState((prev) => removeItemFromInventoryState(prev, itemId, 1));
   };
 
   const handleCatchCreature = (caught: CreatureInstance) => {
@@ -1779,11 +2191,17 @@ export function App() {
 
     soundFx.playCoin();
     setForint((f) => f - totalCost);
-    setInventory((prev) => ({
-      ...prev,
-      [itemId]: (prev[itemId] || 0) + quantity
-    }));
-    setStatusBanner(`Megvásároltad a Trafikban: ${quantity}x ${item.shortName}!`);
+    let overflowed = false;
+    setInventoryState((prev) => {
+      const res = addItemToInventoryState(prev, itemId, quantity);
+      if (res.placedInPending > 0) overflowed = true;
+      return res.next;
+    });
+    setStatusBanner(
+      `Megvásároltad a Trafikban: ${quantity}x ${item.shortName}!${
+        overflowed ? ' (Tele a táska — a várakozó tálcára került! [K])' : ''
+      }`
+    );
   };
 
   const handleOutBattleHeal = (itemId: string, partyIdx: number) => {
@@ -1992,6 +2410,8 @@ export function App() {
             ? 'w-screen h-screen overflow-hidden'
             : activeBattle
             ? 'min-h-screen w-full max-w-[1600px] mx-auto px-2 sm:px-4 py-2 flex flex-col justify-center'
+            : activeTab === 'bag'
+            ? 'flex-1 w-full max-w-[1520px] mx-auto px-2 sm:px-4 pt-3 pb-24'
             : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 pb-24'
         }
       >
@@ -2043,6 +2463,7 @@ export function App() {
                 onOpenShop={() => setActiveTab('shop')}
                 onUseRepont={handleUseRepont}
                 repontBagCount={getRepontTotalCount(repontBag)}
+                heldBags={heroHeldBags}
                 elevatorFloor={elevatorFloor}
                 pendingPistaExit={pendingPistaExit}
                 pendingAmbush={pendingAmbush}
@@ -2068,6 +2489,10 @@ export function App() {
                 onStartWorldEncounterBattle={handleStartWorldEncounterBattle}
                 onClaimWorldEncounterReward={handleClaimWorldEncounterReward}
                 onInteractPanelSpot={handleInteractPanelSpot}
+                droppedPiles={droppedPiles}
+                onOpenDroppedPile={handleOpenDroppedPile}
+                onNpcDropLoot={handleNpcDropLoot}
+                onNpcScavengePile={handleNpcScavengePile}
                 pendingBeggarResolution={pendingBeggarResolution}
                 onBeggarResolutionComplete={(id) => {
                   setPendingBeggarResolution((cur) => (cur && cur.beggarId === id ? null : cur));
@@ -2184,6 +2609,30 @@ export function App() {
               />
             )}
 
+            {activeTab === 'bag' && (
+              <InventoryAndBagView
+                inventoryState={inventoryState}
+                activeLootContainer={activeLootContainer}
+                playerAppearance={playerAppearance}
+                forint={forint}
+                repontCount={getRepontTotalCount(repontBag)}
+                gameMinutes={gameMinutes}
+                season={season}
+                onChangeInventoryState={setInventoryState}
+                onChangeLootContainer={setActiveLootContainer}
+                onCollectCash={(amount) => {
+                  setForint((f) => f + amount);
+                  soundFx.playCoin();
+                }}
+                onCloseLootView={handleCloseLootView}
+                onOpenShop={() => {
+                  soundFx.playSelect();
+                  setActiveTab('shop');
+                }}
+                onStatusMessage={setStatusBanner}
+              />
+            )}
+
             {activeTab === 'shop' && (
               <TrafikShopView
                 forint={forint}
@@ -2198,6 +2647,59 @@ export function App() {
           </>
         )}
       </main>
+
+      {/* Compact persistent quick-access HUD badge for Equipment, Tarkov backpack & dual held szatyrok */}
+      {!activeBattle && activeTab === 'map' && (() => {
+        const leftBag = inventoryState.leftHandBag;
+        const rightBag = inventoryState.rightHandBag;
+        const bagCount = (leftBag ? 1 : 0) + (rightBag ? 1 : 0);
+        const primaryBag = rightBag || leftBag;
+        const heldG = getHeldBagWeightG(inventoryState);
+        const maxG = getHeldBagMaxWeightG(inventoryState);
+        const ratio = maxG > 0 ? heldG / maxG : 0;
+        const pendingCount = inventoryState.pendingLoot.length;
+        const bottleTotal = getRepontTotalCount(repontBag);
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playSelect();
+              setBagOpen(false);
+              openInventoryWithNearbyGround();
+            }}
+            title="Felszerelés, hátizsák és kézi szatyrok megnyitása [K]"
+            className={`fixed bottom-4 left-4 z-[3180] flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#0e1422]/92 hover:bg-[#162036] border-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-colors cursor-pointer ${
+              pendingCount > 0 || ratio >= 0.9
+                ? 'border-amber-400'
+                : 'border-slate-700 hover:border-amber-400/70'
+            }`}
+          >
+            <div className="flex items-center -space-x-2">
+              {rightBag && <BaitItemSprite itemId={rightBag.bagItemId} size={24} />}
+              {leftBag && <BaitItemSprite itemId={leftBag.bagItemId} size={24} />}
+              {!primaryBag && <BaitItemSprite itemId="szatyor_nejlon" size={24} />}
+            </div>
+            <div className="text-left leading-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="font-pixel text-xs text-amber-300">Táska · K</span>
+                {pendingCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[9px] font-bold font-mono-num">
+                    +{pendingCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-[10px] font-mono-num text-slate-300">
+                {bagCount === 2
+                  ? `2 szatyor · ${formatWeightKg(heldG)}`
+                  : primaryBag
+                  ? `${formatWeightKg(heldG)} / ${formatWeightKg(maxG)}`
+                  : 'Nincs szatyor kézben'}
+                {bottleTotal > 0 ? ` · ${bottleTotal} pal.` : ''}
+              </div>
+            </div>
+          </button>
+        );
+      })()}
 
       {/* Single persistent UI element: bottom-right Phone button + smartphone app launcher */}
       {!activeBattle && (

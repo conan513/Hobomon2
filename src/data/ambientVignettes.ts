@@ -411,3 +411,37 @@ export function pickAmbientVignette(
   }
   return weighted[0].sc;
 }
+
+export const LITTER_DROP_LINES: readonly string[] = [
+  'Na mindegy, itt marad...',
+  'Hopp, ezt itt hagyom.',
+  'Majd a guberálók felszedik.',
+  'Nem cipelem haza ezt a cuccot.',
+  'Ehh, kicsúszott a zsebemből.',
+  'Na jó, innen már nem viszem tovább.',
+  'Úgyis mindenki idedobja.'
+];
+
+export const SCAVENGER_ACTORS: readonly VignetteActorDef[] = [
+  { id: 'scav_1', label: 'Guberáló', variant: 'inspector' },
+  { id: 'scav_2', label: 'Flakonvadász', variant: 'villager' },
+  { id: 'scav_3', label: 'Éjjeli gyűjtő', variant: 'prof' },
+  { id: 'scav_4', label: 'Palackozó', variant: 'shopkeeper' }
+];
+
+export const SCAVENGER_FOUND_LINES: readonly string[] = [
+  'Na nézzük, mit hagytak itt...!',
+  'Szép kis fogás, jön velem!',
+  'Köszi az 50 forintot, szomszéd!',
+  'Ezt még lazán visszaváltom.',
+  'Tiszta lesz a tér reggelre.',
+  'Egy kis zsebpénz sose árt!'
+];
+
+export const SCAVENGER_EMPTY_LINES: readonly string[] = [
+  'Ma már mindenki összeszedte...',
+  'Semmi sincs a földön, kár.',
+  'Majd holnap visszanézek.',
+  'Elég tiszta ma a környék.'
+];
+

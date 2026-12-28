@@ -43,6 +43,7 @@ export const TrafikShopView: React.FC<TrafikShopViewProps> = ({
         {(
           [
             ['all', 'Összes Áru'],
+            ['bag', 'Szatyrok'],
             ['capture', 'Befogó Csalik (Alkohol & Cigi)'],
             ['heal', 'Gyógyító Hungarikumok'],
             ['charm', 'Szerencse Sorsjegy']
@@ -88,6 +89,8 @@ export const TrafikShopView: React.FC<TrafikShopViewProps> = ({
                   <div className="text-xs text-slate-400">
                     {item.id === 'term_menta'
                       ? 'Természet Menta (Nature)'
+                      : item.category === 'bag'
+                      ? `Szatyor · ${item.id === 'szatyor_vaszon' ? '5×4' : item.id === 'szatyor_eros' ? '4×3' : '3×3'} rács · Max ${((item.bagMaxWeightG ?? 1450) / 1000).toFixed(2).replace('.', ',')} kg`
                       : item.category === 'capture'
                       ? item.guaranteedCatch
                         ? 'Befogó Csali · 100% Garantált'
@@ -97,7 +100,7 @@ export const TrafikShopView: React.FC<TrafikShopViewProps> = ({
                       : 'Állandó Shiny Talizmán'}
                     <span aria-hidden="true"> · </span>
                     <span className="font-mono-num text-slate-200">
-                      Szatyorban: {owned} db
+                      Nálad: {owned} db
                     </span>
                   </div>
                   <h3 className="font-pixel text-base text-white mt-0.5">

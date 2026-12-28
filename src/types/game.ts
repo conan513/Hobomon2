@@ -316,7 +316,7 @@ export interface NatureDef {
   flavor: string;
 }
 
-export type ItemCategory = 'capture' | 'heal' | 'charm';
+export type ItemCategory = 'capture' | 'heal' | 'charm' | 'bag';
 
 export interface GameItem {
   id: string;
@@ -329,6 +329,11 @@ export interface GameItem {
   healAmount?: number;
   revive?: boolean;
   restorePp?: boolean;
+  bagMaxWeightG?: number;
+  bagStretch?: number;
+  bagColor?: string;
+  bagStripeColor?: string;
+  bagPrintText?: string;
   description: string;
   throwFlavor?: string;
 }
@@ -423,7 +428,7 @@ export interface CsovidexRecord {
   countCaught: number;
 }
 
-export type ActiveTab = 'map' | 'party' | 'shop' | 'dex' | 'guide';
+export type ActiveTab = 'map' | 'party' | 'bag' | 'shop' | 'dex' | 'guide';
 
 export interface BattleContext {
   kind: 'wild' | 'trainer' | 'cryptid';
@@ -693,4 +698,112 @@ export interface RepontReceipt {
   payoutMethod: RepontPayoutMethod;
   charityName?: string;
   redeemed: boolean;
+}
+
+export type BagItemId = 'szatyor_nejlon' | 'szatyor_eros' | 'szatyor_vaszon';
+
+export type BottleItemId = 'bottle_pet' | 'bottle_alu' | 'bottle_glass';
+
+export interface PlacedGridItem {
+  uid: string;
+  itemId: string;
+  qty: number;
+  x: number;
+  y: number;
+  rotated: boolean;
+}
+
+export interface BagPackedItem {
+  uid: string;
+  itemId: string;
+  qty: number;
+  /** Tetris grid coordinates inside the carrier bag. */
+  x?: number;
+  y?: number;
+  rotated?: boolean;
+  /** Legacy normalized physics coordinates kept optional for backward-compatible saves. */
+  nx?: number;
+  ny?: number;
+  angle?: number;
+}
+
+export interface HeldBagState {
+  uid: string;
+  bagItemId: BagItemId;
+  items: BagPackedItem[];
+  /** Cumulative plastic fatigue from heavy loads / hard drops (0..1). */
+  wear: number;
+}
+
+export interface PendingLootEntry {
+  uid: string;
+  itemId: string;
+  qty: number;
+}
+
+export type BagHand = 'left' | 'right';
+
+export interface HeroHeldBagVisual {
+  bagItemId: BagItemId;
+  /** 0..1.25 visual fullness driven by both item count and weight ratio. */
+  fillRatio: number;
+  itemCount: number;
+  weightRatio: number;
+}
+
+export interface HeroHeldBagsProp {
+  left?: HeroHeldBagVisual | null;
+  right?: HeroHeldBagVisual | null;
+}
+
+export interface InventoryState {
+  gridCols: number;
+  gridRows: number;
+  gridItems: PlacedGridItem[];
+  leftHandBag: HeldBagState | null;
+  rightHandBag: HeldBagState | null;
+  /** Legacy single-hand save field retained only for backward-compatible migration. */
+  heldBag?: HeldBagState | null;
+  pendingLoot: PendingLootEntry[];
+}
+
+export type LootContainerKind = 'ground' | 'trash' | 'crate' | 'bag' | 'secret';
+
+export interface LootContainerItem {
+  uid: string;
+  /** Standard item id, or 'cash_forint' for loose coins/banknotes found in containers. */
+  itemId: string;
+  qty: number;
+  x: number;
+  y: number;
+  rotated: boolean;
+  /** Unexamined Tarkov-style `?` item until inspected by the player. */
+  revealed: boolean;
+  /** Set when itemId === 'cash_forint'. */
+  cashAmount?: number;
+  /** True if placed/dropped by the player so it persists on the map as a ground trash pile. */
+  playerDropped?: boolean;
+}
+
+export interface ActiveLootContainer {
+  id: string;
+  title: string;
+  subtitle?: string;
+  kind: LootContainerKind;
+  cols: number;
+  rows: number;
+  items: LootContainerItem[];
+  sourceKey?: string;
+}
+
+export interface DroppedGroundPile {
+  id: string;
+  zoneId: ZoneId;
+  x: number;
+  y: number;
+  cols: number;
+  rows: number;
+  items: LootContainerItem[];
+  createdAt: number;
+  origin?: 'player' | 'npc';
 }

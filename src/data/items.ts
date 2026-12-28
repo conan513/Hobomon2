@@ -115,6 +115,45 @@ export const ITEMS: Record<string, GameItem> = {
     category: 'charm',
     price: 2400,
     description: 'Állandó kabala a szatyorban: megnégyszerezi a ritka, eltérő színű ★ Csillogó (Shiny) lények esélyét (25%)!'
+  },
+  szatyor_nejlon: {
+    id: 'szatyor_nejlon',
+    name: 'Vékony Nejlon Szatyor',
+    shortName: 'Nejlon Szatyor',
+    category: 'bag',
+    price: 40,
+    bagMaxWeightG: 1450,
+    bagStretch: 1.0,
+    bagColor: 'rgba(232, 240, 248, 0.56)',
+    bagStripeColor: '#2563eb',
+    bagPrintText: 'OLCSÓ ABC',
+    description: 'Zörgős, áttetsző bolti nejlon. 3×3 rácsos kézi tároló, legfeljebb 1,45 kg súlyig.'
+  },
+  szatyor_eros: {
+    id: 'szatyor_eros',
+    name: 'Erős Reklámszatyor',
+    shortName: 'Reklámszatyor',
+    category: 'bag',
+    price: 120,
+    bagMaxWeightG: 3200,
+    bagStretch: 0.62,
+    bagColor: 'rgba(254, 240, 138, 0.72)',
+    bagStripeColor: '#dc2626',
+    bagPrintText: 'BLAHA DISZKONT',
+    description: 'Vastagabb sárga-piros szupermarket-szatyor. 4×3 rácsos kézi tároló, akár 3,2 kg súlyig.'
+  },
+  szatyor_vaszon: {
+    id: 'szatyor_vaszon',
+    name: 'Kockás Vászon Bevásárlószatyor',
+    shortName: 'Kockás Szatyor',
+    category: 'bag',
+    price: 350,
+    bagMaxWeightG: 6200,
+    bagStretch: 0.28,
+    bagColor: 'rgba(226, 232, 240, 0.90)',
+    bagStripeColor: '#0284c7',
+    bagPrintText: 'PIACI LEGEND',
+    description: 'Legendás, sűrűn szőtt piaci bevásárlószatyor. 5×4 rácsos kézi tároló, akár 6,2 kg súlyig.'
   }
 };
 
@@ -130,5 +169,8 @@ export const SHOP_ITEM_ORDER: string[] = [
   'csabai_kolbasz',
   'tyukhusleves',
   'term_menta',
-  'kaparos_sorsjegy'
+  'kaparos_sorsjegy',
+  'szatyor_nejlon',
+  'szatyor_eros',
+  'szatyor_vaszon'
 ];

@@ -9,7 +9,8 @@ import {
   SECRET_SPOT_COORDS,
   getPanelPropThought
 } from '../data/panelThoughts';
-import { Checkpoint, CreatureInstance, DEFAULT_FEMALE_APPEARANCE, DEFAULT_PLAYER_APPEARANCE, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, PlayerBackstory, TileKind, ZoneId, ZoneMap } from '../types/game';
+import { Checkpoint, CreatureInstance, DEFAULT_FEMALE_APPEARANCE, DEFAULT_PLAYER_APPEARANCE, DroppedGroundPile, HeroHeldBagsProp, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, PlayerBackstory, TileKind, ZoneId, ZoneMap } from '../types/game';
+import { LootContainerEntryInput } from '../utils/inventoryTetris';
 import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
 import {
   MAP_REF_W,
@@ -33,6 +34,12 @@ import {
 import { DailyPanelBeggar, getDailyPanelBeggars } from '../utils/panelBeggars';
 import { PanelSpotSprite } from './PanelSpotSprite';
 import { PanelSpotForeground } from './PanelSpotForeground';
+import {
+  GroundTrashPileSprite,
+  getLootGridCells,
+  getTrashPileHeightRatio,
+  getTrashPileTier
+} from './GroundTrashPileSprite';
 import {
   TrashRummageHandle,
   TrashRummageParticles
@@ -106,6 +113,7 @@ interface OverworldMapProps {
   onOpenShop: () => void;
   onUseRepont: () => void;
   repontBagCount?: number;
+  heldBags?: HeroHeldBagsProp;
   elevatorFloor?: PanelFloorId;
   pendingPistaExit?: boolean;
   pendingAmbush?: PendingAmbush | null;
@@ -135,6 +143,10 @@ interface OverworldMapProps {
     customMessage?: string
   ) => boolean;
   onInteractPanelSpot?: (spot: DailyPanelBeggar) => void;
+  droppedPiles?: DroppedGroundPile[];
+  onOpenDroppedPile?: (pile: DroppedGroundPile) => void;
+  onNpcDropLoot?: (x: number, y: number, entries: LootContainerEntryInput[]) => void;
+  onNpcScavengePile?: (pileId: string, maxItems: number) => number;
   pendingBeggarResolution?: PendingBeggarResolution | null;
   onBeggarResolutionComplete?: (beggarId: string) => void;
   onSetGameMinutes?: (next: number) => void;
@@ -389,6 +401,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onOpenShop,
   onUseRepont,
   repontBagCount = 0,
+  heldBags,
   elevatorFloor = 'panel_lift',
   pendingPistaExit = false,
   pendingAmbush = null,
@@ -414,6 +427,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onStartWorldEncounterBattle,
   onClaimWorldEncounterReward,
   onInteractPanelSpot,
+  droppedPiles = [],
+  onOpenDroppedPile,
+  onNpcDropLoot,
+  onNpcScavengePile,
   pendingBeggarResolution = null,
   onBeggarResolutionComplete,
   onSetGameMinutes,
@@ -539,6 +556,28 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     list: panelSpots,
     trigger: onInteractPanelSpot
   };
+  const droppedPilesRef = React.useRef<{
+    list: DroppedGroundPile[];
+    open?: (pile: DroppedGroundPile) => void;
+  }>({ list: [] });
+  droppedPilesRef.current = {
+    list: droppedPiles,
+    open: onOpenDroppedPile
+  };
+  const isWalkableNpcPoint = useCallback(
+    (px: number, py: number): boolean => {
+      const tx = Math.floor(px);
+      const ty = Math.floor(py + 0.85);
+      if (tx < 0 || tx >= gridW || ty < 0 || ty >= GRID_H) return false;
+      const ch = zone.grid[ty]?.[tx];
+      if (!ch || !isTileWalkable(charToTile(ch))) return false;
+      if (hitsZoneSolidObstacle(zoneId, px - 0.25, py + 0.55, px + 0.25, py + 0.92)) {
+        return false;
+      }
+      return true;
+    },
+    [zone, zoneId, gridW]
+  );
   const [pigeonPhase, setPigeonPhase] = useState<
     'idle' | 'flying_in' | 'shatter' | 'landed' | 'dialogue'
   >('idle');
@@ -1608,6 +1647,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     }
     if (nearestSpot && panelSpotsRef.current.trigger) {
       panelSpotsRef.current.trigger(nearestSpot);
+      return;
+    }
+    let nearestPile: DroppedGroundPile | null = null;
+    let bestPileDist = 1.65;
+    for (const pile of droppedPilesRef.current.list) {
+      if (pile.zoneId !== s.zoneId || pile.items.length === 0) continue;
+      const d = Math.hypot(pile.x - fx, pile.y - fy);
+      if (d < bestPileDist) {
+        bestPileDist = d;
+        nearestPile = pile;
+      }
+    }
+    if (nearestPile && droppedPilesRef.current.open) {
+      droppedPilesRef.current.open(nearestPile);
       return;
     }
 
@@ -3072,21 +3125,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 rimTheme={zone.ambientTheme}
                 gameMinutes={gameMinutes}
                 season={season}
+                heldBags={heldBags}
               />
             </div>
           </div>
         </div>
 
-        {/* Authentic REpont reverse-vending kiosk replacing the painted chain-link fence & concrete plinth left of the Nemzeti Dohánybolt */}
+        {/* Authentic 2.5D REpont kiosk seated flush on the curb line beside the Nemzeti Dohánybolt */}
         {zoneId === 'panel_parking' && (
           <div
             className="absolute"
             style={{
-              left: '73.0%',
-              top: '48.9%',
-              width: '8.8%',
-              height: '34.5%',
-              zIndex: 588
+              left: '74.55%',
+              top: '51.8%',
+              width: '6.2%',
+              height: '26.05%',
+              zIndex: 596
             }}
           >
             <RepontKioskSprite
@@ -3193,18 +3247,73 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           );
         })}
 
+        {/* Player-dropped ground trash piles — 5 distinct visual sizes driven by occupied Tetris grid cells, capped at knee height */}
+        {droppedPiles
+          .filter((pile) => pile.zoneId === zoneId && pile.items.length > 0)
+          .map((pile) => {
+            const cells = getLootGridCells(pile.items);
+            const tier = getTrashPileTier(cells);
+            const depthScale = getDepthScale(zoneId, pile.y + 0.96);
+            const heroRows = (ZONE_CHARACTER_SCALE[zoneId].heroHeightPct / 100) * depthScale;
+            const pileHeightRows = heroRows * getTrashPileHeightRatio(tier);
+            const distToHero = Math.hypot(playerX - pile.x, playerY - pile.y);
+            const isNear = distToHero < 1.55;
+            const flipX = (pile.id.charCodeAt(pile.id.length - 1) || 0) % 2 === 1;
+            return (
+              <button
+                key={`dropped-pile-${pile.id}`}
+                type="button"
+                title={`Szemétkupac (${pile.items.length} db · ${cells} rács) — Kattints az átnézéshez!`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundFx.playTrashRustle();
+                  onOpenDroppedPile?.(pile);
+                }}
+                style={{
+                  left: `${((pile.x + 0.5) / gridW) * 100}%`,
+                  top: `${((pile.y + 0.96 - pileHeightRows) / GRID_H) * 100}%`,
+                  height: `${(pileHeightRows / GRID_H) * 100}%`,
+                  transform: 'translateX(-50%)',
+                  zIndex: rowFootZ(pile.y + 0.96)
+                }}
+                className="group absolute flex flex-col items-center justify-end cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+              >
+                <span
+                  className={`absolute -top-6 left-1/2 -translate-x-1/2 font-pixel text-[9px] leading-none px-1.5 py-0.5 border font-bold whitespace-nowrap pointer-events-none transition-opacity duration-150 bg-[#14171c]/92 border-amber-400/70 text-amber-200 shadow-md ${
+                    isNear ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  {pile.items.length} db · {cells} rács
+                </span>
+                <GroundTrashPileSprite
+                  tier={tier}
+                  variantSeed={pile.id}
+                  flipX={flipX}
+                  highlighted={isNear}
+                  surfaceTheme={zone.ambientTheme}
+                  gameMinutes={gameMinutes}
+                  season={season}
+                />
+              </button>
+            );
+          })}
+
         {/* Foreground pointed-picket iron fence tops framing bottom of panel_courtyard (central gate open to playground) */}
         {zoneId === 'panel_courtyard' && (
           <CourtyardSouthFence ref={courtyardFenceRef} season={season} />
         )}
 
-        {/* Non-interactive Walking Everyday NPC Vignettes (phone callers & 2-person street chats) */}
+        {/* Roaming NPCs: day-heavy litterers drop unexamined random loot; night-heavy scavengers clean up piles */}
         <AmbientVignetteLayer
           zoneId={zoneId}
           gridW={gridW}
           timeBucket={timeBucket}
           season={season}
           eventId={effectiveDailyEvent.id}
+          droppedPiles={droppedPiles}
+          isWalkablePoint={isWalkableNpcPoint}
+          onNpcDropLoot={(x, y, entries) => onNpcDropLoot?.(x, y, entries)}
+          onNpcScavengePile={(pileId, maxItems) => (onNpcScavengePile ? onNpcScavengePile(pileId, maxItems) : 0)}
           paused={Boolean(activeDialogue || pendingAmbush || activeMicroEvent || showClockModal || isBagOpen || showPigeonPc)}
         />
 

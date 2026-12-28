@@ -1,9 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Phone } from 'lucide-react';
-import { AmbientVignetteScript, pickAmbientVignette } from '../data/ambientVignettes';
-import { DistrictEventId, TimeBucket } from '../data/worldEncounters';
-import { ZoneId } from '../types/game';
+import { Phone, Recycle } from 'lucide-react';
+import {
+  LITTER_DROP_LINES,
+  SCAVENGER_ACTORS,
+  SCAVENGER_EMPTY_LINES,
+  SCAVENGER_FOUND_LINES,
+  VignetteActorDef,
+  VignetteLine,
+  pickAmbientVignette
+} from '../data/ambientVignettes';
+import {
+  DistrictEventId,
+  NPC_LOOT_ZONES,
+  TimeBucket,
+  rollNpcDroppedLoot
+} from '../data/worldEncounters';
+import { DroppedGroundPile, ZoneId } from '../types/game';
 import { getDepthScale } from '../utils/depthPerspective';
+import { LootContainerEntryInput } from '../utils/inventoryTetris';
 import { SeasonId } from '../utils/timeOfDay';
 import { HdNpcSprite } from './HdNpcSprites';
 
@@ -13,37 +27,193 @@ interface AmbientVignetteLayerProps {
   timeBucket: TimeBucket;
   season: SeasonId;
   eventId: DistrictEventId;
+  droppedPiles: DroppedGroundPile[];
+  isWalkablePoint: (x: number, y: number) => boolean;
+  onNpcDropLoot: (x: number, y: number, entries: LootContainerEntryInput[]) => void;
+  onNpcScavengePile: (pileId: string, maxItems: number) => number;
   /** Pause spawning/advancing while player is in battle or modal dialogue. */
   paused?: boolean;
 }
 
-type VignettePhase = 'entering' | 'talking' | 'exiting';
+type NpcRole = 'litterer' | 'scavenger';
+type RunPhase = 'walking_to_target' | 'acting' | 'walking_exit';
 
-interface ActiveRun {
-  script: AmbientVignetteScript;
-  phase: VignettePhase;
-  fromSide: 'left' | 'right';
-  exitSide: 'left' | 'right';
-  /** Normalized tile Y positions (around rows 8.4–9.0 on sidewalks). */
-  walkY: number;
-  targetX0: number;
-  targetX1: number;
-  x0: number;
-  x1: number;
-  facing0: 'left' | 'right';
-  facing1: 'left' | 'right';
-  lineIdx: number;
-  runKey: number;
+interface Point2D {
+  x: number;
+  y: number;
 }
 
-const SUPPORTED_ZONES = new Set<ZoneId>([
-  'panel_courtyard',
-  'panel_storage',
-  'panel_parking',
-  'panel_playground'
-]);
+interface ActiveActorState {
+  id: string;
+  def: VignetteActorDef;
+  x: number;
+  y: number;
+  facing: 'left' | 'right';
+}
 
-const WALK_SPEED_TILES_PER_SEC = 2.15;
+interface ActiveRun {
+  runKey: number;
+  role: NpcRole;
+  phase: RunPhase;
+  fromSide: 'left' | 'right';
+  exitSide: 'left' | 'right';
+  actors: ActiveActorState[];
+  lines: VignetteLine[];
+  lineIdx: number;
+  bubbleOverride: { actorIdx: number; text: string } | null;
+  waypoints: Point2D[];
+  targetPileId: string | null;
+  pilesCleaned: number;
+  maxPilesToClean: number;
+  didDropLoot: boolean;
+  shouldDropLoot: boolean;
+  speed: number;
+}
+
+const MAX_CONCURRENT_RUNS = 2;
+const MAX_PILES_FOR_NEW_DROP = 7;
+
+const ROLE_CONFIG: Record<TimeBucket, { scavengerChance: number; dropChance: number }> = {
+  reggel: { scavengerChance: 0.25, dropChance: 0.72 },
+  nappal: { scavengerChance: 0.15, dropChance: 0.82 },
+  este: { scavengerChance: 0.50, dropChance: 0.58 },
+  ejjel: { scavengerChance: 0.80, dropChance: 0.42 }
+};
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function getAllowedSides(zoneId: ZoneId): ('left' | 'right')[] {
+  if (zoneId === 'panel_storage') return ['right'];
+  if (zoneId === 'panel_parking') return ['left'];
+  return ['left', 'right'];
+}
+
+function getEntryPoint(zoneId: ZoneId, gridW: number, side: 'left' | 'right'): Point2D {
+  if (zoneId === 'panel_playground') {
+    return { x: side === 'left' ? -1.4 : gridW + 1.0, y: 8.95 };
+  }
+  const y = 8.45 + Math.random() * 0.42;
+  return { x: side === 'left' ? -1.4 : gridW + 1.0, y };
+}
+
+function isSegmentClear(
+  from: Point2D,
+  to: Point2D,
+  isWalkablePoint: (x: number, y: number) => boolean
+): boolean {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(2, Math.ceil(dist / 0.28));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const px = from.x + (to.x - from.x) * t;
+    const py = from.y + (to.y - from.y) * t;
+    if (!isWalkablePoint(px, py)) return false;
+  }
+  return true;
+}
+
+function clampIntoZone(zoneId: ZoneId, gridW: number, p: Point2D): Point2D {
+  const minX = zoneId === 'panel_storage' ? 2.4 : zoneId === 'panel_playground' ? 1.8 : 1.2;
+  const maxX = zoneId === 'panel_parking' ? gridW - 2.0 : zoneId === 'panel_playground' ? gridW - 2.0 : gridW - 1.5;
+  return {
+    x: Math.max(minX, Math.min(maxX, p.x)),
+    y: Math.max(6.05, Math.min(9.35, p.y))
+  };
+}
+
+/**
+ * Builds an obstacle-aware 2D waypoint path inside the zone so roaming NPCs can walk
+ * to ANY reachable point (including behind parked cars, beside benches, across courtyards).
+ */
+function buildPathTo(
+  zoneId: ZoneId,
+  from: Point2D,
+  rawTo: Point2D,
+  isWalkablePoint: (x: number, y: number) => boolean
+): Point2D[] {
+  const to = rawTo;
+  const inBoundsFrom = from.x >= 0.6 && from.x <= 26.2;
+
+  if (inBoundsFrom && isSegmentClear(from, to, isWalkablePoint)) {
+    return [to];
+  }
+
+  const spineY = zoneId === 'panel_playground' ? 8.92 : 8.58;
+  const pts: Point2D[] = [];
+
+  if (zoneId === 'panel_parking') {
+    const fromBack = from.y < 7.0;
+    const toBack = to.y < 7.0;
+    const gapX = 2.0;
+    if (fromBack && !toBack) {
+      pts.push({ x: gapX, y: 6.18 }, { x: gapX, y: spineY }, { x: to.x, y: spineY }, to);
+      return pts;
+    }
+    if (!fromBack && toBack) {
+      const enterX = from.x < 0 ? 1.6 : from.x;
+      if (Math.abs(enterX - gapX) > 0.35) pts.push({ x: enterX, y: spineY });
+      pts.push({ x: gapX, y: spineY }, { x: gapX, y: 6.18 }, to);
+      return pts;
+    }
+    if (fromBack && toBack) {
+      pts.push({ x: to.x, y: 6.18 }, to);
+      return pts;
+    }
+  }
+
+  const entryX = Math.max(1.2, Math.min(25.2, from.x));
+  if (Math.abs(from.y - spineY) > 0.35 && inBoundsFrom) {
+    pts.push({ x: entryX, y: spineY });
+  }
+  if (Math.abs(to.y - spineY) > 0.32 || !isSegmentClear({ x: entryX, y: spineY }, to, isWalkablePoint)) {
+    const midX = Math.max(1.2, Math.min(25.2, to.x));
+    pts.push({ x: midX, y: spineY });
+  }
+  pts.push(to);
+  return pts;
+}
+
+/**
+ * Picks any reachable walkable point across the entire zone (not limited to one sidewalk line).
+ */
+function pickReachablePoint(
+  zoneId: ZoneId,
+  gridW: number,
+  isWalkablePoint: (x: number, y: number) => boolean
+): Point2D {
+  for (let attempt = 0; attempt < 36; attempt++) {
+    let x = 2.0 + Math.random() * Math.max(4, gridW - 4.0);
+    let y = 8.0 + Math.random() * 1.1;
+
+    if (zoneId === 'panel_parking') {
+      if (Math.random() < 0.34) {
+        // Behind parked Lada / Golf / white van!
+        x = 1.6 + Math.random() * 18.2;
+        y = 6.08 + Math.random() * 0.36;
+      } else {
+        x = 1.8 + Math.random() * (gridW - 3.8);
+        y = 7.95 + Math.random() * 1.35;
+      }
+    } else if (zoneId === 'panel_playground') {
+      x = 2.1 + Math.random() * (gridW - 4.2);
+      y = 6.2 + Math.random() * 3.1;
+    } else if (zoneId === 'panel_storage') {
+      x = 2.6 + Math.random() * (gridW - 4.4);
+      y = 7.75 + Math.random() * 1.3;
+    } else {
+      x = 1.8 + Math.random() * (gridW - 3.6);
+      y = 7.72 + Math.random() * 1.4;
+    }
+
+    const p = clampIntoZone(zoneId, gridW, { x, y });
+    if (isWalkablePoint(p.x, p.y)) {
+      return p;
+    }
+  }
+  return { x: Math.max(3, Math.min(gridW - 3, gridW * 0.5)), y: 8.6 };
+}
 
 export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   zoneId,
@@ -51,179 +221,460 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   timeBucket,
   season,
   eventId,
+  droppedPiles,
+  isWalkablePoint,
+  onNpcDropLoot,
+  onNpcScavengePile,
   paused = false
 }) => {
-  const [run, setRun] = useState<ActiveRun | null>(null);
+  const [runs, setRuns] = useState<ActiveRun[]>([]);
+  const runsRef = useRef<ActiveRun[]>([]);
   const recentIdsRef = useRef<string[]>([]);
   const runCounterRef = useRef<number>(1);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
-  const timerRef = useRef<number | null>(null);
-  const runRef = useRef<ActiveRun | null>(null);
+  const spawnTimerRef = useRef<number | null>(null);
+  const actorTimersRef = useRef<Map<number, number>>(new Map());
   const pausedRef = useRef<boolean>(paused);
-  const actorDomRefs = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
+  const pilesRef = useRef<DroppedGroundPile[]>(droppedPiles);
+  const walkableRef = useRef(isWalkablePoint);
+  const dropCbRef = useRef(onNpcDropLoot);
+  const scavengeCbRef = useRef(onNpcScavengePile);
+  const domRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  runRef.current = run;
+  runsRef.current = runs;
   pausedRef.current = paused;
+  pilesRef.current = droppedPiles;
+  walkableRef.current = isWalkablePoint;
+  dropCbRef.current = onNpcDropLoot;
+  scavengeCbRef.current = onNpcScavengePile;
 
-  const clearTimers = () => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
+  const isSupported = NPC_LOOT_ZONES.has(zoneId);
+
+  const clearAllTimers = () => {
+    if (spawnTimerRef.current !== null) {
+      window.clearTimeout(spawnTimerRef.current);
+      spawnTimerRef.current = null;
     }
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    actorTimersRef.current.forEach((id) => window.clearTimeout(id));
+    actorTimersRef.current.clear();
   };
 
-  const spawnNextRun = () => {
-    if (!SUPPORTED_ZONES.has(zoneId)) return;
-    if (pausedRef.current) {
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        spawnNextRun();
-      }, 2000);
+  const applyActorDomTransform = (actorKey: string, x: number, y: number) => {
+    const el = domRefs.current.get(actorKey);
+    if (!el) return;
+    const footPctY = ((y + 0.85) / 11) * 100;
+    const depthScale = getDepthScale(zoneId, y + 0.85);
+    const zIndex = Math.round(footPctY * 7.68) + 2;
+    el.style.left = `${(x / gridW) * 100}%`;
+    el.style.top = `${footPctY}%`;
+    el.style.transform = `translate(-50%, -100%) scale(${depthScale})`;
+    el.style.zIndex = String(zIndex);
+  };
+
+  const scheduleActionTimer = (runKey: number, fn: () => void, ms: number) => {
+    const prev = actorTimersRef.current.get(runKey);
+    if (prev !== undefined) window.clearTimeout(prev);
+    const id = window.setTimeout(() => {
+      actorTimersRef.current.delete(runKey);
+      fn();
+    }, ms);
+    actorTimersRef.current.set(runKey, id);
+  };
+
+  const startNextRun = () => {
+    if (!isSupported) return;
+    if (pausedRef.current) return;
+    if (runsRef.current.length >= MAX_CONCURRENT_RUNS) return;
+
+    const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0);
+    const cfg = ROLE_CONFIG[timeBucket];
+    const claimedPileIds = new Set(
+      runsRef.current.map((r) => r.targetPileId).filter((v): v is string => Boolean(v))
+    );
+    const freePiles = zonePiles.filter((p) => !claimedPileIds.has(p.id));
+
+    // At night scavengers dominate (80%); during day litterers dominate (85%).
+    // Also slightly boost scavengers when piles accumulate so the street cleans up reliably.
+    const pilePressure = freePiles.length >= 4 ? 0.16 : freePiles.length >= 2 ? 0.08 : 0;
+    const scavengerOdds = Math.min(0.92, cfg.scavengerChance + pilePressure);
+    const role: NpcRole = Math.random() < scavengerOdds ? 'scavenger' : 'litterer';
+
+    const allowedSides = getAllowedSides(zoneId);
+    const fromSide = pickRandom(allowedSides);
+    const exitSide = allowedSides.length === 1 ? allowedSides[0] : Math.random() < 0.55 ? (fromSide === 'left' ? 'right' : 'left') : fromSide;
+    const entry = getEntryPoint(zoneId, gridW, fromSide);
+    const runKey = runCounterRef.current++;
+
+    if (role === 'scavenger') {
+      const scavDef = pickRandom(SCAVENGER_ACTORS);
+      let targetPile: DroppedGroundPile | null = null;
+      if (freePiles.length > 0) {
+        // Pick nearest or slightly randomized pile for natural patrol feel
+        targetPile =
+          Math.random() < 0.65
+            ? [...freePiles].sort((a, b) => Math.hypot(a.x - entry.x, a.y - entry.y) - Math.hypot(b.x - entry.x, b.y - entry.y))[0]
+            : pickRandom(freePiles);
+      }
+
+      const rawTarget = targetPile
+        ? clampIntoZone(zoneId, gridW, { x: targetPile.x, y: targetPile.y })
+        : pickReachablePoint(zoneId, gridW, walkableRef.current);
+      const waypoints = buildPathTo(zoneId, entry, rawTarget, walkableRef.current);
+
+      const newRun: ActiveRun = {
+        runKey,
+        role: 'scavenger',
+        phase: 'walking_to_target',
+        fromSide,
+        exitSide,
+        actors: [
+          {
+            id: `${scavDef.id}_${runKey}`,
+            def: scavDef,
+            x: entry.x,
+            y: entry.y,
+            facing: fromSide === 'left' ? 'right' : 'left'
+          }
+        ],
+        lines: [],
+        lineIdx: -1,
+        bubbleOverride: null,
+        waypoints,
+        targetPileId: targetPile ? targetPile.id : null,
+        pilesCleaned: 0,
+        maxPilesToClean: timeBucket === 'ejjel' ? 3 : 2,
+        didDropLoot: false,
+        shouldDropLoot: false,
+        speed: timeBucket === 'ejjel' ? 2.25 : 2.05
+      };
+
+      setRuns((prev) => [...prev, newRun]);
       return;
     }
-    const script = pickAmbientVignette(
-      zoneId,
-      timeBucket,
-      season,
-      eventId,
-      recentIdsRef.current
-    );
-    if (!script) return;
-    recentIdsRef.current = [script.id, ...recentIdsRef.current.slice(0, 6)];
 
-    const fromSide: 'left' | 'right' = Math.random() < 0.5 ? 'left' : 'right';
-    const exitSide: 'left' | 'right' =
-      Math.random() < 0.55 ? (fromSide === 'left' ? 'right' : 'left') : fromSide;
+    // Litterer / everyday wandering NPC vignette
+    const script = pickAmbientVignette(zoneId, timeBucket, season, eventId, recentIdsRef.current);
+    const actorDefs: VignetteActorDef[] = script
+      ? script.actors
+      : [{ id: `walker_${runKey}`, label: 'Járókelő', variant: 'villager' }];
+    if (script) {
+      recentIdsRef.current = [script.id, ...recentIdsRef.current.slice(0, 6)];
+    }
 
-    const walkY = 8.45 + Math.random() * 0.5;
-    const margin = 4.6;
-    const stopCenter = margin + Math.random() * Math.max(4, gridW - margin * 2);
-    const isDuo = script.actors.length === 2;
+    const isDuo = actorDefs.length === 2;
+    const stopPoint = pickReachablePoint(zoneId, gridW, walkableRef.current);
+    const waypoints = buildPathTo(zoneId, entry, stopPoint, walkableRef.current);
+    const canDropMore = zonePiles.length < MAX_PILES_FOR_NEW_DROP;
+    const shouldDropLoot = canDropMore && Math.random() < cfg.dropChance;
 
-    // Comfortable conversational spacing matching the tall HD-2D sprite scale
-    const targetX0 = isDuo ? stopCenter - 1.1 : stopCenter;
-    const targetX1 = isDuo ? stopCenter + 1.1 : stopCenter;
+    const actors: ActiveActorState[] = actorDefs.map((def, idx) => ({
+      id: `${def.id}_${runKey}`,
+      def,
+      x: isDuo && idx === 1 ? entry.x + (fromSide === 'left' ? -1.25 : 1.25) : entry.x,
+      y: entry.y,
+      facing: fromSide === 'left' ? 'right' : 'left'
+    }));
 
-    const startX0 = fromSide === 'left' ? -1.6 : gridW + 1.1;
-    const startX1 = isDuo
-      ? fromSide === 'left'
-        ? -3.3
-        : gridW + 2.8
-      : startX0;
-
-    setRun({
-      script,
-      phase: 'entering',
+    const newRun: ActiveRun = {
+      runKey,
+      role: 'litterer',
+      phase: 'walking_to_target',
       fromSide,
       exitSide,
-      walkY,
-      targetX0,
-      targetX1,
-      x0: startX0,
-      x1: startX1,
-      facing0: fromSide === 'left' ? 'right' : 'left',
-      facing1: fromSide === 'left' ? 'right' : 'left',
+      actors,
+      lines: script ? script.lines : [],
       lineIdx: -1,
-      runKey: runCounterRef.current++
-    });
+      bubbleOverride: null,
+      waypoints,
+      targetPileId: null,
+      pilesCleaned: 0,
+      maxPilesToClean: 0,
+      didDropLoot: false,
+      shouldDropLoot,
+      speed: 1.95 + Math.random() * 0.35
+    };
+
+    setRuns((prev) => [...prev, newRun]);
   };
 
-  // Reset cleanly on zone/time/season change
-  useEffect(() => {
-    clearTimers();
-    setRun(null);
-    if (!SUPPORTED_ZONES.has(zoneId)) return;
+  const beginExiting = (runKey: number) => {
+    setRuns((prev) =>
+      prev.map((r) => {
+        if (r.runKey !== runKey) return r;
+        const lead = r.actors[0];
+        const exitPt = getEntryPoint(zoneId, gridW, r.exitSide);
+        return {
+          ...r,
+          phase: 'walking_exit',
+          lineIdx: -1,
+          bubbleOverride: null,
+          targetPileId: null,
+          waypoints: buildPathTo(zoneId, { x: lead.x, y: lead.y }, exitPt, walkableRef.current)
+        };
+      })
+    );
+  };
 
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      spawnNextRun();
-    }, 2400 + Math.floor(Math.random() * 2200));
+  const advanceLittererStop = (runKey: number) => {
+    const cur = runsRef.current.find((r) => r.runKey === runKey);
+    if (!cur || cur.phase !== 'acting') return;
+
+    const nextIdx = cur.lineIdx + 1;
+    if (nextIdx < cur.lines.length) {
+      const line = cur.lines[nextIdx];
+      setRuns((prev) =>
+        prev.map((r) => (r.runKey === runKey ? { ...r, lineIdx: nextIdx, bubbleOverride: null } : r))
+      );
+      const duration = line.durationMs ?? Math.max(2100, Math.min(3400, 1200 + line.text.length * 36));
+      scheduleActionTimer(runKey, () => advanceLittererStop(runKey), duration);
+      return;
+    }
+
+    // Drop random loot right where the walker stopped!
+    if (cur.shouldDropLoot && !cur.didDropLoot) {
+      const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0);
+      if (zonePiles.length < MAX_PILES_FOR_NEW_DROP) {
+        const lead = cur.actors[0];
+        const entries = rollNpcDroppedLoot(timeBucket, eventId);
+        if (entries.length > 0) {
+          dropCbRef.current(lead.x, lead.y, entries);
+          const line = pickRandom(LITTER_DROP_LINES);
+          setRuns((prev) =>
+            prev.map((r) =>
+              r.runKey === runKey
+                ? { ...r, didDropLoot: true, lineIdx: -1, bubbleOverride: { actorIdx: 0, text: line } }
+                : r
+            )
+          );
+          scheduleActionTimer(runKey, () => beginExiting(runKey), 1900);
+          return;
+        }
+      }
+    }
+
+    beginExiting(runKey);
+  };
+
+  const handleArrivalAtTarget = (runKey: number) => {
+    const cur = runsRef.current.find((r) => r.runKey === runKey);
+    if (!cur) return;
+
+    if (cur.role === 'scavenger') {
+      const pileId = cur.targetPileId;
+      const pile = pileId ? pilesRef.current.find((p) => p.id === pileId && p.zoneId === zoneId && p.items.length > 0) : null;
+
+      if (pile) {
+        const text = pickRandom(SCAVENGER_FOUND_LINES);
+        setRuns((prev) =>
+          prev.map((r) =>
+            r.runKey === runKey
+              ? { ...r, phase: 'acting', lineIdx: -1, bubbleOverride: { actorIdx: 0, text } }
+              : r
+          )
+        );
+        scheduleActionTimer(
+          runKey,
+          () => {
+            const latest = runsRef.current.find((r) => r.runKey === runKey);
+            if (!latest) return;
+            const takeCount = timeBucket === 'ejjel' ? 3 : 2;
+            const took = scavengeCbRef.current(pile.id, takeCount);
+            const cleanedNow = latest.pilesCleaned + (took > 0 ? 1 : 0);
+
+            // Check if there is another pile in the zone to clean up!
+            if (cleanedNow < latest.maxPilesToClean) {
+              const claimed = new Set(
+                runsRef.current
+                  .filter((r) => r.runKey !== runKey)
+                  .map((r) => r.targetPileId)
+                  .filter((v): v is string => Boolean(v))
+              );
+              const nextPile = pilesRef.current.find(
+                (p) =>
+                  p.zoneId === zoneId &&
+                  p.items.length > 0 &&
+                  p.id !== pile.id &&
+                  !claimed.has(p.id)
+              );
+              if (nextPile) {
+                const lead = latest.actors[0];
+                const rawTarget = clampIntoZone(zoneId, gridW, { x: nextPile.x, y: nextPile.y });
+                setRuns((prev) =>
+                  prev.map((r) =>
+                    r.runKey === runKey
+                      ? {
+                          ...r,
+                          phase: 'walking_to_target',
+                          pilesCleaned: cleanedNow,
+                          targetPileId: nextPile.id,
+                          bubbleOverride: null,
+                          waypoints: buildPathTo(zoneId, { x: lead.x, y: lead.y }, rawTarget, walkableRef.current)
+                        }
+                      : r
+                  )
+                );
+                return;
+              }
+            }
+
+            beginExiting(runKey);
+          },
+          1850
+        );
+        return;
+      }
+
+      // No pile left here — show brief patrol comment then leave
+      const text = pickRandom(SCAVENGER_EMPTY_LINES);
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.runKey === runKey
+            ? { ...r, phase: 'acting', lineIdx: -1, bubbleOverride: { actorIdx: 0, text } }
+            : r
+        )
+      );
+      scheduleActionTimer(runKey, () => beginExiting(runKey), 1900);
+      return;
+    }
+
+    // Litterer arrived at stop point
+    const isDuo = cur.actors.length === 2;
+    setRuns((prev) =>
+      prev.map((r) =>
+        r.runKey === runKey
+          ? {
+              ...r,
+              phase: 'acting',
+              lineIdx: -1,
+              actors: r.actors.map((a, idx) => ({
+                ...a,
+                facing: isDuo ? (idx === 0 ? 'right' : 'left') : a.facing
+              }))
+            }
+          : r
+      )
+    );
+    scheduleActionTimer(runKey, () => advanceLittererStop(runKey), 120);
+  };
+
+  // Reset cleanly on zone change
+  useEffect(() => {
+    clearAllTimers();
+    setRuns([]);
+    if (!isSupported) return;
+
+    const scheduleSpawn = (delayMs: number) => {
+      spawnTimerRef.current = window.setTimeout(() => {
+        spawnTimerRef.current = null;
+        startNextRun();
+        const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0).length;
+        const baseDelay =
+          timeBucket === 'ejjel'
+            ? zonePiles > 0
+              ? 3600 + Math.floor(Math.random() * 2600)
+              : 6500 + Math.floor(Math.random() * 4500)
+            : timeBucket === 'nappal'
+            ? 4600 + Math.floor(Math.random() * 3400)
+            : 5400 + Math.floor(Math.random() * 3800);
+        scheduleSpawn(baseDelay);
+      }, delayMs);
+    };
+
+    scheduleSpawn(1800 + Math.floor(Math.random() * 1400));
 
     return () => {
-      clearTimers();
+      clearAllTimers();
     };
-  }, [zoneId, gridW, timeBucket, season, eventId]);
+  }, [zoneId, gridW, timeBucket, season, eventId, isSupported]);
 
-  // Animate articulated walking during 'entering' and 'exiting'
+  // Smooth 60fps 2D waypoint movement driving DOM refs directly
   useEffect(() => {
-    if (!run || (run.phase !== 'entering' && run.phase !== 'exiting')) return;
-
+    if (!isSupported) return;
     lastTimeRef.current = performance.now();
+
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTimeRef.current) / 1000));
       lastTimeRef.current = now;
 
-      const cur = runRef.current;
-      if (!cur || (cur.phase !== 'entering' && cur.phase !== 'exiting')) return;
+      if (!pausedRef.current && runsRef.current.length > 0) {
+        const finishedExitKeys: number[] = [];
+        const arrivedKeys: number[] = [];
+        let anyFacingFlip = false;
 
-      if (pausedRef.current) {
-        rafRef.current = window.requestAnimationFrame(tick);
-        return;
-      }
+        for (const run of runsRef.current) {
+          if (run.phase !== 'walking_to_target' && run.phase !== 'walking_exit') continue;
+          const target = run.waypoints[0];
+          const lead = run.actors[0];
+          if (!target) {
+            if (run.phase === 'walking_exit') finishedExitKeys.push(run.runKey);
+            else arrivedKeys.push(run.runKey);
+            continue;
+          }
 
-      const isDuo = cur.script.actors.length === 2;
-      const destX0 =
-        cur.phase === 'entering'
-          ? cur.targetX0
-          : cur.exitSide === 'left'
-          ? -2.2
-          : gridW + 2.0;
-      const destX1 =
-        cur.phase === 'entering'
-          ? cur.targetX1
-          : cur.exitSide === 'left'
-          ? -3.9
-          : gridW + 3.7;
+          const dx = target.x - lead.x;
+          const dy = target.y - lead.y;
+          const dist = Math.hypot(dx, dy);
+          const step = run.speed * dt;
 
-      const moveToward = (x: number, dest: number) => {
-        const diff = dest - x;
-        const step = WALK_SPEED_TILES_PER_SEC * dt;
-        if (Math.abs(diff) <= step) return dest;
-        return x + Math.sign(diff) * step;
-      };
+          let nextX = lead.x;
+          let nextY = lead.y;
+          let reachedWaypoint = false;
+          if (dist <= step) {
+            nextX = target.x;
+            nextY = target.y;
+            reachedWaypoint = true;
+          } else {
+            nextX = lead.x + (dx / dist) * step;
+            nextY = lead.y + (dy / dist) * step;
+          }
 
-      const nextX0 = moveToward(cur.x0, destX0);
-      const nextX1 = isDuo ? moveToward(cur.x1, destX1) : nextX0;
-      const done0 = Math.abs(nextX0 - destX0) < 0.02;
-      const done1 = !isDuo || Math.abs(nextX1 - destX1) < 0.02;
+          const newFacing: 'left' | 'right' =
+            Math.abs(dx) > 0.04 ? (dx >= 0 ? 'right' : 'left') : lead.facing;
+          if (lead.facing !== newFacing) anyFacingFlip = true;
 
-      if (done0 && done1) {
-        if (cur.phase === 'entering') {
-          setRun({
-            ...cur,
-            x0: destX0,
-            x1: destX1,
-            facing0: isDuo ? 'right' : cur.fromSide === 'left' ? 'right' : 'left',
-            facing1: 'left',
-            phase: 'talking',
-            lineIdx: 0
-          });
-        } else {
-          setRun(null);
-          timerRef.current = window.setTimeout(() => {
-            timerRef.current = null;
-            spawnNextRun();
-          }, 7000 + Math.floor(Math.random() * 6500));
+          lead.x = nextX;
+          lead.y = nextY;
+          lead.facing = newFacing;
+          applyActorDomTransform(`${run.runKey}_0`, nextX, nextY);
+
+          if (run.actors.length === 2) {
+            const partner = run.actors[1];
+            const offset = newFacing === 'right' ? -0.95 : 0.95;
+            const px = lead.x + offset;
+            const py = lead.y + 0.06;
+            partner.x += (px - partner.x) * Math.min(1, dt * 6);
+            partner.y += (py - partner.y) * Math.min(1, dt * 6);
+            partner.facing = newFacing;
+            applyActorDomTransform(`${run.runKey}_1`, partner.x, partner.y);
+          }
+
+          if (reachedWaypoint) {
+            run.waypoints.shift();
+            if (run.waypoints.length === 0) {
+              if (run.phase === 'walking_exit') finishedExitKeys.push(run.runKey);
+              else arrivedKeys.push(run.runKey);
+            }
+          }
         }
-        return;
-      }
 
-      cur.x0 = nextX0;
-      cur.x1 = nextX1;
-      cur.facing0 = destX0 >= cur.x0 ? 'right' : 'left';
-      cur.facing1 = destX1 >= cur.x1 ? 'right' : 'left';
-
-      // Move walking NPC DOM nodes directly (zero React re-renders per frame!)
-      const el0 = actorDomRefs.current[0];
-      if (el0) el0.style.left = `${(nextX0 / gridW) * 100}%`;
-      if (isDuo) {
-        const el1 = actorDomRefs.current[1];
-        if (el1) el1.style.left = `${(nextX1 / gridW) * 100}%`;
+        if (finishedExitKeys.length > 0) {
+          setRuns((prev) => prev.filter((r) => !finishedExitKeys.includes(r.runKey)));
+        } else if (anyFacingFlip) {
+          setRuns((prev) =>
+            prev.map((r) => ({
+              ...r,
+              actors: r.actors.map((a) => ({ ...a }))
+            }))
+          );
+        }
+        for (const rk of arrivedKeys) {
+          handleArrivalAtTarget(rk);
+        }
       }
 
       rafRef.current = window.requestAnimationFrame(tick);
@@ -236,120 +687,110 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         rafRef.current = null;
       }
     };
-  }, [run?.runKey, run?.phase, gridW, zoneId, timeBucket, season, eventId]);
+  }, [zoneId, gridW, isSupported, timeBucket, eventId]);
 
-  // Step through speech bubbles while 'talking'
-  useEffect(() => {
-    if (!run || run.phase !== 'talking') return;
-    const line = run.script.lines[run.lineIdx];
-    if (!line) {
-      setRun({
-        ...run,
-        phase: 'exiting',
-        lineIdx: -1,
-        facing0: run.exitSide,
-        facing1: run.exitSide
-      });
-      return;
-    }
-
-    const duration =
-      line.durationMs ?? Math.max(2600, Math.min(4400, 1400 + line.text.length * 42));
-    const t = window.setTimeout(() => {
-      const cur = runRef.current;
-      if (!cur || cur.runKey !== run.runKey || cur.phase !== 'talking') return;
-      const nextIdx = cur.lineIdx + 1;
-      if (nextIdx >= cur.script.lines.length) {
-        setRun({
-          ...cur,
-          phase: 'exiting',
-          lineIdx: -1,
-          facing0: cur.exitSide,
-          facing1: cur.exitSide
-        });
-      } else {
-        setRun({ ...cur, lineIdx: nextIdx });
-      }
-    }, duration);
-
-    return () => window.clearTimeout(t);
-  }, [run?.runKey, run?.phase, run?.lineIdx]);
-
-  if (!run || !SUPPORTED_ZONES.has(zoneId)) return null;
-
-  const isWalking = run.phase === 'entering' || run.phase === 'exiting';
-  const activeLine = run.phase === 'talking' ? run.script.lines[run.lineIdx] : null;
-  const footPctY = ((run.walkY + 0.85) / 11) * 100;
-  const depthScale = getDepthScale(zoneId, run.walkY + 0.85);
-  const zIndex = Math.round(footPctY * 7.68) + 2;
+  if (!isSupported || runs.length === 0) return null;
 
   return (
     <div
       className="absolute inset-0 pointer-events-none select-none overflow-hidden"
       aria-hidden="true"
     >
-      {run.script.actors.map((actor, idx) => {
-        const ax = idx === 0 ? run.x0 : run.x1;
-        const facing = idx === 0 ? run.facing0 : run.facing1;
-        const isSpeaking = activeLine?.actorIdx === idx;
-        const leftPct = (ax / gridW) * 100;
+      {runs.flatMap((run) => {
+        const isWalking = run.phase === 'walking_to_target' || run.phase === 'walking_exit';
+        const activeLine = run.phase === 'acting' && run.lineIdx >= 0 ? run.lines[run.lineIdx] : null;
 
-        return (
-          <div
-            key={`${run.runKey}_${actor.id}`}
-            ref={(el) => {
-              if (idx === 0 || idx === 1) actorDomRefs.current[idx] = el;
-            }}
-            className="absolute pointer-events-none flex items-end justify-center"
-            style={{
-              left: `${leftPct}%`,
-              top: `${footPctY}%`,
-              // Match OverworldMap's exact exterior character height (355% of 1/11th row ≈ 32.27%)
-              height: '32.27%',
-              aspectRatio: '1 / 1',
-              transform: `translate(-50%, -100%) scale(${depthScale})`,
-              transformOrigin: '50% 100%',
-              zIndex,
-              opacity: 0.98
-            }}
-          >
-            {/* Floating Everyday Speech Bubble positioned cleanly right above tall head */}
-            {isSpeaking && activeLine && (
-              <div
-                key={`${run.runKey}_${run.lineIdx}`}
-                className="absolute bottom-[94%] left-1/2 -translate-x-1/2 w-[185px] sm:w-[235px] z-30 animate-thought-pop"
-              >
-                <div className="bg-[#f8f5ec]/96 text-slate-900 border-2 border-slate-900 shadow-[0_6px_18px_rgba(0,0,0,0.42)] px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] leading-snug font-medium text-center">
-                  <div className="flex items-center justify-center gap-1 text-[8px] font-pixel text-slate-500 mb-0.5 uppercase tracking-wide">
-                    {actor.isPhoneCaller && (
-                      <Phone className="w-2.5 h-2.5 text-emerald-700" />
-                    )}
-                    <span>{actor.label}</span>
+        return run.actors.map((actor, idx) => {
+          const actorKey = `${run.runKey}_${idx}`;
+          const footPctY = ((actor.y + 0.85) / 11) * 100;
+          const depthScale = getDepthScale(zoneId, actor.y + 0.85);
+          const zIndex = Math.round(footPctY * 7.68) + 2;
+          const leftPct = (actor.x / gridW) * 100;
+
+          const overrideBubble =
+            run.bubbleOverride && run.bubbleOverride.actorIdx === idx ? run.bubbleOverride.text : null;
+          const speechText = overrideBubble ?? (activeLine?.actorIdx === idx ? activeLine.text : null);
+          const isScavenger = run.role === 'scavenger';
+
+          return (
+            <div
+              key={actor.id}
+              ref={(el) => {
+                if (el) domRefs.current.set(actorKey, el);
+                else domRefs.current.delete(actorKey);
+              }}
+              className="absolute pointer-events-none flex items-end justify-center"
+              style={{
+                left: `${leftPct}%`,
+                top: `${footPctY}%`,
+                height: '32.27%',
+                aspectRatio: '1 / 1',
+                transform: `translate(-50%, -100%) scale(${depthScale})`,
+                transformOrigin: '50% 100%',
+                zIndex,
+                opacity: 0.98
+              }}
+            >
+              {/* Speech Bubble */}
+              {speechText && (
+                <div
+                  key={`${run.runKey}_${idx}_${speechText}`}
+                  className="absolute bottom-[94%] left-1/2 -translate-x-1/2 w-[180px] sm:w-[225px] z-30 animate-thought-pop"
+                >
+                  <div
+                    className={`border-2 shadow-[0_6px_18px_rgba(0,0,0,0.45)] px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] leading-snug font-medium text-center ${
+                      isScavenger
+                        ? 'bg-[#ecfdf5]/96 text-slate-900 border-emerald-700'
+                        : 'bg-[#f8f5ec]/96 text-slate-900 border-slate-900'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center justify-center gap-1 text-[8px] font-pixel mb-0.5 uppercase tracking-wide ${
+                        isScavenger ? 'text-emerald-700' : 'text-slate-500'
+                      }`}
+                    >
+                      {isScavenger ? (
+                        <Recycle className="w-2.5 h-2.5 text-emerald-700" />
+                      ) : actor.def.isPhoneCaller ? (
+                        <Phone className="w-2.5 h-2.5 text-emerald-700" />
+                      ) : null}
+                      <span>{actor.def.label}</span>
+                    </div>
+                    <span>{speechText}</span>
                   </div>
-                  <span>{activeLine.text}</span>
+                  <div
+                    className={`w-2.5 h-2.5 border-r-2 border-b-2 rotate-45 mx-auto -mt-[5px] ${
+                      isScavenger
+                        ? 'bg-[#ecfdf5] border-emerald-700'
+                        : 'bg-[#f8f5ec] border-slate-900'
+                    }`}
+                  />
                 </div>
-                <div className="w-2.5 h-2.5 bg-[#f8f5ec] border-r-2 border-b-2 border-slate-900 rotate-45 mx-auto -mt-[5px]" />
-              </div>
-            )}
+              )}
 
-            {/* Subtle Phone Icon when caller is walking */}
-            {actor.isPhoneCaller && !isSpeaking && (
-              <div className="absolute top-[8%] left-1/2 -translate-x-1/2 bg-slate-950/85 border border-emerald-400/75 rounded-full p-1 shadow">
-                <Phone className="w-2.5 h-2.5 text-emerald-300" />
-              </div>
-            )}
+              {/* Subtle Role Icon when walking */}
+              {!speechText && isScavenger && (
+                <div className="absolute top-[6%] left-1/2 -translate-x-1/2 bg-[#0d1f18]/90 border border-emerald-400/80 rounded-full p-1 shadow">
+                  <Recycle className="w-2.5 h-2.5 text-emerald-300" />
+                </div>
+              )}
+              {!speechText && !isScavenger && actor.def.isPhoneCaller && (
+                <div className="absolute top-[8%] left-1/2 -translate-x-1/2 bg-slate-950/85 border border-emerald-400/75 rounded-full p-1 shadow">
+                  <Phone className="w-2.5 h-2.5 text-emerald-300" />
+                </div>
+              )}
 
-            {/* High-Res Bob's Burgers-Style Articulated Character with smooth animated contact shadow */}
-            <HdNpcSprite
-              variant={actor.variant}
-              npcId={actor.id}
-              facing={facing}
-              dir={facing === 'right' ? 'east' : 'west'}
-              isMoving={isWalking}
-              fullHeight
-            />
-          </div>
-        );
+              <HdNpcSprite
+                variant={actor.def.variant}
+                npcId={actor.def.id}
+                facing={actor.facing}
+                dir={actor.facing === 'right' ? 'east' : 'west'}
+                isMoving={isWalking}
+                fullHeight
+              />
+            </div>
+          );
+        });
       })}
     </div>
   );

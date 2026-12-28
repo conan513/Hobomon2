@@ -1301,6 +1301,51 @@ function drawItemIcon(ctx: CanvasRenderingContext2D, itemId: string) {
       px(ctx, 6, 7, 4, 2, '#99f6e4');
       drawSparkle(ctx, 12, 3, 1, '#5eead4');
       break;
+    case 'bottle_pet':
+      outlineRect(ctx, 5, 5, 6, 9, '#38bdf8', o, '#bae6fd', '#0284c7');
+      outlineRect(ctx, 6, 3, 4, 3, '#7dd3fc', o, '#e0f2fe');
+      px(ctx, 6, 1, 4, 2, '#0284c7');
+      px(ctx, 5, 8, 6, 3, '#f0f9ff');
+      px(ctx, 6, 9, 4, 1, '#0369a1');
+      break;
+    case 'bottle_alu':
+      outlineRect(ctx, 5, 4, 6, 9, '#94a3b8', o, '#e2e8f0', '#475569');
+      px(ctx, 5, 6, 6, 4, '#0284c7');
+      px(ctx, 6, 7, 4, 1, '#f8fafc');
+      px(ctx, 6, 3, 4, 1, '#cbd5e1');
+      break;
+    case 'bottle_glass':
+      outlineRect(ctx, 5, 6, 6, 8, '#15803d', o, '#4ade80', '#052e16');
+      outlineRect(ctx, 6, 2, 4, 5, '#166534', o, '#22c55e');
+      px(ctx, 6, 1, 4, 1, '#facc15');
+      px(ctx, 5, 9, 6, 3, '#fef9c3');
+      px(ctx, 6, 10, 4, 1, '#dc2626');
+      break;
+    case 'szatyor_nejlon':
+      outlineRect(ctx, 3, 5, 10, 9, '#e2e8f0', o, '#ffffff', '#94a3b8');
+      px(ctx, 4, 2, 2, 3, '#cbd5e1');
+      px(ctx, 10, 2, 2, 3, '#cbd5e1');
+      px(ctx, 5, 6, 1, 7, '#2563eb');
+      px(ctx, 10, 6, 1, 7, '#2563eb');
+      px(ctx, 7, 8, 2, 3, '#60a5fa');
+      break;
+    case 'szatyor_eros':
+      outlineRect(ctx, 3, 5, 10, 9, '#facc15', o, '#fef08a', '#ca8a04');
+      px(ctx, 4, 2, 2, 3, '#eab308');
+      px(ctx, 10, 2, 2, 3, '#eab308');
+      px(ctx, 5, 6, 1, 7, '#dc2626');
+      px(ctx, 10, 6, 1, 7, '#dc2626');
+      px(ctx, 7, 9, 2, 2, '#dc2626');
+      break;
+    case 'szatyor_vaszon':
+      outlineRect(ctx, 2, 5, 12, 9, '#e2e8f0', o, '#f8fafc', '#94a3b8');
+      px(ctx, 4, 2, 2, 3, '#0369a1');
+      px(ctx, 10, 2, 2, 3, '#0369a1');
+      px(ctx, 5, 5, 2, 9, '#0284c7');
+      px(ctx, 9, 5, 2, 9, '#0284c7');
+      px(ctx, 2, 8, 12, 2, '#dc2626');
+      px(ctx, 2, 11, 12, 1, '#0284c7');
+      break;
     default:
       outlineRect(ctx, 2, 4, 12, 8, '#eab308', o, '#fef08a', '#854d0e');
       px(ctx, 4, 6, 3, 4, '#10b981');

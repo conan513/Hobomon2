@@ -6,6 +6,8 @@ import {
   HairStyleId,
   HatStyleId,
   HeadShapeId,
+  HeroHeldBagsProp,
+  HeroHeldBagVisual,
   PlayerAppearance
 } from '../types/game';
 import { HeroDir8 } from './hero16BitSprite';
@@ -4299,6 +4301,235 @@ function applyDirectionalWorldShading(
   });
 }
 
+// ---------- Held World-Space Carrier Bag (Szatyor) Renderer ----------
+
+function drawHeldWorldBag(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  bag: HeroHeldBagVisual,
+  drawW: number,
+  drawH: number,
+  swingAngle: number,
+  lw: number,
+  isBehind: boolean
+) {
+  const f = Math.max(0, Math.min(1.25, bag.fillRatio));
+  const wRatio = Math.max(0, Math.min(1.15, bag.weightRatio));
+
+  // Size scales dramatically with fullness so stuffed bags look visibly bigger and chunkier in world space!
+  const halfW = drawW * (0.088 + f * 0.105);
+  const topHalfW = halfW * (0.64 + Math.max(0, 0.25 - f * 0.08));
+  const bodyH = drawH * (0.138 + f * 0.082);
+  const handleDrop = drawH * (0.036 + wRatio * 0.042 + f * 0.012);
+  const bulge = halfW * (0.14 + f * 0.44);
+  const sag = drawH * (0.01 + f * 0.022 + wRatio * 0.016);
+  const strokeW = Math.max(1.5, lw * 0.85);
+
+  const isNejlon = bag.bagItemId === 'szatyor_nejlon';
+  const isEros = bag.bagItemId === 'szatyor_eros';
+  const isVaszon = bag.bagItemId === 'szatyor_vaszon';
+
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(swingAngle);
+
+  const topY = handleDrop;
+  const botY = topY + bodyH;
+  const handleSpread = topHalfW * (0.62 - Math.min(0.18, wRatio * 0.15));
+
+  // 1) Peeking bottle necks/caps out of the bag opening when packed tightly
+  if (f > 0.5) {
+    const peekCount = Math.min(3, Math.max(1, Math.floor((f - 0.35) * 3.5)));
+    for (let i = 0; i < peekCount; i++) {
+      const offX = peekCount === 1 ? 0 : (i - (peekCount - 1) * 0.5) * topHalfW * 0.52;
+      const tilt = (i - 1) * 0.18;
+      const bottleCol = i % 3 === 0 ? '#38bdf8' : i % 3 === 1 ? '#4ade80' : '#cbd5e1';
+      ctx.save();
+      ctx.translate(offX, topY + drawH * 0.008);
+      ctx.rotate(tilt);
+      ctx.fillStyle = bottleCol;
+      ctx.strokeStyle = '#151822';
+      ctx.lineWidth = strokeW * 0.72;
+      const nw = drawW * 0.024;
+      const nh = drawH * (0.026 + Math.min(0.022, (f - 0.5) * 0.032));
+      ctx.beginPath();
+      ctx.roundRect(-nw, -nh, nw * 2, nh + 3, nw * 0.5);
+      ctx.fill();
+      ctx.stroke();
+      // Bottle cap
+      ctx.fillStyle = i % 3 === 0 ? '#0284c7' : i % 3 === 1 ? '#b45309' : '#64748b';
+      ctx.fillRect(-nw * 0.9, -nh - drawH * 0.008, nw * 1.8, drawH * 0.01);
+      ctx.restore();
+    }
+  }
+
+  // 2) Stretched handles from palm down to bag rim
+  ctx.save();
+  const handleCol = isVaszon
+    ? '#1d4ed8'
+    : isEros
+    ? '#facc15'
+    : 'rgba(238, 244, 255, 0.92)';
+  ctx.strokeStyle = '#151822';
+  ctx.lineWidth = Math.max(3.2, drawW * (isVaszon ? 0.036 : 0.03 - wRatio * 0.008) + strokeW * 1.35);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-handleSpread, topY + 2);
+  ctx.quadraticCurveTo(-handleSpread * 0.45, topY * 0.35, -drawW * 0.014, 0);
+  ctx.moveTo(handleSpread, topY + 2);
+  ctx.quadraticCurveTo(handleSpread * 0.45, topY * 0.35, drawW * 0.014, 0);
+  ctx.stroke();
+
+  ctx.strokeStyle = handleCol;
+  ctx.lineWidth = Math.max(1.8, drawW * (isVaszon ? 0.026 : 0.02 - wRatio * 0.007));
+  ctx.beginPath();
+  ctx.moveTo(-handleSpread, topY + 2);
+  ctx.quadraticCurveTo(-handleSpread * 0.45, topY * 0.35, -drawW * 0.014, 0);
+  ctx.moveTo(handleSpread, topY + 2);
+  ctx.quadraticCurveTo(handleSpread * 0.45, topY * 0.35, drawW * 0.014, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3) Build dynamic bulging bag body silhouette
+  const buildBodyPath = () => {
+    const lBump = f > 0.25 ? bulge * 0.14 : 0;
+    const rBump = f > 0.35 ? bulge * 0.18 : 0;
+    ctx.beginPath();
+    ctx.moveTo(-topHalfW, topY);
+    ctx.quadraticCurveTo(0, topY + drawH * (0.014 + wRatio * 0.01), topHalfW, topY);
+    ctx.bezierCurveTo(
+      topHalfW + bulge * 0.55 + rBump,
+      topY + bodyH * 0.34,
+      halfW + bulge,
+      topY + bodyH * 0.72,
+      halfW * 0.76,
+      botY - sag * 0.35
+    );
+    ctx.quadraticCurveTo(0, botY + sag, -halfW * 0.76, botY - sag * 0.35);
+    ctx.bezierCurveTo(
+      -halfW - bulge,
+      topY + bodyH * 0.72,
+      -topHalfW - bulge * 0.55 - lBump,
+      topY + bodyH * 0.34,
+      -topHalfW,
+      topY
+    );
+    ctx.closePath();
+  };
+
+  // Base fill
+  buildBodyPath();
+  if (isNejlon) {
+    ctx.fillStyle = f > 0.2 ? 'rgba(232, 240, 252, 0.94)' : 'rgba(241, 246, 255, 0.85)';
+  } else if (isEros) {
+    ctx.fillStyle = '#facc15';
+  } else {
+    ctx.fillStyle = '#f3f1eb';
+  }
+  ctx.fill();
+
+  // Interior clip for stripes, weave, internal bottle lump silhouettes & shading
+  ctx.save();
+  buildBodyPath();
+  ctx.clip();
+
+  // Subtle internal object shadows showing packed bottles/cans pressing through translucent plastic
+  if (f > 0.15) {
+    const lumpAlpha = isNejlon ? Math.min(0.28, 0.1 + f * 0.14) : Math.min(0.16, 0.06 + f * 0.08);
+    ctx.fillStyle = `rgba(30, 58, 95, ${lumpAlpha})`;
+    const lumps = Math.min(4, Math.max(1, bag.itemCount));
+    for (let i = 0; i < lumps; i++) {
+      const lx = lumps === 1 ? 0 : ((i / Math.max(1, lumps - 1)) - 0.5) * halfW * 1.15;
+      const ly = topY + bodyH * (0.64 + (i % 2) * 0.12);
+      const rx = halfW * (0.3 + f * 0.12);
+      const ry = bodyH * 0.24;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, rx, ry, (i % 2 === 0 ? -0.18 : 0.22), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (isNejlon) {
+    // Classic translucent Hungarian grocery bag blue stripes
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.72)';
+    ctx.fillRect(-halfW * 0.86, topY, halfW * 0.2, bodyH + sag + 4);
+    ctx.fillRect(halfW * 0.66, topY, halfW * 0.2, bodyH + sag + 4);
+  } else if (isEros) {
+    // Strong reklam bag bold red stripes + logo bar
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-halfW - bulge, topY + bodyH * 0.36, (halfW + bulge) * 2, bodyH * 0.13);
+    ctx.fillStyle = '#1e293b';
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(-halfW * 0.55, topY + bodyH * 0.56, halfW * 1.1, bodyH * 0.11);
+    ctx.globalAlpha = 1;
+  } else if (isVaszon) {
+    // Iconic checkered blue-red-white "kockás" shopping bag weave
+    const step = Math.max(4, drawW * 0.044);
+    ctx.fillStyle = 'rgba(29, 78, 216, 0.58)';
+    for (let x = -halfW - bulge; x < halfW + bulge; x += step * 2) {
+      ctx.fillRect(x, topY, step, bodyH + sag + 6);
+    }
+    ctx.fillStyle = 'rgba(185, 28, 28, 0.52)';
+    for (let y = topY; y < botY + sag + 4; y += step * 2) {
+      ctx.fillRect(-halfW - bulge, y, (halfW + bulge) * 2, step * 0.78);
+    }
+  }
+
+  // Rim shadow & side curvature shadow (makes fullness look genuinely 3D!)
+  const bodyGrad = ctx.createLinearGradient(-halfW - bulge * 0.5, topY, halfW + bulge * 0.5, botY);
+  bodyGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
+  bodyGrad.addColorStop(0.55, 'rgba(0,0,0,0)');
+  bodyGrad.addColorStop(1, 'rgba(15,23,42,0.24)');
+  ctx.fillStyle = bodyGrad;
+  ctx.fillRect(-halfW - bulge - 4, topY - 4, (halfW + bulge) * 2 + 8, bodyH + sag + 12);
+
+  // Subtle crinkle / tension stretch lines when heavy
+  if (f > 0.25 || wRatio >= 0.8) {
+    ctx.strokeStyle =
+      wRatio >= 0.85 ? 'rgba(255,255,255,0.78)' : 'rgba(255,255,255,0.48)';
+    ctx.lineWidth = Math.max(1, strokeW * 0.52);
+    ctx.beginPath();
+    ctx.moveTo(-handleSpread * 0.85, topY + 2);
+    ctx.lineTo(-halfW * 0.42, topY + bodyH * (0.28 + wRatio * 0.14));
+    ctx.moveTo(handleSpread * 0.85, topY + 2);
+    ctx.lineTo(halfW * 0.36, topY + bodyH * (0.26 + wRatio * 0.14));
+    if (wRatio >= 0.85) {
+      ctx.moveTo(-halfW * 0.2, topY + bodyH * 0.15);
+      ctx.lineTo(0, topY + bodyH * 0.44);
+      ctx.moveTo(halfW * 0.18, topY + bodyH * 0.18);
+      ctx.lineTo(halfW * 0.02, topY + bodyH * 0.46);
+    }
+    ctx.stroke();
+  }
+
+  // Far-arm dimming overlay
+  if (isBehind) {
+    ctx.fillStyle = 'rgba(14, 10, 20, 0.28)';
+    ctx.fillRect(-halfW - bulge - 4, topY - 4, (halfW + bulge) * 2 + 8, bodyH + sag + 12);
+  }
+  ctx.restore();
+
+  // Crisp outer comic ink stroke
+  buildBodyPath();
+  ctx.strokeStyle = '#151822';
+  ctx.lineWidth = strokeW;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Danger rim tint when near tearing
+  if (wRatio >= 0.92) {
+    ctx.save();
+    buildBodyPath();
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+    ctx.lineWidth = strokeW * 0.55;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 // ---------- Public Entrypoint (100% Authentic Bob's Burgers Art · ZERO Duplicate Limbs!) ----------
 
 export function renderHeroDirectional(
@@ -4311,7 +4542,8 @@ export function renderHeroDirectional(
   hideGroundShadow: boolean,
   lighting: LightingOpts = {},
   gripTarget?: HeroGripTarget,
-  armPose?: HeroArmPose
+  armPose?: HeroArmPose,
+  heldBags?: HeroHeldBagsProp
 ): boolean {
   const genderKey: HeroGenderKey = app.gender === 'lány' ? 'girl' : 'boy';
   const { view, flipX } = resolveView(dir8);
@@ -4519,6 +4751,40 @@ export function renderHeroDirectional(
     ctx.restore();
   };
 
+  // Transform a normalized palm anchor through the exact same 2-bone arm transforms as drawTwoBone
+  const computePalmPos = (
+    rootPiv: Pt,
+    jointPiv: Pt,
+    palmNorm: Pt,
+    rootRot: number,
+    jointRot: number,
+    lowerSx = 1,
+    lowerSy = 1,
+    dx = 0,
+    dy = 0
+  ): { x: number; y: number } => {
+    const rpx = drawW * rootPiv[0];
+    const rpy = drawH * rootPiv[1];
+    const jpx = drawW * jointPiv[0];
+    const jpy = drawH * jointPiv[1];
+    const vx1 = (drawW * palmNorm[0] - jpx) * lowerSx;
+    const vy1 = (drawH * palmNorm[1] - jpy) * lowerSy;
+    const cj = Math.cos(jointRot);
+    const sj = Math.sin(jointRot);
+    const ex = jpx + vx1 * cj - vy1 * sj;
+    const ey = jpy + vx1 * sj + vy1 * cj;
+    const vx0 = ex - rpx;
+    const vy0 = ey - rpy;
+    const cr = Math.cos(rootRot);
+    const sr = Math.sin(rootRot);
+    return {
+      x: rpx + dx + vx0 * cr - vy0 * sr,
+      y: rpy + dy + vx0 * sr + vy0 * cr
+    };
+  };
+
+  const canRenderWorldBags = !gripTarget && !armPose && Boolean(heldBags && (heldBags.left || heldBags.right));
+
   if (view === 'east') {
     let armSwingF = isMoving ? sinW * 0.3 : Math.sin(t * 2.2 - 0.45) * 0.028;
     let armSwingB = isMoving ? -sinW * 0.3 : -Math.sin(t * 2.2 - 0.45) * 0.025;
@@ -4687,6 +4953,18 @@ export function renderHeroDirectional(
       }
     }
 
+    const nearBag = flipX ? heldBags?.left : heldBags?.right;
+    const farBag = flipX ? heldBags?.right : heldBags?.left;
+    const sidePalmNear: Pt = genderKey === 'girl' ? [0.535, 0.655] : [0.39, 0.675];
+    const sidePalmFar: Pt = genderKey === 'girl' ? [0.575, 0.655] : [0.46, 0.675];
+    const bagSwayF = isMoving ? Math.sin(walkP - 0.65) * 0.14 : Math.sin(t * 1.9 - 0.4) * 0.025;
+    const bagSwayB = isMoving ? -Math.sin(walkP - 0.65) * 0.14 : -Math.sin(t * 1.9 - 0.4) * 0.02;
+
+    if (canRenderWorldBags && farBag) {
+      const pFar = computePalmPos(rig.armRPivot, rig.elbowRPivot, sidePalmFar, armSwingB, elbowBendB);
+      drawHeldWorldBag(ctx, pFar.x, pFar.y, farBag, drawW, drawH, bagSwayB - bodyTilt * 0.7, lw, true);
+    }
+
     drawTwoBone(rig.upperArmR, rig.forearmR, rig.armRPivot, rig.elbowRPivot, armSwingB, elbowBendB);
 
     if (!isMoving) {
@@ -4721,6 +4999,11 @@ export function renderHeroDirectional(
     drawHeadFrontAccessories(ctx, drawW, drawH, lm, genderKey, view, app, t, lw / Math.sqrt(rig.headAvgSx));
     ctx.restore();
     ctx.restore();
+
+    if (canRenderWorldBags && nearBag) {
+      const pNear = computePalmPos(rig.armLPivot, rig.elbowLPivot, sidePalmNear, armSwingF, elbowBendF);
+      drawHeldWorldBag(ctx, pNear.x, pNear.y, nearBag, drawW, drawH, bagSwayF - bodyTilt * 0.7, lw, false);
+    }
 
     drawTwoBone(rig.upperArmL, rig.forearmL, rig.armLPivot, rig.elbowLPivot, armSwingF, elbowBendF);
   } else {
@@ -4791,7 +5074,50 @@ export function renderHeroDirectional(
     drawTorsoBag(ctx, drawW, drawH, lm, genderKey, view, app, lw);
     ctx.restore();
 
-    // 4) Left & right 2-bone arms with bending elbows!
+    // 4) Left & right 2-bone arms with bending elbows + held world-space bags (anatomical left/right!)
+    // Front view (south): viewer's left arm (armLPivot) is the hero's RIGHT hand!
+    // Back view (north): viewer's left arm (armLPivot) is the hero's LEFT hand!
+    const canvasLeftBag = view === 'south' ? heldBags?.right : heldBags?.left;
+    const canvasRightBag = view === 'south' ? heldBags?.left : heldBags?.right;
+    const frontPalmL: Pt =
+      genderKey === 'girl'
+        ? view === 'south'
+          ? [0.105, 0.648]
+          : [0.095, 0.67]
+        : [0.115, 0.66];
+    const frontPalmR: Pt = [1 - frontPalmL[0], frontPalmL[1]];
+    const frontSwayL = isMoving ? Math.sin(walkP - 0.55) * 0.09 : Math.sin(t * 1.9 - 0.3) * 0.02;
+    const frontSwayR = isMoving ? -Math.sin(walkP - 0.55) * 0.09 : -Math.sin(t * 1.9 - 0.3) * 0.02;
+
+    if (canRenderWorldBags && canvasLeftBag) {
+      const pL = computePalmPos(
+        rig.armLPivot,
+        rig.elbowLPivot,
+        frontPalmL,
+        armRotL,
+        elbowRotL,
+        1,
+        forearmSyL,
+        0,
+        armLiftL
+      );
+      drawHeldWorldBag(ctx, pL.x, pL.y, canvasLeftBag, drawW, drawH, frontSwayL - bodyTilt * 0.7, lw, false);
+    }
+    if (canRenderWorldBags && canvasRightBag) {
+      const pR = computePalmPos(
+        rig.armRPivot,
+        rig.elbowRPivot,
+        frontPalmR,
+        armRotR,
+        elbowRotR,
+        1,
+        forearmSyR,
+        0,
+        armLiftR
+      );
+      drawHeldWorldBag(ctx, pR.x, pR.y, canvasRightBag, drawW, drawH, frontSwayR - bodyTilt * 0.7, lw, false);
+    }
+
     drawTwoBone(
       rig.upperArmL,
       rig.forearmL,

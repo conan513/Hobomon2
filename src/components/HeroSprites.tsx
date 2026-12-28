@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { PlayerAppearance } from '../types/game';
+import { HeroHeldBagsProp, PlayerAppearance } from '../types/game';
 import { HeroDir8, toDir4 } from './hero16BitSprite';
 import {
   HeroArmPose,
@@ -28,6 +28,7 @@ export const HeroCustomSprite: React.FC<{
   season?: SeasonId;
   gripTarget?: HeroGripTarget;
   armPose?: HeroArmPose;
+  heldBags?: HeroHeldBagsProp;
 }> = ({
   appearance,
   size = 148,
@@ -42,7 +43,8 @@ export const HeroCustomSprite: React.FC<{
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
   gripTarget,
-  armPose
+  armPose,
+  heldBags
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const poseRevRef = useRef<number>(0);
@@ -83,7 +85,8 @@ export const HeroCustomSprite: React.FC<{
           season
         },
         gripTarget,
-        armPose
+        armPose,
+        heldBags
       );
       setSpritePoseKey(c, `hero|${++poseRevRef.current}`);
     };
@@ -124,7 +127,8 @@ export const HeroCustomSprite: React.FC<{
     season,
     silhouette,
     gripTarget,
-    armPose
+    armPose,
+    heldBags
   ]);
 
   const silhouetteStyle: React.CSSProperties | undefined = silhouette

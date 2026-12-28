@@ -16,6 +16,7 @@ import {
   Map as MapIcon,
   MessageSquare,
   Moon,
+  Package,
   Pause,
   Phone,
   PhoneCall,
@@ -484,6 +485,17 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
     active?: boolean;
     onClick: () => void;
   }[] = [
+    {
+      id: 'bag',
+      label: 'Táska',
+      icon: <Package className="w-[21px] h-[21px]" />,
+      gradient: 'from-amber-400 to-yellow-600',
+      active: activeTab === 'bag',
+      onClick: () => {
+        onSelectTab('bag');
+        onClose();
+      }
+    },
     {
       id: 'shop',
       label: 'Trafik',
