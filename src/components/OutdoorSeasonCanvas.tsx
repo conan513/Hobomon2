@@ -236,126 +236,102 @@ const ZONE_SEASON_GEOMETRY: Partial<Record<ZoneId, ZoneSeasonGeometry>> = {
 
   panel_parking: {
     refW: 2307,
-    groundTopY: 600,
+    groundTopY: 586,
     frontFacing: true,
-    openSky: false,
+    openSky: true,
     seamBands: [
-      // Broken natural curb snow ridges across all wide bays
-      { y: 600, x0: 0, x1: 215, thick: 12, soft: true },
-      { y: 600, x0: 365, x1: 665, thick: 12, soft: true },
-      { y: 601, x0: 728, x1: 882, thick: 10, soft: true },
-      { y: 601, x0: 1366, x1: 1556, thick: 11, soft: true },
-      { y: 601, x0: 1940, x1: 2210, thick: 12, soft: true }
+      { y: 588, x0: 108, x1: 405, thick: 10, soft: true },
+      { y: 588, x0: 1860, x1: 2307, thick: 10, soft: true }
     ],
     snowCaps: [
-      // Continuous left wing + center corrugated garage roofs
-      { pts: [[0, 338], [220, 338], [430, 338], [620, 337], [830, 337], [946, 338]], thick: 8.5, lip: 2.5, taper: 0.35 },
-      // Center-right corrugated garage roof (shifted +430px)
-      { pts: [[1460, 353], [1520, 344], [1616, 344], [1710, 344]], thick: 7.5, lip: 2.5, taper: 0.5 },
-      // Nemzeti Dohánybolt left eave, raised signboard top, and right eave
-      { pts: [[1808, 344], [1846, 344]], thick: 6.5, lip: 2, taper: 0.6 },
-      { pts: [[1846, 327], [2050, 326], [2254, 327]], thick: 7.5, lip: 2.2, taper: 0.45 },
-      { pts: [[2254, 344], [2292, 344]], thick: 6.5, lip: 2, taper: 0.6 },
-      // Tilted blue "P" parking sign top (shifted +430px)
-      { pts: [[949, 287], [970, 284], [992, 282]], thick: 6.5, lip: 2, taper: 0.85 },
-      // Wire-mesh fence top bar (shifted +430px)
-      { pts: [[1714, 372], [1764, 371], [1806, 372]], thick: 6, lip: 2, taper: 0.55 }
+      // GARÁZSOK ↑ sign top
+      { pts: [[384, 315], [446, 313]], thick: 5.5, lip: 1.5, taper: 0.7 },
+      // Nemzeti Dohánybolt roof edge
+      { pts: [[1878, 309], [2298, 309]], thick: 7.5, lip: 2, taper: 0.4 }
     ],
     snowPolys: [
-      // Left wing curb snowbank
+      // Left sidewalk corner against panel wall & iron courtyard fence
       {
-        pts: [
-          [0, 590], [68, 595], [142, 591], [224, 597], [308, 594], [380, 600],
-          [346, 616], [244, 618], [136, 622], [52, 620], [0, 626]
-        ],
-        alpha: 0.96,
+        pts: [[0, 586], [130, 584], [398, 586], [398, 606], [140, 610], [0, 612]],
+        alpha: 0.94,
         outlined: true
       },
-      // Center-left curb snowbank (shifted +430px)
+      // Foreground left corner snowbank
       {
-        pts: [
-          [430, 588], [478, 594], [538, 590], [606, 596], [674, 594], [740, 599], [804, 596], [872, 602],
-          [852, 616], [778, 614], [698, 619], [616, 615], [534, 621], [468, 620], [430, 626]
-        ],
-        alpha: 0.96,
+        pts: [[0, 694], [140, 706], [310, 728], [410, 768], [0, 768]],
+        alpha: 0.95,
         outlined: true
       },
-      // Center-right curb snowbank (shifted +430px)
+      // Foreground right corner snowbank
       {
-        pts: [
-          [1358, 598], [1408, 593], [1468, 597], [1526, 593], [1562, 600],
-          [1546, 615], [1488, 614], [1432, 619], [1374, 614], [1346, 608]
-        ],
-        alpha: 0.96,
-        outlined: true
-      },
-      // Right wing curb snowbank along base of Nemzeti Dohánybolt (clear of doorway)
-      {
-        pts: [
-          [1920, 600], [1998, 597], [2088, 600], [2188, 597], [2307, 599],
-          [2307, 620], [2184, 616], [2048, 619], [1938, 612]
-        ],
-        alpha: 0.96,
-        outlined: true
-      },
-      // Sculpted foreground sidewalk left corner snowbank
-      {
-        pts: [
-          [0, 694], [76, 700], [148, 714], [228, 718], [304, 734], [382, 744], [432, 768], [0, 768]
-        ],
-        alpha: 0.96,
-        outlined: true
-      },
-      // Sculpted foreground sidewalk right corner snowbank
-      {
-        pts: [
-          [1874, 768], [1932, 744], [2008, 734], [2088, 718], [2168, 712], [2242, 700], [2307, 694], [2307, 768]
-        ],
-        alpha: 0.96,
+        pts: [[1910, 768], [2020, 730], [2160, 706], [2307, 692], [2307, 768]],
+        alpha: 0.95,
         outlined: true
       }
     ],
-    // Exact Y-sorted vehicle & sign caps rendered AT each occluder's zIndex (shifted +430px)!
-    occluderCaps: {
-      parking_lada: [
-        { pts: [[578, 476], [606, 473], [636, 470]], thick: 6, lip: 2, taper: 0.85 },
-        { pts: [[684, 424], [742, 420], [802, 424]], thick: 8.5, lip: 2.5, taper: 0.82 },
-        { pts: [[856, 466], [906, 470], [953, 476]], thick: 6.5, lip: 2, taper: 0.86 }
-      ],
-      parking_golf: [
-        { pts: [[1072, 424], [1126, 420], [1178, 423]], thick: 8.5, lip: 2.5, taper: 0.85 },
-        { pts: [[1216, 462], [1266, 470], [1312, 478]], thick: 6.5, lip: 2, taper: 0.86 }
-      ],
-      parking_reserved_sign: [
-        { pts: [[1268, 523], [1288, 522], [1306, 523]], thick: 4.5, lip: 1.5, taper: 0.85 }
-      ],
-      parking_van: [
-        { pts: [[1436, 392], [1548, 389], [1664, 391]], thick: 10, lip: 3, taper: 0.78 },
-        { pts: [[1375, 459], [1401, 456], [1426, 453]], thick: 5.5, lip: 1.8, taper: 0.85 }
-      ]
-    },
-    occluderDust: {
-      parking_lada: [[725, 423, 18, 6], [898, 468, 16, 5]],
-      parking_golf: [[1124, 422, 16, 6], [1260, 469, 14, 5]],
-      parking_van: [[1510, 391, 24, 7], [1610, 391, 20, 6]]
-    },
+    occluderCaps: {},
     drifts: [
-      [182, 608, 126, 16, 0.9],
-      [548, 608, 118, 16, 0.9],
-      [888, 608, 108, 14, 0.8],
-      [1426, 608, 114, 15, 0.9],
-      [1706, 608, 116, 16, 1.0],
-      [2120, 608, 134, 16, 1.0],
-      [166, 738, 158, 26, 1.1],
-      [2138, 736, 162, 26, 1.1]
+      [180, 598, 120, 14, 0.85],
+      [1810, 596, 110, 14, 0.85],
+      [180, 742, 160, 22, 1.0],
+      [2120, 740, 160, 22, 1.0]
     ],
-    // Keep petals/leaves focused on the sidewalk + edge curb + open garage bays & asphalt gaps (stop before trafik booth)
     scatterZones: [
-      [0, 604, 2307, 764, 1.0],
-      [0, 520, 575, 602, 0.55],
-      [955, 520, 1046, 602, 0.55],
-      [1325, 520, 1386, 602, 0.5],
-      [1685, 520, 1800, 602, 0.55]
+      [0, 590, 2307, 764, 1.0],
+      [410, 440, 760, 588, 0.55]
+    ]
+  },
+
+  panel_garages: {
+    refW: 1376,
+    groundTopY: 430,
+    frontFacing: true,
+    openSky: true,
+    seamBands: [
+      { y: 706, x0: 0, x1: 1376, thick: 9, soft: true }
+    ],
+    snowCaps: [
+      // Left garage parapet receding in 1-point perspective
+      { pts: [[17, 0], [263, 120], [441, 212], [563, 286]], thick: 8.0, lip: 2.2, taper: 0.55 },
+      // Right garage parapet receding in 1-point perspective
+      { pts: [[1359, 0], [1113, 120], [935, 212], [813, 286]], thick: 8.0, lip: 2.2, taper: 0.55 },
+      // Distant chain-link back fence top rail
+      { pts: [[563, 354], [689, 354], [813, 354]], thick: 4.5, lip: 1.5, taper: 0.65 }
+    ],
+    snowPolys: [
+      // Left & right foreground curb snowbanks
+      {
+        pts: [[0, 690], [110, 696], [190, 710], [0, 716]],
+        alpha: 0.94,
+        outlined: true
+      },
+      {
+        pts: [[1186, 710], [1266, 696], [1376, 690], [1376, 716]],
+        alpha: 0.94,
+        outlined: true
+      },
+      {
+        pts: [[0, 730], [120, 742], [225, 768], [0, 768]],
+        alpha: 0.95,
+        outlined: true
+      },
+      {
+        pts: [[1150, 768], [1255, 742], [1376, 730], [1376, 768]],
+        alpha: 0.95,
+        outlined: true
+      }
+    ],
+    occluderCaps: {},
+    drifts: [
+      [185, 690, 120, 14, 0.85],
+      [1190, 690, 120, 14, 0.85],
+      [120, 750, 130, 18, 1.0],
+      [1255, 748, 130, 18, 1.0]
+    ],
+    scatterZones: [
+      [0, 698, 1376, 764, 1.0],
+      [315, 520, 1060, 698, 0.65],
+      [515, 420, 865, 520, 0.45]
     ]
   },
 

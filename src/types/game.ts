@@ -348,6 +348,8 @@ export type ZoneId =
   | 'panel_courtyard'
   | 'panel_storage'
   | 'panel_parking'
+  | 'panel_garages'
+  | 'panel_garage4'
   | 'panel_trafik'
   | 'panel_playground'
   | 'blaha'
@@ -394,6 +396,7 @@ export interface MapNpc {
   dialogue: string[];
   healsParty?: boolean;
   opensShop?: boolean;
+  opensPawnShop?: boolean;
   givesGiftItem?: { itemId: string; count: number; flagId: string };
   trainerTeam?: { speciesId: string; level: number; isShiny?: boolean }[];
   rewardForint?: number;

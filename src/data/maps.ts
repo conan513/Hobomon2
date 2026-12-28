@@ -637,14 +637,14 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   panel_parking: {
     id: 'panel_parking',
     name: 'Lakótelepi Parkoló',
-    subtitle: 'Garage-sor, olajfoltok, rozsdás Lada és „Foglalt hely” tábla',
+    subtitle: 'Udvari vaskerítés balra, út fel a garázsközbe, Lada, Golf, furgon és trafik',
     recommendedLevels: 'Lv. 2–4',
     ambientTheme: 'urban',
-    // Seamless 27x11 side-scrolling parking lot (2307x768, panel_parking_trafik.jpg):
-    // Open west sidewalk A (0,8-9) returning to panel_courtyard;
-    // Row 6: walkable lane BEHIND the parked Lada, Golf, and white van (0..20); cols 21-26 Nemzeti Dohánybolt
-    // Row 7: parked cars (Lada 7-10, Golf 13-14, Van 17-20) + trafik kiosk (21-26) with door N at col 24
-    // Rows 8-10: open concrete foreground sidewalk
+    // 27x11 wide scrolling panorama (2307x768, panel_parking_wide_new.jpg):
+    // Left (cols 0-4): panelház #12 corner & barred iron courtyard fence returning west A (0,8-9) -> panel_courtyard
+    // Left-mid (cols 5-7): open asphalt road leading UP/NORTH to panel_garages (NNN at row 6)
+    // Mid-right (cols 8-20): rusty Lada, P sign, green Golf, white van, bollard, tires & REpont kiosk gap
+    // Right (cols 22-26): Nemzeti Dohánybolt doorway E (25,8 & 26,8) -> panel_trafik
     grid: [
       '###########################',
       '###########################',
@@ -652,10 +652,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '###########################',
       '###########################',
-      '.....................######',
-      '.......####..##..#######N##',
-      'A...................##....#',
-      'A.........................#',
+      '#####NNN###################',
+      '#####...###################',
+      'A........................EE',
+      'A..........................',
       '##.......................##'
     ],
     portals: [
@@ -668,6 +668,13 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       },
       {
         direction: 'north',
+        targetZone: 'panel_garages',
+        targetX: 8,
+        targetY: 9,
+        label: 'Fel: Garázssor (kétoldali köz)'
+      },
+      {
+        direction: 'east',
         targetZone: 'panel_trafik',
         targetX: 2,
         targetY: 9,
@@ -685,26 +692,26 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'parking_pigeon_1',
         name: 'Parkolóőr Laci-Galamb',
         role: 'Térfelügyelő · Foglalt hely',
-        x: 14,
-        y: 8,
+        x: 15,
+        y: 9,
         spriteVariant: 'pigeon',
         activeWindows: [{ startHour: 6, endHour: 14 }],
         dialogue: [
           '„Gúú! Látod azt a zöld kocsit a ‘Foglalt hely’ tábla mögött? Reggel óta ferdén áll.”',
-          '„A fehér furgon meg már a múlt tél óta nem mozdult, de a rozsdája naponta növekszik!”'
+          '„A garázsokat most fent találod — csak kövesd az utat felfele a GARÁZSOK tábla mellett!”'
         ]
       },
       {
         id: 'parking_mechanic_joci',
         name: 'Bütykölős Joci bá',
-        role: 'Lada-suttogó · Garázssor',
-        x: 5,
+        role: 'Lada-suttogó · Parkoló',
+        x: 11,
         y: 8,
         spriteVariant: 'villager',
         activeWindows: [{ startHour: 7, endHour: 15 }],
         dialogue: [
-          '„Csáó fiatal! Ez a sárga-kék csoda ’82-es, az alváza már főként hitből és bitumenből áll!”',
-          '„Műszakin mindig átmegy — csak mondani kell neki, hogy kedvesen nézzen.”',
+          '„Csáó fiatal! Ez a sárga-szürke csoda ’82-es, az alváza már főként hitből és bitumenből áll!”',
+          '„Ha a garázsokat keresed, menj fel a bal-közép úton a GARÁZSOK tábla mellett — a négyes ajtót megint nyitva hagyták!”',
           '„Nesze, fogadd el ezt a kis aprót, vegyél valami hideget a trafikban, ne nézegesd éhesen a rozsdát!”'
         ],
         givesGiftItem: {
@@ -718,26 +725,134 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         name: 'Furgonos Feri-Galamb',
         role: 'Törzsvendég · Fehér furgon',
         x: 19,
-        y: 8,
+        y: 9,
         spriteVariant: 'pigeon',
         activeWindows: [{ startHour: 16, endHour: 4 }],
         dialogue: [
           '„Gúú… suttogva mondom: a fehér furgon lökhárítóján néha megjelenik egy meleg lángos!”',
           '„Én nem nyúlnék hozzá csőrrel, de te úgyis mindent megkóstolsz…”'
         ]
+      }
+    ]
+  },
+  panel_garages: {
+    id: 'panel_garages',
+    name: 'Garázssor',
+    subtitle: 'Kétoldali garázs köz felfele, nyitott 4-es ajtó és olajtócsa',
+    recommendedLevels: 'Lv. 2–4',
+    ambientTheme: 'urban',
+    // 16x11 static 1-point perspective alley (1376x768, panel_garages_alley_1376.jpg):
+    // Central road flanked on BOTH left and right by receding garage rows up to the back chain-link fence.
+    // Row 10: foreground sidewalk with centered south exit DDDDDD (cols 5-10) -> panel_parking (6,8).
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '######....######',
+      '#####......E####',
+      '####........####',
+      '##............##',
+      '#....DDDDDD....#'
+    ],
+    portals: [
+      {
+        direction: 'south',
+        targetZone: 'panel_parking',
+        targetX: 6,
+        targetY: 8,
+        label: 'Le: Vissza a parkolóba'
       },
+      {
+        direction: 'east',
+        targetZone: 'panel_garage4',
+        targetX: 2,
+        targetY: 9,
+        label: 'Belépés: Éjszakai Zacis (4-es garázs)'
+      }
+    ],
+    wildTable: [
+      { speciesId: 'toltottcigis_toni', weight: 32, minLv: 2, maxLv: 4 },
+      { speciesId: 'repontos_robi', weight: 30, minLv: 2, maxLv: 3 },
+      { speciesId: 'harmonikas_huba', weight: 20, minLv: 3, maxLv: 4 },
+      { speciesId: 'szotyis_sanyi', weight: 18, minLv: 2, maxLv: 3 }
+    ],
+    npcs: [
       {
         id: 'parking_taxi_sanyi',
         name: 'Taxis Sanyi',
-        role: 'Éjszakai fuvaros · Garázssor',
-        x: 11,
+        role: 'Éjszakai fuvaros · Garázsköz',
+        x: 6,
         y: 8,
         spriteVariant: 'villager',
         activeWindows: [{ startHour: 16, endHour: 23 }],
         dialogue: [
           '„Blahára viszlek? Ott most akkora a dugó, hogy már az óra is sóhajtozik.”',
           '„Tíz éve nem változott a tarifa… csak a szorzóm, he-he.”',
-          '„Ha látod Joci bát, mondd meg neki, hogy a műszerfalamon megint kigyulladt az a karácsonyfa.”'
+          '„Ha látod Joci bát lent a parkolóban, mondd meg neki, hogy a műszerfalamon megint kigyulladt az a karácsonyfa.”'
+        ]
+      },
+      {
+        id: 'garages_pigeon_1',
+        name: 'Aknás Árpi-Galamb',
+        role: 'Őrszem · Nyitott 4-es garázs',
+        x: 10,
+        y: 8,
+        spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 6, endHour: 22 }],
+        dialogue: [
+          '„Gúú! A jobb oldali négyes garázs nappal le van lakatolva, de éjjel (22:00–05:00) kinyit a zacis!”',
+          '„Gyula mindent megvesz áron alul — ha bent maradsz reggel ötkor, kirak az ajtó elé!”'
+        ]
+      }
+    ]
+  },
+  panel_garage4: {
+    id: 'panel_garage4',
+    name: '4-es Garázs · Éjszakai Zacis',
+    subtitle: 'Csak éjjel nyitva (22:00–05:00) · Gyula mindent megvesz áron alul',
+    recommendedLevels: 'Zacis',
+    ambientTheme: 'panel',
+    // 16x11 interior (1376x768, garage4_popculture_bg_1798437463660.jpg):
+    // Left open metal garage door A (0,8-9) returning to panel_garages (11,8);
+    // Pawn counter sits on the right (cols 9-12), with live animated dealer Gyula behind it.
+    grid: [
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      '################',
+      'A.......########',
+      'A........#######',
+      '#........#######'
+    ],
+    portals: [
+      {
+        direction: 'west',
+        targetZone: 'panel_garages',
+        targetX: 11,
+        targetY: 8,
+        label: 'Vissza a garázsközbe'
+      }
+    ],
+    wildTable: [],
+    npcs: [
+      {
+        id: 'garage4_pawnkeeper',
+        name: 'Zacis Gyula',
+        role: 'Éjszakai felvásárló · 4-es garázs',
+        x: 10.35,
+        y: 8.02,
+        spriteVariant: 'shopkeeper',
+        opensPawnShop: true,
+        dialogue: [
+          '„*köhög* Pszt, tesó! Nem kérdezem honnan van — bármit átveszek kp-ban, csak áron alul.”',
+          '„Csukd be gyorsan vagy gyere beljebb, hadd maradjon bent a füst… ötkor meg húzom a rolót!”'
         ]
       }
     ]
@@ -1289,6 +1404,8 @@ export const HEAL_CHECKPOINT_LABELS: Record<ZoneId, string> = {
   panel_courtyard: 'Panelház előtti tér',
   panel_storage: 'Szemetes- és értéktároló',
   panel_parking: 'Lakótelepi parkoló',
+  panel_garages: 'Garázssor',
+  panel_garage4: '4-es garázs (Éjszakai Zacis)',
   panel_trafik: 'Nemzeti Dohánybolt (Trafik)',
   panel_playground: 'Panel előtti játszótér',
   blaha: 'Blaha Lujza Tér (Lángos-Gyógyközpont)',
@@ -1307,6 +1424,8 @@ export const ZONE_ORDER: ZoneId[] = [
   'panel_courtyard',
   'panel_storage',
   'panel_parking',
+  'panel_garages',
+  'panel_garage4',
   'panel_trafik',
   'panel_playground',
   'blaha',

@@ -219,86 +219,21 @@ export const WORLD_OCCLUDERS: Record<ZoneId, WorldOccluder[]> = {
   panel_lobby: [],
   panel_courtyard: [],
   panel_storage: [],
-  panel_parking: [
-    // Rusty beige Lada sedan (left bay, shifted +430px for 2307x768 panorama)
+  panel_parking: [],
+  panel_garages: [],
+  panel_garage4: [
+    // Wooden pawn counter desk: sits in front of Gyula (y=8.02, z≈628) but behind the hero on rows 9–10 (z>=696)
     {
-      id: 'parking_lada',
-      footY: 562,
+      id: 'garage4_counter',
+      footY: 655,
       points: [
-        [566, 514],
-        [572, 480],
-        [634, 470],
-        [684, 424],
-        [802, 424],
-        [854, 466],
-        [954, 476],
-        [958, 520],
-        [934, 534],
-        [908, 540],
-        [892, 562],
-        [854, 562],
-        [836, 536],
-        [674, 536],
-        [656, 562],
-        [618, 562],
-        [604, 534],
-        [576, 526]
-      ]
-    },
-    // Teal retro hatchback parked crookedly (center bay, shifted +430px)
-    {
-      id: 'parking_golf',
-      footY: 566,
-      points: [
-        [1042, 508],
-        [1056, 460],
-        [1074, 424],
-        [1178, 422],
-        [1216, 462],
-        [1312, 478],
-        [1322, 514],
-        [1306, 532],
-        [1276, 538],
-        [1212, 544],
-        [1188, 566],
-        [1156, 566],
-        [1138, 542],
-        [1094, 534],
-        [1072, 538],
-        [1052, 534]
-      ]
-    },
-    // Folding yellow "Foglalt hely" parking barrier sign (shifted +430px)
-    {
-      id: 'parking_reserved_sign',
-      footY: 586,
-      points: [
-        [1254, 580],
-        [1268, 523],
-        [1306, 523],
-        [1322, 580]
-      ]
-    },
-    // Weathered white delivery van (right bay, shifted +430px)
-    {
-      id: 'parking_van',
-      footY: 548,
-      points: [
-        [1366, 514],
-        [1372, 462],
-        [1426, 452],
-        [1436, 392],
-        [1664, 391],
-        [1692, 426],
-        [1692, 518],
-        [1654, 530],
-        [1620, 530],
-        [1602, 522],
-        [1496, 530],
-        [1482, 548],
-        [1444, 548],
-        [1428, 526],
-        [1376, 524]
+        [758, 438],
+        [862, 438],
+        [1018, 508],
+        [1012, 520],
+        [1004, 742],
+        [820, 742],
+        [758, 550]
       ]
     }
   ],

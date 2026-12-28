@@ -11,7 +11,7 @@ import {
 } from '../data/panelThoughts';
 import { Checkpoint, CreatureInstance, DEFAULT_FEMALE_APPEARANCE, DEFAULT_PLAYER_APPEARANCE, DroppedGroundPile, HeroHeldBagsProp, MapNpc, PendingAmbush, PendingBeggarResolution, PlayerAppearance, PlayerBackstory, TileKind, ZoneId, ZoneMap } from '../types/game';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
-import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO } from '../utils/hdAssets';
+import { OVERWORLD_BACKDROPS, PANEL_F4_WORLD_RATIO, PANEL_GARAGES_CLOSED_IMG } from '../utils/hdAssets';
 import {
   MAP_REF_W,
   MAP_REF_H,
@@ -29,7 +29,8 @@ import {
   DailyDistrictEvent,
   getActiveWorldEncounters,
   getDailyDistrictEvent,
-  getTimeBucket
+  getTimeBucket,
+  getTrafikOpenStatus
 } from '../data/worldEncounters';
 import { DailyPanelBeggar, getDailyPanelBeggars } from '../utils/panelBeggars';
 import { PanelSpotSprite } from './PanelSpotSprite';
@@ -111,6 +112,7 @@ interface OverworldMapProps {
   onClaimSecret?: (reward: PanelSecretReward) => void;
   onUpdateAppearance: (next: PlayerAppearance) => void;
   onOpenShop: () => void;
+  onOpenPawnShop?: () => void;
   onUseRepont: () => void;
   repontBagCount?: number;
   heldBags?: HeroHeldBagsProp;
@@ -191,7 +193,7 @@ function isPanelExteriorZone(z: ZoneId): boolean {
 }
 
 function isInteriorZone(z: ZoneId): boolean {
-  return z === 'room' || z === 'bathroom' || z === 'panel_trafik';
+  return z === 'room' || z === 'bathroom' || z === 'panel_trafik' || z === 'panel_garage4';
 }
 
 function isWideScrollingZone(z: ZoneId): boolean {
@@ -372,6 +374,8 @@ export const SAFE_SPAWN: Record<ZoneId, { x: number; y: number }> = {
   panel_courtyard: { x: 12, y: 8 },
   panel_storage: { x: 24, y: 9 },
   panel_parking: { x: 2, y: 9 },
+  panel_garages: { x: 8, y: 9 },
+  panel_garage4: { x: 2, y: 9 },
   panel_trafik: { x: 2, y: 9 },
   panel_playground: { x: 13, y: 6 },
   blaha: { x: 6, y: 5 },
@@ -399,6 +403,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onClaimSecret,
   onUpdateAppearance,
   onOpenShop,
+  onOpenPawnShop,
   onUseRepont,
   repontBagCount = 0,
   heldBags,
@@ -470,6 +475,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [showPigeonPc, setShowPigeonPc] = useState<boolean>(false);
   const [activeMicroEvent, setActiveMicroEvent] = useState<ActiveWorldEncounter | null>(null);
   const timeBucket = getTimeBucket(gameMinutes);
+  const isGarage4Open = timeBucket === 'ejjel';
   const effectiveDailyEvent = dailyEvent ?? getDailyDistrictEvent(gameDay);
   const activeWorldEncounters = useMemo(
     () =>
@@ -866,6 +872,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onAdvanceDialogue,
     onTriggerHealStand,
     onOpenShop,
+    onOpenPawnShop,
     onUseRepont,
     onChangeElevatorFloor,
     onPistaExitComplete,
@@ -901,6 +908,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     onAdvanceDialogue,
     onTriggerHealStand,
     onOpenShop,
+    onOpenPawnShop,
     onUseRepont,
     onChangeElevatorFloor,
     onPistaExitComplete,
@@ -912,8 +920,13 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const triggerTopicInteraction = useCallback(
     (topic: PanelThoughtTopic) => {
-      const reward = PANEL_SECRET_REWARDS[topic];
       const s = stateRef.current;
+      if (topic === 'garagesOpen4' && getTimeBucket(s.gameMinutes) !== 'ejjel') {
+        soundFx.playSelect();
+        showThought('garagesClosed4');
+        return;
+      }
+      const reward = PANEL_SECRET_REWARDS[topic];
       if (reward && s.onClaimSecret && !s.claimedGifts[reward.flagId]) {
         s.onClaimSecret(reward);
         showThought(topic, reward.foundText);
@@ -1699,7 +1712,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         soundFx.playSelect();
         s.onInteractNpc(trafikos);
       }
-    } else if (s.zoneId === 'panel_parking' && fx >= 19.0 && fx <= 22.4 && fy <= 9.85) {
+    } else if (s.zoneId === 'panel_garage4' && fx >= 5.2 && fx <= 9.5) {
+      const gyula = s.zone.npcs.find((n) => n.id === 'garage4_pawnkeeper');
+      if (gyula) {
+        soundFx.playSelect();
+        s.onInteractNpc(gyula);
+      } else if (s.onOpenPawnShop) {
+        soundFx.playSelect();
+        s.onOpenPawnShop();
+      }
+    } else if (s.zoneId === 'panel_parking' && fx >= 19.3 && fx <= 22.8 && fy <= 9.6) {
       soundFx.playSelect();
       s.onUseRepont();
     } else {
@@ -1707,6 +1729,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       const nearSecret = SECRET_SPOT_COORDS.find(
         (sp) =>
           sp.zoneId === s.zoneId &&
+          !(sp.topic === 'garagesOpen4' && getTimeBucket(s.gameMinutes) !== 'ejjel') &&
           PANEL_SECRET_REWARDS[sp.topic] &&
           !s.claimedGifts[PANEL_SECRET_REWARDS[sp.topic]!.flagId] &&
           Math.hypot(sp.x - fx, sp.y - fy) <= 2.1
@@ -1770,7 +1793,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           ? 3.1
           : isWidePanelFloor(s.zoneId)
           ? 3.35
-          : isPanelExteriorZone(s.zoneId)
+          : isPanelExteriorZone(s.zoneId) || s.zoneId === 'panel_garages'
           ? 3.4
           : MOVE_SPEED;
 
@@ -1833,7 +1856,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }
 
           const stepInterval =
-            isInteriorZone(s.zoneId) || isWidePanelFloor(s.zoneId) || isPanelExteriorZone(s.zoneId)
+            isInteriorZone(s.zoneId) ||
+            isWidePanelFloor(s.zoneId) ||
+            isPanelExteriorZone(s.zoneId) ||
+            s.zoneId === 'panel_garages'
               ? 0.34
               : 0.3;
           stepSfxAccRef.current += dt;
@@ -1962,6 +1988,33 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   s.onMovePlayer(portal.targetX, portal.targetY, 'blaha');
                   rafId = window.requestAnimationFrame(tick);
                   return;
+                }
+                if (portal.targetZone === 'panel_garage4' && getTimeBucket(s.gameMinutes) !== 'ejjel') {
+                  posRef.current.x = Math.min(posRef.current.x, 10.35);
+                  clickTargetRef.current = null;
+                  lastReportedTileRef.current = {
+                    x: Math.round(posRef.current.x),
+                    y: Math.round(posRef.current.y)
+                  };
+                  soundFx.playSelect();
+                  showThought('garagesClosed4');
+                  rafId = window.requestAnimationFrame(tick);
+                  return;
+                }
+                if (portal.targetZone === 'panel_trafik') {
+                  const trafikStatus = getTrafikOpenStatus(s.gameMinutes);
+                  if (trafikStatus !== 'open') {
+                    posRef.current.x = Math.min(posRef.current.x, 24.1);
+                    clickTargetRef.current = null;
+                    lastReportedTileRef.current = {
+                      x: Math.round(posRef.current.x),
+                      y: Math.round(posRef.current.y)
+                    };
+                    soundFx.playSelect();
+                    showThought(trafikStatus === 'lunch' ? 'trafikLunch' : 'trafikClosed');
+                    rafId = window.requestAnimationFrame(tick);
+                    return;
+                  }
                 }
                 portalLockRef.current = true;
                 clickTargetRef.current = null;
@@ -2191,7 +2244,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
         {!imgFailed && (
           <img
-            src={OVERWORLD_BACKDROPS[zoneId]}
+            src={
+              zoneId === 'panel_garages' && !isGarage4Open
+                ? PANEL_GARAGES_CLOSED_IMG
+                : OVERWORLD_BACKDROPS[zoneId]
+            }
             alt={zone.name}
             decoding="sync"
             referrerPolicy="no-referrer"
@@ -2526,6 +2583,20 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                       } else {
                         clickTargetRef.current = { x: 9, y: 8 };
                       }
+                    } else if (
+                      zoneId === 'panel_garage4' &&
+                      x >= 9 &&
+                      x <= 12 &&
+                      y >= 4 &&
+                      y <= 9
+                    ) {
+                      const gyula = zone.npcs.find((n) => n.id === 'garage4_pawnkeeper');
+                      if (gyula && Math.hypot(posRef.current.x - 8, posRef.current.y - 9) <= 2.6) {
+                        soundFx.playSelect();
+                        onInteractNpc(gyula);
+                      } else {
+                        clickTargetRef.current = { x: 8, y: 9 };
+                      }
                     } else if (walkable) {
                       clickTargetRef.current = { x, y };
                     } else {
@@ -2540,7 +2611,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     walkable ||
                     getPanelPropThought(zoneId, x, y) ||
                     (zoneId === 'room' && x >= 1 && x <= 6 && y >= 5 && y <= 8) ||
-                    (zoneId === 'panel_trafik' && x >= 8 && x <= 10 && y >= 5 && y <= 8)
+                    (zoneId === 'panel_trafik' && x >= 8 && x <= 10 && y >= 5 && y <= 8) ||
+                    (zoneId === 'panel_garage4' && x >= 9 && x <= 12 && y >= 4 && y <= 9)
                       ? 'cursor-pointer'
                       : 'cursor-default'
                   } ${isAdjacent && walkable ? 'hover:bg-amber-200/12' : ''}`}
@@ -2662,9 +2734,44 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           UDVAR
                         </span>
                       )}
-                      {zoneId === 'panel_parking' && tile === 'portal_north' && x === 24 && (
+                      {zoneId === 'panel_parking' && tile === 'portal_north' && x === 6 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)] whitespace-nowrap">
+                          GARÁZSOK
+                        </span>
+                      )}
+                      {zoneId === 'panel_parking' && tile === 'portal_east' && x === 25 && (() => {
+                        const trafikStatus = getTrafikOpenStatus(gameMinutes);
+                        return (
+                          <span
+                            className={`font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 font-bold whitespace-nowrap ${
+                              trafikStatus === 'lunch'
+                                ? 'bg-orange-500/95 border border-orange-200 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.75)]'
+                                : trafikStatus === 'closed'
+                                ? 'bg-red-600/95 border border-red-200 text-white shadow-[0_0_10px_rgba(220,38,38,0.75)]'
+                                : 'bg-amber-300 text-slate-950 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
+                            }`}
+                          >
+                            {trafikStatus === 'lunch'
+                              ? 'EBÉDSZÜNET'
+                              : trafikStatus === 'closed'
+                              ? 'ZÁRVA'
+                              : 'TRAFIK'}
+                          </span>
+                        );
+                      })()}
+                      {zoneId === 'panel_garages' && tile === 'portal_south' && x === 8 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)]">
-                          TRAFIK
+                          PARKOLÓ
+                        </span>
+                      )}
+                      {zoneId === 'panel_garages' && tile === 'portal_east' && isGarage4Open && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.85)] whitespace-nowrap">
+                          ZACIS
+                        </span>
+                      )}
+                      {zoneId === 'panel_garage4' && tile === 'portal_west' && y === 9 && (
+                        <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)] whitespace-nowrap">
+                          GARÁZSKÖZ
                         </span>
                       )}
                       {zoneId === 'panel_trafik' && tile === 'portal_west' && y === 9 && (
@@ -3028,6 +3135,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   BOLT
                 </span>
               )}
+              {!isShiftMoving && npc.opensPawnShop && (
+                <span className="font-pixel text-[10px] text-amber-100 bg-amber-950/95 border border-amber-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.8)] whitespace-nowrap">
+                  ZACIS
+                </span>
+              )}
               {(() => {
                 const isHumanoidNpc =
                   !isCartoonNpcId(npc.id) &&
@@ -3049,6 +3161,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   useClosePanelCam ||
                   isWidePanel ||
                   isPanelExteriorZone(zoneId) ||
+                  zoneId === 'panel_garages' ||
+                  zoneId === 'panel_garage4' ||
                   zoneId === 'panel_trafik';
                 return (
                   <div
@@ -3119,6 +3233,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 disableDropShadow={
                   isInteriorZone(zoneId) ||
                   isPanelExteriorZone(zoneId) ||
+                  zoneId === 'panel_garages' ||
                   isWidePanel ||
                   useClosePanelCam
                 }
@@ -3131,16 +3246,136 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         </div>
 
-        {/* Authentic 2.5D REpont kiosk seated flush on the curb line beside the Nemzeti Dohánybolt */}
+        {/* Live Nemzeti Dohánybolt facade signage: opening-hours window sticker, door flip sign, and glowing NYITVA/EBÉDSZÜNET/ZÁRVA neon */}
+        {zoneId === 'panel_parking' && (() => {
+          const trafikStatus = getTrafikOpenStatus(gameMinutes);
+          const isOpen = trafikStatus === 'open';
+          const isLunch = trafikStatus === 'lunch';
+          const doorLabel = isOpen ? 'NYITVA' : isLunch ? 'EBÉD' : 'ZÁRVA';
+          const neonLabel = isOpen ? 'NYITVA' : isLunch ? 'EBÉDSZÜNET' : 'ZÁRVA';
+          const neonHex = isOpen ? '#6ee7b7' : isLunch ? '#fcd34d' : '#f87171';
+          const neonBg = isOpen ? '#0b1f17' : isLunch ? '#261708' : '#240b0b';
+          const neonGlow = isOpen
+            ? 'rgba(52,211,153,0.92)'
+            : isLunch
+            ? 'rgba(251,191,36,0.92)'
+            : 'rgba(248,113,113,0.92)';
+          return (
+            <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 120 }}>
+              {/* Left 18+ window: crisp white-on-dark printed opening-hours vinyl decal */}
+              <svg
+                viewBox="0 0 110 74"
+                preserveAspectRatio="xMidYMid meet"
+                className="absolute drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]"
+                style={{
+                  left: '83.52%',
+                  top: '61.2%',
+                  width: '4.28%',
+                  height: '8.3%'
+                }}
+              >
+                <rect x="2" y="2" width="106" height="70" rx="3" fill="rgba(22,29,34,0.90)" stroke="rgba(235,240,245,0.78)" strokeWidth="2.5" />
+                <text x="55" y="17" textAnchor="middle" fill="#fcd34d" fontSize="11.5" fontWeight="800" fontFamily="monospace" letterSpacing="0.4">
+                  NYITVATARTÁS
+                </text>
+                <line x1="12" y1="22" x2="98" y2="22" stroke="rgba(252,211,77,0.45)" strokeWidth="1.2" />
+                <text x="55" y="38" textAnchor="middle" fill="#f8fafc" fontSize="13.5" fontWeight="700" fontFamily="monospace">
+                  06:00–12:00
+                </text>
+                <text x="55" y="53" textAnchor="middle" fill="#f8fafc" fontSize="13.5" fontWeight="700" fontFamily="monospace">
+                  13:00–19:00
+                </text>
+                <text x="55" y="66" textAnchor="middle" fill="#fdba74" fontSize="10.2" fontWeight="700" fontFamily="monospace">
+                  EBÉD: 12:00–13:00
+                </text>
+              </svg>
+
+              {/* Glass door hanging flip placard */}
+              <svg
+                viewBox="0 0 64 36"
+                preserveAspectRatio="xMidYMid meet"
+                className="absolute drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]"
+                style={{
+                  left: '91.15%',
+                  top: '58.6%',
+                  width: '1.78%',
+                  height: '3.2%'
+                }}
+              >
+                <polyline points="20,7 32,1 44,7" fill="none" stroke="rgba(226,232,240,0.85)" strokeWidth="1.8" />
+                <rect
+                  x="2"
+                  y="7"
+                  width="60"
+                  height="27"
+                  rx="2.5"
+                  fill={isOpen ? '#047857' : isLunch ? '#f59e0b' : '#b91c1c'}
+                  stroke={isOpen ? '#a7f3d0' : isLunch ? '#fef3c7' : '#fecaca'}
+                  strokeWidth="2.2"
+                />
+                <text
+                  x="32"
+                  y="25.5"
+                  textAnchor="middle"
+                  fill={isLunch ? '#0f172a' : '#ffffff'}
+                  fontSize="13"
+                  fontWeight="800"
+                  fontFamily="monospace"
+                >
+                  {doorLabel}
+                </text>
+              </svg>
+
+              {/* Right window glowing neon sign covering baked typo */}
+              <svg
+                viewBox="0 0 112 42"
+                preserveAspectRatio="xMidYMid meet"
+                className="absolute"
+                style={{
+                  left: '94.38%',
+                  top: '57.3%',
+                  width: '2.68%',
+                  height: '4.1%',
+                  filter: `drop-shadow(0 0 6px ${neonGlow})`
+                }}
+              >
+                <rect
+                  x="2.5"
+                  y="2.5"
+                  width="107"
+                  height="37"
+                  rx="4"
+                  fill={neonBg}
+                  stroke={neonHex}
+                  strokeWidth="3.2"
+                />
+                <text
+                  x="56"
+                  y="27"
+                  textAnchor="middle"
+                  fill={neonHex}
+                  fontSize={isLunch ? '15.5' : '21'}
+                  fontWeight="800"
+                  fontFamily="monospace"
+                  letterSpacing={isLunch ? '0.2' : '1.4'}
+                >
+                  {neonLabel}
+                </text>
+              </svg>
+            </div>
+          );
+        })()}
+
+        {/* Authentic 2.5D REpont kiosk seated in the curb gap between stacked tires and Nemzeti Dohánybolt */}
         {zoneId === 'panel_parking' && (
           <div
             className="absolute"
             style={{
-              left: '74.55%',
-              top: '51.8%',
-              width: '6.2%',
-              height: '26.05%',
-              zIndex: 596
+              left: '76.1%',
+              top: '47.5%',
+              width: '5.3%',
+              height: '27.0%',
+              zIndex: 550
             }}
           >
             <RepontKioskSprite
@@ -3149,7 +3384,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 onUseRepont();
               }}
               bagCount={repontBagCount}
-              isNearPlayer={playerX >= 19.0 && playerX <= 22.4 && playerY <= 9.85}
+              isNearPlayer={playerX >= 19.3 && playerX <= 22.8 && playerY <= 9.6}
               gameMinutes={gameMinutes}
               season={season}
             />
@@ -3320,6 +3555,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {/* Subtle twinkling golden pixel glints hinting at unclaimed hidden outdoor/interior secrets */}
         {SECRET_SPOT_COORDS.filter((sp) => {
           if (sp.zoneId !== zoneId) return false;
+          if (sp.topic === 'garagesOpen4' && !isGarage4Open) return false;
           const rew = PANEL_SECRET_REWARDS[sp.topic];
           return Boolean(rew && !claimedGifts[rew.flagId]);
         }).map((sp) => (

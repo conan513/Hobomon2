@@ -43,7 +43,8 @@ const BEAT_DURATION: Record<string, number> = {
   storage_lomizo_ferko: 4.6,
   parking_taxi_sanyi: 4.8,
   playground_skater_dominik: 4.4,
-  courtyard_night_karcsi: 5.2
+  courtyard_night_karcsi: 5.2,
+  garage4_pawnkeeper: 4.5
 };
 
 function bell(p: number): number {
@@ -394,6 +395,31 @@ export function computeCartoonIdleState(
         st.headTiltRad = 0.05 * env;
         st.headShiftX = 0.014 * env;
         st.steamBoost = 1.9 * env;
+      }
+      break;
+
+    case 'garage4_pawnkeeper':
+      if (beatIdx === 0) {
+        // 0: Mély láncdohányos slukk + parázs-felizzás
+        st.bodyScaleY = 1 + 0.022 * env;
+        st.bodyScaleX = 1 + 0.012 * env;
+        st.headTiltRad = -0.042 * env;
+        st.emberBoost = env;
+        st.steamBoost = 2.4 * env;
+      } else if (beatIdx === 1) {
+        // 1: Rekedt köhögés / fáradt biccentés
+        const cough = Math.max(0, Math.sin(p * Math.PI * 5)) * softBell(p);
+        st.bodyShiftY = cough * 0.014;
+        st.bodyTiltRad = 0.024 * cough;
+        st.headTiltRad = 0.065 * cough;
+        st.forceBlink = p > 0.25 && p < 0.62;
+        st.steamBoost = 1.2 * env;
+      } else {
+        // 2: Gyanakvó méregetés a szemüveg fölött
+        st.bodyShiftX = -0.012 * env;
+        st.headTiltRad = -0.03 * env;
+        st.eyeNudgeX = -0.35 * env;
+        st.steamBoost = 0.9 * env;
       }
       break;
   }

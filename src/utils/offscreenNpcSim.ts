@@ -80,13 +80,11 @@ export function pickOffscreenWalkablePoint(zoneId: ZoneId): { x: number; y: numb
     let y = 8.0 + Math.random() * 1.1;
 
     if (zoneId === 'panel_parking') {
-      if (Math.random() < 0.35) {
-        x = 1.6 + Math.random() * 18.2;
-        y = 6.08 + Math.random() * 0.36;
-      } else {
-        x = 1.8 + Math.random() * (gridW - 3.8);
-        y = 7.95 + Math.random() * 1.32;
-      }
+      x = 1.6 + Math.random() * (gridW - 3.6);
+      y = 8.05 + Math.random() * 1.15;
+    } else if (zoneId === 'panel_garages') {
+      x = 4.2 + Math.random() * 7.6;
+      y = 6.6 + Math.random() * 2.9;
     } else if (zoneId === 'panel_playground') {
       x = 2.1 + Math.random() * (gridW - 4.2);
       y = 6.2 + Math.random() * 3.05;

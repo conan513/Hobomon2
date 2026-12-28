@@ -73,6 +73,16 @@ export function getTimeBucket(gameMinutes: number): TimeBucket {
   return 'ejjel';
 }
 
+export type TrafikOpenStatus = 'open' | 'lunch' | 'closed';
+
+/** Nemzeti Dohánybolt schedule: open 06:00–12:00 and 13:00–19:00 (12h shift), lunch break 12:00–13:00. */
+export function getTrafikOpenStatus(gameMinutes: number): TrafikOpenStatus {
+  const m = ((Math.floor(gameMinutes) % 1440) + 1440) % 1440;
+  if (m >= 720 && m < 780) return 'lunch';
+  if (m >= 360 && m < 1140) return 'open';
+  return 'closed';
+}
+
 export const TIME_BUCKET_LABELS: Record<TimeBucket, string> = {
   reggel: 'Reggel',
   nappal: 'Nappal',
@@ -328,40 +338,40 @@ const ZONE_SLOTS: Partial<Record<ZoneId, CandidateSlot[]>> = {
   ],
   panel_parking: [
     {
-      id: 'pk_garages_left',
+      id: 'pk_courtyard_fence',
       x: 3,
       y: 8,
-      propTitle: 'Garázssor előtti padka',
+      propTitle: 'Udvari vaskerítés',
       cueLabel: 'Csörög',
-      propHint: 'Valaki a garázsajtó mellett hagyott egy szatyrot.',
+      propHint: 'A rács tövében egy elhagyott szatyor zörög.',
       bias: 'mystery_bag',
-      weight: 1.2
+      weight: 1.15
+    },
+    {
+      id: 'pk_garage_road',
+      x: 6,
+      y: 7,
+      propTitle: 'Garázsokhoz vezető út',
+      cueLabel: 'Zörög',
+      propHint: 'A felfele vezető út széléről fura hang jön.',
+      bias: 'battle',
+      weight: 1.35
     },
     {
       id: 'pk_lada',
-      x: 8,
+      x: 11,
       y: 8,
       propTitle: 'Rozsdás Lada mellett',
-      cueLabel: 'Zörög',
+      cueLabel: 'Pattog',
       propHint: 'A Lada motorházteteje alól fura nesz hallatszik.',
       bias: 'battle',
       weight: 1.4
     },
     {
-      id: 'pk_golf_sign',
-      x: 13,
-      y: 8,
-      propTitle: '„Foglalt hely” tábla',
-      cueLabel: 'Pattog',
-      propHint: 'Valaki nagyon őrzi ezt a parkolóhelyet.',
-      times: ['nappal', 'este', 'reggel'],
-      weight: 1.2
-    },
-    {
       id: 'pk_van',
-      x: 19,
+      x: 18,
       y: 8,
-      propTitle: 'Fehér furgon mögött',
+      propTitle: 'Fehér furgon mellett',
       cueLabel: 'Suttog',
       propHint: 'A furgon árnyékában egy gyanús alak / lény lapul.',
       times: ['este', 'ejjel'],
@@ -377,15 +387,48 @@ const ZONE_SLOTS: Partial<Record<ZoneId, CandidateSlot[]>> = {
       times: ['reggel', 'nappal', 'este', 'ejjel'],
       bias: 'beggar_tip',
       weight: 1.25
+    }
+  ],
+  panel_garages: [
+    {
+      id: 'gr_door_1',
+      x: 3,
+      y: 9,
+      propTitle: '1-es garázs raklapjai',
+      cueLabel: 'Csörög',
+      propHint: 'A falemezek mögött valaki rejtett valamit.',
+      bias: 'mystery_bag',
+      weight: 1.3
     },
     {
-      id: 'pk_back_lane',
+      id: 'gr_oil_drum',
+      x: 5,
+      y: 7,
+      propTitle: 'Olajoshordó mellett',
+      cueLabel: 'Zörög',
+      propHint: 'A rozsdás hordó mögül kaparászás hallatszik.',
+      bias: 'battle',
+      weight: 1.35
+    },
+    {
+      id: 'gr_open_4',
       x: 11,
-      y: 6,
-      propTitle: 'Autók mögötti rés',
-      cueLabel: 'Lopakszik',
-      propHint: 'A kocsik mögött át lehet osonni — de valami ott lapul.',
-      times: ['este', 'ejjel', 'reggel'],
+      y: 8,
+      propTitle: 'Nyitott 4-es garázs',
+      cueLabel: 'Suttog',
+      propHint: 'Éjjel a résnyire nyitott ajtó mögül fura zörej jön.',
+      times: ['ejjel'],
+      bias: 'battle',
+      weight: 1.5
+    },
+    {
+      id: 'gr_crate_5',
+      x: 12,
+      y: 9,
+      propTitle: '5-ös garázs ládája',
+      cueLabel: 'Pattog',
+      propHint: 'A kék műanyag láda alatt mozog valami.',
+      times: ['reggel', 'nappal', 'este', 'ejjel'],
       weight: 1.2
     }
   ],
@@ -495,6 +538,14 @@ const BASE_ZONE_POOL: Record<string, SpeciesEntry[]> = {
     { speciesId: 'kerek_krisz', weight: 20, minLv: 3, maxLv: 5 },
     { speciesId: 'aram_anti', weight: 18, minLv: 2, maxLv: 4 },
     { speciesId: 'potlo_peti', weight: 12, minLv: 3, maxLv: 5, rare: true }
+  ],
+  panel_garages: [
+    { speciesId: 'kerek_krisz', weight: 28, minLv: 2, maxLv: 4 },
+    { speciesId: 'patkany_peti', weight: 24, minLv: 2, maxLv: 4 },
+    { speciesId: 'doboz_dani', weight: 22, minLv: 2, maxLv: 4 },
+    { speciesId: 'parkolo_pista', weight: 20, minLv: 2, maxLv: 4 },
+    { speciesId: 'aram_anti', weight: 18, minLv: 3, maxLv: 5 },
+    { speciesId: 'repont_kiraly', weight: 8, minLv: 4, maxLv: 6, rare: true }
   ],
   panel_playground: [
     { speciesId: 'vereb_viki', weight: 28, minLv: 2, maxLv: 4 },

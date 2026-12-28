@@ -20,6 +20,7 @@ import {
   TitleStarterScreen
 } from './components/TitleStarterScreen';
 import { TrafikShopView } from './components/TrafikShopView';
+import { PawnShopView, getPawnItemName } from './components/PawnShopView';
 import { PanelFloorId } from './components/ElevatorSystem';
 import { CREATURE_LIST, CREATURES, createCreatureInstance } from './data/creatures';
 import { ITEMS } from './data/items';
@@ -57,7 +58,8 @@ import {
 import {
   ActiveWorldEncounter,
   getDailyDistrictEvent,
-  getTimeBucket
+  getTimeBucket,
+  getTrafikOpenStatus
 } from './data/worldEncounters';
 import {
   mergeAdjacentDroppedPiles,
@@ -219,6 +221,7 @@ export function App() {
   const [showDpad, setShowDpad] = useState<boolean>(false);
   const [showLegend, setShowLegend] = useState<boolean>(false);
   const [showMirrorEditor, setShowMirrorEditor] = useState<boolean>(false);
+  const [showPawnShop, setShowPawnShop] = useState<boolean>(false);
   const [gameMinutes, setGameMinutes] = useState<number>(() =>
     typeof existingSave?.gameMinutes === 'number'
       ? normalizeMinutes(existingSave.gameMinutes)
@@ -1446,6 +1449,23 @@ export function App() {
         }
         return;
       }
+      if (newZone === 'panel_garage4' && getTimeBucket(gameMinutes) !== 'ejjel') {
+        soundFx.playSelect();
+        setStatusBanner('A 4-es garázszacis csak éjjel van nyitva (22:00–05:00).');
+        return;
+      }
+      if (newZone === 'panel_trafik') {
+        const trafikStatus = getTrafikOpenStatus(gameMinutes);
+        if (trafikStatus !== 'open') {
+          soundFx.playSelect();
+          setStatusBanner(
+            trafikStatus === 'lunch'
+              ? 'A Nemzeti Dohánybolt ebédszüneten van (12:00–13:00).'
+              : 'A Nemzeti Dohánybolt zárva van (06:00–12:00, 13:00–19:00).'
+          );
+          return;
+        }
+      }
       const enteringRoomFromBath = zoneId === 'bathroom' && newZone === 'room' && !pigeonEventDone;
       const exitingPanelFirstTime =
         PANEL_INDOOR_ZONES.has(zoneId) && !PANEL_INDOOR_ZONES.has(newZone) && !demoEndNoticeSeen;
@@ -2070,6 +2090,9 @@ export function App() {
     if (npc.opensShop) {
       setActiveTab('shop');
     }
+    if (npc.opensPawnShop) {
+      setShowPawnShop(true);
+    }
   };
 
   const handleConsumeItem = (itemId: string) => {
@@ -2182,6 +2205,44 @@ export function App() {
     setActiveBattle(null);
     setActiveShrineId(null);
   };
+
+  const handleSellItemToPawn = (itemId: string, quantity: number, unitPrice: number) => {
+    const owned = inventory[itemId] || 0;
+    const sellQty = Math.min(owned, quantity);
+    if (sellQty <= 0) return;
+    const payout = sellQty * unitPrice;
+    soundFx.playCoin();
+    setInventoryState((prev) => removeItemFromInventoryState(prev, itemId, sellQty));
+    setForint((f) => f + payout);
+    const label = getPawnItemName(itemId);
+    setStatusBanner(`Eladtad a zacisnak: ${sellQty}x ${label} (+${payout.toLocaleString('hu-HU')} Ft)!`);
+  };
+
+  // Keep pawnshop modal closed outside garage 4 and auto-evict at closing times (05:00 / 12:00 lunch / 19:00).
+  useEffect(() => {
+    if (zoneId !== 'panel_garage4' && showPawnShop) {
+      setShowPawnShop(false);
+    }
+    if (screenMode !== 'game' || zoneTransitionRef.current) return;
+    const bucket = getTimeBucket(gameMinutes);
+    if (zoneId === 'panel_garage4' && bucket !== 'ejjel') {
+      setShowPawnShop(false);
+      transitionToZone('panel_garages', 11, 8, {
+        statusText: '05:00 — A zacis lehúzta a rolót és kirakott a 4-es garázs elé!'
+      });
+    } else if (zoneId === 'panel_trafik') {
+      const trafikStatus = getTrafikOpenStatus(gameMinutes);
+      if (trafikStatus !== 'open') {
+        if (activeTab === 'shop') setActiveTab('map');
+        transitionToZone('panel_parking', 24, 8, {
+          statusText:
+            trafikStatus === 'lunch'
+              ? '12:00 — Ebédszünet! Trafikos Pityu kizárt 13:00-ig.'
+              : '19:00 — Trafikos Pityu bezárt és kitessékelt a parkolóba!'
+        });
+      }
+    }
+  }, [zoneId, gameMinutes, screenMode, activeTab, showPawnShop]);
 
   const handleBuyItem = (itemId: string, quantity: number) => {
     const item = ITEMS[itemId];
@@ -2461,6 +2522,7 @@ export function App() {
                   );
                 }}
                 onOpenShop={() => setActiveTab('shop')}
+                onOpenPawnShop={() => setShowPawnShop(true)}
                 onUseRepont={handleUseRepont}
                 repontBagCount={getRepontTotalCount(repontBag)}
                 heldBags={heroHeldBags}
@@ -2638,6 +2700,15 @@ export function App() {
                 forint={forint}
                 inventory={inventory}
                 onBuyItem={handleBuyItem}
+              />
+            )}
+
+            {showPawnShop && zoneId === 'panel_garage4' && (
+              <PawnShopView
+                forint={forint}
+                inventory={inventory}
+                onSellItem={handleSellItemToPawn}
+                onClose={() => setShowPawnShop(false)}
               />
             )}
 

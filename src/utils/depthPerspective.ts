@@ -32,8 +32,12 @@ export const ZONE_DEPTH_PERSPECTIVE: Record<ZoneId, ZoneDepthConfig> = {
   // Panel exterior zones: calibrated individually to each backdrop's horizon, doors & prop scale
   panel_courtyard: { minFootY: 7.75, maxFootY: 10.85, scaleAtMin: 0.86, scaleAtMax: 1.03, curve: 1.04 },
   panel_storage: { minFootY: 7.75, maxFootY: 10.85, scaleAtMin: 0.86, scaleAtMax: 1.03, curve: 1.04 },
-  // Parking lot: deepest exterior lane — matches far garage doors (~20%), mid Lada (~23%), and foreground sidewalk
-  panel_parking: { minFootY: 6.45, maxFootY: 10.85, scaleAtMin: 0.62, scaleAtMax: 1.06, curve: 1.0 },
+  // Parking lot: 2307x768 scrolling panorama (courtyard fence left, upward road to garages, Lada/Golf/van, Trafik right)
+  panel_parking: { minFootY: 6.4, maxFootY: 10.6, scaleAtMin: 0.62, scaleAtMax: 1.04, curve: 1.02 },
+  // Garage alley: 2307x768 wide 1-point perspective road flanked by garages on both left and right sides
+  panel_garages: { minFootY: 6.0, maxFootY: 10.6, scaleAtMin: 0.56, scaleAtMax: 1.06, curve: 1.08 },
+  // Garage #4 pawnshop interior: tall open door on left (~72% img H), pawn counter on right
+  panel_garage4: { minFootY: 8.2, maxFootY: 10.9, scaleAtMin: 0.84, scaleAtMax: 1.06, curve: 1.04 },
   // Trafik interior: close-up 18+ door/fridge (~71% img H) tapering back to checkout counter (~54%)
   panel_trafik: { minFootY: 7.8, maxFootY: 10.85, scaleAtMin: 0.78, scaleAtMax: 1.03, curve: 1.04 },
   // Playground: yard extending behind bench (~18%) and swing set (~33%) toward back fence
@@ -132,13 +136,29 @@ export const ZONE_CHARACTER_SCALE: Record<ZoneId, ZoneCharacterScale> = {
     clueHeightPct: 135,
     bubbleLiftRows: 1.85
   },
-  // Parking: Lada ~23% img H, back garage ~20.4% -> ~20% at garages, ~26.5% beside Lada, ~33% foreground
+  // Parking: matches 2307x768 courtyard fence, upward road, parked cars & Trafik door
   panel_parking: {
-    heroHeightPct: 410,
-    npcHeightPct: 390,
-    pigeonHeightPct: 115,
-    clueHeightPct: 135,
+    heroHeightPct: 385,
+    npcHeightPct: 365,
+    pigeonHeightPct: 112,
+    clueHeightPct: 132,
     bubbleLiftRows: 1.7
+  },
+  // Garage alley: deep 1-point perspective road flanked by tall garage doors on left & right
+  panel_garages: {
+    heroHeightPct: 400,
+    npcHeightPct: 380,
+    pigeonHeightPct: 112,
+    clueHeightPct: 132,
+    bubbleLiftRows: 1.75
+  },
+  // Garage #4 night pawnshop interior: matches tall open garage door & Gyula behind counter
+  panel_garage4: {
+    heroHeightPct: 600,
+    npcHeightPct: 530,
+    pigeonHeightPct: 135,
+    clueHeightPct: 155,
+    bubbleLiftRows: 2.8
   },
   // Trafik: left 18+ door & right fridge ~71% img H -> ~58% foreground hero (~82%), Pityu ~42% behind counter
   panel_trafik: {

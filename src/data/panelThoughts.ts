@@ -55,6 +55,14 @@ export type PanelThoughtTopic =
   | 'parkingGolf'
   | 'parkingVan'
   | 'parkingTrafikFacade'
+  | 'parkingCourtyardFence'
+  // Garázssor (panel_garages)
+  | 'garagesOpen4'
+  | 'garagesClosed4'
+  | 'trafikClosed'
+  | 'trafikLunch'
+  | 'garagesOilPuddle'
+  | 'garagesJunk'
   // Játszótér (panel_playground)
   | 'playgroundSeesaw'
   | 'playgroundClimber'
@@ -137,6 +145,14 @@ export const PANEL_SECRET_REWARDS: Partial<Record<PanelThoughtTopic, PanelSecret
     foundText:
       '„A fehér furgon lökhárítóján egy fóliázott, még langyos sajtos-tejfölös lángos pihent. Biztos nem csapda! (+1 Lángos)”'
   },
+  garagesOpen4: {
+    flagId: 'secret_garages_open4',
+    forint: 250,
+    itemId: 'toltott_cigi',
+    count: 1,
+    foundText:
+      '„A nyitott 4-es garázs polcán egy régi szerszámosláda mellett 250 Ft-ot és egy gyűrött cigit találtál!”'
+  },
   playgroundSandpit: {
     flagId: 'secret_playground_sand',
     forint: 200,
@@ -187,8 +203,9 @@ export const SECRET_SPOT_COORDS: SecretSpotDef[] = [
   { zoneId: 'panel_courtyard', topic: 'courtyardCartBike', x: 6, y: 7, offsetX: 15, offsetY: -10 },
   { zoneId: 'panel_courtyard', topic: 'courtyardDumpster', x: 19, y: 7, offsetX: 10, offsetY: -18 },
   { zoneId: 'panel_storage', topic: 'storageRecycling', x: 16, y: 7, offsetX: 10, offsetY: -14 },
-  { zoneId: 'panel_parking', topic: 'parkingLada', x: 8, y: 7, offsetX: 10, offsetY: -18 },
-  { zoneId: 'panel_parking', topic: 'parkingVan', x: 18, y: 7, offsetX: -8, offsetY: -10 },
+  { zoneId: 'panel_parking', topic: 'parkingLada', x: 11, y: 7, offsetX: 8, offsetY: -22 },
+  { zoneId: 'panel_parking', topic: 'parkingVan', x: 18, y: 7, offsetX: -4, offsetY: -12 },
+  { zoneId: 'panel_garages', topic: 'garagesOpen4', x: 12, y: 7, offsetX: -6, offsetY: -10 },
   { zoneId: 'panel_playground', topic: 'playgroundSandpit', x: 11, y: 7, offsetX: 28, offsetY: 16 },
   { zoneId: 'panel_playground', topic: 'playgroundBench', x: 17, y: 7, offsetX: 12, offsetY: 18 },
   { zoneId: 'panel_trafik', topic: 'trafikLottery', x: 6, y: 6, offsetX: 18, offsetY: -22 },
@@ -458,6 +475,36 @@ export const PANEL_THOUGHT_LINES: Record<PanelThoughtTopic, string[]> = {
     '„Nemzeti Dohánybolt: belül sorsjegy, kőbányai és Trafikos Pityu filozófiája vár.”',
     '„A 18+ matrica már jobban csillog, mint a parkolóban bármelyik kocsi karosszériája.”'
   ],
+  parkingCourtyardFence: [
+    '„Pont látszik innen a 12-es panelház sarka és az udvari kerítés — innen léptünk ki az előbb.”',
+    '„A rácsok mögött csendes az udvar, fent pedig már a garázssor útja indul.”'
+  ],
+
+  // === GARÁZSSOR (panel_garages) ===
+  garagesOpen4: [
+    '„A 4-es garázs ajtaját éjjelre résnyire nyitva hagyták… bent régi gumik és poros polcok sorakoznak.”',
+    '„Valaki csak két percre ugrott el 2019-ben, azóta is úgy maradt.”'
+  ],
+  garagesClosed4: [
+    '„Nappal nehéz lakat lóg a 4-es garázson — éjjel (22:00–05:00) viszont a zacis kinyitja…”',
+    '„Zárva. Gyere vissza éjjel 22:00 után, akkor bent vár Gyula a pult mögött.”'
+  ],
+  trafikClosed: [
+    '„A Nemzeti Dohánybolt zárva van (nyitvatartás: 06:00–12:00 és 13:00–19:00). Pityu napi 12 órát tol!”',
+    '„Most zárva — ha éjjel van (22:00–05:00), a 4-es garázszacis viszont nyitva vár!”'
+  ],
+  trafikLunch: [
+    '„‚Ebédszünet 12:00–13:00’ — Pityu most tolja a rántott húsos zsemlét a pult mögött.”',
+    '„Zárva ebédszünet miatt! Gyere vissza 13:00-kor.”'
+  ],
+  garagesOilPuddle: [
+    '„Tekintélyes olajtócsa a 4-es előtt — ez már nem hiba, ez hagyomány.”',
+    '„Legalább látszik, hogy időnként tényleg járnak ki autóval.”'
+  ],
+  garagesJunk: [
+    '„Raklapok, használt gumik, rozsdás kanna, kék műanyag láda… egy komplett magyar garázskatalógus.”',
+    '„Minden garázs előtt van valami, amire ‚majd egyszer még jó lesz’.”'
+  ],
 
   // === JÁTSZÓTÉR (panel_playground) ===
   playgroundSeesaw: [
@@ -622,12 +669,17 @@ export function getPanelPropThought(
     if (x >= 21 && x <= 23 && y >= 5 && y <= 7) return 'storageCabinet';
     if (x >= 24 && x <= 25 && y >= 3 && y <= 5) return 'storagePoster';
   } else if (zoneId === 'panel_parking') {
-    if (x >= 0 && x <= 6 && y >= 4 && y <= 5) return 'parkingGarages';
-    if (x >= 7 && x <= 10 && y === 7) return 'parkingLada';
-    if (x >= 11 && x <= 12 && y >= 3 && y <= 5) return 'parkingSign';
-    if (x >= 12 && x <= 14 && y === 7) return 'parkingGolf';
-    if (x >= 17 && x <= 20 && y === 7) return 'parkingVan';
-    if (x >= 21 && x <= 26 && y >= 4 && y <= 7) return 'parkingTrafikFacade';
+    if (x >= 0 && x <= 4 && y >= 5 && y <= 7) return 'parkingCourtyardFence';
+    if (x >= 4 && x <= 6 && y >= 4 && y <= 6) return 'parkingSign';
+    if (x >= 9 && x <= 12 && y >= 6 && y <= 7) return 'parkingLada';
+    if (x >= 13 && x <= 16 && y >= 6 && y <= 7) return 'parkingGolf';
+    if (x >= 17 && x <= 20 && y >= 6 && y <= 7) return 'parkingVan';
+    if (x >= 22 && x <= 26 && y >= 4 && y <= 7) return 'parkingTrafikFacade';
+  } else if (zoneId === 'panel_garages') {
+    if (x >= 11 && x <= 12 && y >= 5 && y <= 7) return 'garagesOpen4';
+    if (x >= 9 && x <= 11 && y >= 7 && y <= 8) return 'garagesOilPuddle';
+    if (x >= 0 && x <= 4 && y >= 4 && y <= 7) return 'parkingGarages';
+    if (x >= 13 && x <= 15 && y >= 5 && y <= 8) return 'garagesJunk';
   } else if (zoneId === 'panel_playground') {
     if (x >= 5 && x <= 8 && y >= 4 && y <= 5) return 'playgroundClimber';
     if (x >= 14 && x <= 18 && y >= 4 && y <= 5) return 'playgroundSwing';

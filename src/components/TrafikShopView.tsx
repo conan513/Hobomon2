@@ -29,7 +29,7 @@ export const TrafikShopView: React.FC<TrafikShopViewProps> = ({
             Nemzeti Dohánybolt &amp; Italdiszkont
           </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Aprópénztől és Házi Töltött Cigitől a Zwack Unicumon át a 6 Puttonyos Tokaji Aszúig minden befogó csali kapható!
+            Nyitvatartás: 06:00–12:00, 13:00–19:00 (ebédszünet: 12:00–13:00) · Felvásárlás nincs (eladni a 4-es garázs éjszakai zacisánál tudsz!).
           </p>
         </div>
 

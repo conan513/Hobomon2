@@ -87,6 +87,7 @@ function pickRandom<T>(arr: readonly T[]): T {
 function getAllowedSides(zoneId: ZoneId): ('left' | 'right')[] {
   if (zoneId === 'panel_storage') return ['right'];
   if (zoneId === 'panel_parking') return ['left'];
+  if (zoneId === 'panel_garages') return ['left', 'right'];
   return ['left', 'right'];
 }
 
@@ -143,25 +144,7 @@ function buildPathTo(
   const spineY = zoneId === 'panel_playground' ? 8.92 : 8.58;
   const pts: Point2D[] = [];
 
-  if (zoneId === 'panel_parking') {
-    const fromBack = from.y < 7.0;
-    const toBack = to.y < 7.0;
-    const gapX = 2.0;
-    if (fromBack && !toBack) {
-      pts.push({ x: gapX, y: 6.18 }, { x: gapX, y: spineY }, { x: to.x, y: spineY }, to);
-      return pts;
-    }
-    if (!fromBack && toBack) {
-      const enterX = from.x < 0 ? 1.6 : from.x;
-      if (Math.abs(enterX - gapX) > 0.35) pts.push({ x: enterX, y: spineY });
-      pts.push({ x: gapX, y: spineY }, { x: gapX, y: 6.18 }, to);
-      return pts;
-    }
-    if (fromBack && toBack) {
-      pts.push({ x: to.x, y: 6.18 }, to);
-      return pts;
-    }
-  }
+  // panel_parking (27x11) and panel_garages (16x11) have open walkable sidewalks along spineY (and garages has a central north-south alley).
 
   const entryX = Math.max(1.2, Math.min(25.2, from.x));
   if (Math.abs(from.y - spineY) > 0.35 && inBoundsFrom) {
@@ -188,14 +171,11 @@ function pickReachablePoint(
     let y = 8.0 + Math.random() * 1.1;
 
     if (zoneId === 'panel_parking') {
-      if (Math.random() < 0.34) {
-        // Behind parked Lada / Golf / white van!
-        x = 1.6 + Math.random() * 18.2;
-        y = 6.08 + Math.random() * 0.36;
-      } else {
-        x = 1.8 + Math.random() * (gridW - 3.8);
-        y = 7.95 + Math.random() * 1.35;
-      }
+      x = 1.6 + Math.random() * (gridW - 3.6);
+      y = 8.05 + Math.random() * 1.15;
+    } else if (zoneId === 'panel_garages') {
+      x = 4.2 + Math.random() * 7.6;
+      y = 6.6 + Math.random() * 2.9;
     } else if (zoneId === 'panel_playground') {
       x = 2.1 + Math.random() * (gridW - 4.2);
       y = 6.2 + Math.random() * 3.1;

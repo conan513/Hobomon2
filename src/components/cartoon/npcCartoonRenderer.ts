@@ -30,7 +30,8 @@ export type CartoonNpcId =
   | 'storage_lomizo_ferko'
   | 'parking_taxi_sanyi'
   | 'playground_skater_dominik'
-  | 'courtyard_night_karcsi';
+  | 'courtyard_night_karcsi'
+  | 'garage4_pawnkeeper';
 
 export interface CartoonNpcLightingOpts {
   applyWorldLighting?: boolean;
@@ -315,6 +316,24 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
       { cx: 0.621, cy: 0.230, rx: 0.017, ry: 0.011, pupilR: 0.0042 }
     ],
     skinFallback: '#e5a988',
+    scaleAdjust: 1.0
+  },
+  garage4_pawnkeeper: {
+    id: 'garage4_pawnkeeper',
+    imageUrl: '/src/assets/images/npc_gyula_smoker_1798437999383.jpg',
+    nativeFacing: 'left',
+    groundY: 0.965,
+    feetX: [0.410, 0.542],
+    neckPivot: { x: 0.508, y: 0.302 },
+    headBox: { x0: 0.36, x1: 0.66, y0: 0.04, cutY: 0.312 },
+    neckCap: { rx: 0.056, ry: 0.038 },
+    eyes: [
+      { cx: 0.4424, cy: 0.1807, rx: 0.015, ry: 0.008, pupilR: 0.0038 },
+      { cx: 0.5078, cy: 0.1816, rx: 0.016, ry: 0.008, pupilR: 0.0040 }
+    ],
+    skinFallback: '#d89b7e',
+    steamOrigin: { x: 0.4092, y: 0.2686, kind: 'smoke' },
+    emberTip: { x: 0.4092, y: 0.2686 },
     scaleAdjust: 1.0
   }
 };

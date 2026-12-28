@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ZoneId } from '../types/game';
+import { getTimeBucket, getTrafikOpenStatus } from '../data/worldEncounters';
 import { BEDROOM_WINDOW_DAY_IMG, ZONE_LIGHTING } from '../utils/hdAssets';
 import { getSpritePoseKey } from '../utils/spriteCache';
 import {
@@ -234,6 +235,198 @@ function getGlowSprite(colorCsv: string, size: 24 | 64 = 24): HTMLCanvasElement 
   }
   GLOW_SPRITE_CACHE.set(key, c);
   return c;
+}
+
+/**
+ * Warm tungsten light spilling out of the open right-side garage #4 doorway (night pawnshop, 22:00–05:00)
+ * onto the concrete apron, asphalt, and open door leaf. Coordinates match panel_garages_alley_1376.jpg.
+ */
+function drawGarage4NightSpill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  t: number,
+  prefersReduced: boolean
+): void {
+  const flicker = prefersReduced
+    ? 1
+    : 0.95 + Math.sin(t * 2.7) * 0.035 + (Math.sin(t * 15.1) > 0.95 ? -0.05 : 0);
+
+  const px = (nx: number) => nx * w;
+  const py = (ny: number) => ny * h;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. Interior doorway warm tungsten glow (keeps shelves & tires readable behind warm air)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(px(0.7238), py(0.4349));
+  ctx.lineTo(px(0.7558), py(0.4193));
+  ctx.lineTo(px(0.7558), py(0.6615));
+  ctx.lineTo(px(0.7238), py(0.6458));
+  ctx.closePath();
+  ctx.clip();
+
+  const innerGrad = ctx.createLinearGradient(px(0.755), py(0.425), px(0.724), py(0.655));
+  innerGrad.addColorStop(0, `rgba(255, 222, 146, ${(0.56 * flicker).toFixed(3)})`);
+  innerGrad.addColorStop(0.42, `rgba(255, 180, 84, ${(0.44 * flicker).toFixed(3)})`);
+  innerGrad.addColorStop(0.78, `rgba(242, 146, 58, ${(0.28 * flicker).toFixed(3)})`);
+  innerGrad.addColorStop(1, `rgba(224, 122, 42, ${(0.18 * flicker).toFixed(3)})`);
+  ctx.fillStyle = innerGrad;
+  ctx.fillRect(px(0.722), py(0.418), px(0.036), py(0.246));
+
+  // Warm bulb hotspot peeking from deeper inside the ceiling
+  const bulbR = Math.max(24, w * 0.042);
+  ctx.globalAlpha = 0.62 * flicker;
+  ctx.drawImage(getGlowSprite('255, 232, 168', 64), px(0.744) - bulbR, py(0.468) - bulbR, bulbR * 2, bulbR * 2);
+  ctx.restore();
+
+  // 2. Ground spill trapezoid stretching from threshold across concrete apron onto asphalt
+  const floorGrad = ctx.createLinearGradient(px(0.744), py(0.646), px(0.628), py(0.785));
+  floorGrad.addColorStop(0, `rgba(255, 204, 114, ${(0.46 * flicker).toFixed(3)})`);
+  floorGrad.addColorStop(0.32, `rgba(255, 174, 82, ${(0.28 * flicker).toFixed(3)})`);
+  floorGrad.addColorStop(0.68, `rgba(242, 142, 56, ${(0.11 * flicker).toFixed(3)})`);
+  floorGrad.addColorStop(1, 'rgba(235, 128, 46, 0)');
+  ctx.fillStyle = floorGrad;
+  ctx.beginPath();
+  ctx.moveTo(px(0.7235), py(0.6455));
+  ctx.lineTo(px(0.7575), py(0.6625));
+  ctx.lineTo(px(0.728), py(0.748));
+  ctx.lineTo(px(0.678), py(0.808));
+  ctx.lineTo(px(0.578), py(0.752));
+  ctx.lineTo(px(0.648), py(0.692));
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Soft volumetric mist wedge drifting out of the upper doorway into the night air
+  const beamGrad = ctx.createLinearGradient(px(0.748), py(0.51), px(0.635), py(0.62));
+  beamGrad.addColorStop(0, `rgba(255, 198, 108, ${(0.22 * flicker).toFixed(3)})`);
+  beamGrad.addColorStop(0.5, `rgba(255, 168, 76, ${(0.09 * flicker).toFixed(3)})`);
+  beamGrad.addColorStop(1, 'rgba(255, 150, 62, 0)');
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(px(0.7238), py(0.4349));
+  ctx.lineTo(px(0.7558), py(0.4193));
+  ctx.lineTo(px(0.7558), py(0.6615));
+  ctx.lineTo(px(0.668), py(0.728));
+  ctx.lineTo(px(0.622), py(0.585));
+  ctx.closePath();
+  ctx.fill();
+
+  // 4. Warm bounce graze on inner edge of open left door wing & closed right jamb
+  const doorGraze = ctx.createLinearGradient(px(0.724), py(0.52), px(0.688), py(0.52));
+  doorGraze.addColorStop(0, `rgba(255, 194, 102, ${(0.26 * flicker).toFixed(3)})`);
+  doorGraze.addColorStop(0.55, `rgba(255, 168, 76, ${(0.08 * flicker).toFixed(3)})`);
+  doorGraze.addColorStop(1, 'rgba(255, 158, 68, 0)');
+  ctx.fillStyle = doorGraze;
+  ctx.beginPath();
+  ctx.moveTo(px(0.684), py(0.425));
+  ctx.lineTo(px(0.7238), py(0.4349));
+  ctx.lineTo(px(0.7238), py(0.6458));
+  ctx.lineTo(px(0.684), py(0.6615));
+  ctx.closePath();
+  ctx.fill();
+
+  const jambGraze = ctx.createLinearGradient(px(0.7558), py(0.52), px(0.774), py(0.52));
+  jambGraze.addColorStop(0, `rgba(255, 206, 120, ${(0.28 * flicker).toFixed(3)})`);
+  jambGraze.addColorStop(1, 'rgba(255, 172, 78, 0)');
+  ctx.fillStyle = jambGraze;
+  ctx.beginPath();
+  ctx.moveTo(px(0.7558), py(0.4193));
+  ctx.lineTo(px(0.774), py(0.414));
+  ctx.lineTo(px(0.774), py(0.668));
+  ctx.lineTo(px(0.7558), py(0.6615));
+  ctx.closePath();
+  ctx.fill();
+
+  // 5. Soft ambient golden halo tying the doorway into the cool night alley
+  const haloR = Math.max(90, h * 0.28);
+  ctx.globalAlpha = 0.34 * flicker;
+  ctx.drawImage(getGlowSprite('255, 186, 88', 64), px(0.736) - haloR, py(0.555) - haloR, haloR * 2, haloR * 2);
+
+  // Bright warm threshold strip hugging the concrete sill
+  const sillR = Math.max(26, w * 0.048);
+  ctx.globalAlpha = 0.42 * flicker;
+  ctx.drawImage(getGlowSprite('255, 214, 134', 64), px(0.736) - sillR, py(0.660) - sillR * 0.42, sillR * 2, sillR * 0.84);
+
+  // 6. Thick cigarette smoke billowing out of the upper doorway into the night alley!
+  ctx.globalCompositeOperation = 'source-over';
+  const warmSmokeSprite = getGlowSprite('232, 206, 174', 64);
+  const coolSmokeSprite = getGlowSprite('178, 192, 208', 64);
+  const puffCount = 16;
+  for (let i = 0; i < puffCount; i++) {
+    const life = prefersReduced ? (i / puffCount) : ((t * (0.20 + (i % 3) * 0.045) + i / puffCount) % 1);
+    const seed = i * 1.91;
+    // Start inside the upper/mid open doorway (0.728..0.752, 0.435..0.540), billow out left & lazily upward
+    const startX = 0.730 + (i % 4) * 0.0065;
+    const startY = 0.432 + (i % 3) * 0.042;
+    const driftX = -Math.pow(life, 0.88) * (0.145 + (i % 3) * 0.042) + Math.sin(life * 5.2 + seed) * 0.014;
+    const driftY = -Math.pow(life, 1.08) * (0.165 + (i % 4) * 0.032) + Math.cos(life * 3.8 + seed) * 0.010;
+    const rad = (0.022 + life * 0.072) * w * (0.85 + (i % 3) * 0.14);
+    const fadeIn = smoothstep(0, 0.16, life);
+    const fadeOut = 1 - smoothstep(0.46, 1, life);
+    const alpha = fadeIn * fadeOut * (0.34 - life * 0.12);
+    if (alpha <= 0.004) continue;
+    ctx.globalAlpha = alpha;
+    // Warm amber-tinted smoke near the doorway transitioning to cool night-grey smoke further out
+    ctx.drawImage(life < 0.36 ? warmSmokeSprite : coolSmokeSprite, px(startX + driftX) - rad, py(startY + driftY) - rad * 0.78, rad * 2, rad * 1.56);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Stale, layered 3 AM cigarette smoke hanging thick inside the illegal garage #4 pawnshop.
+ * Uses soft low-alpha source-over wisps & upper haze so hero and Gyula stay crisp and opaque.
+ */
+function drawGarage4SmokeHaze(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  t: number,
+  prefersReduced: boolean
+): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 1. Thick ceiling smoke bank pooling beneath the concrete slab & hanging lamps
+  const bankGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+  bankGrad.addColorStop(0, 'rgba(182, 190, 200, 0.24)');
+  bankGrad.addColorStop(0.32, 'rgba(198, 194, 184, 0.14)');
+  bankGrad.addColorStop(0.72, 'rgba(186, 192, 202, 0.05)');
+  bankGrad.addColorStop(1, 'rgba(186, 192, 202, 0)');
+  ctx.fillStyle = bankGrad;
+  ctx.fillRect(0, 0, w, h * 0.62);
+
+  // 2. Drifting smoky ribbons crossing the room horizontally
+  const warmWisp = getGlowSprite('226, 208, 182', 64);
+  const greyWisp = getGlowSprite('190, 200, 212', 64);
+  const ribbonCount = 12;
+  for (let i = 0; i < ribbonCount; i++) {
+    const speed = 0.018 + (i % 4) * 0.006;
+    const base = (i / ribbonCount);
+    const nx = prefersReduced ? base : ((base + t * speed * (i % 2 === 0 ? 1 : -0.65)) % 1.32) - 0.16;
+    const ny = 0.14 + (i % 5) * 0.105 + Math.sin(t * 0.35 + i * 1.4) * 0.024;
+    const rx = w * (0.16 + (i % 3) * 0.055);
+    const ry = h * (0.075 + (i % 3) * 0.025);
+    ctx.globalAlpha = 0.085 + (ny < 0.42 ? 0.055 : 0);
+    ctx.drawImage(i % 2 === 0 ? greyWisp : warmWisp, nx * w - rx, ny * h - ry, rx * 2, ry * 2);
+  }
+
+  // 3. Thin curling plumes drifting up near the counter desk & Gyula toward the ceiling bulb
+  for (let i = 0; i < 8; i++) {
+    const life = prefersReduced ? (i / 8) : ((t * 0.16 + i / 8) % 1);
+    const sx = 0.635 + Math.sin(life * 4.4 + i * 2.1) * 0.028 + life * 0.02;
+    const sy = 0.44 - life * 0.32;
+    const rad = (0.032 + life * 0.075) * w;
+    const alpha = smoothstep(0, 0.2, life) * (1 - smoothstep(0.55, 1, life)) * 0.14;
+    if (alpha <= 0.004) continue;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(warmWisp, sx * w - rad, sy * h - rad * 0.72, rad * 2, rad * 1.44);
+  }
+
+  ctx.restore();
 }
 
 function getVignetteCanvas(w: number, h: number, alpha: number): HTMLCanvasElement {
@@ -1211,7 +1404,6 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       const refW =
         zoneKey === 'panel_courtyard' ||
         zoneKey === 'panel_storage' ||
-        zoneKey === 'panel_parking' ||
         zoneKey === 'panel_playground'
           ? 2307
           : MAP_REF_W;
@@ -1373,12 +1565,39 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                   { xPct: 0.6883, yPct: 0.3059, radius: 175, color: '255, 198, 108', intensity: 0.42 }
                 ]
               : curZoneId === 'panel_parking'
+              ? (() => {
+                  const tStatus = getTrafikOpenStatus(minutesRef.current);
+                  const neonColor =
+                    tStatus === 'open'
+                      ? '72, 238, 152'
+                      : tStatus === 'lunch'
+                      ? '255, 190, 72'
+                      : '255, 72, 64';
+                  return [
+                    { xPct: 0.921, yPct: 0.618, radius: 95, color: '255, 212, 136', intensity: tStatus === 'open' ? 0.28 : 0.14 },
+                    { xPct: 0.957, yPct: 0.594, radius: 56, color: neonColor, intensity: 0.34 },
+                    { xPct: 0.252, yPct: 0.440, radius: 115, color: '255, 204, 128', intensity: 0.22 }
+                  ];
+                })()
+              : curZoneId === 'panel_garages'
               ? [
-                  { xPct: 0.0420, yPct: 0.3061, radius: 175, color: '255, 198, 108', intensity: 0.40 },
-                  { xPct: 0.2844, yPct: 0.3061, radius: 175, color: '255, 198, 108', intensity: 0.42 },
-                  { xPct: 0.6882, yPct: 0.3055, radius: 175, color: '255, 198, 108', intensity: 0.42 },
-                  { xPct: 0.9100, yPct: 0.3055, radius: 175, color: '255, 198, 108', intensity: 0.40 },
-                  { xPct: 0.9560, yPct: 0.5600, radius: 55, color: '255, 72, 64', intensity: 0.28 }
+                  { xPct: 0.110, yPct: 0.201, radius: 165, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.248, yPct: 0.302, radius: 125, color: '255, 198, 108', intensity: 0.38 },
+                  { xPct: 0.326, yPct: 0.358, radius: 95, color: '255, 198, 108', intensity: 0.34 },
+                  { xPct: 0.373, yPct: 0.393, radius: 72, color: '255, 198, 108', intensity: 0.28 },
+                  { xPct: 0.890, yPct: 0.201, radius: 165, color: '255, 198, 108', intensity: 0.42 },
+                  { xPct: 0.752, yPct: 0.302, radius: 125, color: '255, 198, 108', intensity: 0.38 },
+                  { xPct: 0.674, yPct: 0.358, radius: 95, color: '255, 198, 108', intensity: 0.34 },
+                  { xPct: 0.627, yPct: 0.393, radius: 72, color: '255, 198, 108', intensity: 0.28 }
+                ]
+              : curZoneId === 'panel_garage4'
+              ? [
+                  { xPct: 0.528, yPct: 0.252, radius: 78, color: '255, 200, 118', intensity: 0.16 },
+                  { xPct: 0.594, yPct: 0.500, radius: 60, color: '255, 214, 140', intensity: 0.16 },
+                  { xPct: 0.688, yPct: 0.335, radius: 64, color: '112, 232, 224', intensity: 0.12 },
+                  { xPct: 0.305, yPct: 0.165, radius: 58, color: '255, 190, 96', intensity: 0.10 },
+                  { xPct: 0.758, yPct: 0.165, radius: 58, color: '255, 190, 96', intensity: 0.10 },
+                  { xPct: 0.088, yPct: 0.455, radius: 85, color: '124, 174, 255', intensity: 0.12 }
                 ]
               : curZoneId === 'panel_trafik'
               ? [
@@ -1417,6 +1636,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
           }
           ctx.globalAlpha = 1;
           ctx.restore();
+        }
+
+        // Open garage #4 (night pawnshop) warm interior light & billowing cigarette smoke (22:00–05:00 only)
+        if (renderForeground && curZoneId === 'panel_garages' && getTimeBucket(minutesRef.current) === 'ejjel') {
+          drawGarage4NightSpill(ctx, w, h, t, prefersReduced);
+        }
+        // Thick stale 3 AM cigarette smoke haze inside garage #4 pawnshop
+        if (renderForeground && curZoneId === 'panel_garage4') {
+          drawGarage4SmokeHaze(ctx, w, h, t, prefersReduced);
         }
 
         // === 3D VOLUMETRIC WINDOW SHAFTS ===

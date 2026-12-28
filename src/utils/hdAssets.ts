@@ -24,8 +24,13 @@ import panelLobbyPanorama from '../assets/images/panel_lobby_panorama_new.jpg';
 import panelCourtyardClean from '../assets/images/panel_courtyard_wide.jpg';
 // West annex: locked trash & valuables storage (2307x768 scrolling panorama, "SZEMETES & ÉRTÉKTÁROLÓ")
 import panelStorageImg from '../assets/images/panel_storage_wide.jpg';
-// East annex: retro panelház parking lot with Nemzeti Dohánybolt booth (2307x768 scrolling panorama)
-import panelParkingImg from '../assets/images/panel_parking_trafik.jpg';
+// East annex: retro panelház parking lot (2307x768 scrolling panorama) showing courtyard fence connection, upward road to garages, cars & Nemzeti Dohánybolt
+import panelParkingImg from '../assets/images/panel_parking_wide_new.jpg';
+// North annex off parking lot: communal 2-sided panelház garage alley (1376x768 static 16:9 screen — #4 open at night, closed by day)
+import panelGaragesImg from '../assets/images/panel_garages_alley_1376.jpg';
+import panelGaragesClosedImg from '../assets/images/panel_garages_closed_day_1798436404138.jpg';
+// Interior of garage #4: underground night pawnshop ("ZACIS"), open only at night (22:00-05:00)
+import panelGarage4InteriorImg from '../assets/images/garage4_popculture_bg_1798437463660.jpg';
 // Interior of the parking lot Nemzeti Dohánybolt (1376x768)
 import panelTrafikImg from '../assets/images/panel_trafik_interior_1798208803874.jpg';
 // South plaza: classic rusty Hungarian panel playground (2307x768 scrolling panorama, "JÁTSZÓTÉR") leading to Blaha Lujza Tér
@@ -39,6 +44,7 @@ import { ZoneId } from '../types/game';
 
 export const TITLE_BANNER_IMG = titleBanner;
 export const BEDROOM_WINDOW_DAY_IMG = bedroomWindowDay;
+export const PANEL_GARAGES_CLOSED_IMG = panelGaragesClosedImg;
 export const PANEL_F4_WORLD_RATIO = 2307 / 1376; // 1.6766x viewport width (27x11 corridor)
 
 export const PANEL_INTRO_BACKDROPS = {
@@ -69,6 +75,8 @@ export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   panel_courtyard: panelCourtyardClean,
   panel_storage: panelStorageImg,
   panel_parking: panelParkingImg,
+  panel_garages: panelGaragesImg,
+  panel_garage4: panelGarage4InteriorImg,
   panel_trafik: panelTrafikImg,
   panel_playground: panelPlaygroundImg,
   blaha: topdownBlaha,

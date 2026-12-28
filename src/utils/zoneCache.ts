@@ -1,6 +1,6 @@
 import { ZONES } from '../data/maps';
 import { ZoneId } from '../types/game';
-import { BEDROOM_WINDOW_DAY_IMG, OVERWORLD_BACKDROPS } from './hdAssets';
+import { BEDROOM_WINDOW_DAY_IMG, OVERWORLD_BACKDROPS, PANEL_GARAGES_CLOSED_IMG } from './hdAssets';
 import { PANEL_FLOOR_IDS, isPanelFloorId } from '../components/ElevatorSystem';
 
 export interface ZoneTransitionMeta {
@@ -54,7 +54,17 @@ const ZONE_TRANSITION_META: Record<ZoneId, ZoneTransitionMeta> = {
   panel_parking: {
     code: 'PARKOLÓ',
     title: 'LAKÓTELEPI PARKOLÓ',
-    subtitle: 'Garage-sor, olajfoltok és foglalt helyek'
+    subtitle: 'Udvari kerítés, út fel a garázsokhoz és trafik'
+  },
+  panel_garages: {
+    code: 'GARÁZSOK',
+    title: 'GARÁZSSOR',
+    subtitle: 'Kétoldali garázs köz, olajtócsa és 4-es garázs'
+  },
+  panel_garage4: {
+    code: 'ZACIS',
+    title: '4-ES GARÁZS · ZACIS',
+    subtitle: 'Csak éjjel nyitva (22:00–05:00) · Mindent megvesz áron alul'
   },
   panel_trafik: {
     code: '18+ TRAFIK',
@@ -108,6 +118,9 @@ function getZoneAssetUrls(zoneId: ZoneId): string[] {
   const urls: string[] = [OVERWORLD_BACKDROPS[zoneId]];
   if (zoneId === 'room') {
     urls.push(BEDROOM_WINDOW_DAY_IMG);
+  }
+  if (zoneId === 'panel_garages') {
+    urls.push(PANEL_GARAGES_CLOSED_IMG);
   }
   return urls.filter(Boolean);
 }
