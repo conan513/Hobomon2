@@ -144,8 +144,8 @@ const activeRenderers = new Set<RegisteredRenderer>();
 
 let lastLightingFlushNow = -9999;
 let sharedRafId = 0;
-const IDLE_FRAME_INTERVAL_MS = 100; // ~10fps shared ambient update when idle
-const MIN_MOVE_FLUSH_INTERVAL_MS = 42; // ~24fps max while walking (prevents 60-144fps layout/getImageData stalls)
+const IDLE_FRAME_INTERVAL_MS = 16; // ~60fps shared ambient & shadow sync even when standing still
+const MIN_MOVE_FLUSH_INTERVAL_MS = 16; // ~60fps smooth shadow tracking while walking
 
 function tickSharedLighting(now: number): void {
   if (activeRenderers.size === 0) {
@@ -392,8 +392,8 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
     const rawW = source.width;
     const rawH = source.height;
     if (rawW <= 0 || rawH <= 0) return null;
-    // Cap silhouette readback buffer at 64px (4x fewer pixels than 128px, identical for soft cast shadows)
-    const scale = Math.min(1, 64 / Math.max(rawW, rawH));
+    // High-res cached silhouette readback (cached per poseKey so smooth cast shadows stay crisp at low cost)
+    const scale = Math.min(1, 256 / Math.max(rawW, rawH));
     const sw = Math.max(1, Math.round(rawW * scale));
     const sh = Math.max(1, Math.round(rawH * scale));
 
@@ -414,7 +414,7 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     const poseKey = getSpritePoseKey(source) ?? null;
     if (bufs.lastResult && bufs.lastResult.sw === sw && bufs.lastResult.sh === sh) {
-      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 200) {
+      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 16) {
         return bufs.lastResult;
       }
     }
@@ -434,6 +434,8 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
     const uctx = bufs.upright.getContext('2d');
     if (!rctx || !uctx) return null;
 
+    rctx.imageSmoothingEnabled = true;
+    rctx.imageSmoothingQuality = 'high';
     rctx.clearRect(0, 0, sw, sh);
     rctx.drawImage(source, 0, 0, sw, sh);
     const sd = rctx.getImageData(0, 0, sw, sh).data;
@@ -445,14 +447,20 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     let minY = sh;
     let maxY = -1;
+    const edgeLow = 120;
+    const edgeSpan = Math.max(1, SILHOUETTE_ALPHA_THRESHOLD - edgeLow);
     for (let y = 0; y < sh; y++) {
       const row = y * sw * 4;
       for (let x = 0; x < sw; x++) {
         const i = row + x * 4;
-        if (sd[i + 3] >= SILHOUETTE_ALPHA_THRESHOLD) {
-          ud[i + 3] = 255;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+        const a = sd[i + 3];
+        if (a > edgeLow) {
+          const t = Math.min(1, (a - edgeLow) / edgeSpan);
+          ud[i + 3] = Math.round(t * t * (3 - 2 * t) * 255);
+          if (a >= SILHOUETTE_ALPHA_THRESHOLD) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
         }
       }
     }
@@ -1117,12 +1125,13 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     const syncSizes = () => {
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
       if (cw <= 0 || ch <= 0) return;
-      // Cap soft foreground/vignette/glow backing buffer at 480px wide (low GPU fillrate, visually identical for soft lighting)
-      const fgScale = Math.min(1, 480 / cw);
+      // Crisp foreground/shadow backing buffer capped at 960px wide
+      const fgScale = Math.min(1, 960 / cw);
       const fw = Math.max(1, Math.round(cw * fgScale));
       const fh = Math.max(1, Math.round(ch * fgScale));
       if (canvas.width !== fw || canvas.height !== fh) { canvas.width = fw; canvas.height = fh; }
-      const scale = cw > 640 ? 0.25 : 0.4;
+      // Crisp volumetric beam & floor-shadow buffer (capped at 860px wide instead of 0.25x)
+      const scale = Math.min(1, 860 / cw);
       const bw = Math.max(1, Math.round(cw * scale)), bh = Math.max(1, Math.round(ch * scale));
       if (beamCanvas.width !== bw || beamCanvas.height !== bh) { beamCanvas.width = bw; beamCanvas.height = bh; }
       sizeRef.current = { w: cw, h: ch, bw, bh, fgScale };
@@ -1237,7 +1246,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       const minY = Math.floor(footY - 4);
       const rw = Math.max(2, Math.ceil(Math.max(ox + ow, ox + skewX * shH + ow) + 4) - minX);
       const rh = Math.max(2, Math.ceil(footY + shH + 4) - minY);
-      const sScale = Math.min(1, 140 / Math.max(rw, rh));
+      const sScale = Math.min(1, 420 / Math.max(rw, rh));
       const srw = Math.max(2, Math.ceil(rw * sScale));
       const srh = Math.max(2, Math.ceil(rh * sScale));
       ensureSize(shadowScratch, srw, srh);
@@ -1249,6 +1258,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       sctx.translate(ox - minX, footY - minY);
       sctx.transform(1, 0, skewX, 1, 0, 0);
       sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(sil.flipped, 0, 0, ow, shH);
       sctx.restore();
       sctx.globalCompositeOperation = 'source-in';
@@ -1262,6 +1272,8 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         punchOutFrontWorldOccluders(sctx, maskOpts.selfOcc, zoneIdRef.current, sizeRef.current.w, sizeRef.current.h, minX, minY);
       }
       sctx.globalCompositeOperation = 'source-over';
+      dest.imageSmoothingEnabled = true;
+      dest.imageSmoothingQuality = 'high';
       dest.drawImage(shadowScratch, 0, 0, srw, srh, minX, minY, rw, rh);
     };
 
@@ -1645,6 +1657,8 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             bctx.restore();
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(beamCanvas, 0, 0, w, h);
             ctx.restore();
 

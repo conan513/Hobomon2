@@ -339,10 +339,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
               </div>
             )}
 
-            {/* Ground Contact Shadow matching hero */}
-            <div className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-[44%] h-[9%] bg-black/42 rounded-full blur-[2px]" />
-
-            {/* Tall Crisp 16-bit Articulated Character with Real Walk Cycle */}
+            {/* High-Res Bob's Burgers-Style Articulated Character with smooth animated contact shadow */}
             <HdNpcSprite
               variant={actor.variant}
               npcId={actor.id}
@@ -350,7 +347,6 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
               dir={facing === 'right' ? 'east' : 'west'}
               isMoving={isWalking}
               fullHeight
-              disableDropShadow
             />
           </div>
         );

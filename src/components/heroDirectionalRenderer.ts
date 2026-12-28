@@ -348,7 +348,7 @@ const baseCache = new Map<string, BaseSpriteData | 'loading' | 'error'>();
 const bodyCache = new Map<string, HTMLCanvasElement>();
 const bodyClassMap = new WeakMap<HTMLCanvasElement, Uint8Array>();
 const rigCache = new Map<string, RiggedParts>();
-const MAX_BODY_CACHE = 28;
+const MAX_BODY_CACHE = 64;
 
 type Pt = [number, number];
 

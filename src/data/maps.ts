@@ -466,6 +466,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 9,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 6, endHour: 12 }],
         dialogue: [
           '„Gúú-gúú! Mi van, haver, csak nem száraz kiflicsücsök nélkül léptél ki a kapun?”',
           '„Itt ez a pad a mi teraszunk: reggel szotyi, délben morzsa, este meg figyeljük, ki dob ki üres sörösdobozt.”'
@@ -478,6 +479,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 3,
         y: 9,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 10, endHour: 16 }],
         dialogue: [
           '„A bal oldali tárolót lakatra vágták, a jobb oldali parkolóban meg mindenki két helyen áll!”',
           '„De nyugi, a ház előtti rendet én tartom fenn — némi napraforgómag ellenében.”'
@@ -490,6 +492,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 18,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 14, endHour: 21 }],
         dialogue: [
           '„Gúú! A zöld konténer mellé letették az egész tévégyűjteményt meg a visszaváltós zsákot.”',
           '„Ha nem figyelsz, egy perc múlva már a parkolóba görög a flakon!”'
@@ -502,9 +505,52 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 15,
         y: 9,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 19, endHour: 5 }],
         dialogue: [
           '„Már három éve ez a sárga bója jelzi a kátyút. Hivatalosan ideiglenes.”',
           '„Ha továbbmész lefele, a játszótéren keresztül kijutsz a Blahára!”'
+        ]
+      },
+      {
+        id: 'courtyard_jogger_attila',
+        name: 'Gyúrós Attila',
+        role: 'Magyar Edző · Reggeli kardió',
+        x: 6,
+        y: 8,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 6, endHour: 11 }],
+        dialogue: [
+          '„Tesó, a láb-nap az egy mítosz, az igazából csak a liftről szól!”',
+          '„Reggel hatkor már lemegy két csirkemell-turmix, aztán jöhet a fekvenyomás a szárítókötélen.”',
+          '„Ha nem nézed a vádlit, eskü olyan vagyok, mint egy kigyúrt panelház.”'
+        ]
+      },
+      {
+        id: 'courtyard_dog_gizi',
+        name: 'Csivavás Gizi néni',
+        role: 'VIP Kutyasétáltató · Térköz',
+        x: 16,
+        y: 8,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 10, endHour: 16 }],
+        dialogue: [
+          '„Ne merj ránézni Csipetkére, még a végén megsértődik és leharapja a bokádat!”',
+          '„A négyesből valaki megint hagyma-szagot engedett a lépcsőházba, majd a közös képviselőnél felel érte.”',
+          '„És igen, ez valódi műleopárd mellény, nem a kínai piacról — jó, ott vettem, de akciós volt.”'
+        ]
+      },
+      {
+        id: 'courtyard_night_karcsi',
+        name: 'Későesti Karcsi',
+        role: 'Kocsma-hazatérő · Éjszakai őrjárat',
+        x: 7,
+        y: 9,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 21, endHour: 5 }],
+        dialogue: [
+          '„Pszt, csendben… az asszony azt hiszi, csak lementem egy sötét kenyérért az éjjelnappaliba.”',
+          '„Ez a gyros már a harmadik lépcsőfordulóban is melegen fogja tartani a lelkemet!”',
+          '„A lépcsőházak éjjel élnek igazán — különösen akkor, ha a lift is elromlik.”'
         ]
       }
     ]
@@ -566,9 +612,24 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 19,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 20, endHour: 6 }],
         dialogue: [
           '„Gúú! Szerintem a szelektív zsák aljában hagytak valami csillogót — nézz bele nyugodtan!”',
           '„A lakatos rácsra ne is várj: a közös képviselő utoljára 2016-ban találta meg a saját kulcscsomóját.”'
+        ]
+      },
+      {
+        id: 'storage_lomizo_ferko',
+        name: 'Lomizós Ferkó',
+        role: 'Kincskereső · Lomtalanítási szakértő',
+        x: 7,
+        y: 8,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 13, endHour: 20 }],
+        dialogue: [
+          '„Nézd ezt a retró asztali lámpát! Csak a kapcsolója hiányzik, a vezetéke meg kicsit szikrázik — szinte új!”',
+          '„Ami az egyik panelben szemét, az a másikban egy fél berendezett nappali!”',
+          '„Ha találsz egy jó Videoton tévét törött képernyővel, szóljál, Ferkó átveszi.”'
         ]
       }
     ]
@@ -593,7 +654,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '.....................######',
       '.......####..##..#######N##',
-      'A.........................#',
+      'A...................##....#',
       'A.........................#',
       '##.......................##'
     ],
@@ -627,6 +688,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 14,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 6, endHour: 14 }],
         dialogue: [
           '„Gúú! Látod azt a zöld kocsit a ‘Foglalt hely’ tábla mögött? Reggel óta ferdén áll.”',
           '„A fehér furgon meg már a múlt tél óta nem mozdult, de a rozsdája naponta növekszik!”'
@@ -639,6 +701,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 5,
         y: 8,
         spriteVariant: 'villager',
+        activeWindows: [{ startHour: 7, endHour: 15 }],
         dialogue: [
           '„Csáó fiatal! Ez a sárga-kék csoda ’82-es, az alváza már főként hitből és bitumenből áll!”',
           '„Műszakin mindig átmegy — csak mondani kell neki, hogy kedvesen nézzen.”',
@@ -657,9 +720,24 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 19,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 16, endHour: 4 }],
         dialogue: [
           '„Gúú… suttogva mondom: a fehér furgon lökhárítóján néha megjelenik egy meleg lángos!”',
           '„Én nem nyúlnék hozzá csőrrel, de te úgyis mindent megkóstolsz…”'
+        ]
+      },
+      {
+        id: 'parking_taxi_sanyi',
+        name: 'Taxis Sanyi',
+        role: 'Éjszakai fuvaros · Garázssor',
+        x: 11,
+        y: 8,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 16, endHour: 23 }],
+        dialogue: [
+          '„Blahára viszlek? Ott most akkora a dugó, hogy már az óra is sóhajtozik.”',
+          '„Tíz éve nem változott a tarifa… csak a szorzóm, he-he.”',
+          '„Ha látod Joci bát, mondd meg neki, hogy a műszerfalamon megint kigyulladt az a karácsonyfa.”'
         ]
       }
     ]
@@ -765,6 +843,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 10,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 7, endHour: 13 }],
         dialogue: [
           '„Gúú! Ide lent még a hinta is úgy nyikorog, mint a hármas lépcsőház ajtaja.”',
           '„Menj nyugodtan tovább délre — ott már a Blaha Lujza Tér és a 4-6-os sínek várnak!”'
@@ -777,6 +856,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 18,
         y: 8,
         spriteVariant: 'villager',
+        activeWindows: [{ startHour: 13, endHour: 19 }],
         dialogue: [
           '„Na végre valaki köszön is! A harmadikról pontosan látom ám, ki szemetel a bokor mellé.”',
           '„Bezzeg az én időmben ez a mászóka még ragyogott — most meg jó, ha a galambok rá mernek szállni.”',
@@ -795,9 +875,24 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 6,
         y: 8,
         spriteVariant: 'pigeon',
+        activeWindows: [{ startHour: 19, endHour: 5 }],
         dialogue: [
           '„Gúú! Három éve számolom a nyomatékot, de ez a libikóka még mindig ferde marad.”',
           '„Viszont a homokozóban meg a pad alatt néha nagyon értékes apróságok csillognak!”'
+        ]
+      },
+      {
+        id: 'playground_skater_dominik',
+        name: 'Deszkás Dominik',
+        role: 'Játszótéri krúzer · Pad mögött',
+        x: 14,
+        y: 8,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 15, endHour: 22 }],
+        dialogue: [
+          '„Ja, megy a kickflip… vagyis menne, ha nem állna ki minden második betonlap öt centit.”',
+          '„A Marika néni mindig kiabál, hogy hangos a kerék, pedig ez egy csendes, rozsdás csapágy.”',
+          '„Van egy cigid vagy egy húszasod energiaitalra? Oké, akkor semmi.”'
         ]
       }
     ]
@@ -870,6 +965,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 3,
         y: 3,
         spriteVariant: 'prof',
+        activeWindows: [{ startHour: 6, endHour: 14 }],
         dialogue: [
           'Üdv a Blahán, ifjú Csövimon-mester! A macskakövön mozgó apró szélörvényes és füstös csomópontokra lépve vad utcai legendák bukkannak fel.',
           'Gyengítsd le őket harcban, majd kínáld meg őket Marék Aprópénzzel, Házi Töltött Cigivel vagy minőségi nevesített alkohollal!',
@@ -888,6 +984,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 10,
         y: 6,
         spriteVariant: 'inspector',
+        activeWindows: [{ startHour: 14, endHour: 22 }],
         dialogue: [
           'Jó napot, jegyeket, bérleteket, Csövimon-igazolványokat kérném felmutatni!',
           'Nincs lyukasztva a szakaszjegy?! Akkor bizony helyszíni párbaj következik!'
@@ -905,6 +1002,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 6,
         y: 8,
         spriteVariant: 'villager',
+        activeWindows: [{ startHour: 10, endHour: 18 }],
         dialogue: [
           'Hallottad már? Minden fajnak létezik egy ritka, teljesen más színű ★ Csillogó (Shiny) változata!',
           'Alapból is egész jó eséllyel (~8%) bukkanhat fel Shiny lény, de ha veszel a Trafikban egy Szerencsepatkó Sorsjegyet, 25%-ra ugrik az esély!'
@@ -972,6 +1070,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 6,
         y: 6,
         spriteVariant: 'inspector',
+        activeWindows: [{ startHour: 18, endHour: 4 }],
         dialogue: [
           'Állj! Közterületen történő engedély nélküli Koccintós-fogyasztás gyanúja miatt intézkedem!',
           'Lássuk, mit tud a csapatod az én hivatali egységem ellen!'
@@ -1062,6 +1161,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         x: 9,
         y: 5,
         spriteVariant: 'shopkeeper',
+        activeWindows: [{ startHour: 11, endHour: 21 }],
         dialogue: [
           'Kóstoltad már a hortobágyi dupla fokhagymás pacalt, aranyom?',
           'Ha legyőzöd a konyhai brigádomat, fizetek egy tisztességes Fütyülősre valót!'

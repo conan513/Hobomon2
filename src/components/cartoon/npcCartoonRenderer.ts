@@ -13,8 +13,24 @@ import {
   applyCharacterSurfaceFX
 } from '../../utils/characterSurfaceFX';
 import { SeasonId } from '../../utils/timeOfDay';
+import { computeCartoonIdleState, drawCartoonIdleFX } from './npcIdleAnimations';
 
-export type CartoonNpcId = 'panel_laci' | 'panel_bela' | 'panel_jani' | 'panel_pista';
+export type CartoonNpcId =
+  | 'panel_laci'
+  | 'panel_bela'
+  | 'panel_jani'
+  | 'panel_pista'
+  | 'parking_mechanic_joci'
+  | 'trafik_shopkeeper'
+  | 'playground_granny_marika'
+  | 'prof_tibi'
+  | 'lottozo_jolika'
+  | 'courtyard_jogger_attila'
+  | 'courtyard_dog_gizi'
+  | 'storage_lomizo_ferko'
+  | 'parking_taxi_sanyi'
+  | 'playground_skater_dominik'
+  | 'courtyard_night_karcsi';
 
 export interface CartoonNpcLightingOpts {
   applyWorldLighting?: boolean;
@@ -34,6 +50,8 @@ interface EyeSpot {
 interface CartoonNpcSpec {
   id: CartoonNpcId;
   imageUrl: string;
+  /** Optional horizontal 3-frame hand-drawn action sprite sheet (neon-green background). */
+  idleSheetUrl?: string;
   nativeFacing: 'left' | 'right';
   groundY: number;
   feetX: [number, number];
@@ -53,6 +71,7 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
   panel_laci: {
     id: 'panel_laci',
     imageUrl: '/src/assets/images/npc_laci_cartoon_1798266797246.jpg',
+    idleSheetUrl: '/src/assets/images/laci_idle_sheet_1798427733090.jpg',
     nativeFacing: 'left',
     groundY: 0.962,
     feetX: [0.425, 0.555],
@@ -70,6 +89,7 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
   panel_bela: {
     id: 'panel_bela',
     imageUrl: '/src/assets/images/npc_bela_cartoon_1798266799342.jpg',
+    idleSheetUrl: '/src/assets/images/bela_idle_sheet_1798427735247.jpg',
     nativeFacing: 'right',
     groundY: 0.965,
     feetX: [0.450, 0.555],
@@ -88,6 +108,7 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
   panel_jani: {
     id: 'panel_jani',
     imageUrl: '/src/assets/images/npc_jani_cartoon_1798266799140.jpg',
+    idleSheetUrl: '/src/assets/images/jani_idle_sheet_1798427735863.jpg',
     nativeFacing: 'right',
     groundY: 0.965,
     feetX: [0.452, 0.562],
@@ -104,6 +125,7 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
   panel_pista: {
     id: 'panel_pista',
     imageUrl: '/src/assets/images/npc_pista_cartoon_1798266800384.jpg',
+    idleSheetUrl: '/src/assets/images/pista_idle_sheet_1798427737952.jpg',
     nativeFacing: 'right',
     groundY: 0.975,
     feetX: [0.470, 0.575],
@@ -116,6 +138,184 @@ const CARTOON_NPC_SPECS: Record<CartoonNpcId, CartoonNpcSpec> = {
     ],
     skinFallback: '#dca280',
     scaleAdjust: 1.02
+  },
+  parking_mechanic_joci: {
+    id: 'parking_mechanic_joci',
+    imageUrl: '/src/assets/images/npc_joci_cartoon_1798426476787.jpg',
+    nativeFacing: 'left',
+    groundY: 0.961,
+    feetX: [0.406, 0.538],
+    neckPivot: { x: 0.506, y: 0.278 },
+    headBox: { x0: 0.39, x1: 0.62, y0: 0.04, cutY: 0.284 },
+    neckCap: { rx: 0.056, ry: 0.036 },
+    eyes: [
+      { cx: 0.434, cy: 0.180, rx: 0.015, ry: 0.015, pupilR: 0.0046 },
+      { cx: 0.502, cy: 0.180, rx: 0.016, ry: 0.015, pupilR: 0.0048 }
+    ],
+    skinFallback: '#e2a785',
+    scaleAdjust: 1.0
+  },
+  trafik_shopkeeper: {
+    id: 'trafik_shopkeeper',
+    imageUrl: '/src/assets/images/npc_pityu_cartoon_1798426477745.jpg',
+    nativeFacing: 'left',
+    groundY: 0.961,
+    feetX: [0.408, 0.539],
+    neckPivot: { x: 0.506, y: 0.278 },
+    headBox: { x0: 0.38, x1: 0.63, y0: 0.05, cutY: 0.284 },
+    neckCap: { rx: 0.056, ry: 0.036 },
+    eyes: [
+      { cx: 0.439, cy: 0.182, rx: 0.013, ry: 0.013, pupilR: 0.0042 },
+      { cx: 0.504, cy: 0.180, rx: 0.014, ry: 0.014, pupilR: 0.0044 }
+    ],
+    skinFallback: '#e8b392',
+    scaleAdjust: 1.0
+  },
+  playground_granny_marika: {
+    id: 'playground_granny_marika',
+    imageUrl: '/src/assets/images/npc_marika_cartoon_1798426478041.jpg',
+    nativeFacing: 'left',
+    groundY: 0.957,
+    feetX: [0.427, 0.548],
+    neckPivot: { x: 0.512, y: 0.292 },
+    headBox: { x0: 0.38, x1: 0.65, y0: 0.05, cutY: 0.298 },
+    neckCap: { rx: 0.058, ry: 0.036 },
+    eyes: [
+      { cx: 0.436, cy: 0.192, rx: 0.013, ry: 0.013, pupilR: 0.0042 },
+      { cx: 0.498, cy: 0.191, rx: 0.015, ry: 0.014, pupilR: 0.0045 }
+    ],
+    skinFallback: '#f0bfa2',
+    scaleAdjust: 0.94
+  },
+  prof_tibi: {
+    id: 'prof_tibi',
+    imageUrl: '/src/assets/images/npc_tibi_cartoon_1798426479484.jpg',
+    nativeFacing: 'left',
+    groundY: 0.957,
+    feetX: [0.408, 0.541],
+    neckPivot: { x: 0.506, y: 0.298 },
+    headBox: { x0: 0.38, x1: 0.65, y0: 0.04, cutY: 0.304 },
+    neckCap: { rx: 0.054, ry: 0.036 },
+    eyes: [
+      { cx: 0.441, cy: 0.182, rx: 0.012, ry: 0.013, pupilR: 0.0040 },
+      { cx: 0.502, cy: 0.182, rx: 0.013, ry: 0.013, pupilR: 0.0042 }
+    ],
+    skinFallback: '#e6b292',
+    scaleAdjust: 1.0
+  },
+  lottozo_jolika: {
+    id: 'lottozo_jolika',
+    imageUrl: '/src/assets/images/npc_jolika_cartoon_1798426481306.jpg',
+    nativeFacing: 'left',
+    groundY: 0.961,
+    feetX: [0.429, 0.544],
+    neckPivot: { x: 0.512, y: 0.292 },
+    headBox: { x0: 0.39, x1: 0.68, y0: 0.04, cutY: 0.298 },
+    neckCap: { rx: 0.052, ry: 0.036 },
+    eyes: [
+      { cx: 0.443, cy: 0.193, rx: 0.013, ry: 0.013, pupilR: 0.0042 },
+      { cx: 0.504, cy: 0.191, rx: 0.014, ry: 0.014, pupilR: 0.0044 }
+    ],
+    skinFallback: '#efb996',
+    scaleAdjust: 0.97
+  },
+  courtyard_jogger_attila: {
+    id: 'courtyard_jogger_attila',
+    imageUrl: '/src/assets/images/npc_attila_cartoon_1798427387931.jpg',
+    idleSheetUrl: '/src/assets/images/attila_idle_sheet_1798427738954.jpg',
+    nativeFacing: 'left',
+    groundY: 0.969,
+    feetX: [0.406, 0.548],
+    neckPivot: { x: 0.508, y: 0.252 },
+    headBox: { x0: 0.40, x1: 0.62, y0: 0.05, cutY: 0.258 },
+    neckCap: { rx: 0.054, ry: 0.036 },
+    eyes: [
+      { cx: 0.443, cy: 0.166, rx: 0.014, ry: 0.014, pupilR: 0.0044 },
+      { cx: 0.508, cy: 0.168, rx: 0.015, ry: 0.014, pupilR: 0.0046 }
+    ],
+    skinFallback: '#d89b74',
+    scaleAdjust: 1.03
+  },
+  courtyard_dog_gizi: {
+    id: 'courtyard_dog_gizi',
+    imageUrl: '/src/assets/images/npc_gizi_cartoon_1798427387975.jpg',
+    nativeFacing: 'left',
+    groundY: 0.961,
+    feetX: [0.424, 0.539],
+    neckPivot: { x: 0.508, y: 0.306 },
+    headBox: { x0: 0.37, x1: 0.66, y0: 0.02, cutY: 0.312 },
+    neckCap: { rx: 0.054, ry: 0.036 },
+    eyes: [
+      { cx: 0.449, cy: 0.232, rx: 0.014, ry: 0.010, pupilR: 0.0038 },
+      { cx: 0.510, cy: 0.234, rx: 0.016, ry: 0.011, pupilR: 0.0042 }
+    ],
+    skinFallback: '#f0bfa0',
+    scaleAdjust: 0.98
+  },
+  storage_lomizo_ferko: {
+    id: 'storage_lomizo_ferko',
+    imageUrl: '/src/assets/images/npc_ferko_cartoon_1798427388271.jpg',
+    nativeFacing: 'left',
+    groundY: 0.961,
+    feetX: [0.405, 0.538],
+    neckPivot: { x: 0.502, y: 0.280 },
+    headBox: { x0: 0.38, x1: 0.65, y0: 0.05, cutY: 0.286 },
+    neckCap: { rx: 0.054, ry: 0.036 },
+    eyes: [
+      { cx: 0.436, cy: 0.182, rx: 0.013, ry: 0.013, pupilR: 0.0042 },
+      { cx: 0.502, cy: 0.182, rx: 0.016, ry: 0.015, pupilR: 0.0046 }
+    ],
+    skinFallback: '#e1aa88',
+    scaleAdjust: 0.99
+  },
+  parking_taxi_sanyi: {
+    id: 'parking_taxi_sanyi',
+    imageUrl: '/src/assets/images/npc_sanyi_cartoon_1798427390926.jpg',
+    nativeFacing: 'left',
+    groundY: 0.957,
+    feetX: [0.410, 0.541],
+    neckPivot: { x: 0.514, y: 0.272 },
+    headBox: { x0: 0.40, x1: 0.65, y0: 0.05, cutY: 0.278 },
+    neckCap: { rx: 0.058, ry: 0.038 },
+    eyes: [
+      { cx: 0.436, cy: 0.186, rx: 0.013, ry: 0.010, pupilR: 0.0038 },
+      { cx: 0.502, cy: 0.186, rx: 0.016, ry: 0.010, pupilR: 0.0042 }
+    ],
+    skinFallback: '#e6ae8b',
+    scaleAdjust: 1.0
+  },
+  playground_skater_dominik: {
+    id: 'playground_skater_dominik',
+    imageUrl: '/src/assets/images/npc_dominik_cartoon_1798427391880.jpg',
+    idleSheetUrl: '/src/assets/images/dominik_idle_sheet_1798427739655.jpg',
+    nativeFacing: 'right',
+    groundY: 0.957,
+    feetX: [0.482, 0.576],
+    neckPivot: { x: 0.520, y: 0.258 },
+    headBox: { x0: 0.41, x1: 0.64, y0: 0.05, cutY: 0.264 },
+    neckCap: { rx: 0.048, ry: 0.034 },
+    eyes: [
+      { cx: 0.533, cy: 0.184, rx: 0.013, ry: 0.008, pupilR: 0.0036 },
+      { cx: 0.582, cy: 0.182, rx: 0.011, ry: 0.008, pupilR: 0.0034 }
+    ],
+    skinFallback: '#e8b594',
+    scaleAdjust: 1.0
+  },
+  courtyard_night_karcsi: {
+    id: 'courtyard_night_karcsi',
+    imageUrl: '/src/assets/images/npc_karcsi_cartoon_1798427392499.jpg',
+    nativeFacing: 'right',
+    groundY: 0.957,
+    feetX: [0.464, 0.589],
+    neckPivot: { x: 0.532, y: 0.304 },
+    headBox: { x0: 0.38, x1: 0.68, y0: 0.03, cutY: 0.312 },
+    neckCap: { rx: 0.058, ry: 0.038 },
+    eyes: [
+      { cx: 0.553, cy: 0.232, rx: 0.019, ry: 0.012, pupilR: 0.0044 },
+      { cx: 0.621, cy: 0.230, rx: 0.017, ry: 0.011, pupilR: 0.0042 }
+    ],
+    skinFallback: '#e5a988',
+    scaleAdjust: 1.0
   }
 };
 
@@ -144,6 +344,8 @@ interface ProcessedNpcAsset {
   headCanvas: HTMLCanvasElement;
   skinColor: string;
   eyes: DetectedEye[];
+  baseHeight: number;
+  idleFrames: HTMLCanvasElement[] | null;
 }
 
 interface NpcGazeState {
@@ -158,6 +360,7 @@ interface NpcGazeState {
 
 const processedCache = new Map<CartoonNpcId, ProcessedNpcAsset>();
 const loadingPromises = new Map<CartoonNpcId, Promise<ProcessedNpcAsset | null>>();
+const idleSheetLoading = new Set<CartoonNpcId>();
 const gazeStates = new Map<CartoonNpcId, NpcGazeState>();
 let npcCompCanvas: HTMLCanvasElement | null = null;
 
@@ -245,21 +448,9 @@ function detectAndClearPupils(
   });
 }
 
-function processNpcImage(spec: CartoonNpcSpec, img: HTMLImageElement): ProcessedNpcAsset {
-  const S = 512;
-  const fullCanvas = document.createElement('canvas');
-  fullCanvas.width = S;
-  fullCanvas.height = S;
-  const fctx = fullCanvas.getContext('2d', { willReadFrequently: true })!;
-  fctx.imageSmoothingEnabled = true;
-  fctx.imageSmoothingQuality = 'high';
-  fctx.drawImage(img, 0, 0, S, S);
-
-  const imgData = fctx.getImageData(0, 0, S, S);
-  const d = imgData.data;
-
-  // 1) Remove pure neon green (#00FF00) AND darker green ground oval shadows (e.g. Jani's feet)
-  //    while pulling anti-aliased edge pixels cleanly to warm espresso charcoal ink (zero green halo)
+function applyChromaKeyAndGrade(d: Uint8ClampedArray) {
+  // Remove pure neon green (#00FF00) AND darker green ground oval shadows
+  // while pulling anti-aliased edge pixels cleanly to warm espresso charcoal ink (zero green halo)
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i];
     const g = d[i + 1];
@@ -288,6 +479,36 @@ function processNpcImage(spec: CartoonNpcSpec, img: HTMLImageElement): Processed
       d[i + 2] = Math.max(0, Math.min(255, Math.round(mb * 0.88 + 72 * 0.12)));
     }
   }
+}
+
+function processNpcImage(spec: CartoonNpcSpec, img: HTMLImageElement): ProcessedNpcAsset {
+  const S = 512;
+  const fullCanvas = document.createElement('canvas');
+  fullCanvas.width = S;
+  fullCanvas.height = S;
+  const fctx = fullCanvas.getContext('2d', { willReadFrequently: true })!;
+  fctx.imageSmoothingEnabled = true;
+  fctx.imageSmoothingQuality = 'high';
+  fctx.drawImage(img, 0, 0, S, S);
+
+  const imgData = fctx.getImageData(0, 0, S, S);
+  const d = imgData.data;
+
+  // 1) Chroma-key & grade
+  applyChromaKeyAndGrade(d);
+
+  // Measure base silhouette vertical height so hand-drawn idle frames match pixel-for-pixel
+  let bMinY = S;
+  let bMaxY = 0;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      if (d[(y * S + x) * 4 + 3] > 200) {
+        if (y < bMinY) bMinY = y;
+        if (y > bMaxY) bMaxY = y;
+      }
+    }
+  }
+  const baseHeight = bMaxY > bMinY ? (bMaxY - bMinY) / S : 0.90;
 
   // 2) Detect eyes & cleanly remove ONLY the static black pupil dots so live eyes follow the player
   const eyes = detectAndClearPupils(d, S, spec);
@@ -389,7 +610,116 @@ function processNpcImage(spec: CartoonNpcSpec, img: HTMLImageElement): Processed
 
   bctx.drawImage(bodyArt, 0, 0);
 
-  return { spec, bodyCanvas, headCanvas, skinColor, eyes };
+  return { spec, bodyCanvas, headCanvas, skinColor, eyes, baseHeight, idleFrames: null };
+}
+
+function processIdleSheet(
+  spec: CartoonNpcSpec,
+  baseHeight: number,
+  img: HTMLImageElement
+): HTMLCanvasElement[] | null {
+  const SW = Math.min(1376, img.naturalWidth || 1376);
+  const SH = Math.min(768, img.naturalHeight || 768);
+  const sheetCanvas = document.createElement('canvas');
+  sheetCanvas.width = SW;
+  sheetCanvas.height = SH;
+  const sctx = sheetCanvas.getContext('2d', { willReadFrequently: true })!;
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(img, 0, 0, SW, SH);
+
+  const imgData = sctx.getImageData(0, 0, SW, SH);
+  const d = imgData.data;
+  applyChromaKeyAndGrade(d);
+  sctx.putImageData(imgData, 0, 0);
+
+  // Auto-segment the horizontal character spans using opaque column density
+  const colFg = new Uint8Array(SW);
+  for (let x = 0; x < SW; x++) {
+    let count = 0;
+    for (let y = 0; y < SH; y++) {
+      if (d[(y * SW + x) * 4 + 3] > 180) count++;
+    }
+    if (count > 10) colFg[x] = 1;
+  }
+
+  const spans: Array<[number, number]> = [];
+  let start = -1;
+  for (let x = 0; x < SW; x++) {
+    if (colFg[x] && start === -1) start = x;
+    else if (!colFg[x] && start !== -1) {
+      if (x - start > SW * 0.08) spans.push([start, x - 1]);
+      start = -1;
+    }
+  }
+  if (start !== -1 && SW - start > SW * 0.08) spans.push([start, SW - 1]);
+  if (spans.length < 2) return null;
+
+  const OUT = 512;
+  const targetMidX = ((spec.feetX[0] + spec.feetX[1]) * 0.5) * OUT;
+  const targetGroundY = spec.groundY * OUT;
+  const targetHeightPx = baseHeight * OUT;
+
+  return spans.slice(0, 3).map(([x0, x1]) => {
+    let minY = SH;
+    let maxY = 0;
+    for (let y = 0; y < SH; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (d[(y * SW + x) * 4 + 3] > 180) {
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    const rawH = Math.max(1, maxY - minY + 1);
+    const rawW = Math.max(1, x1 - x0 + 1);
+
+    // Measure horizontal center of the feet (bottom 6% of silhouette) so switching poses keeps feet locked!
+    const footBandY0 = Math.max(minY, maxY - Math.round(rawH * 0.06));
+    let footSumX = 0;
+    let footCount = 0;
+    for (let y = footBandY0; y <= maxY; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (d[(y * SW + x) * 4 + 3] > 180) {
+          footSumX += x;
+          footCount++;
+        }
+      }
+    }
+    const footCx = footCount > 0 ? footSumX / footCount : (x0 + x1) * 0.5;
+    const scale = targetHeightPx / rawH;
+    const drawW = rawW * scale;
+    const drawH = rawH * scale;
+    const drawX = targetMidX - (footCx - x0) * scale;
+    const drawY = targetGroundY - drawH;
+
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = OUT;
+    frameCanvas.height = OUT;
+    const fctx = frameCanvas.getContext('2d')!;
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
+    fctx.drawImage(sheetCanvas, x0, minY, rawW, rawH, drawX, drawY, drawW, drawH);
+    return frameCanvas;
+  });
+}
+
+function ensureIdleSheetLoaded(npcId: CartoonNpcId, asset: ProcessedNpcAsset) {
+  if (!asset.spec.idleSheetUrl || asset.idleFrames || idleSheetLoading.has(npcId)) return;
+  idleSheetLoading.add(npcId);
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const frames = processIdleSheet(asset.spec, asset.baseHeight, img);
+      if (frames && frames.length > 0) {
+        asset.idleFrames = frames;
+      }
+    } catch {
+      // Keep base idle animation cleanly if sheet fails to slice
+    }
+  };
+  img.src = asset.spec.idleSheetUrl;
 }
 
 export function loadCartoonNpc(npcId: CartoonNpcId): Promise<ProcessedNpcAsset | null> {
@@ -403,6 +733,7 @@ export function loadCartoonNpc(npcId: CartoonNpcId): Promise<ProcessedNpcAsset |
       try {
         const asset = processNpcImage(spec, img);
         processedCache.set(npcId, asset);
+        ensureIdleSheetLoaded(npcId, asset);
         resolve(asset);
       } catch {
         resolve(null);
@@ -526,7 +857,8 @@ export function renderCartoonNpc(
   disableDropShadow = false,
   /** Live delta from NPC to player in map tiles (+x = player is to the right, +y = player is closer/lower). */
   lookDelta?: { dx: number; dy: number } | null,
-  lighting?: CartoonNpcLightingOpts
+  lighting?: CartoonNpcLightingOpts,
+  isMoving = false
 ): boolean {
   const asset = processedCache.get(npcId);
   if (!asset) {
@@ -534,7 +866,9 @@ export function renderCartoonNpc(
     return false;
   }
 
-  const { spec, bodyCanvas, headCanvas, skinColor, eyes } = asset;
+  const { spec, bodyCanvas, headCanvas, skinColor, eyes, idleFrames } = asset;
+  if (spec.idleSheetUrl && !idleFrames) ensureIdleSheetLoaded(npcId, asset);
+
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.clearRect(0, 0, W, H);
@@ -542,8 +876,80 @@ export function renderCartoonNpc(
   ctx.imageSmoothingQuality = 'high';
 
   const nativeDir: 1 | -1 = spec.nativeFacing === 'right' ? 1 : -1;
-  // Body only flips if explicitly commanded by a scripted cutscene (e.g. Pista walking off-screen left)
   const bodyFlip = facing !== spec.nativeFacing;
+  const seed = npcId.charCodeAt(npcId.length - 1) * 1.73 + npcId.length * 0.61;
+  const sc = spec.scaleAdjust ?? 1.0;
+  const gy = H * spec.groundY;
+
+  if (!npcCompCanvas) {
+    npcCompCanvas = document.createElement('canvas');
+  }
+  if (npcCompCanvas.width !== W || npcCompCanvas.height !== H) {
+    npcCompCanvas.width = W;
+    npcCompCanvas.height = H;
+  }
+  const compCtx = npcCompCanvas.getContext('2d')!;
+  compCtx.clearRect(0, 0, W, H);
+  compCtx.imageSmoothingEnabled = true;
+  compCtx.imageSmoothingQuality = 'high';
+
+  // --- REAL HAND-DRAWN 3-ACTION POSE ANIMATION (when sprite sheet is loaded) ---
+  if (!isMoving && idleFrames && idleFrames.length >= 2) {
+    const actionDur = 2.6;
+    const baseDur = 1.25;
+    const slotDur = actionDur + baseDur;
+    const totalCycle = slotDur * idleFrames.length;
+    const cyclePos = ((t + seed * 1.9) % totalCycle + totalCycle) % totalCycle;
+    const slotIdx = Math.floor(cyclePos / slotDur);
+    const localT = cyclePos % slotDur;
+
+    if (localT < actionDur) {
+      const frame = idleFrames[slotIdx];
+      // Snappy 2-frame Bob's Burgers pose-change pop at transition + gentle natural breathing
+      const enterP = Math.min(1, localT / 0.16);
+      const pop = enterP < 1 ? Math.sin(enterP * Math.PI) * 0.032 : 0;
+      const br = Math.sin(t * 1.85 + seed);
+      const scaleY = (1 + br * 0.008 - pop * 0.8) * sc;
+      const scaleX = (1 - br * 0.004 + pop * 0.9) * sc;
+
+      if (!disableDropShadow) {
+        drawGroundShadows(ctx, W, H, spec);
+      }
+
+      compCtx.save();
+      compCtx.translate(W * 0.5, gy);
+      compCtx.scale((bodyFlip ? -1 : 1) * scaleX, scaleY);
+      compCtx.translate(-W * 0.5, -gy);
+      compCtx.drawImage(frame, 0, 0, W, H);
+      compCtx.restore();
+
+      const npX = spec.neckPivot.x * W;
+      const npY = spec.neckPivot.y * H;
+      if (lighting?.applyWorldLighting !== false) {
+        applyCharacterSurfaceFX(compCtx, W, H, {
+          theme: lighting?.rimTheme ?? 'panel',
+          gameMinutes: lighting?.gameMinutes,
+          season: lighting?.season,
+          strength: 1.0,
+          chinAO: { x: npX, y: npY, r: W * 0.14 },
+          floorAO: true
+        });
+      } else {
+        drawWorldShading(compCtx, W, H);
+      }
+      ctx.drawImage(npcCompCanvas, 0, 0);
+
+      // Subtle rising steam on Laci's sipping coffee pose
+      if (npcId === 'panel_laci' && slotIdx === 0) {
+        drawSteamOrSmoke(ctx, bodyFlip ? 1 - 0.36 : 0.36, 0.23, W, H, t + seed, 'coffee');
+      }
+      // Subtle curling smoke on Béla's cigarette poses
+      if (npcId === 'panel_bela' && slotIdx === 0) {
+        drawSteamOrSmoke(ctx, bodyFlip ? 1 - 0.65 : 0.65, 0.23, W, H, t + seed, 'smoke');
+      }
+      return true;
+    }
+  }
 
   // Update smooth gaze & independent head-turn state
   let st = gazeStates.get(npcId);
@@ -563,11 +969,8 @@ export function renderCartoonNpc(
   let targetGazeX = nativeDir * 0.32;
   let targetGazeY = 0;
   if (lookDelta) {
-    // Player direction relative to NPC (smooth curve saturating around ~2.8 tiles away)
     targetGazeX = Math.tanh(lookDelta.dx / 2.2);
     targetGazeY = Math.max(-0.65, Math.min(0.65, lookDelta.dy * 0.24));
-
-    // Smooth head turn with hysteresis so standing directly beside the NPC never jitters
     if (lookDelta.dx > 0.65) st.headTargetDir = 1;
     else if (lookDelta.dx < -0.65) st.headTargetDir = -1;
   } else {
@@ -578,72 +981,67 @@ export function renderCartoonNpc(
   st.gazeX += (targetGazeX - st.gazeX) * gazeLerp;
   st.gazeY += (targetGazeY - st.gazeY) * gazeLerp;
 
-  // Quick snappy 2D cartoon head turn when switching left <-> right
   const headTurnLerp = 1 - Math.exp(-dt * 14.0);
   st.headScaleDir += (st.headTargetDir - st.headScaleDir) * headTurnLerp;
   const clampedScale = Math.abs(st.headScaleDir) < 0.08 ? (st.headTargetDir >= 0 ? 0.08 : -0.08) : st.headScaleDir;
-  const headLocalFlip = clampedScale * nativeDir; // +1 when head faces native direction, -1 when turned over shoulder
+  const headLocalFlip = clampedScale * nativeDir;
 
-  if (!npcCompCanvas) {
-    npcCompCanvas = document.createElement('canvas');
-  }
-  if (npcCompCanvas.width !== W || npcCompCanvas.height !== H) {
-    npcCompCanvas.width = W;
-    npcCompCanvas.height = H;
-  }
-  const compCtx = npcCompCanvas.getContext('2d')!;
-  compCtx.clearRect(0, 0, W, H);
-  compCtx.imageSmoothingEnabled = true;
-  compCtx.imageSmoothingQuality = 'high';
-
-  const seed = npcId.charCodeAt(npcId.length - 1) * 1.73;
+  // NPCs with real hand-drawn sprite sheets stay cleanly calm on their base pose (no fake wobble!)
+  const hasDrawnIdle = Boolean(idleFrames && idleFrames.length >= 2);
+  const idle = isMoving || hasDrawnIdle ? null : computeCartoonIdleState(npcId, t, seed);
   const br = Math.sin(t * 1.9 + seed);
-  const scaleY = 1 + br * 0.010;
-  const scaleX = 1 - br * 0.005;
-  const sc = spec.scaleAdjust ?? 1.0;
+  const scaleY = (1 + br * 0.009) * (idle ? idle.bodyScaleY : 1);
+  const scaleX = (1 - br * 0.0045) * (idle ? idle.bodyScaleX : 1);
 
   if (!disableDropShadow) {
     drawGroundShadows(ctx, W, H, spec);
   }
 
-  const gy = H * spec.groundY;
+  const walkCycle = isMoving ? t * 10.5 + seed : 0;
+  const walkBobY = isMoving ? -Math.abs(Math.sin(walkCycle)) * H * 0.022 : 0;
+  const walkTilt = isMoving ? Math.sin(walkCycle) * 0.032 : 0;
+  const idleBodyX = idle ? idle.bodyShiftX * W * (bodyFlip ? -1 : 1) : 0;
+  const idleBodyY = idle ? idle.bodyShiftY * H : 0;
+  const idleBodyTilt = idle ? idle.bodyTiltRad * (bodyFlip ? -1 : 1) : 0;
 
-  // 1) Draw planted BODY (never turns/flips toward the player!)
+  // 1) Draw planted BODY (flips only for scripted exits/shift walks)
   compCtx.save();
-  compCtx.translate(W * 0.5, gy);
+  compCtx.translate(W * 0.5 + idleBodyX, gy + walkBobY + idleBodyY);
+  if (walkTilt || idleBodyTilt) compCtx.rotate(walkTilt + idleBodyTilt);
   compCtx.scale((bodyFlip ? -1 : 1) * sc * scaleX, sc * scaleY);
   compCtx.translate(-W * 0.5, -gy);
   compCtx.drawImage(bodyCanvas, 0, 0, W, H);
 
-  // Subtle glowing ember on Bódult Béla's cigarette
   if (spec.emberTip) {
-    const pulse = 0.55 + Math.sin(t * 2.8 + seed) * 0.35;
+    const boost = idle?.emberBoost ?? 0;
+    const pulse = 0.55 + Math.sin(t * 2.8 + seed) * 0.35 + boost * 0.45;
     compCtx.save();
-    compCtx.fillStyle = `rgba(255, 118, 42, ${pulse})`;
+    compCtx.fillStyle = `rgba(255, ${Math.round(118 + boost * 62)}, 42, ${Math.min(1, pulse)})`;
     compCtx.beginPath();
-    compCtx.arc(spec.emberTip.x * W, spec.emberTip.y * H, W * 0.007, 0, Math.PI * 2);
+    compCtx.arc(spec.emberTip.x * W, spec.emberTip.y * H, W * (0.007 + boost * 0.006), 0, Math.PI * 2);
     compCtx.fill();
     compCtx.restore();
   }
 
-  // 2) Draw HEAD on independent neck pivot — smoothly turns & tilts to follow the player!
+  // 2) Draw HEAD on independent neck pivot
   const npX = spec.neckPivot.x * W;
   const npY = spec.neckPivot.y * H;
   const idleNod = Math.sin(t * 0.9 + seed * 0.6) * 0.014;
   const trackTilt = lookDelta ? Math.max(-0.08, Math.min(0.08, -st.gazeX * 0.045 * (bodyFlip ? -1 : 1))) : 0;
-  const neckLeanX = lookDelta ? st.gazeX * W * 0.010 * (bodyFlip ? -1 : 1) : 0;
-  const neckBobY = br * H * 0.002;
+  const neckLeanX = (lookDelta ? st.gazeX * W * 0.010 * (bodyFlip ? -1 : 1) : 0) + (idle ? idle.headShiftX * W : 0);
+  const neckBobY = br * H * 0.002 + (idle ? idle.headShiftY * H : 0);
+  const idleHeadTilt = idle ? idle.headTiltRad : 0;
 
   compCtx.save();
   compCtx.translate(npX + neckLeanX, npY + neckBobY);
-  compCtx.rotate(idleNod + trackTilt);
+  compCtx.rotate(idleNod + trackTilt + idleHeadTilt);
   compCtx.scale(headLocalFlip, 1);
   compCtx.translate(-npX, -npY);
   compCtx.drawImage(headCanvas, 0, 0, W, H);
 
   // 3) Draw live eye-tracking pupils inside the cleaned sclera whites (or blink lids)
   const blinkCycle = (t + seed * 1.4) % 4.6;
-  const isBlinking = blinkCycle > 4.42;
+  const isBlinking = blinkCycle > 4.42 || Boolean(idle?.forceBlink);
   const headWorldSign = (bodyFlip ? -1 : 1) * (headLocalFlip >= 0 ? 1 : -1);
 
   if (isBlinking) {
@@ -666,9 +1064,8 @@ export function renderCartoonNpc(
       compCtx.stroke();
     }
   } else {
-    // Transform desired world gaze direction into head's local coordinate space so pupils ALWAYS stare at the player!
-    const localGazeX = st.gazeX * headWorldSign;
-    const localGazeY = st.gazeY;
+    const localGazeX = Math.max(-1, Math.min(1, st.gazeX * headWorldSign + (idle?.eyeNudgeX ?? 0)));
+    const localGazeY = Math.max(-0.85, Math.min(0.85, st.gazeY + (idle?.eyeNudgeY ?? 0)));
     for (const eye of eyes) {
       const px = eye.cx * W + localGazeX * (eye.rx * W * 0.42);
       const py = eye.cy * H + localGazeY * (eye.ry * H * 0.34);
@@ -683,7 +1080,6 @@ export function renderCartoonNpc(
   compCtx.restore();
   compCtx.restore();
 
-  // Apply unified global painterly texture + atmospheric lighting over the NPC (matching player & Csövimons)
   if (lighting?.applyWorldLighting !== false) {
     applyCharacterSurfaceFX(compCtx, W, H, {
       theme: lighting?.rimTheme ?? 'panel',
@@ -698,10 +1094,16 @@ export function renderCartoonNpc(
   }
   ctx.drawImage(npcCompCanvas, 0, 0);
 
-  // Soft rising coffee steam (Laci) or cigarette smoke wisp (Béla) outside the shading mask
   if (spec.steamOrigin) {
     const sx = bodyFlip ? 1 - spec.steamOrigin.x : spec.steamOrigin.x;
     drawSteamOrSmoke(ctx, sx, spec.steamOrigin.y, W, H, t + seed, spec.steamOrigin.kind);
+    if (idle?.steamBoost && idle.steamBoost > 0.35) {
+      drawSteamOrSmoke(ctx, sx, spec.steamOrigin.y - 0.015, W, H, t * 1.45 + seed + 0.9, spec.steamOrigin.kind);
+    }
+  }
+
+  if (idle) {
+    drawCartoonIdleFX(ctx, npcId, idle, W, H, bodyFlip, t);
   }
 
   return true;

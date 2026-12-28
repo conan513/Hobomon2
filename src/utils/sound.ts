@@ -509,6 +509,109 @@ class ChiptuneAudio {
     this.tone(440, 0.14, 0.28, 'sine', 0.06);
     this.tone(392, 0.18, 0.39, 'triangle', 0.05);
   }
+
+  public playSmsReceive() {
+    // Crisp smartphone double-chime notification
+    this.tone(880, 0.09, 0, 'triangle', 0.08);
+    this.tone(1174.66, 0.12, 0.085, 'triangle', 0.09);
+    this.tone(1567.98, 0.24, 0.18, 'sine', 0.07);
+  }
+
+  public playSmsSend() {
+    // Snappy outgoing message pop
+    this.tone(520, 0.045, 0, 'triangle', 0.06);
+    this.tone(780, 0.075, 0.04, 'sine', 0.07);
+  }
+
+  public playPhoneRing() {
+    // Classic European/Hungarian 425Hz ringback tone pulse
+    this.tone(425, 0.38, 0, 'sine', 0.065);
+    this.tone(425, 0.38, 0.52, 'sine', 0.065);
+  }
+
+  public playPhoneBusy() {
+    // Short busy-signal beeps
+    this.tone(425, 0.14, 0, 'sine', 0.07);
+    this.tone(425, 0.14, 0.26, 'sine', 0.07);
+    this.tone(425, 0.14, 0.52, 'sine', 0.07);
+  }
+
+  public playRepontScan() {
+    // Classic bright laser barcode reader double-beep!
+    this.tone(2480, 0.055, 0, 'sine', 0.07);
+    this.tone(3120, 0.09, 0.06, 'triangle', 0.06);
+  }
+
+  public playRepontReject() {
+    // Low harsh REpont reject buzzer
+    this.tone(195, 0.14, 0, 'sawtooth', 0.065);
+    this.tone(160, 0.2, 0.16, 'sawtooth', 0.065);
+  }
+
+  public playRepontChute() {
+    // Soft mechanical conveyor whirr + bottle drop thump
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.tone(140, 0.14, 0, 'triangle', 0.05);
+    this.tone(110, 0.12, 0.08, 'sine', 0.04);
+    const dur = 0.09;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.28));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 620;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08, ctx.currentTime + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14 + dur);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    src.start(ctx.currentTime + 0.14);
+  }
+
+  public playRepontPrint() {
+    // Quick rhythmic thermal receipt printer clicks
+    for (let i = 0; i < 6; i++) {
+      this.tone(920 + (i % 2) * 180, 0.025, i * 0.055, 'square', 0.025);
+    }
+    this.tone(1480, 0.09, 0.36, 'triangle', 0.04);
+  }
+
+  public playRepontFix() {
+    // Plastic bottle pop-out sound
+    this.tone(240, 0.06, 0, 'triangle', 0.06);
+    this.tone(540, 0.07, 0.04, 'sine', 0.07);
+  }
+
+  public playRepontWipe() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const dur = 0.14;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.sin((i / d.length) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2200, ctx.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + dur);
+    bp.Q.value = 1.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.05, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start();
+  }
 }
 
 export const soundFx = new ChiptuneAudio();

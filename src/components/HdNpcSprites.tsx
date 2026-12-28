@@ -4,7 +4,12 @@ import { getNpcAppearance } from '../utils/npcAppearances';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { computeNpcAnimState, draw16BitNpcFrame } from './cast16BitSprites';
 import { isCartoonNpcId, loadCartoonNpc, renderCartoonNpc } from './cartoon/npcCartoonRenderer';
-import { HeroDir8, computeHeroAnimFrame, draw16BitHeroFrame } from './hero16BitSprite';
+import { HeroDir8 } from './hero16BitSprite';
+import {
+  preloadHeroDirectional,
+  renderHeroDirectional,
+  subscribeHeroBaseLoaded
+} from './heroDirectionalRenderer';
 import { computePigeonAnimState, drawPigeonNpc128 } from './PigeonSprite';
 import {
   CharacterFXTheme,
@@ -48,6 +53,7 @@ export const HdNpcSprite: React.FC<{
   applyWorldLighting = true
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const poseRevRef = useRef<number>(0);
   const isCartoonNpc = isCartoonNpcId(npcId);
   const isHumanoid =
     !isCartoonNpc &&
@@ -55,6 +61,7 @@ export const HdNpcSprite: React.FC<{
       variant === 'inspector' ||
       variant === 'shopkeeper' ||
       variant === 'villager');
+  const isHighRes = isCartoonNpc || isHumanoid;
 
   const appearance = useMemo(
     () => (isHumanoid ? getNpcAppearance(variant, npcId) : null),
@@ -93,11 +100,25 @@ export const HdNpcSprite: React.FC<{
       const lightingOpts = { applyWorldLighting, rimTheme, gameMinutes, season };
       const drawCartoon = (t: number) => {
         if (cancelled) return;
-        const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts);
-        if (!ok) {
+        const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts, isMoving);
+        if (ok) {
+          setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);
+        } else {
           loadCartoonNpc(npcId).then(() => {
             if (!cancelled) {
-              renderCartoonNpc(ctx, npcId, facing, performance.now() / 1000, disableDropShadow, getLookDelta(), lightingOpts);
+              const drawn = renderCartoonNpc(
+                ctx,
+                npcId,
+                facing,
+                performance.now() / 1000,
+                disableDropShadow,
+                getLookDelta(),
+                lightingOpts,
+                isMoving
+              );
+              if (drawn) {
+                setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);
+              }
             }
           });
         }
@@ -111,7 +132,7 @@ export const HdNpcSprite: React.FC<{
         };
       }
 
-      const intervalMs = isMoving ? 33 : 50;
+      const intervalMs = isMoving ? 16 : 33;
       const renderLoop = (now: number) => {
         if (!document.hidden && now - lastDraw >= intervalMs) {
           lastDraw = now;
@@ -126,6 +147,102 @@ export const HdNpcSprite: React.FC<{
       };
     }
 
+    // High-resolution Bob's Burgers-style directional renderer for all other humanoid NPCs
+    if (isHumanoid && appearance) {
+      preloadHeroDirectional(appearance.gender);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      let rafId = 0;
+      const idleSeed = (npcId ?? variant).split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) * 0.37;
+      const drawHumanoid = (t: number) => {
+        const animT = prefersReduced ? 0 : t;
+        const moveActive = prefersReduced ? false : isMoving;
+        const W = c.width;
+        const H = c.height;
+        const doIdle = !prefersReduced && !moveActive;
+        let drawn = false;
+        if (doIdle) {
+          const dur = 4.6;
+          const pos = ((animT + idleSeed * 1.9) % (dur * 3) + dur * 3) % (dur * 3);
+          const beat = Math.floor(pos / dur);
+          const p = (pos % dur) / dur;
+          const env = Math.sin(p * Math.PI) ** 2;
+          const tx = beat === 0 ? Math.sin(p * Math.PI * 2) * W * 0.012 * env : 0;
+          const ty = beat === 2 ? -Math.abs(Math.sin(p * Math.PI * 4)) * H * 0.012 * env : 0;
+          const rot = beat === 0 ? Math.sin(p * Math.PI * 2) * 0.028 * env : beat === 2 ? Math.sin(p * Math.PI * 2) * 0.016 * env : 0;
+          const sx = beat === 1 ? 1 + 0.028 * env : 1;
+          const sy = beat === 1 ? 1 + 0.024 * env : 1;
+          ctx.save();
+          ctx.clearRect(0, 0, W, H);
+          ctx.translate(W * 0.5 + tx, H * 0.96 + ty);
+          if (rot) ctx.rotate(rot);
+          ctx.scale(sx, sy);
+          ctx.translate(-W * 0.5, -H * 0.96);
+          drawn = renderHeroDirectional(
+            ctx,
+            appearance,
+            resolvedDir,
+            animT,
+            false,
+            'full',
+            disableDropShadow,
+            {
+              applyWorldLighting,
+              rimTheme,
+              gameMinutes,
+              season
+            }
+          );
+          ctx.restore();
+        } else {
+          drawn = renderHeroDirectional(
+            ctx,
+            appearance,
+            resolvedDir,
+            animT,
+            moveActive,
+            'full',
+            disableDropShadow,
+            {
+              applyWorldLighting,
+              rimTheme,
+              gameMinutes,
+              season
+            }
+          );
+        }
+        if (drawn) {
+          setSpritePoseKey(c, `hdnpc|${npcId ?? variant}|${++poseRevRef.current}`);
+        }
+      };
+
+      const unsubscribe = subscribeHeroBaseLoaded(() => {
+        drawHumanoid(performance.now() / 1000);
+      });
+
+      if (prefersReduced) {
+        drawHumanoid(0);
+        return () => unsubscribe();
+      }
+
+      const intervalMs = isMoving ? 16 : 33;
+      let lastDraw = performance.now();
+      drawHumanoid(lastDraw / 1000);
+      const renderLoop = (now: number) => {
+        rafId = requestAnimationFrame(renderLoop);
+        if (document.hidden || now - lastDraw < intervalMs) return;
+        lastDraw = now;
+        drawHumanoid(now / 1000);
+      };
+      rafId = requestAnimationFrame(renderLoop);
+      return () => {
+        unsubscribe();
+        if (rafId) cancelAnimationFrame(rafId);
+      };
+    }
+
+    // Non-humanoid pixel sprites (pigeon, clue_note, cryptid_shrine)
     ctx.imageSmoothingEnabled = false;
 
     const hrBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 120);
@@ -145,9 +262,18 @@ export const HdNpcSprite: React.FC<{
     const drawFrame = (t: number) => {
       if (variant === 'pigeon') {
         const pa = computePigeonAnimState(t, npcId);
-        const key = `hd16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}|${fxKey}`;
+        const hopPx = isMoving ? Math.round(Math.abs(Math.sin(t * 15)) * 7) : 0;
+        const key = `hd16|pigeon|${npcId ?? ''}|${facing}|${pa.pose}|${pa.blink ? 1 : 0}|${pa.dx}|${hopPx}|${fxKey}`;
         if (!setSpritePoseKey(c, key)) return;
-        drawPigeonNpc128(ctx, npcId, facing, t);
+        ctx.clearRect(0, 0, 128, 128);
+        if (hopPx > 0) {
+          ctx.save();
+          ctx.translate(0, -hopPx);
+          drawPigeonNpc128(ctx, npcId, facing, t);
+          ctx.restore();
+        } else {
+          drawPigeonNpc128(ctx, npcId, facing, t);
+        }
         applyNpcFX();
         return;
       }
@@ -156,15 +282,6 @@ export const HdNpcSprite: React.FC<{
         const sp = Math.sin(t * 5) > 0.25 ? 1 : 0;
         if (!setSpritePoseKey(c, `hd16|clue|${fl}|${sp}`)) return;
         draw16BitNpcFrame(ctx, variant, npcId, facing, t);
-        return;
-      }
-      if (isHumanoid && appearance) {
-        const moveActive = prefersReduced ? false : isMoving;
-        const frame = computeHeroAnimFrame(t, moveActive);
-        const key = `npc16|${variant}|${npcId ?? ''}|${resolvedDir}|${moveActive ? 1 : 0}|${frame}|${fxKey}`;
-        if (!setSpritePoseKey(c, key)) return;
-        draw16BitHeroFrame(ctx, appearance, resolvedDir, t, moveActive, disableDropShadow);
-        applyNpcFX();
         return;
       }
       const anim = computeNpcAnimState(t);
@@ -194,13 +311,15 @@ export const HdNpcSprite: React.FC<{
     return () => cancelAnimationFrame(rafId);
   }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, isCartoonNpc, appearance, disableDropShadow, npcTileX, npcTileY, playerPosRef, trackPlayer, rimTheme, gameMinutes, season, applyWorldLighting]);
 
+  const canvasRes = isHighRes ? (fullHeight ? 384 : 256) : 128;
+
   return (
     <canvas
       ref={ref}
-      width={isCartoonNpc ? 256 : 128}
-      height={isCartoonNpc ? 256 : 128}
+      width={canvasRes}
+      height={canvasRes}
       style={fullHeight ? undefined : { width: size, height: size }}
-      className={`${isCartoonNpc ? '' : 'pixelated'} ${
+      className={`${isHighRes ? '' : 'pixelated'} ${
         fullHeight ? 'h-full w-auto aspect-square' : ''
       }`}
       aria-hidden="true"

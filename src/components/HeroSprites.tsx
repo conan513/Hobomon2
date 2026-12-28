@@ -10,6 +10,7 @@ import {
   subscribeHeroBaseLoaded
 } from './heroDirectionalRenderer';
 import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
+import { setSpritePoseKey } from '../utils/spriteCache';
 
 export const HeroCustomSprite: React.FC<{
   appearance: PlayerAppearance;
@@ -44,6 +45,7 @@ export const HeroCustomSprite: React.FC<{
   armPose
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const poseRevRef = useRef<number>(0);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
   const resolvedDir4 = toDir4(resolvedDir8);
 
@@ -83,6 +85,7 @@ export const HeroCustomSprite: React.FC<{
         gripTarget,
         armPose
       );
+      setSpritePoseKey(c, `hero|${++poseRevRef.current}`);
     };
 
     const unsubscribe = subscribeHeroBaseLoaded(() => {
@@ -94,7 +97,7 @@ export const HeroCustomSprite: React.FC<{
       return () => unsubscribe();
     }
 
-    const intervalMs = isMoving ? 42 : 50; // ~24fps moving, 20fps idle
+    const intervalMs = isMoving ? 16 : 33; // ~60fps moving, ~30fps idle so shadows mirror every pose smoothly
     let lastDraw = performance.now();
     drawFrame(lastDraw / 1000);
     const render = (now: number) => {

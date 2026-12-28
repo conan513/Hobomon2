@@ -372,6 +372,13 @@ export type TileKind =
   | 'portal_west'
   | 'shrine'; // Legendás Kriptid oltár/helyszín
 
+export interface NpcActiveWindow {
+  /** Inclusive start hour (0..23) in game time. */
+  startHour: number;
+  /** Exclusive end hour (0..24) in game time; wraps past midnight when startHour > endHour. */
+  endHour: number;
+}
+
 export interface MapNpc {
   id: string;
   name: string;
@@ -386,6 +393,8 @@ export interface MapNpc {
   trainerTeam?: { speciesId: string; level: number; isShiny?: boolean }[];
   rewardForint?: number;
   cryptidEncounter?: { speciesId: string; level: number };
+  /** Optional street presence schedule (morning, noon, afternoon, evening, night). */
+  activeWindows?: NpcActiveWindow[];
 }
 
 export interface ZoneMap {
@@ -604,3 +613,84 @@ export const DEFAULT_PLAYER_BACKSTORY: PlayerBackstory = {
   workplaceName: 'GyorsLogisztika Kft.',
   jobPosition: 'raktáros'
 };
+
+export interface PhoneContact {
+  id: string;
+  name: string;
+  role: string;
+  number: string;
+  accentHex: string;
+}
+
+export interface PhoneSmsReplyOption {
+  id: string;
+  label: string;
+  text: string;
+  blocksContact?: boolean;
+}
+
+export interface PhoneSmsMessage {
+  id: string;
+  from: 'them' | 'me';
+  text: string;
+  timeText: string;
+  day: number;
+}
+
+export interface PhoneSmsThread {
+  id: string;
+  contactId: string;
+  senderName: string;
+  phoneNumber: string;
+  messages: PhoneSmsMessage[];
+  unread: boolean;
+  replyOptions?: PhoneSmsReplyOption[];
+  blocked?: boolean;
+  closedNotice?: string;
+}
+
+export type PhoneCallStatus =
+  | 'kicsöngött'
+  | 'foglalt'
+  | 'letiltva'
+  | 'hangposta'
+  | 'válaszolt'
+  | 'nincs kapcsolat';
+
+export interface PhoneCallLogEntry {
+  id: string;
+  contactId?: string;
+  name: string;
+  number: string;
+  timeText: string;
+  day: number;
+  status: PhoneCallStatus;
+  transcript?: string;
+}
+
+export type RepontContainerKind = 'pet' | 'alu' | 'glass';
+
+export interface RepontBag {
+  pet: number;
+  alu: number;
+  glass: number;
+}
+
+export type RepontPayoutMethod = 'voucher' | 'bank_qr' | 'charity';
+
+export interface RepontReceipt {
+  id: string;
+  voucherCode: string;
+  timestamp: string;
+  gameDay: number;
+  locationLabel: string;
+  machineId: string;
+  petCount: number;
+  aluCount: number;
+  glassCount: number;
+  totalCount: number;
+  totalForint: number;
+  payoutMethod: RepontPayoutMethod;
+  charityName?: string;
+  redeemed: boolean;
+}

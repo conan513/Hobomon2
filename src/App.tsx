@@ -5,7 +5,7 @@ import {
   BattleTransitionPhase
 } from './components/BattleTransitionOverlay';
 import { CsovidexView } from './components/CsovidexView';
-import { GamePhoneButton, GamePhoneDrawer } from './components/GamePhone';
+import { GamePhoneButton, GamePhoneDrawer, PhoneScreen } from './components/GamePhone';
 import {
   GameBootTransitionOverlay,
   GameBootTransitionState
@@ -42,6 +42,9 @@ import {
   NatureId,
   PendingAmbush,
   PendingBeggarResolution,
+  PhoneCallLogEntry,
+  PhoneSmsReplyOption,
+  PhoneSmsThread,
   PlayerAppearance,
   PlayerBackstory,
   ZoneId
@@ -76,8 +79,25 @@ import {
   SEASON_ORDER,
   SeasonId,
   START_GAME_MINUTES,
+  formatGameClock,
   normalizeMinutes
 } from './utils/timeOfDay';
+import {
+  HR_REPLY_ID,
+  HR_REPLY_LABEL,
+  HR_REPLY_TEXT,
+  HR_THREAD_ID,
+  createHrTerminationThread
+} from './utils/phoneLogic';
+
+import {
+  DEFAULT_REPONT_BAG,
+  formatBagSummary,
+  getRepontTotalCount,
+  rollBottleLoot
+} from './utils/repontLogic';
+import { RepontMachineModal } from './components/RepontMachineModal';
+import { RepontBag, RepontReceipt } from './types/game';
 
 const SAVE_STORAGE_KEY = 'csovimon_blaha_save_v1';
 
@@ -95,6 +115,9 @@ interface SavedGameData {
   claimedGifts: Record<string, boolean>;
   caughtCryptidShrines: Record<string, boolean>;
   stepsSinceRepont: number;
+  repontBag?: RepontBag;
+  repontHistory?: RepontReceipt[];
+  repontDonatedTotal?: number;
   playerAppearance?: PlayerAppearance;
   playerBackstory?: PlayerBackstory;
   lastCheckpoint?: Checkpoint;
@@ -107,6 +130,9 @@ interface SavedGameData {
   demoEndNoticeSeen?: boolean;
   clearedEncounters?: Record<string, boolean>;
   encounterStreak?: number;
+  smsThreads?: PhoneSmsThread[];
+  callLog?: PhoneCallLogEntry[];
+  hrTerminationSmsSent?: boolean;
 }
 
 const PANEL_INDOOR_ZONES: ReadonlySet<ZoneId> = new Set<ZoneId>([
@@ -231,6 +257,20 @@ export function App() {
   const [stepsSinceRepont, setStepsSinceRepont] = useState<number>(
     existingSave?.stepsSinceRepont ?? 10
   );
+  const [repontBag, setRepontBag] = useState<RepontBag>(() => {
+    const sb = existingSave?.repontBag;
+    if (sb && typeof sb.pet === 'number' && typeof sb.alu === 'number' && typeof sb.glass === 'number') {
+      return sb;
+    }
+    return { ...DEFAULT_REPONT_BAG };
+  });
+  const [repontHistory, setRepontHistory] = useState<RepontReceipt[]>(() =>
+    Array.isArray(existingSave?.repontHistory) ? existingSave.repontHistory : []
+  );
+  const [repontDonatedTotal, setRepontDonatedTotal] = useState<number>(
+    typeof existingSave?.repontDonatedTotal === 'number' ? existingSave.repontDonatedTotal : 0
+  );
+  const [repontOpen, setRepontOpen] = useState<boolean>(false);
   const [playerAppearance, setPlayerAppearance] = useState<PlayerAppearance>(() => {
     const savedApp = existingSave?.playerAppearance || DEFAULT_PLAYER_APPEARANCE;
     const savedGender = existingSave?.playerBackstory?.gender ?? savedApp.gender ?? 'fiú';
@@ -255,6 +295,41 @@ export function App() {
     Boolean(existingSave?.demoEndNoticeSeen)
   );
   const [pigeonIntroPending, setPigeonIntroPending] = useState<boolean>(false);
+  const [smsThreads, setSmsThreads] = useState<PhoneSmsThread[]>(() => {
+    if (!Array.isArray(existingSave?.smsThreads)) return [];
+    return existingSave.smsThreads.map((t) => {
+      if (t.id !== HR_THREAD_ID) return t;
+      return {
+        ...t,
+        messages: t.messages.map((m) =>
+          m.from === 'me' &&
+          (m.text.startsWith('Milyen közös megegyezés?!') ||
+            m.text.includes('reggel 8-kor SMS-ben'))
+            ? { ...m, text: HR_REPLY_TEXT }
+            : m
+        ),
+        replyOptions: t.replyOptions?.map((opt) =>
+          opt.id === HR_REPLY_ID
+            ? { ...opt, label: HR_REPLY_LABEL, text: HR_REPLY_TEXT }
+            : opt
+        )
+      };
+    });
+  });
+  const [callLog, setCallLog] = useState<PhoneCallLogEntry[]>(
+    Array.isArray(existingSave?.callLog) ? existingSave.callLog : []
+  );
+  const [hrTerminationSmsSent, setHrTerminationSmsSent] = useState<boolean>(
+    Boolean(existingSave?.hrTerminationSmsSent)
+  );
+  const [phoneInitialScreen, setPhoneInitialScreen] = useState<PhoneScreen | undefined>(undefined);
+  const [phoneInitialThreadId, setPhoneInitialThreadId] = useState<string | null>(null);
+  const [smsToast, setSmsToast] = useState<{
+    threadId: string;
+    sender: string;
+    preview: string;
+    timeText: string;
+  } | null>(null);
 
   const [statusBanner, setStatusBanner] = useState<string>(
     'Sétálj a bokros aluljáró-mezőkre vad Csövimonokért, vagy beszélj Professzor Tibi bácsival!'
@@ -727,6 +802,9 @@ export function App() {
       claimedGifts,
       caughtCryptidShrines,
       stepsSinceRepont,
+      repontBag,
+      repontHistory,
+      repontDonatedTotal,
       playerAppearance,
       playerBackstory,
       lastCheckpoint,
@@ -738,7 +816,10 @@ export function App() {
       pigeonEventDone,
       demoEndNoticeSeen,
       clearedEncounters,
-      encounterStreak
+      encounterStreak,
+      smsThreads,
+      callLog,
+      hrTerminationSmsSent
     };
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
@@ -758,6 +839,9 @@ export function App() {
     claimedGifts,
     caughtCryptidShrines,
     stepsSinceRepont,
+    repontBag,
+    repontHistory,
+    repontDonatedTotal,
     playerAppearance,
     playerBackstory,
     lastCheckpoint,
@@ -769,8 +853,89 @@ export function App() {
     pigeonEventDone,
     demoEndNoticeSeen,
     clearedEncounters,
-    encounterStreak
+    encounterStreak,
+    smsThreads,
+    callLog,
+    hrTerminationSmsSent
   ]);
+
+  // Automatically deliver the satirical HR termination SMS on Day 1 at 08:00 AM
+  useEffect(() => {
+    if (screenMode !== 'game' || activeBattle || hrTerminationSmsSent) return;
+    if (gameDay < 1 || (gameDay === 1 && gameMinutes < 8 * 60)) return;
+
+    const timeText = formatGameClock(gameMinutes);
+    const hrThread = createHrTerminationThread(
+      playerAppearance.name,
+      playerBackstory,
+      gameDay,
+      timeText
+    );
+    setHrTerminationSmsSent(true);
+    setSmsThreads((prev) =>
+      prev.some((t) => t.id === hrThread.id) ? prev : [hrThread, ...prev]
+    );
+    soundFx.playSmsReceive();
+    setSmsToast({
+      threadId: hrThread.id,
+      sender: hrThread.senderName,
+      preview: hrThread.messages[0].text.replace(/\n+/g, ' '),
+      timeText
+    });
+  }, [
+    screenMode,
+    activeBattle,
+    hrTerminationSmsSent,
+    gameDay,
+    gameMinutes,
+    playerAppearance.name,
+    playerBackstory
+  ]);
+
+  const handleMarkSmsThreadRead = (threadId: string) => {
+    setSmsThreads((prev) =>
+      prev.map((t) => (t.id === threadId && t.unread ? { ...t, unread: false } : t))
+    );
+    setSmsToast((prev) => (prev && prev.threadId === threadId ? null : prev));
+  };
+
+  const handleSendSmsReply = (threadId: string, option: PhoneSmsReplyOption) => {
+    const timeText = formatGameClock(gameMinutes);
+    setSmsThreads((prev) =>
+      prev.map((t) => {
+        if (t.id !== threadId) return t;
+        const safeCompany =
+          playerBackstory.workplaceName?.trim() || DEFAULT_PLAYER_BACKSTORY.workplaceName;
+        return {
+          ...t,
+          unread: false,
+          replyOptions: [],
+          blocked: option.blocksContact ? true : t.blocked,
+          closedNotice: option.blocksContact
+            ? `A(z) ${safeCompany} HR számát letiltottad — részedről vége a kapcsolattartásnak.`
+            : t.closedNotice,
+          messages: [
+            ...t.messages,
+            {
+              id: `reply_${Date.now()}`,
+              from: 'me',
+              day: gameDay,
+              timeText,
+              text: option.text
+            }
+          ]
+        };
+      })
+    );
+    setSmsToast((prev) => (prev && prev.threadId === threadId ? null : prev));
+    if (option.blocksContact) {
+      setStatusBanner('Válaszoltál a HR-nek és letiltottad a számukat.');
+    }
+  };
+
+  const handleRecordCall = (entry: PhoneCallLogEntry) => {
+    setCallLog((prev) => [entry, ...prev].slice(0, 30));
+  };
 
   const markDexSeen = (speciesId: string, isShiny: boolean) => {
     setCsovidex((prev) => {
@@ -865,6 +1030,12 @@ export function App() {
     setPigeonEventDone(false);
     setDemoEndNoticeSeen(false);
     setPigeonIntroPending(false);
+    setSmsThreads([]);
+    setCallLog([]);
+    setHrTerminationSmsSent(false);
+    setPhoneInitialScreen(undefined);
+    setPhoneInitialThreadId(null);
+    setSmsToast(null);
     setActiveDialogue(null);
     setActiveBattle(null);
     setActiveShrineId(null);
@@ -1303,9 +1474,12 @@ export function App() {
       [spot.clearKey]: now + PANEL_SPOT_COOLDOWN_MS
     }));
     if (spot.outcome === 'bottles') {
-      const freshBottles = 2 + Math.floor(Math.random() * 4);
-      const freshForint = freshBottles * 50;
-      setForint((f) => f + freshForint);
+      const loot = rollBottleLoot();
+      setRepontBag((prev) => ({
+        pet: prev.pet + loot.pet,
+        alu: prev.alu + loot.alu,
+        glass: prev.glass + loot.glass
+      }));
       let bonusText = '';
       if (spot.bonusItemId && ITEMS[spot.bonusItemId]) {
         const bId = spot.bonusItemId;
@@ -1317,7 +1491,7 @@ export function App() {
       }
       soundFx.playCoin();
       setStatusBanner(
-        `Találtál ${freshBottles} db 50 Ft-os PET-palackot (+${freshForint} Ft)${bonusText}!`
+        `Találtál: ${formatBagSummary(loot)}${bonusText}! Vidd el a REpont automatához (parkoló, trafik mellett balra)!`
       );
       return;
     }
@@ -1325,20 +1499,40 @@ export function App() {
   };
 
   const handleUseRepont = () => {
-    if (stepsSinceRepont < 5) {
-      setStatusBanner(
-        `A REpont automata épp ürítés alatt áll! Sétálj még ${5 - stepsSinceRepont} lépést újabb eldobott palackokért.`
-      );
-      return;
+    setRepontOpen(true);
+  };
+
+  const handleCompleteRepontSession = (params: {
+    returnedPet: number;
+    returnedAlu: number;
+    returnedGlass: number;
+    payoutForint: number;
+    payoutMethod: RepontReceipt['payoutMethod'];
+    receipt: RepontReceipt;
+    charityRewardItemId?: 'langos' | 'apropenz';
+    statusText: string;
+  }) => {
+    setRepontBag((prev) => ({
+      pet: Math.max(0, prev.pet - params.returnedPet),
+      alu: Math.max(0, prev.alu - params.returnedAlu),
+      glass: Math.max(0, prev.glass - params.returnedGlass)
+    }));
+    if (params.payoutForint > 0) {
+      setForint((f) => f + params.payoutForint);
     }
-    const bottles = 2 + Math.floor(Math.random() * 4);
-    const payout = bottles * 50;
-    soundFx.playCoin();
-    setForint((f) => f + payout);
+    if (params.payoutMethod === 'charity') {
+      setRepontDonatedTotal((v) => v + params.receipt.totalForint);
+    }
+    if (params.charityRewardItemId) {
+      const rId = params.charityRewardItemId;
+      setInventory((prev) => ({
+        ...prev,
+        [rId]: (prev[rId] || 0) + 1
+      }));
+    }
+    setRepontHistory((prev) => [params.receipt, ...prev].slice(0, 30));
     setStepsSinceRepont(0);
-    setStatusBanner(
-      `REpont siker! Visszaváltottál ${bottles} db horpadásmentes PET-palackot: +${payout} Ft!`
-    );
+    setStatusBanner(params.statusText);
   };
 
   const handleClaimSecret = (reward: PanelSecretReward) => {
@@ -1848,6 +2042,7 @@ export function App() {
                 }}
                 onOpenShop={() => setActiveTab('shop')}
                 onUseRepont={handleUseRepont}
+                repontBagCount={getRepontTotalCount(repontBag)}
                 elevatorFloor={elevatorFloor}
                 pendingPistaExit={pendingPistaExit}
                 pendingAmbush={pendingAmbush}
@@ -2007,12 +2202,58 @@ export function App() {
       {/* Single persistent UI element: bottom-right Phone button + smartphone app launcher */}
       {!activeBattle && (
         <>
+          {smsToast && !bagOpen && (
+            <div className="fixed bottom-23 right-4 z-[3190] w-[min(300px,calc(100vw-2rem))] rounded-2xl bg-[#0e1422]/96 border-2 border-red-400/80 shadow-[0_14px_40px_rgba(0,0,0,0.88),0_0_20px_rgba(239,68,68,0.28)] p-3 text-left animate-thought-pop">
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setPhoneInitialScreen('sms_thread');
+                    setPhoneInitialThreadId(smsToast.threadId);
+                    setSmsToast(null);
+                    setBagOpen(true);
+                  }}
+                  className="flex-1 min-w-0 text-left cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-pixel text-[11px] text-red-300 truncate">
+                      Új SMS · {smsToast.sender}
+                    </span>
+                    <span className="font-mono-num text-[9px] text-slate-300 shrink-0">
+                      {smsToast.timeText}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-100/95 leading-snug mt-1 line-clamp-2">
+                    {smsToast.preview}
+                  </p>
+                  <span className="inline-block text-[10px] font-semibold text-amber-300 mt-1">
+                    Megnyitás ›
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSmsToast(null)}
+                  aria-label="Értesítés bezárása"
+                  className="text-slate-400 hover:text-white text-xs font-bold px-1 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          )}
+
           <GamePhoneButton
             open={bagOpen}
             gameMinutes={gameMinutes}
             season={season}
+            unreadSmsCount={smsThreads.filter((t) => t.unread).length}
             onClick={() => {
               soundFx.playSelect();
+              if (!bagOpen) {
+                setPhoneInitialScreen(undefined);
+                setPhoneInitialThreadId(null);
+              }
               setBagOpen((v) => !v);
             }}
           />
@@ -2021,6 +2262,7 @@ export function App() {
             activeTab={activeTab}
             zoneId={zoneId}
             gameMinutes={gameMinutes}
+            gameDay={gameDay}
             season={season}
             dailyEvent={dailyEvent}
             encounterStreak={encounterStreak}
@@ -2038,7 +2280,18 @@ export function App() {
             showLegend={showLegend}
             playerName={playerAppearance.name}
             playerBackstory={playerBackstory}
-            onClose={() => setBagOpen(false)}
+            smsThreads={smsThreads}
+            callLog={callLog}
+            initialScreen={phoneInitialScreen}
+            initialThreadId={phoneInitialThreadId}
+            onMarkThreadRead={handleMarkSmsThreadRead}
+            onSendSmsReply={handleSendSmsReply}
+            onRecordCall={handleRecordCall}
+            onClose={() => {
+              setBagOpen(false);
+              setPhoneInitialScreen(undefined);
+              setPhoneInitialThreadId(null);
+            }}
             onSelectTab={(tab) => {
               soundFx.playSelect();
               setActiveTab(tab);
@@ -2105,6 +2358,18 @@ export function App() {
           phase={battleTransition.phase}
           accent={battleTransition.accent}
           label={battleTransition.accent === 'amber' ? 'KRIPTID!' : 'HARC!'}
+        />
+      )}
+      {repontOpen && (
+        <RepontMachineModal
+          bag={repontBag}
+          history={repontHistory}
+          gameDay={gameDay}
+          clockText={formatGameClock(gameMinutes)}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onCompleteSession={handleCompleteRepontSession}
+          onClose={() => setRepontOpen(false)}
         />
       )}
       {bootOverlay}

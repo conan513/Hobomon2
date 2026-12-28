@@ -22,6 +22,7 @@ import {
   getDepthScale,
   getNpcHeightPct
 } from '../utils/depthPerspective';
+import { isNpcActiveAtMinutes } from '../utils/npcSchedule';
 import {
   ActiveWorldEncounter,
   DailyDistrictEvent,
@@ -37,7 +38,13 @@ import {
   TrashRummageParticles
 } from './TrashRummageParticles';
 import { AmbientVignetteLayer } from './AmbientVignetteLayer';
-import { CourtyardSouthFence } from './CourtyardSouthFence';
+import {
+  COURTYARD_GATE_CENTER_X,
+  COURTYARD_WORLD_W,
+  CourtyardSouthFence,
+  CourtyardSouthFenceHandle
+} from './CourtyardSouthFence';
+import { RepontKioskSprite } from './RepontKioskSprite';
 import { soundFx } from '../utils/sound';
 import {
   DEFAULT_SEASON,
@@ -67,13 +74,10 @@ import {
   isPanelFloorId
 } from './ElevatorSystem';
 import { HdNpcSprite } from './HdNpcSprites';
-import { getCartoonNpcNativeFacing, isCartoonNpcId } from './cartoon/npcCartoonRenderer';
+import { CartoonNpcId, getCartoonNpcNativeFacing, isCartoonNpcId } from './cartoon/npcCartoonRenderer';
 import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import { HeroDir8, dir8FromVector } from './hero16BitSprite';
-import {
-  EncounterPropSprite,
-  NpcOverworldSprite
-} from './PixelSprites';
+import { EncounterPropSprite } from './PixelSprites';
 
 interface OverworldMapProps {
   zoneId: ZoneId;
@@ -101,6 +105,7 @@ interface OverworldMapProps {
   onUpdateAppearance: (next: PlayerAppearance) => void;
   onOpenShop: () => void;
   onUseRepont: () => void;
+  repontBagCount?: number;
   elevatorFloor?: PanelFloorId;
   pendingPistaExit?: boolean;
   pendingAmbush?: PendingAmbush | null;
@@ -383,6 +388,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onUpdateAppearance,
   onOpenShop,
   onUseRepont,
+  repontBagCount = 0,
   elevatorFloor = 'panel_lift',
   pendingPistaExit = false,
   pendingAmbush = null,
@@ -579,6 +585,125 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [pistaPhase, setPistaPhase] = useState<
     'idle' | 'unlocking' | 'walking_down' | 'walking_left' | 'walking_up' | 'done'
   >(isElevatorUnlocked && !pendingPistaExit ? 'done' : 'idle');
+
+  // Smooth walk-in / walk-out shift transitions for time-of-day scheduled street NPCs
+  type NpcShiftPhase = 'present' | 'entering' | 'exiting' | 'absent';
+  interface NpcShiftState {
+    phase: NpcShiftPhase;
+    x: number;
+    edgeSide: 'left' | 'right';
+    facing: 'left' | 'right';
+    durationMs: number;
+  }
+  const [npcShiftStates, setNpcShiftStates] = useState<Record<string, NpcShiftState>>({});
+  const npcShiftStatesRef = React.useRef<Record<string, NpcShiftState>>({});
+  npcShiftStatesRef.current = npcShiftStates;
+  const prevShiftZoneRef = React.useRef<ZoneId | null>(null);
+  const npcShiftTimersRef = React.useRef<Record<string, number>>({});
+  const npcShiftRafsRef = React.useRef<Record<string, number>>({});
+  const npcShiftPrevActiveRef = React.useRef<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const clearNpcAnim = (id: string) => {
+      if (npcShiftTimersRef.current[id] !== undefined) {
+        window.clearTimeout(npcShiftTimersRef.current[id]);
+        delete npcShiftTimersRef.current[id];
+      }
+      if (npcShiftRafsRef.current[id] !== undefined) {
+        window.cancelAnimationFrame(npcShiftRafsRef.current[id]);
+        delete npcShiftRafsRef.current[id];
+      }
+    };
+
+    // On zone switch, snap immediately to present/absent so NPCs don't swarm in every reload
+    if (prevShiftZoneRef.current !== zoneId) {
+      Object.keys(npcShiftTimersRef.current).forEach(clearNpcAnim);
+      Object.keys(npcShiftRafsRef.current).forEach(clearNpcAnim);
+      prevShiftZoneRef.current = zoneId;
+      const initial: Record<string, NpcShiftState> = {};
+      const activeSnap: Record<string, boolean> = {};
+      for (const npc of zone.npcs) {
+        if (!npc.activeWindows || npc.activeWindows.length === 0) continue;
+        const active = isNpcActiveAtMinutes(npc, gameMinutes);
+        const edgeSide: 'left' | 'right' = npc.x < gridW / 2 ? 'left' : 'right';
+        activeSnap[npc.id] = active;
+        initial[npc.id] = {
+          phase: active ? 'present' : 'absent',
+          x: active ? npc.x : edgeSide === 'left' ? -2.2 : gridW + 2.2,
+          edgeSide,
+          facing: edgeSide === 'left' ? 'right' : 'left',
+          durationMs: 0
+        };
+      }
+      npcShiftPrevActiveRef.current = activeSnap;
+      setNpcShiftStates(initial);
+      return;
+    }
+
+    const WALK_SPEED = 2.4; // tiles/sec (matches AmbientVignetteLayer pace)
+    for (const npc of zone.npcs) {
+      if (!npc.activeWindows || npc.activeWindows.length === 0) continue;
+      const active = isNpcActiveAtMinutes(npc, gameMinutes);
+      const prevActive = npcShiftPrevActiveRef.current[npc.id];
+      if (prevActive === undefined || prevActive === active) {
+        npcShiftPrevActiveRef.current[npc.id] = active;
+        continue;
+      }
+      npcShiftPrevActiveRef.current[npc.id] = active;
+      clearNpcAnim(npc.id);
+
+      const edgeSide: 'left' | 'right' = npc.x < gridW / 2 ? 'left' : 'right';
+      const edgeX = edgeSide === 'left' ? -2.2 : gridW + 2.2;
+      const dist = Math.max(1, Math.abs(npc.x - edgeX));
+      const durationMs = Math.max(1000, Math.min(4800, Math.round((dist / WALK_SPEED) * 1000)));
+
+      if (active) {
+        // Walk IN smoothly from the nearest off-screen side to npc.x
+        const enterFacing: 'left' | 'right' = edgeSide === 'left' ? 'right' : 'left';
+        setNpcShiftStates((prev) => ({
+          ...prev,
+          [npc.id]: { phase: 'entering', x: edgeX, edgeSide, facing: enterFacing, durationMs: 0 }
+        }));
+        npcShiftRafsRef.current[npc.id] = window.requestAnimationFrame(() => {
+          npcShiftRafsRef.current[npc.id] = window.requestAnimationFrame(() => {
+            delete npcShiftRafsRef.current[npc.id];
+            setNpcShiftStates((prev) => ({
+              ...prev,
+              [npc.id]: { phase: 'entering', x: npc.x, edgeSide, facing: enterFacing, durationMs }
+            }));
+            npcShiftTimersRef.current[npc.id] = window.setTimeout(() => {
+              delete npcShiftTimersRef.current[npc.id];
+              setNpcShiftStates((prev) => ({
+                ...prev,
+                [npc.id]: { phase: 'present', x: npc.x, edgeSide, facing: enterFacing, durationMs: 0 }
+              }));
+            }, durationMs + 40);
+          });
+        });
+      } else {
+        // Walk OUT smoothly from npc.x toward the nearest off-screen side
+        const exitFacing: 'left' | 'right' = edgeSide === 'left' ? 'left' : 'right';
+        setNpcShiftStates((prev) => ({
+          ...prev,
+          [npc.id]: { phase: 'exiting', x: edgeX, edgeSide, facing: exitFacing, durationMs }
+        }));
+        npcShiftTimersRef.current[npc.id] = window.setTimeout(() => {
+          delete npcShiftTimersRef.current[npc.id];
+          setNpcShiftStates((prev) => ({
+            ...prev,
+            [npc.id]: { phase: 'absent', x: edgeX, edgeSide, facing: exitFacing, durationMs: 0 }
+          }));
+        }, durationMs + 40);
+      }
+    }
+  }, [zoneId, zone.npcs, gridW, gameMinutes]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(npcShiftTimersRef.current).forEach((id) => window.clearTimeout(id));
+      Object.values(npcShiftRafsRef.current).forEach((id) => window.cancelAnimationFrame(id));
+    };
+  }, []);
   const [beggarAnim, setBeggarAnim] = useState<{
     beggarId: string;
     phase:
@@ -660,6 +785,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const HALF_H = 0.14;
 
   const cameraStageRef = React.useRef<HTMLDivElement | null>(null);
+  const courtyardFenceRef = React.useRef<CourtyardSouthFenceHandle | null>(null);
   const playerAvatarRef = React.useRef<HTMLDivElement | null>(null);
   const playerScaleRef = React.useRef<HTMLDivElement | null>(null);
   const npcTargetsRef = React.useRef<Record<string, HTMLElement | null>>({});
@@ -677,6 +803,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const stateRef = React.useRef({
     zone,
     zoneId,
+    gameMinutes,
     playerX,
     playerY,
     activeDialogue,
@@ -711,6 +838,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   stateRef.current = {
     zone,
     zoneId,
+    gameMinutes,
     playerX,
     playerY,
     activeDialogue,
@@ -797,6 +925,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           const tx = Math.max(minShiftPct, Math.min(0, viewWInStage * 0.5 - camPxPct));
           stage.style.transform = `translate3d(${tx}%, 0, 0)`;
           sxPct = ratio * (pxPct + tx);
+          if (zId === 'panel_courtyard' && courtyardFenceRef.current) {
+            const gateCenterPct = (COURTYARD_GATE_CENTER_X / COURTYARD_WORLD_W) * 100;
+            const txAtGate = viewWInStage * 0.5 - gateCenterPct;
+            courtyardFenceRef.current.setParallax(tx - txAtGate);
+          }
         } else {
           stage.style.transform = 'none';
         }
@@ -1425,6 +1558,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     let nearestNpc: MapNpc | null = null;
     let bestDist = 1.45;
     for (const npc of s.zone.npcs) {
+      if (!isNpcActiveAtMinutes(npc, s.gameMinutes)) continue;
+      const sh = npcShiftStatesRef.current[npc.id];
+      if (sh && sh.phase !== 'present') continue;
       if (npc.id === 'panel_pista' && s.isElevatorUnlocked) continue;
       const nx = npc.id === 'panel_pista' ? 17.35 : npc.x;
       const ny = npc.id === 'panel_pista' ? 8.05 : npc.y;
@@ -1510,6 +1646,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         soundFx.playSelect();
         s.onInteractNpc(trafikos);
       }
+    } else if (s.zoneId === 'panel_parking' && fx >= 19.0 && fx <= 22.4 && fy <= 9.85) {
+      soundFx.playSelect();
+      s.onUseRepont();
     } else {
       // Check nearby unclaimed secret spot first (including walkable props like playground sandpit/bench)
       const nearSecret = SECRET_SPOT_COORDS.find(
@@ -1943,7 +2082,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       });
     });
 
+    const hourMinutes = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 60) * 60;
     zone.npcs.forEach((npc) => {
+      if (!isNpcActiveAtMinutes(npc, hourMinutes)) return;
       if (npc.cryptidEncounter) {
         lights.push({
           xPct: (npc.x + 0.5) / gw,
@@ -1972,7 +2113,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     });
 
     return lights;
-  }, [zone, zoneId, defeatedTrainers, activeCheckpoint]);
+  }, [zone, zoneId, defeatedTrainers, activeCheckpoint, Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 60)]);
 
   const useClosePanelCam = isZoomedPanelCam(zoneId);
 
@@ -2283,7 +2424,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           {zone.grid.map((row, y) =>
             row.split('').map((ch, x) => {
               const tile = charToTile(ch);
-              const npcHere = zone.npcs.find((n) => n.x === x && n.y === y);
+              const npcHere = zone.npcs.find((n) => {
+                if (n.x !== x || n.y !== y) return false;
+                if (!isNpcActiveAtMinutes(n, gameMinutes)) return false;
+                const sh = npcShiftStates[n.id];
+                return !sh || sh.phase === 'present';
+              });
               const isAdjacent = Math.abs(playerX - x) + Math.abs(playerY - y) === 1;
               const walkable = isTileWalkable(tile);
 
@@ -2727,20 +2873,30 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* Y-Sorted Animated NPCs & Cryptid Shrines Layer */}
         {zone.npcs.map((npc) => {
+          const shiftState = npc.activeWindows?.length ? npcShiftStates[npc.id] : undefined;
+          const isScheduledActive = isNpcActiveAtMinutes(npc, gameMinutes);
+          const isShiftMoving = shiftState?.phase === 'entering' || shiftState?.phase === 'exiting';
+          if (shiftState) {
+            if (shiftState.phase === 'absent') return null;
+          } else if (!isScheduledActive) {
+            return null;
+          }
           const isPista = npc.id === 'panel_pista';
           if (isPista && pistaPhase === 'done') return null;
 
-          let leftPct = (npc.x / gridW) * 100;
+          let leftPct = ((shiftState ? shiftState.x : npc.x) / gridW) * 100;
           let topPct = (npc.y / GRID_H) * 100;
           let widthPct = 100 / gridW;
           let opacity = 1;
           const isCartoon = isCartoonNpcId(npc.id);
-          let npcFacing: 'left' | 'right' = isCartoon
-            ? getCartoonNpcNativeFacing(npc.id as 'panel_laci' | 'panel_bela' | 'panel_jani' | 'panel_pista')
+          let npcFacing: 'left' | 'right' = isShiftMoving && shiftState
+            ? shiftState.facing
+            : isCartoon
+            ? getCartoonNpcNativeFacing(npc.id as CartoonNpcId)
             : playerX < npc.x
             ? 'left'
             : 'right';
-          let transMs = 0;
+          let transMs = isShiftMoving && shiftState ? shiftState.durationMs : 0;
 
           if (isPista) {
             widthPct = (1 / gridW) * 100;
@@ -2804,61 +2960,72 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   {npc.id === 'storage_locked_gate' ? 'ZÁRVA' : 'NYOM ?'}
                 </span>
               )}
-              {npc.cryptidEncounter && !caughtCryptidShrines[npc.id] && (
+              {!isShiftMoving && npc.cryptidEncounter && !caughtCryptidShrines[npc.id] && (
                 <span className="font-pixel text-[10px] text-amber-200 bg-purple-950/95 border border-purple-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(192,132,252,0.85)] whitespace-nowrap">
                   KRIPTID
                 </span>
               )}
-              {npc.trainerTeam && !defeatedTrainers[npc.id] && (
+              {!isShiftMoving && npc.trainerTeam && !defeatedTrainers[npc.id] && (
                 <span className="font-pixel text-[10px] text-white bg-red-700/95 border border-red-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(248,113,113,0.75)] whitespace-nowrap">
                   !
                 </span>
               )}
-              {npc.opensShop && (
+              {!isShiftMoving && npc.opensShop && (
                 <span className="font-pixel text-[10px] text-emerald-100 bg-emerald-950/95 border border-emerald-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(52,211,153,0.75)] whitespace-nowrap">
                   BOLT
                 </span>
               )}
-              {useClosePanelCam || isWidePanel || isPanelExteriorZone(zoneId) || zoneId === 'panel_trafik' ? (
-                <div
-                  className="pointer-events-none flex items-end justify-center shrink-0"
-                  style={{
-                    height: `${getNpcHeightPct(zoneId, npc)}%`
-                  }}
-                >
-                  <HdNpcSprite
-                    variant={npc.spriteVariant}
-                    npcId={npc.id}
-                    facing={npcFacing}
-                    fullHeight
-                    disableDropShadow
-                    npcTileX={isPista ? 17.85 : npc.x}
-                    npcTileY={npc.y}
-                    playerPosRef={posRef}
-                    trackPlayer={!(isPista && (pistaPhase === 'walking_left' || pistaPhase === 'walking_up'))}
-                    rimTheme={zone.ambientTheme}
-                    gameMinutes={gameMinutes}
-                    season={season}
-                  />
-                </div>
-              ) : (
-                <div
-                  className="pointer-events-none flex items-end justify-center shrink-0"
-                  style={{
-                    height: `${getNpcHeightPct(zoneId, npc)}%`
-                  }}
-                >
-                  <NpcOverworldSprite
-                    variant={npc.spriteVariant}
-                    npcId={npc.id}
-                    facing={npcFacing}
-                    fullHeight
-                    rimTheme={zone.ambientTheme}
-                    gameMinutes={gameMinutes}
-                    season={season}
-                  />
-                </div>
-              )}
+              {(() => {
+                const isHumanoidNpc =
+                  !isCartoonNpcId(npc.id) &&
+                  (npc.spriteVariant === 'prof' ||
+                    npc.spriteVariant === 'inspector' ||
+                    npc.spriteVariant === 'shopkeeper' ||
+                    npc.spriteVariant === 'villager');
+                const npcDir = isHumanoidNpc
+                  ? isShiftMoving
+                    ? npcFacing === 'right'
+                      ? ('east' as const)
+                      : ('west' as const)
+                    : npc.id === 'trafik_shopkeeper' ||
+                      (Math.abs(playerX - npc.x) < 1.35 && playerY > npc.y)
+                    ? ('south' as const)
+                    : undefined
+                  : undefined;
+                const useZoneShadowless =
+                  useClosePanelCam ||
+                  isWidePanel ||
+                  isPanelExteriorZone(zoneId) ||
+                  zoneId === 'panel_trafik';
+                return (
+                  <div
+                    className="pointer-events-none flex items-end justify-center shrink-0"
+                    style={{
+                      height: `${getNpcHeightPct(zoneId, npc)}%`
+                    }}
+                  >
+                    <HdNpcSprite
+                      variant={npc.spriteVariant}
+                      npcId={npc.id}
+                      facing={npcFacing}
+                      dir={npcDir}
+                      isMoving={isShiftMoving}
+                      fullHeight
+                      disableDropShadow={useZoneShadowless}
+                      npcTileX={isPista ? 17.85 : npc.x}
+                      npcTileY={npc.y}
+                      playerPosRef={posRef}
+                      trackPlayer={
+                        !isShiftMoving &&
+                        !(isPista && (pistaPhase === 'walking_left' || pistaPhase === 'walking_up'))
+                      }
+                      rimTheme={zone.ambientTheme}
+                      gameMinutes={gameMinutes}
+                      season={season}
+                    />
+                  </div>
+                );
+              })()}
             </div>
           );
         })}
@@ -2909,6 +3076,31 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Authentic REpont reverse-vending kiosk replacing the painted chain-link fence & concrete plinth left of the Nemzeti Dohánybolt */}
+        {zoneId === 'panel_parking' && (
+          <div
+            className="absolute"
+            style={{
+              left: '73.0%',
+              top: '48.9%',
+              width: '8.8%',
+              height: '34.5%',
+              zIndex: 588
+            }}
+          >
+            <RepontKioskSprite
+              onClick={() => {
+                soundFx.playSelect();
+                onUseRepont();
+              }}
+              bagCount={repontBagCount}
+              isNearPlayer={playerX >= 19.0 && playerX <= 22.4 && playerY <= 9.85}
+              gameMinutes={gameMinutes}
+              season={season}
+            />
+          </div>
+        )}
 
         {/* 2.5D Foreground Occluder Cutouts (cropped tightly to each object's bounding box so GPU filters cover minimal area) */}
         {!imgFailed &&
@@ -3002,7 +3194,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         })}
 
         {/* Foreground pointed-picket iron fence tops framing bottom of panel_courtyard (central gate open to playground) */}
-        {zoneId === 'panel_courtyard' && <CourtyardSouthFence season={season} />}
+        {zoneId === 'panel_courtyard' && (
+          <CourtyardSouthFence ref={courtyardFenceRef} season={season} />
+        )}
 
         {/* Non-interactive Walking Everyday NPC Vignettes (phone callers & 2-person street chats) */}
         <AmbientVignetteLayer
