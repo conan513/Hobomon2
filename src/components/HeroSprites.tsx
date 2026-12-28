@@ -88,7 +88,11 @@ export const HeroCustomSprite: React.FC<{
         armPose,
         heldBags
       );
-      setSpritePoseKey(c, `hero|${++poseRevRef.current}`);
+      const poseBucket = Math.floor(animT * (animMove ? 20 : 6));
+      setSpritePoseKey(
+        c,
+        `hero|${resolvedDir8}|${animMove ? 'm' : 'i'}|${armPose ?? ''}|${poseBucket}`
+      );
     };
 
     const unsubscribe = subscribeHeroBaseLoaded(() => {
@@ -100,7 +104,7 @@ export const HeroCustomSprite: React.FC<{
       return () => unsubscribe();
     }
 
-    const intervalMs = isMoving ? 16 : 33; // ~60fps moving, ~30fps idle so shadows mirror every pose smoothly
+    const intervalMs = isMoving ? 22 : 50; // ~45fps moving, ~20fps idle
     let lastDraw = performance.now();
     drawFrame(lastDraw / 1000);
     const render = (now: number) => {

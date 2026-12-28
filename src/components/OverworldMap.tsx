@@ -104,6 +104,7 @@ interface OverworldMapProps {
     lineIdx: number;
     npc?: MapNpc;
     choices?: DialogueChoice[];
+    afterAction?: 'shop' | 'pawn' | 'close' | 'battle';
   } | null;
   statusBanner: string;
   playerAppearance?: PlayerAppearance;
@@ -337,14 +338,20 @@ const ZONE_SOLID_RECTS: Partial<Record<ZoneId, SolidRect[]>> = {
     { x0: 14.7, y0: 7.8, x1: 17.35, y1: 8.72 }, // Black trash bags & gray recycling bin
     { x0: 19.65, y0: 7.85, x1: 20.52, y1: 8.62 } // Standing metal ashtray
   ],
-  // Parking lot (panel_parking_pest_wide.jpg): courtyard fence, parked cars + Foglalt hely sign, striped bollard + tires
-  // Keeps left-mid garage road (x=4.5..8.7), sidewalk (y >= 8.72), REpont gap, and Trafik doorway clear!
+  // Parking lot (panel_parking_pest_wide.jpg): exact pixel-aligned hitboxes for every drawn obstacle.
+  // Walkable: foreground sidewalk (y >= 8.48), garage driveway (x = 5..8 up to row 6), asphalt strip in front of Lada,
+  // and the recessed Nemzeti Dohánybolt glass doorway gap (x = 24.18..25.45).
   panel_parking: [
-    { x0: 1.05, y0: 7.6, x1: 4.18, y1: 8.46 }, // Courtyard barred iron fence base
-    { x0: 9.3, y0: 7.6, x1: 12.65, y1: 8.34 }, // Rusty yellow Lada
-    { x0: 13.45, y0: 7.6, x1: 16.65, y1: 8.5 }, // Green VW Golf & "Foglalt hely" sign
-    { x0: 17.05, y0: 7.6, x1: 20.42, y1: 8.32 }, // White utility van
-    { x0: 18.95, y0: 8.32, x1: 20.72, y1: 8.92 } // Striped bollard & stacked tires
+    { x0: 0.0, y0: 7.4, x1: 4.30, y1: 8.46 }, // Panelház #12 brick corner wall & barred iron courtyard fence base
+    { x0: 4.30, y0: 7.4, x1: 5.05, y1: 8.15 }, // GARÁZSOK ↑ signpost & bushes edge left of driveway
+    { x0: 9.25, y0: 7.4, x1: 12.68, y1: 8.12 }, // Rusty yellow Lada (parked further back than Golf/van)
+    { x0: 13.48, y0: 7.55, x1: 16.65, y1: 8.44 }, // Green VW Golf & yellow "Foglalt hely" A-frame sign
+    { x0: 17.00, y0: 7.55, x1: 20.38, y1: 8.26 }, // White utility van
+    { x0: 19.15, y0: 8.26, x1: 19.92, y1: 8.92 }, // Leaning yellow/black striped bollard on curb edge
+    { x0: 19.92, y0: 7.80, x1: 21.05, y1: 8.50 }, // Stacked rubber tires beside bollard
+    { x0: 20.55, y0: 7.40, x1: 21.98, y1: 8.38 }, // REpont bottle-return kiosk base
+    { x0: 21.85, y0: 7.40, x1: 24.18, y1: 8.48 }, // Nemzeti Dohánybolt left corner wall & 18+ window
+    { x0: 25.45, y0: 7.40, x1: 27.00, y1: 8.56 } // Nemzeti Dohánybolt right window, trash bin & far-right concrete pillar
   ],
   // Garage #4 pawnshop interior (garage4_v3_clean_door.jpg): left shelves+phone box, VHS milk crate, Gyula's desk
   panel_garage4: [
@@ -627,6 +634,17 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     };
   }, []);
 
+  const zoneVisitSeedMapRef = React.useRef<Record<string, number>>({});
+  const zoneVisitSeed = useMemo(() => {
+    const prev = zoneVisitSeedMapRef.current[zoneId] ?? 0;
+    const next =
+      prev === 0
+        ? 1 + Math.floor(Math.random() * 99999)
+        : prev + 1 + Math.floor(Math.random() * 997);
+    zoneVisitSeedMapRef.current[zoneId] = next;
+    return next;
+  }, [zoneId]);
+
   const panelSpots = useMemo(
     () =>
       hasRouteTrashSpots
@@ -636,7 +654,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             knockedOutBeggars,
             clearedEncounters,
             panelSpotCooldowns,
-            Date.now()
+            Date.now(),
+            zoneVisitSeed
           )
         : [],
     [
@@ -646,7 +665,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       knockedOutBeggars,
       clearedEncounters,
       panelSpotCooldowns,
-      spotCooldownTick
+      spotCooldownTick,
+      zoneVisitSeed
     ]
   );
   const panelSpotsRef = React.useRef<{
@@ -2348,7 +2368,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               <img
                 src={backdropSrc}
                 alt={zone.name}
-                decoding="sync"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 style={backdropFilter ? { filter: backdropFilter } : undefined}
@@ -2919,7 +2939,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                           GARÁZSOK
                         </span>
                       )}
-                      {zoneId === 'panel_parking' && tile === 'portal_east' && x === 25 && (
+                      {zoneId === 'panel_parking' && tile === 'portal_east' && x === 24 && (
                         <span className="font-pixel text-[8px] sm:text-[9px] leading-none px-1 py-0.5 mb-0.5 bg-amber-300 text-slate-950 font-bold shadow-[0_0_8px_rgba(251,191,36,0.8)] whitespace-nowrap">
                           TRAFIK
                         </span>
@@ -3302,11 +3322,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   KRIPTID
                 </span>
               )}
-              {!isShiftMoving && npc.trainerTeam && !defeatedTrainers[npc.id] && (
-                <span className="font-pixel text-[10px] text-white bg-red-700/95 border border-red-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(248,113,113,0.75)] whitespace-nowrap">
-                  !
-                </span>
-              )}
+              {!isShiftMoving &&
+                npc.trainerTeam &&
+                !defeatedTrainers[npc.id] &&
+                (npc.id !== 'pub_tattoo' &&
+                npc.id !== 'trafik_shopkeeper' &&
+                npc.id !== 'garage4_pawnkeeper' &&
+                npc.id !== 'playground_k_courier'
+                  ? true
+                  : getNpcQuestMarker(npc.id, evaluatedQuests) === 'battle') && (
+                  <span className="font-pixel text-[10px] text-white bg-red-700/95 border border-red-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(248,113,113,0.75)] whitespace-nowrap">
+                    !
+                  </span>
+                )}
               {!isShiftMoving && npc.opensShop && (
                 <span className="font-pixel text-[10px] text-emerald-100 bg-emerald-950/95 border border-emerald-300 px-1 mb-0.5 shadow-[0_0_10px_rgba(52,211,153,0.75)] whitespace-nowrap">
                   BOLT
@@ -3320,7 +3348,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
               {!isShiftMoving &&
                 npc.spriteVariant !== 'clue_note' &&
                 !npc.cryptidEncounter &&
-                !(npc.trainerTeam && !defeatedTrainers[npc.id]) &&
+                !(
+                  npc.trainerTeam &&
+                  !defeatedTrainers[npc.id] &&
+                  (npc.id !== 'pub_tattoo' &&
+                  npc.id !== 'trafik_shopkeeper' &&
+                  npc.id !== 'garage4_pawnkeeper' &&
+                  npc.id !== 'playground_k_courier'
+                    ? true
+                    : getNpcQuestMarker(npc.id, evaluatedQuests) === 'battle')
+                ) &&
                 getNpcQuestMarker(npc.id, evaluatedQuests) === 'clue' && (
                   <span className="font-pixel text-[9px] text-amber-950 bg-amber-300/95 border border-amber-100 px-1.5 mb-0.5 shadow-[0_0_10px_rgba(251,191,36,0.85)] whitespace-nowrap animate-pulse">
                     NYOM ?
@@ -4319,6 +4356,14 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   >
                     {activeDialogue.lineIdx < activeDialogue.lines.length - 1
                       ? 'Tovább ▶'
+                      : activeDialogue.afterAction === 'shop'
+                      ? 'Bolt megnyitása'
+                      : activeDialogue.afterAction === 'pawn'
+                      ? 'Zacis megnyitása'
+                      : activeDialogue.afterAction === 'close'
+                      ? 'Bezárás'
+                      : activeDialogue.afterAction === 'battle'
+                      ? 'Párbaj Indítása!'
                       : activeDialogue.npc?.trainerTeam &&
                         !defeatedTrainers[activeDialogue.npc.id]
                       ? 'Párbaj Indítása!'

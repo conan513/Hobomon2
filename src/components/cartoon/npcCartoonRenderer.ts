@@ -756,6 +756,12 @@ function processNpcImage(spec: CartoonNpcSpec, img: HTMLImageElement): Processed
 
   bctx.drawImage(bodyArt, 0, 0);
 
+  // Release temporary scratch canvases immediately so GC can reclaim their RGBA backing store
+  fullCanvas.width = 0;
+  fullCanvas.height = 0;
+  bodyArt.width = 0;
+  bodyArt.height = 0;
+
   return { spec, bodyCanvas, headCanvas, skinColor, eyes, baseHeight, idleFrames: null };
 }
 
@@ -799,14 +805,18 @@ function processIdleSheet(
     }
   }
   if (start !== -1 && SW - start > SW * 0.08) spans.push([start, SW - 1]);
-  if (spans.length < 2) return null;
+  if (spans.length < 2) {
+    sheetCanvas.width = 0;
+    sheetCanvas.height = 0;
+    return null;
+  }
 
-  const OUT = 512;
+  const OUT = 384;
   const targetMidX = ((spec.feetX[0] + spec.feetX[1]) * 0.5) * OUT;
   const targetGroundY = spec.groundY * OUT;
   const targetHeightPx = baseHeight * OUT;
 
-  return spans.slice(0, 3).map(([x0, x1]) => {
+  const frames = spans.slice(0, 3).map(([x0, x1]) => {
     let minY = SH;
     let maxY = 0;
     for (let y = 0; y < SH; y++) {
@@ -848,6 +858,11 @@ function processIdleSheet(
     fctx.drawImage(sheetCanvas, x0, minY, rawW, rawH, drawX, drawY, drawW, drawH);
     return frameCanvas;
   });
+
+  // Release 1376x768 (~4.2 MB) temporary sheet buffer immediately after slicing
+  sheetCanvas.width = 0;
+  sheetCanvas.height = 0;
+  return frames;
 }
 
 function ensureIdleSheetLoaded(npcId: CartoonNpcId, asset: ProcessedNpcAsset) {

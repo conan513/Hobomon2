@@ -104,13 +104,32 @@ class BackgroundMusicManager {
     window.removeEventListener('touchstart', this.handleUserUnlock);
   }
 
+  private trackOrder: Exclude<MusicTrackId, 'none'>[] = [];
+
   private getOrCreateAudio(trackId: Exclude<MusicTrackId, 'none'>): HTMLAudioElement | null {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    this.trackOrder = this.trackOrder.filter((id) => id !== trackId);
+    this.trackOrder.push(trackId);
     const existing = this.elements[trackId];
     if (existing) return existing;
+
+    // Keep at most 2 decoded audio elements cached (active + previous) to lower RAM/buffer usage
+    while (this.trackOrder.length > 2) {
+      const oldest = this.trackOrder[0];
+      if (oldest === this.currentTrack || this.activeFades.has(oldest)) break;
+      this.trackOrder.shift();
+      const oldEl = this.elements[oldest];
+      if (oldEl) {
+        oldEl.pause();
+        oldEl.removeAttribute('src');
+        oldEl.load();
+        delete this.elements[oldest];
+      }
+    }
+
     const audio = new Audio(MUSIC_TRACK_URLS[trackId]);
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = 'metadata';
     audio.volume = 0;
     this.elements[trackId] = audio;
     return audio;

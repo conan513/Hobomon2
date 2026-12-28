@@ -561,6 +561,8 @@ function processChromaBase(img: HTMLImageElement): BaseSpriteData {
   const ch = maxY - minY + 1;
   const [cropped, cctx] = makeCanvas(cw, ch);
   cctx.drawImage(work, minX, minY, cw, ch, 0, 0, cw, ch);
+  work.width = 0;
+  work.height = 0;
   return { canvas: cropped, w: cw, h: ch, aspect: cw / ch };
 }
 

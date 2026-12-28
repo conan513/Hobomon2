@@ -327,7 +327,7 @@ export function App() {
       ? mergeAdjacentDroppedPiles(existingSave.droppedPiles)
       : [];
     // If a save has never been populated with off-screen piles yet (e.g. fresh start or older save),
-    // seed realistic initial piles so outdoor zones feel lived-in right away.
+    // seed realistic initial piles so outdoor zones feel lived-in from the first walk outside.
     const hasAnyNpcPile = saved.some((p) => p.origin === 'npc');
     return hasAnyNpcPile ? saved : seedInitialOffscreenPiles(saved, initialBucket, initialEvent);
   });
@@ -445,7 +445,7 @@ export function App() {
     lineIdx: number;
     npc?: MapNpc;
     choices?: DialogueChoice[];
-    afterAction?: 'shop' | 'pawn' | 'close';
+    afterAction?: 'shop' | 'pawn' | 'close' | 'battle';
   } | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleContext | null>(null);
   const [activeShrineId, setActiveShrineId] = useState<string | null>(null);
@@ -839,10 +839,10 @@ export function App() {
     };
   }, []);
 
-  // Preload current zone + adjacent rooms into memory immediately, then warm remaining maps on idle
+  // Preload current zone + nearest adjacent rooms into LRU cache on idle (never all maps at once)
   useEffect(() => {
     void preloadZone(zoneId);
-    const cancel = preloadRemainingZones(zoneId);
+    const cancel = preloadAdjacentZones(zoneId);
     return () => cancel();
   }, [zoneId]);
 
@@ -956,10 +956,42 @@ export function App() {
     });
   }, [screenMode, gameDay, gameMinutes]);
 
-  // Auto-save whenever state changes after starting
+  // Debounced auto-save so walking/clock ticks never stall the main thread with sync JSON.stringify + localStorage writes
+  const pendingSaveRef = useRef<SavedGameData | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  const flushSaveNow = () => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    pendingSaveRef.current = null;
+    try {
+      window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(pending));
+    } catch {
+      // Ignore storage quota issues
+    }
+  };
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushSaveNow();
+    };
+    const onUnload = () => flushSaveNow();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('beforeunload', onUnload);
+      flushSaveNow();
+    };
+  }, []);
+
   useEffect(() => {
     if (party.length === 0) return;
-    const payload: SavedGameData = {
+    pendingSaveRef.current = {
       started: true,
       zoneId,
       playerX,
@@ -995,11 +1027,10 @@ export function App() {
       droppedPiles,
       questProgress
     };
-    try {
-      window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota issues
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
     }
+    saveTimerRef.current = window.setTimeout(flushSaveNow, 800);
   }, [
     zoneId,
     playerX,
@@ -1684,7 +1715,8 @@ export function App() {
         const garageLeadDone = Boolean(
           evaluatedQuests.find((q) => q.def.id === 'q6_garage4_lead')?.isComplete
         );
-        if (garageLeadDone) {
+        const courierDefeated = Boolean(defeatedTrainers['playground_k_courier']);
+        if (garageLeadDone && courierDefeated) {
           setQuestProgress((prev) =>
             prev.talkedNpcs[QUEST_WITNESS_FLAGS.blahaGate]
               ? prev
@@ -1699,7 +1731,9 @@ export function App() {
           blahaLockToastAtRef.current = now;
           soundFx.playMysteryWhistle();
           setStatusBanner(
-            garageLeadDone
+            garageLeadDone && !courierDefeated
+              ? 'A „K.” Maszkos Futár elállja a kaput! Előbb győzd le párbajban, mielőtt megvizsgálod a rácsot!'
+              : garageLeadDone
               ? 'A Blaha felé vezető lezárt rács mögül halk rézsípszó hallatszik… (I. Felvonás vége — a II. Felvonás hamarosan nyílik!)'
               : 'A Blaha Lujza tér felé vezető kapu zárva van — előbb kövesd a „K.”-s nyomokat a lakótelepen!'
           );
@@ -2030,8 +2064,8 @@ export function App() {
         {
           id: lootTemplate.id,
           zoneId,
-          x,
-          y,
+          x: Math.round(x * 100) / 100,
+          y: Math.round(y * 100) / 100,
           cols: lootTemplate.cols,
           rows: lootTemplate.rows,
           items: lootTemplate.items,
@@ -2287,7 +2321,7 @@ export function App() {
       npc.givesGiftItem && claimedGifts[npc.givesGiftItem.flagId]
     );
 
-    const { lines, extraFlags, extraItems, extraToast, choices } = buildSyncedNpcDialogue(
+    const { lines, extraFlags, extraItems, extraToast, choices, afterAction } = buildSyncedNpcDialogue(
       npc,
       evaluatedQuests,
       {
@@ -2350,7 +2384,8 @@ export function App() {
       lines,
       lineIdx: 0,
       npc,
-      choices
+      choices,
+      afterAction
     });
   };
 
@@ -2385,6 +2420,30 @@ export function App() {
       setActiveDialogue(null);
       if (choice.afterAction === 'shop') setActiveTab('shop');
       if (choice.afterAction === 'pawn') setShowPawnShop(true);
+      if (choice.afterAction === 'battle' && activeDialogue.npc && !defeatedTrainers[activeDialogue.npc.id]) {
+        const npc = activeDialogue.npc;
+        if (!npc.trainerTeam) return;
+        const enemyTeam = npc.trainerTeam.map((t) =>
+          createCreatureInstance(t.speciesId, t.level, {
+            forceShiny: Boolean(t.isShiny),
+            caughtZone: ZONES[zoneId].name
+          })
+        );
+        startBattleWithTransition(
+          {
+            kind: 'trainer',
+            trainerId: npc.id,
+            trainerName: npc.name,
+            rewardForint: npc.rewardForint || 900,
+            enemyTeam,
+            enemyIndex: 0,
+            canCatch: false,
+            canRun: false
+          },
+          false,
+          null
+        );
+      }
       return;
     }
 
@@ -2431,7 +2490,7 @@ export function App() {
 
     if (!npc) return;
 
-    if (npc.trainerTeam && !defeatedTrainers[npc.id]) {
+    if ((explicitAction === 'battle' || !explicitAction) && npc.trainerTeam && !defeatedTrainers[npc.id]) {
       const enemyTeam = npc.trainerTeam.map((t) =>
         createCreatureInstance(t.speciesId, t.level, {
           forceShiny: Boolean(t.isShiny),
@@ -2520,6 +2579,24 @@ export function App() {
       if (tid === 'panel_pista') {
         setElevatorFloor('panel_lift');
         setPendingPistaExit(true);
+      } else if (tid === 'pub_tattoo') {
+        setQuestProgress((prev) => ({
+          ...prev,
+          talkedNpcs: { ...prev.talkedNpcs, [QUEST_WITNESS_FLAGS.zugkocsma]: true }
+        }));
+      } else if (tid === 'trafik_shopkeeper') {
+        setQuestProgress((prev) => ({
+          ...prev,
+          talkedNpcs: { ...prev.talkedNpcs, [QUEST_WITNESS_FLAGS.trafik]: true }
+        }));
+        if ((inventory[KEY_ITEM_IDS.pawnReceipt] || 0) === 0) {
+          setInventoryState((prev) => addItemToInventoryState(prev, KEY_ITEM_IDS.pawnReceipt, 1).next);
+        }
+      } else if (tid === 'garage4_pawnkeeper') {
+        setQuestProgress((prev) => ({
+          ...prev,
+          talkedNpcs: { ...prev.talkedNpcs, [QUEST_WITNESS_FLAGS.garage4]: true }
+        }));
       }
     }
 
@@ -2587,6 +2664,14 @@ export function App() {
       setStatusBanner(
         activeBattle?.trainerId === 'panel_pista'
           ? `Győzelem (+${forintEarned} Ft)! Őrmester Pista kinyitja a liftet és elindul felfelé a lépcsőn...`
+          : activeBattle?.trainerId === 'pub_tattoo'
+          ? `Győzelem (+${forintEarned} Ft)! Aranyláncos Sanyi bevallotta: a futár a parkolón túli Trafikba sietett!`
+          : activeBattle?.trainerId === 'trafik_shopkeeper'
+          ? `Győzelem (+${forintEarned} Ft)! Pityu átadta a 4-es garázs zálogcéduláját (Táska › K)!`
+          : activeBattle?.trainerId === 'garage4_pawnkeeper'
+          ? `Győzelem (+${forintEarned} Ft)! Zacis Gyula elárulta: az utolsó átadás a déli játszótéri kapunál lesz!`
+          : activeBattle?.trainerId === 'playground_k_courier'
+          ? `Győzelem (+${forintEarned} Ft)! A „K.” Maszkos Futár elmenekült — vizsgáld meg a déli Blaha-kaput!`
           : koId
           ? `Győzelem (+${forintEarned} Ft)! A csöves elrohant a kijárat felé — holnapig csak a szőnyege marad ott!`
           : streakBonusFt > 0 ? `Győzelem (+${forintEarned + streakBonusFt} Ft, széria bónusz!)` : `Győzelem! Zsákmányoltál +${forintEarned} forintot!`

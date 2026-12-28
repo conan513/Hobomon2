@@ -352,7 +352,7 @@ const ZONE_SLOTS: Partial<Record<ZoneId, CandidateSlot[]>> = {
     {
       id: 'pk_courtyard_fence',
       x: 3,
-      y: 8,
+      y: 9,
       propTitle: 'Udvari vaskerítés',
       cueLabel: 'Csörög',
       propHint: 'A rács tövében egy elhagyott szatyor zörög.',
@@ -382,7 +382,7 @@ const ZONE_SLOTS: Partial<Record<ZoneId, CandidateSlot[]>> = {
     {
       id: 'pk_van',
       x: 18,
-      y: 8,
+      y: 9,
       propTitle: 'Fehér furgon mellett',
       cueLabel: 'Suttog',
       propHint: 'A furgon árnyékában egy gyanús alak / lény lapul.',
@@ -392,7 +392,7 @@ const ZONE_SLOTS: Partial<Record<ZoneId, CandidateSlot[]>> = {
     {
       id: 'pk_trafik_neon',
       x: 24,
-      y: 8,
+      y: 9,
       propTitle: 'Trafik neonfénye',
       cueLabel: 'Apró?',
       propHint: 'A trafik előtt mindig történik valami este és nyugdíjnapon.',

@@ -172,7 +172,7 @@ function pickReachablePoint(
 
     if (zoneId === 'panel_parking') {
       x = 1.6 + Math.random() * (gridW - 3.6);
-      y = 8.05 + Math.random() * 1.15;
+      y = 8.5 + Math.random() * 1.05;
     } else if (zoneId === 'panel_garages') {
       x = 4.2 + Math.random() * 7.6;
       y = 6.6 + Math.random() * 2.9;
@@ -347,10 +347,10 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
     }
 
     const isDuo = actorDefs.length === 2;
-    const stopPoint = pickReachablePoint(zoneId, gridW, walkableRef.current);
-    const waypoints = buildPathTo(zoneId, entry, stopPoint, walkableRef.current);
     const canDropMore = zonePiles.length < MAX_PILES_FOR_NEW_DROP;
     const shouldDropLoot = canDropMore && Math.random() < cfg.dropChance;
+    const stopPoint = pickReachablePoint(zoneId, gridW, walkableRef.current);
+    const waypoints = buildPathTo(zoneId, entry, stopPoint, walkableRef.current);
 
     const actors: ActiveActorState[] = actorDefs.map((def, idx) => ({
       id: `${def.id}_${runKey}`,
@@ -415,7 +415,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       return;
     }
 
-    // Drop random loot right where the walker stopped!
+    // Drop random loot right where the walker stopped; adjacent piles merge automatically
     if (cur.shouldDropLoot && !cur.didDropLoot) {
       const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0);
       if (zonePiles.length < MAX_PILES_FOR_NEW_DROP) {
@@ -581,7 +581,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTimeRef.current) / 1000));
       lastTimeRef.current = now;
 
-      if (!pausedRef.current && runsRef.current.length > 0) {
+      if (!document.hidden && !pausedRef.current && runsRef.current.length > 0) {
         const finishedExitKeys: number[] = [];
         const arrivedKeys: number[] = [];
         let anyFacingFlip = false;

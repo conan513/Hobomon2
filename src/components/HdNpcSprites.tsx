@@ -104,7 +104,10 @@ export const HdNpcSprite: React.FC<{
         if (cancelled) return;
         const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts, isMoving, posture);
         if (ok) {
-          setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);
+          const look = getLookDelta();
+          const lookKey = look ? `${Math.round(look.dx * 2)}_${Math.round(look.dy * 2)}` : 'n';
+          const bucket = Math.floor(t * (isMoving ? 16 : 4));
+          setSpritePoseKey(c, `cartoon|${npcId}|${facing}|${posture ?? ''}|${isMoving ? 'm' : 'i'}|${lookKey}|${bucket}`);
         } else {
           loadCartoonNpc(npcId).then(() => {
             if (!cancelled) {
@@ -120,7 +123,7 @@ export const HdNpcSprite: React.FC<{
                 posture
               );
               if (drawn) {
-                setSpritePoseKey(c, `cartoon|${npcId}|${++poseRevRef.current}`);
+                setSpritePoseKey(c, `cartoon|${npcId}|${facing}|${posture ?? ''}|init`);
               }
             }
           });
@@ -135,7 +138,7 @@ export const HdNpcSprite: React.FC<{
         };
       }
 
-      const intervalMs = isMoving ? 16 : 33;
+      const intervalMs = isMoving ? 25 : 66; // ~40fps moving, ~15fps idle
       const renderLoop = (now: number) => {
         if (!document.hidden && now - lastDraw >= intervalMs) {
           lastDraw = now;
@@ -216,7 +219,8 @@ export const HdNpcSprite: React.FC<{
           );
         }
         if (drawn) {
-          setSpritePoseKey(c, `hdnpc|${npcId ?? variant}|${++poseRevRef.current}`);
+          const bucket = Math.floor(animT * (moveActive ? 16 : 5));
+          setSpritePoseKey(c, `hdnpc|${npcId ?? variant}|${resolvedDir}|${moveActive ? 'm' : 'i'}|${bucket}`);
         }
       };
 
@@ -229,7 +233,7 @@ export const HdNpcSprite: React.FC<{
         return () => unsubscribe();
       }
 
-      const intervalMs = isMoving ? 16 : 33;
+      const intervalMs = isMoving ? 25 : 66;
       let lastDraw = performance.now();
       drawHumanoid(lastDraw / 1000);
       const renderLoop = (now: number) => {

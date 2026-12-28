@@ -115,7 +115,7 @@ export interface DialogueChoice {
   grantItems?: { itemId: string; count: number }[];
   toastText?: string;
   /** Optional action executed right after the choice response finishes (or immediately if responseLines is empty). */
-  afterAction?: 'shop' | 'pawn' | 'close';
+  afterAction?: 'shop' | 'pawn' | 'close' | 'battle';
   /** If true, marks this choice as presenting an investigation clue (highlights button in amber). */
   isClueChoice?: boolean;
 }
@@ -130,7 +130,7 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
     shortTitle: 'Ki a 4. emeletre',
     chapterLabel: 'Prológus · 4. emelet',
     summary:
-      'A fürdőben új társra találtál, de a lépcsőházban furcsa éjszakai csörömpölés és sípszó visszhangzott. Lépj ki a folyosóra, és kérdezd meg Lépcsőházi Lacit, mi történt!',
+      'A tegnapi rézsípszó óta a kukákból elözönlötték a házat a Csövimonok — a fürdődben is megbújt egy. Lépj ki a folyosóra, és kérdezd meg Lépcsőházi Lacit, miért szelídít mindenki csapatot!',
     giver: 'Lépcsőházi Laci',
     objectives: [
       {
@@ -159,9 +159,9 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
       'Következő irány: menj le a 3. emeletre, és keresd meg Bódult Bélát!',
     clueReveal: {
       id: 'clue_panel_commotion',
-      title: 'Éjszakai sípszó a lépcsőházban',
+      title: 'Éjszakai sípszó és a csöves-invázió',
       source: 'Lépcsőházi Laci (4. em.)',
-      text: 'Laci szerint a lift azóta áll, hogy éjjel valaki fütyörészve lerohant a harmadikra — a lenti csörömpölésből ítélve Bódult Béla tudhat valamit.'
+      text: 'A tegnapi éles sípszó felverte a környék összes kukájából a Csövimonokat. Azóta a lakók aprópénzzel és cigivel szelídítenek maguknak társakat önvédelemből — és egyre több emeleten ezzel intézik el a vitákat.'
     }
   },
   {
@@ -283,20 +283,21 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
           )
       },
       {
-        id: 'q4_talk_pub',
-        label: 'Mutasd meg az alátétet Bajszos Bécinek vagy Aranyláncos Sanyinak',
+        id: 'q4_defeat_sanyi',
+        label: 'Mutasd meg az alátétet Aranyláncos Sanyinak, és győzd le párbajban',
         hintZone: 'panel_zugkocsma',
-        targetNpcIds: ['pub_bartender', 'pub_tattoo'],
-        check: (ctx) => Boolean(ctx.questProgress.talkedNpcs[QUEST_WITNESS_FLAGS.zugkocsma])
+        targetNpcIds: ['pub_tattoo'],
+        targetTrainerId: 'pub_tattoo',
+        check: (ctx) => Boolean(ctx.defeatedTrainers.pub_tattoo)
       }
     ],
     clueReveal: {
       id: 'clue_pub_witness',
       title: 'A kapucnis futár útja',
-      source: 'Bajszos Béci / Sanyi (Zugkocsma)',
-      text: 'Egy ideges futár ugyanilyen „K.”-pecsétes számlát tett a pultra, és megkérdezte, merre van a legközelebbi Nemzeti Dohánybolt — két egész karton Koccintóst akart venni még zárás előtt.'
+      source: 'Aranyláncos Sanyi (Zugkocsma)',
+      text: 'Miután legyőzted Sanyi csapatát, kibökte: egy ideges futár ugyanolyan „K.”-pecsétes számlával kérdezte, merre van a Nemzeti Dohánybolt — két egész karton Koccintóst akart venni még zárás előtt.'
     },
-    completionToast: 'Béci elmondta: a futár a parkolón túli Trafikba sietett!'
+    completionToast: 'Sanyi bevallotta: a futár a parkolón túli Trafikba sietett!'
   },
   {
     id: 'q5_trafik_lead',
@@ -318,20 +319,21 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
           Boolean(ctx.questProgress.visitedZones.panel_parking || ctx.zoneId === 'panel_parking')
       },
       {
-        id: 'q5_talk_pityu',
-        label: 'Kérdezd ki Trafikos Pityut a futárról (06–12, 13–19)',
+        id: 'q5_defeat_pityu',
+        label: 'Győzd le Trafikos Pityut (06–12, 13–19) a zálogcéduláért',
         hintZone: 'panel_trafik',
         targetNpcIds: ['trafik_shopkeeper'],
-        check: (ctx) => Boolean(ctx.questProgress.talkedNpcs[QUEST_WITNESS_FLAGS.trafik])
+        targetTrainerId: 'trafik_shopkeeper',
+        check: (ctx) => Boolean(ctx.defeatedTrainers.trafik_shopkeeper)
       }
     ],
     clueReveal: {
       id: 'clue_trafik_receipt',
       title: 'A 4-es garázs zálogcédulája',
       source: 'Trafikos Pityu (Nemzeti Dohánybolt)',
-      text: 'A futár aprót keresve elejtett egy kézzel írt zálogcédulát a pult előtt: a hátulján „4-ES GARÁZS” pecsét virított, egy összekarcolt rézsíp-tartozék sorszámával.'
+      text: 'Miután bizonyítottad egy párbajban, hogy nem rendőr vagy, Pityu átadta a futár elejtett zálogcéduláját: a hátulján „4-ES GARÁZS” pecsét virított, egy összekarcolt rézsíp-tartozék sorszámával.'
     },
-    completionToast: 'Új nyom: a futár elejtett egy cédulát a 4-es garázs zacisából!'
+    completionToast: 'Új nyom: megszerezted a 4-es garázs zálogcéduláját Pityutól!'
   },
   {
     id: 'q6_garage4_lead',
@@ -353,18 +355,19 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
           Boolean(ctx.questProgress.visitedZones.panel_garages || ctx.zoneId === 'panel_garages')
       },
       {
-        id: 'q6_talk_gyula',
-        label: 'Mutasd meg a nyugtát Zacis Gyulának (nyitva: 22–05)',
+        id: 'q6_defeat_gyula',
+        label: 'Győzd le Zacis Gyulát (nyitva: 22–05), hogy valljon',
         hintZone: 'panel_garage4',
         targetNpcIds: ['garage4_pawnkeeper'],
-        check: (ctx) => Boolean(ctx.questProgress.talkedNpcs[QUEST_WITNESS_FLAGS.garage4])
+        targetTrainerId: 'garage4_pawnkeeper',
+        check: (ctx) => Boolean(ctx.defeatedTrainers.garage4_pawnkeeper)
       }
     ],
     clueReveal: {
       id: 'clue_garage_whistle',
       title: 'A rézsípok titkos megrendelése',
       source: 'Zacis Gyula (4-es garázs)',
-      text: 'A nyugta egy láda egyedi rézsíphoz tartozik, amit készpénzben fizettek ki „K.” aláírással. Gyula fültanúja volt, hogy a mai utolsó átadás a déli játszótéri kapunál lesz.'
+      text: 'A párbaj után Gyula bevallotta: a nyugta egy láda egyedi rézsíphoz tartozik, amit készpénzben fizettek ki „K.” aláírással. A mai utolsó átadás a déli játszótéri kapunál lesz.'
     },
     completionToast: 'Gyula elárulta: az utolsó átadás a déli játszótéri kapunál történik!'
   },
@@ -397,6 +400,14 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
         check: (ctx) => Boolean(ctx.questProgress.talkedNpcs[QUEST_WITNESS_FLAGS.playground])
       },
       {
+        id: 'q7_defeat_courier',
+        label: 'Győzd le a „K.” Maszkos Futárt a déli kapunál',
+        hintZone: 'panel_playground',
+        targetNpcIds: ['playground_k_courier'],
+        targetTrainerId: 'playground_k_courier',
+        check: (ctx) => Boolean(ctx.defeatedTrainers.playground_k_courier)
+      },
+      {
         id: 'q7_check_blaha_gate',
         label: 'Ellenőrizd a lezárt déli Blaha-kijáratot',
         hintZone: 'panel_playground',
@@ -405,9 +416,9 @@ export const CAMPAIGN_QUESTS: QuestDef[] = [
     ],
     clueReveal: {
       id: 'clue_k_hint',
-      title: 'Túl a lezárt Blaha-kapun',
-      source: 'Játszótéri tanúk',
-      text: 'Valaki kétszer belefújt a rézsípba a rácson túl, majd kívülről ráfordította a kulcsot. A kerítés mellett egy leszakadt szállítólevél maradt: „Blaha Lujza Tér — aluljáró”. Ki lehet „K.”?'
+      title: 'A „K.” terv és a Blaha-kapu',
+      source: '„K.” Maszkos Futár & tanúk',
+      text: 'Kiderült, miért van mindenkinél Csövimon: a rézsíp szándékosan zúdította rá őket a lakótelepre, hogy káosz legyen, miközben „K.” emberei a legerősebbeket összegyűjtik a Blaha aluljáróba. A futár kívülről rázárta a kaput.'
     },
     completionToast: 'I. Felvonás vége — a II. Felvonás a Blahán folytatódik! (Nézd meg a telefonodat.)'
   },
@@ -633,6 +644,7 @@ export interface SyncedNpcDialogueResult {
   extraItems?: { itemId: string; count: number }[];
   extraToast?: string;
   choices?: DialogueChoice[];
+  afterAction?: 'shop' | 'pawn' | 'close' | 'battle';
 }
 
 /**
@@ -679,11 +691,12 @@ export function buildSyncedNpcDialogue(
       return {
         extraFlags,
         lines: [
-          '„Szervusz, szomszéd! Hallottad te is az éjjel? Valami éles, fémes sípszó harsant a lépcsőházban, aztán a lift egyből megállt.”',
-          '„A lármától felébredt a fél negyedik — hallottam, hogy léptek dübörögtek le a jobb oldali lépcsőn a harmadikra, pont Bódult Béla ajtajáig.”',
-          opts.giftAlreadyClaimed
-            ? '„Menj le a harmadikra és kérdezd ki Bélát, mit látott! Óvatosan a folyosón heverő kupacokkal.”'
-            : '„Fogadd el ezt a 2 Marék Aprópénzt! Harcban előbb gyengítsd le őket, aztán válaszd a Csali menüt — aztán irány le a harmadikra Bélához!”'
+          '„Szervusz, szomszéd! Neked is bemászott egy a fürdődbe? Mióta tegnap éjjel megszólalt az a rohadt rézsíp, a környék összes kukájából elözönlötték a lépcsőházat a Csövimonok!”',
+          '„Korábban mindenki békén hagyta őket az utcán, de azóta a fél ház aprópénzzel meg cigivel szelídít magának párat — önvédelemből, meg mert itt már ezzel intéznek el minden vitát a folyosón.”',
+          '„Hajnalban léptek dübörögtek le a jobb oldali lépcsőn Bódult Béla ajtajáig. ' +
+            (opts.giftAlreadyClaimed
+              ? 'Menj le a harmadikra és kérdezd ki Bélát, mit látott!”'
+              : 'Fogadd el ezt a 2 Marék Aprópénzt új társak befogására — aztán irány le a harmadikra Bélához!”')
         ]
       };
     }
@@ -710,8 +723,8 @@ export function buildSyncedNpcDialogue(
     return {
       extraFlags,
       lines: [
-        '„Hé, te vagy a negyedikről?! Hogy merészelsz ilyen későn lejönni a lépcsőn — csak nem a sípos bandához tartozol?!”',
-        '„Ebben a bolondériában nem bízom senkiben — előbb bizonyítsd egy párbajban, hogy nem velük vagy, aztán elmondom, mit láttam itt éjjel!”'
+        '„Hé, te vagy a negyedikről?! Hajnalban a kukámból mászott ki ez a két jószág — két ötvenesért azóta velem őrzik a harmadik emeletet!”',
+        '„Ebben a bolondériában nem bízom senkiben — mutasd egy párbajban, hogy te sem a sípos bandával vagy, aztán elmondom, mit láttam itt éjjel!”'
       ]
     };
   }
@@ -729,11 +742,11 @@ export function buildSyncedNpcDialogue(
     return {
       extraFlags,
       lines: [
-        '„Pszt! Te is lejöttél a harmadikról? Jól figyelj — a jobb oldali lépcsőt bedeszkázták, de én láttam ám az ablakrésből, mi történt.”',
-        '„Egy kapucnis fazon szaladt le az éjjel egy síppal a kezében. Őrmester Pista utána iramodott, de aztán visszajött és idegességében lezárta a liftet! Csak úgy enged le, ha legyőzöd.”',
+        '„Pszt! Régen is kóboroltak itt Csövimonok, de a tegnapi sípszó óta teljesen elszabadultak — most már mindenki falkát nevel, mint valami biztonsági szolgálatot.”',
+        '„Egy kapucnis fazon szaladt le az éjjel egy síppal a kezében. Őrmester Pista is összeszedett hármat a lift elé, és idegességében lezárta a kaput! Csak úgy enged le, ha legyőzöd.”',
         opts.giftAlreadyClaimed
           ? '„Amint kinyílik a lift, a földszinten feltétlen nézd meg a postaládák alját — mintha a kapucnis elejtett volna ott egy nedves cédulát!”'
-          : '„Tessék, fogd ezt a 2 szál Töltött Cigit — jól jön, ha gyengítés után új társat fognál be (★ Csillogót ne engedj el!). Győzd le Pistát, aztán a földszinti postaládáknál keresd, mit hagyott ott a fazon!”'
+          : '„Tessék, fogd ezt a 2 szál Töltött Cigit — jól jön, ha gyengítés után új társat fognál be (★ Csillogót ne engedj el!). Győzd le Pistát, aztán irány a földszinti postaládák!”'
       ]
     };
   }
@@ -752,8 +765,8 @@ export function buildSyncedNpcDialogue(
     return {
       extraFlags,
       lines: [
-        '„Állj meg! Jani mondhat bármit, de a lépcsőt eltorlaszoltuk, a lift kulcsát pedig nálam zártam le!”',
-        '„Éjjel egy furcsa sípszó meg olcsó bor szaga rántott össze minket a Blaha felől. Amíg nem mutatod meg egy párbajban, hogy bírod a kiképzést, nem engedek le a földszintre!”'
+        '„Állj meg! Az éjszakai balhé után én szedtem össze ezt a három jószágot a folyosóról egy doboz cigiért — amíg nem jön erősítés, ők a szolgálati osztagom!”',
+        '„A sípszó meg az olcsó bor szaga rántott össze minket a Blaha felől. Amíg nem bizonyítod egy párbajban, hogy bírod a kiképzést, nem engedek le a földszintre!”'
       ]
     };
   }
@@ -838,16 +851,16 @@ export function buildSyncedNpcDialogue(
             label: 'Nem ismered ezt a „K.” szimbólumot a sörösalátéten?',
             badge: 'Alátét',
             isClueChoice: true,
-            grantFlags: [QUEST_WITNESS_FLAGS.zugkocsma],
+            afterAction: 'close',
             responseLines: [
-              '*leteszed a nedves „K.”-pecsétes sörösalátétet a pultra* „…Várjunk csak! Honnan van ez?! *közelebb hajol* Ez a vörös ‚K.’ folt a sarkán… Tegnap éjjel járt itt egy ideges, kapucnis futár, pontosan ilyen pecsét volt a papírján!”',
-              '„Azt kérdezte tőlem, merre van a legközelebbi Nemzeti Dohánybolt, mert két egész karton Koccintóst kellett vennie még zárás előtt! Vágj át keletre a parkolón, és kérdezd meg Trafikos Pityut — nála biztos hagyott nyomot.”',
-              '„(Ja, és ha elfáradt a csapatod, 300 Ft-ért egy fröccs-körrel helyreraklak titeket.)”'
+              '*leteszed a nedves „K.”-pecsétes sörösalátétet a pultra* „…Halkabban, öregem! Én csak a fröccsöt csapoltam — Aranyláncos Sanyi a bal asztalnál beszélt közelről azzal a kapucnis futárral!”',
+              '„Menj oda Sanyihoz, de készülj fel: ő nem beszél ingyen, előbb egy rendes Csövimon-párbajban kell bizonyítanod! (Ha elfáradt a csapatod, 300 Ft-ért helyreraklak titeket.)”'
             ]
           },
           {
             id: 'casual_drink_beci',
             label: 'Csak benéztem egy italra.',
+            afterAction: 'close',
             responseLines: [
               '„Reggel öttől tízig toljuk, aztán négy óra pihenés, kettőtől éjfélig megint ég a lámpa. Egy fröccs-kör 300 Ft, és mindannyian helyrejöttök!”'
             ]
@@ -859,8 +872,8 @@ export function buildSyncedNpcDialogue(
       return {
         extraFlags,
         lines: [
-          '„Ahogy mondtam, tesó: a ‚K.’-s futár tőlem egyenesen a parkolón túli Nemzeti Dohányboltba sietett két karton Koccintósért.”',
-          '„Beszélj Trafikos Pityuval (06–12 / 13–19 között van nyitva), ő biztosan emlékszik rá!”'
+          '„Ahogy Sanyi is megmondta: a ‚K.’-s futár innen egyenesen a parkolón túli Nemzeti Dohányboltba sietett két karton Koccintósért.”',
+          '„Beszélj Trafikos Pityuval (06–12 / 13–19 között van nyitva) — de jól szereld fel a csapatodat előtte!”'
         ]
       };
     }
@@ -869,6 +882,16 @@ export function buildSyncedNpcDialogue(
 
   // ---------------- ZUGKOCSMA: ARANYLÁNCOS SANYI ----------------
   if (npc.id === 'pub_tattoo') {
+    if (opts.defeated) {
+      return {
+        extraFlags,
+        afterAction: 'close',
+        lines: [
+          '„*szipog* Rendben, rendben, keményebb a csapatod, mint gondoltam… Ne verd szét a kártyaasztalt!”',
+          '„A ‚K.’-pecsétes srác két karton Koccintóst akart szerezni még zárás előtt — innen egyenesen Trafikos Pityuhoz rohant a parkolón túli Nemzeti Dohányboltba!”'
+        ]
+      };
+    }
     if (q4Unlocked && !q4Done && hasCoaster) {
       return {
         extraFlags,
@@ -878,34 +901,27 @@ export function buildSyncedNpcDialogue(
         choices: [
           {
             id: 'show_coaster_sanyi',
-            label: 'Elnézést, de nem ismerős ez a „K.”-pecsétes alátét?',
-            badge: 'Alátét',
+            label: 'Ismerős ez a „K.”-pecsétes alátét? Nyomozok!',
+            badge: 'Párbaj',
             isClueChoice: true,
-            grantFlags: [QUEST_WITNESS_FLAGS.zugkocsma],
+            afterAction: 'battle',
             responseLines: [
-              '*ránéz az elé rakott alátétre* „…Halkabban, tesó! Azt a ‚K.’-pecsétet a pultnál láttam tegnap! Egy ideges kapucnis srác hagyta itt.”',
-              '„Közben azt motyogta a telefonba, hogy ‚átviszem a Koccintóst a Trafikból’. Ha követni akarod, menj át a parkolón a Nemzeti Dohányboltba, Trafikos Pityuhoz!”'
+              '*ránéz az elé rakott alátétre és feláll* „…Túl sokat kérdezősködsz a ‚K.’-s ügyről, kölyök! Mióta elszabadultak a pincéből a Csövimonok, itt az asztalnál már azokkal tartjuk a tétet — és ők tartják távol a spicliket is.”',
+              '„Ezt a hármat én neveltem a pincelejáróból (Lv 4–5). Előbb győzz le, aztán beszélhetünk!”'
             ]
           },
           {
             id: 'casual_sanyi',
-            label: 'Semmi, jó játékot.',
+            label: 'Semmi, még felkészülök.',
+            afterAction: 'close',
             responseLines: [
-              '„Na ugye. Itt a pincében jobb, ha nem üti bele az ember az orrát mindenbe.”'
+              '„Okos döntés. Erősítsd meg a csapatodat — Béci 300 Ft-ért felgyógyít a pultnál.”'
             ]
           }
         ]
       };
     }
-    if (q4Done && !q5Done) {
-      return {
-        extraFlags,
-        lines: [
-          '„Halkabban… ahogy mondtam, a kapucnis srác innen egyenesen Trafikos Pityuhoz ment a parkolón túl.”'
-        ]
-      };
-    }
-    return { extraFlags, lines: npc.dialogue };
+    return { extraFlags, afterAction: 'close', lines: npc.dialogue };
   }
 
   // ---------------- ZUGKOCSMA: OTHER PATRONS ----------------
@@ -960,7 +976,7 @@ export function buildSyncedNpcDialogue(
 
   // ---------------- TRAFIK: TRAFIKOS PITYU ----------------
   if (npc.id === 'trafik_shopkeeper') {
-    if (q5Unlocked && !q5Done) {
+    if (q5Unlocked && !q5Done && !opts.defeated) {
       return {
         extraFlags,
         lines: [
@@ -969,25 +985,18 @@ export function buildSyncedNpcDialogue(
         choices: [
           {
             id: 'ask_pityu_courier',
-            label: 'Béci küldött — nem járt itt egy „K.”-s futár Koccintósért?',
-            badge: 'Nyomozás',
+            label: 'Sanyi küldött — add át a „K.”-s futár céduláját!',
+            badge: 'Párbaj',
             isClueChoice: true,
-            grantFlags: [QUEST_WITNESS_FLAGS.trafik],
-            grantItems: !hasPawnReceipt
-              ? [{ itemId: KEY_ITEM_IDS.pawnReceipt, count: 1 }]
-              : undefined,
-            toastText: !hasPawnReceipt
-              ? 'Megkaptad a bizonyítékot: 4-es garázs zálogcédulája (Táska › K)!'
-              : undefined,
+            afterAction: 'battle',
             responseLines: [
-              '*füttyent* „Ja, a Zugkocsmából Béci küldött? De még mennyire hogy járt itt! Egy kapucnis fazon két egész karton Koccintóst vitt el!”',
-              '„Aprót keresve elejtett a pultnál egy összekarcolt rézsíp-tartozékot meg ezt a kézzel írt zálogcédulát — nézd a hátulját: ‚4-ES GARÁZS’ pecsét!”',
-              '„*átnyújtja a cédulát* Tedd el! Menj fel a parkolóból a Garázssorba, és mutasd meg éjjel 22:00–05:00 között Zacis Gyulának! Közben mutatom a boltot is, ha kell valami.”'
+              '*megdermed* „…Sanyi küldött? Mióta beköltöztek a parkolóba a Csövimonok, a riasztó szart se ér — szotyival meg csikkel fogtam be ezt a hármat őrnek (Lv 5–6), és a ‚K.’-s futár is jól fizetett, hogy tartsam a számat!”',
+              '„Honnan tudjam, hogy nem a NAV-tól jöttél?! Győzd le a biztonsági őreimet, és odaadom a 4-es garázs zálogcéduláját!”'
             ]
           },
           {
             id: 'shop_pityu',
-            label: 'Csak körülnézek a boltban.',
+            label: 'Előbb vásárolnék valamit a boltban.',
             afterAction: 'shop',
             responseLines: []
           }
@@ -997,8 +1006,9 @@ export function buildSyncedNpcDialogue(
     if (q5Done && !q6Done) {
       return {
         extraFlags,
+        afterAction: 'shop',
         lines: [
-          '„A zálogcédulát ugye nem hagytad el? Irány észak felé a Garázssorba, éjjel 22:00 után Zacis Gyula átveszi és elmondja, ki rendelte azt a rézsípot!”',
+          '„Szép meccs volt, tesám! A zálogcédulát ugye nem hagytad el? Irány észak felé a Garázssorba, éjjel 22:00 után Zacis Gyula átveszi!”',
           '„Addig nézz szét a pultnál, mit szeretnél.”'
         ]
       };
@@ -1006,13 +1016,14 @@ export function buildSyncedNpcDialogue(
     if (!q5Unlocked) {
       return {
         extraFlags,
+        afterAction: 'shop',
         lines: [
           ...npc.dialogue,
-          '„Mostanában fura figurák járnak errefelé… de ha konkrét nevet vagy nyomot keresel, előbb derítsd ki, honnan jön a sípszó!”'
+          '„Mostanában fura figurák járnak errefelé… de ha konkrét nevet vagy nyomot keresel, előbb derítsd ki a Zugkocsmában, honnan jön a sípszó!”'
         ]
       };
     }
-    return { extraFlags, lines: npc.dialogue };
+    return { extraFlags, afterAction: 'shop', lines: npc.dialogue };
   }
 
   // ---------------- GARAGES: TAXIS SANYI & PIGEON ----------------
@@ -1036,7 +1047,7 @@ export function buildSyncedNpcDialogue(
 
   // ---------------- GARAGE 4: ZACIS GYULA ----------------
   if (npc.id === 'garage4_pawnkeeper') {
-    if (q6Unlocked && !q6Done && hasPawnReceipt) {
+    if (q6Unlocked && !q6Done && !opts.defeated && hasPawnReceipt) {
       return {
         extraFlags,
         lines: [
@@ -1046,18 +1057,17 @@ export function buildSyncedNpcDialogue(
           {
             id: 'show_receipt_gyula',
             label: 'Nézd ezt a zálogcédulát — ki rendelte a rézsípot?',
-            badge: 'Cédula',
+            badge: 'Párbaj',
             isClueChoice: true,
-            grantFlags: [QUEST_WITNESS_FLAGS.garage4],
+            afterAction: 'battle',
             responseLines: [
-              '*átveszi a cédulát és közelebb tartja a lámpához* „…Na jó, ülj le egy másodpercre. Ezt Trafikos Pityutól szerezted?!”',
-              '„Ez a sorszám egy láda egyedi rézsíphoz tartozik. Egyetlen fazon fizette ki készpénzben, nevet nem adott, csak egy vörös ‚K.’ pecsétet hagyott az átvételin!”',
-              '„Amikor a futár elvitte a ládát, még azt súgta a sofőrnek: ‚a mai utolsó átadás a déli játszótéri kapunál lesz, a Blaha felé’. Siess le a térről a játszótérre — kérdezd meg Marika nénit vagy Dominikot!”'
+              '*átveszi a cédulát és elkomorul* „…Ezt Pityutól szerezted?! Szerinted miért nem raboltak még ki hajnali háromkor a garázssorban? Ezek a dögök a zálogba adott roncsokból bújtak elő — ‚K.’ meg külön hagyott itt egy ütősebbet, hogy elhallgattassam a kíváncsiskodókat!”',
+              '„Mutasd meg a garázsőreim ellen (3 Csövimon, Lv 6–7), hogy nem csak a szád jár!”'
             ]
           },
           {
             id: 'pawn_gyula',
-            label: 'Csak eladni hoztam valamit.',
+            label: 'Előbb eladnék pár cuccot.',
             afterAction: 'pawn',
             responseLines: []
           }
@@ -1067,8 +1077,9 @@ export function buildSyncedNpcDialogue(
     if (q6Done && !q7Done) {
       return {
         extraFlags,
+        afterAction: 'pawn',
         lines: [
-          '„Én szóltam, öcsém: ‚K.’ szállítmánya a déli játszótéri kapunál megy át a Blaha felé! Kérdezd ki Marika nénit (13–19) vagy Dominikot (15–22), és nézd meg a rácsot.”',
+          '„Én szóltam, öcsém: ‚K.’ szállítmánya a déli játszótéri kapunál megy át a Blaha felé! Kérdezd ki Marika nénit (13–19) vagy Dominikot (15–22), aztán számolj le a kapunál álló futárral.”',
           '„Addig mutasd, mit szeretnél eladni.”'
         ]
       };
@@ -1076,13 +1087,14 @@ export function buildSyncedNpcDialogue(
     if (!q6Unlocked) {
       return {
         extraFlags,
+        afterAction: 'pawn',
         lines: [
           ...npc.dialogue,
           '„Ha papír nélkül kérdezősködsz furcsa vevőkről, rossz ajtón kopogtatsz. Gyere vissza, ha már nyugtád is van!”'
         ]
       };
     }
-    return { extraFlags, lines: npc.dialogue };
+    return { extraFlags, afterAction: 'pawn', lines: npc.dialogue };
   }
 
   // ---------------- PLAYGROUND: MARIKA NÉNI ----------------
@@ -1155,6 +1167,55 @@ export function buildSyncedNpcDialogue(
     return { extraFlags, lines: npc.dialogue };
   }
 
+  // ---------------- PLAYGROUND: „K.” MASZKOS FUTÁR (ACT I FINAL BOSS) ----------------
+  if (npc.id === 'playground_k_courier') {
+    if (opts.defeated) {
+      return {
+        extraFlags,
+        afterAction: 'close',
+        lines: [
+          '„…Ezt nem úszod meg szárazon! ‚K.’ már rég bent van a Blaha aluljáróban — a kapu zárva marad!”',
+          '„*elejt egy leszakadt szállítólevelet és eltűnik a sötétben* Nézd meg a déli rácsot — ott vár a következő fejezet.”'
+        ]
+      };
+    }
+    if (!q7Unlocked) {
+      return {
+        extraFlags,
+        afterAction: 'close',
+        lines: npc.dialogue
+      };
+    }
+    return {
+      extraFlags,
+      lines: [
+        '„Tehát eljutottál idáig… Sanyi, Pityu és Gyula is elárulta a szállítmányt.”',
+        '„Előbb eddz rá a csapatodra — itt állok a Blaha kapuja előtt, és nem engedlek tovább könnyedén!”'
+      ],
+      choices: [
+        {
+          id: 'challenge_k_courier',
+          label: 'Állj félre! Megküzdök veled!',
+          badge: 'Főellenfél',
+          isClueChoice: true,
+          afterAction: 'battle',
+          responseLines: [
+            '„Most már érted, miért szelídít mindenki Csövimont a lakótelepen? ‚K.’ rézsípja szándékosan verte fel az egész várost, hogy káosz legyen — míg mi a legerősebbeket összegyűjtjük a Blaha aluljáróba!”',
+            '„Ez a négy példány már az ő elit szállítmányából való (Lv 7–9) — mutasd, mit építettél a lakótelepen!”'
+          ]
+        },
+        {
+          id: 'retreat_k_courier',
+          label: 'Még fejlődök és visszajövök.',
+          afterAction: 'close',
+          responseLines: [
+            '„Bölcs döntés. Fogj be új Csövimonokat, tápolj — itt várlak a rácsnál!”'
+          ]
+        }
+      ]
+    };
+  }
+
   // ---------------- PLAYGROUND PIGEONS ----------------
   if (
     q7Unlocked &&
@@ -1164,7 +1225,7 @@ export function buildSyncedNpcDialogue(
       extraFlags,
       lines: [
         npc.dialogue[0],
-        '„Gúú! A déli rács felől még mindig hallani néha a rézsíp visszhangját! Kérdezd ki Marika nénit vagy Dominikot, aztán lesd meg a kaput!”'
+        '„Gúú! A déli rácsnál egy maszkos futár strázsál! Győzd le, aztán lesd meg a lezárt kaput!”'
       ]
     };
   }
@@ -1231,8 +1292,8 @@ export function createLandlordSmsThread(
         timeText,
         text:
           `Szervusz, ${safeName}!\n\n` +
-          `Csak emlékeztetlek, hogy péntekig várom a közös költséget. Egyébként nem tudom, mi folyik a házban — éjjel megint valami furcsa, éles sípszóra riadtam fel, és idegen léptek dübörögtek lent a kapualjban!\n\n` +
-          `Ha lent jársz a téren, vigyázz magadra — jobb, ha nem keveredsz bele semmilyen éjszakai ügybe.`
+          `Csak emlékeztetlek, hogy péntekig várom a közös költséget. Egyébként teljesen megőrült a ház: a tegnap éjszakai éles sípszó óta a kukákból minden emeletre beköltöztek a Csövimonok!\n\n` +
+          `A lakók már aprópénzzel meg cigivel szelídítik őket, hogy egyáltalán ki merjenek lépni a lakásból — ha lent jársz a téren, vigyázz magadra!`
       }
     ]
   };

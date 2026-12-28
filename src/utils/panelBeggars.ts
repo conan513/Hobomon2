@@ -61,6 +61,8 @@ interface ZoneEdgePools {
   minSpacingX?: number;
   /** Minimum 2D Euclidean separation between two spawned piles. */
   minDist?: number;
+  /** Minimum 2D Euclidean separation from doorway/portal tiles (default 2.8). */
+  minPortalDist?: number;
 }
 
 // Curated edge-of-walkway candidate coordinates for every Route 1 & Route 2 zone.
@@ -131,19 +133,25 @@ const ZONE_EDGE_POOLS: Partial<Record<ZoneId, ZoneEdgePools>> = {
   },
 
   // ── Route 2: Panel környéke (outer edges of walkable paths, well clear of teleport zones!) ──
-  // Courtyard (27x11): keeps west alley A(0-3,7), north door NN(12-13,7), south gate DD(12-13,10) & east exit E(26) wide clear (>=3 tiles!).
+  // Courtyard (27x11): keep BIG encounter piles strictly along true outer edges (left corner wall,
+  // south-left/south-right iron fences, and right barred iron fence), leaving doors, central lane & props clear!
   panel_courtyard: {
     idPrefix: 'route2_courtyard',
     poolA: [
-      { x: 17, y: 9 },
-      { x: 19, y: 9 }
+      { x: 4, y: 8 },
+      { x: 5, y: 9 },
+      { x: 10, y: 9 }
     ],
     poolB: [
       { x: 21, y: 8 },
       { x: 22, y: 8 },
-      { x: 23, y: 8 }
+      { x: 23, y: 8 },
+      { x: 22, y: 9 },
+      { x: 23, y: 9 },
+      { x: 24, y: 9 }
     ],
-    minDist: 4
+    minDist: 4,
+    minPortalDist: 1.35
   },
   // Storage (27x11): left wall edge (y=8) + outer south sidewalk edge (y=10); row 9, bike/tires, bins, zugkocsma door (22,7) & east exit E(26) clear!
   panel_storage: {
@@ -161,21 +169,20 @@ const ZONE_EDGE_POOLS: Partial<Record<ZoneId, ZoneEdgePools>> = {
     ],
     minDist: 4
   },
-  // Parking (27x11): y=8 fence & parked cars edge; rows 9-10, west A(0), garage road N(5-7), REpont (19-22), Trafik E(25-26) wide clear!
+  // Parking (27x11): keep BIG encounter piles strictly along outer back edges (left iron fence,
+  // driveway corner, and Nemzeti Dohánybolt side wall) so the foreground sidewalk, cars, doors & NPCs stay clear!
   panel_parking: {
     idPrefix: 'route2_parking',
     poolA: [
       { x: 3, y: 8 },
-      { x: 9, y: 8 }
+      { x: 4, y: 8 }
     ],
     poolB: [
-      { x: 13, y: 8 },
-      { x: 14, y: 8 },
-      { x: 16, y: 8 },
-      { x: 17, y: 8 },
-      { x: 18, y: 8 }
+      { x: 8, y: 8 },
+      { x: 22, y: 8 }
     ],
-    minDist: 4
+    minDist: 4,
+    minPortalDist: 1.9
   },
   // Garages (16x11 narrow 1-point perspective alley): far outer corners away from E(11,7) and DDDDDD(5-10,10); central lane 5..9 ALWAYS clear!
   panel_garages: {
@@ -216,7 +223,8 @@ function isSafePanelBeggarTile(
   x: number,
   y: number,
   existing: DailyPanelBeggar[],
-  minDist: number
+  minDist: number,
+  minPortalDist = 2.8
 ): boolean {
   if (y < 0 || y >= zone.grid.length || x < 0 || x >= (zone.grid[y]?.length ?? 0)) return false;
   if (!isTileWalkable(charToTile(zone.grid[y][x]))) return false;
@@ -233,7 +241,7 @@ function isSafePanelBeggarTile(
         t === 'shop_door' ||
         t === 'heal_stand'
       ) {
-        if (Math.hypot(x - px, y - py) < 2.8) return false;
+        if (Math.hypot(x - px, y - py) < minPortalDist) return false;
       }
     }
   }
@@ -381,6 +389,7 @@ export function getDailyPanelBeggars(
   if (!cfg) return [];
 
   const minDist = cfg.minDist ?? 4;
+  const minPortalDist = cfg.minPortalDist ?? 2.8;
   const result: DailyPanelBeggar[] = [];
   const seedBase = hashSpot(`${zone.id}:${gameDay}:${visitSeed}`);
   const poolAOrder = seededShuffle(cfg.poolA, seedBase);
@@ -399,7 +408,7 @@ export function getDailyPanelBeggars(
     return until > nowMs;
   };
 
-  const spotA = poolAOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist));
+  const spotA = poolAOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist, minPortalDist));
   if (spotA) {
     const id = `${cfg.idPrefix}_0`;
     const details = buildSpotDetails(zone.id, gameDay, 0, id, visitSeed);
@@ -414,7 +423,7 @@ export function getDailyPanelBeggars(
     });
   }
 
-  const spotB = poolBOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist));
+  const spotB = poolBOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist, minPortalDist));
   if (spotB) {
     const id = `${cfg.idPrefix}_1`;
     const details = buildSpotDetails(zone.id, gameDay, 1, id, visitSeed);

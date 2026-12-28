@@ -118,11 +118,28 @@ export function getZoneTransitionMeta(zoneId: ZoneId): ZoneTransitionMeta {
   };
 }
 
-/** Strong in-memory cache of loaded & decoded HTMLImageElement instances. */
+/** Bounded LRU cache of loaded & decoded HTMLImageElement instances to keep RAM usage reasonable. */
+const MAX_CACHED_IMAGES = 10;
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const inflightImageLoads = new Map<string, Promise<HTMLImageElement | null>>();
 const cachedZones = new Set<ZoneId>();
 const inflightZoneLoads = new Map<ZoneId, Promise<void>>();
+
+function touchDecodedImage(url: string, img: HTMLImageElement): void {
+  decodedImageCache.delete(url);
+  decodedImageCache.set(url, img);
+  while (decodedImageCache.size > MAX_CACHED_IMAGES) {
+    const oldestKey = decodedImageCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    decodedImageCache.delete(oldestKey);
+    // Invalidate any zone whose backdrop was evicted
+    cachedZones.forEach((zid) => {
+      if (!getZoneAssetUrls(zid).every((u) => decodedImageCache.has(u))) {
+        cachedZones.delete(zid);
+      }
+    });
+  }
+}
 
 function getZoneAssetUrls(zoneId: ZoneId): string[] {
   const urls: string[] = [OVERWORLD_BACKDROPS[zoneId]];
@@ -141,6 +158,7 @@ function getZoneAssetUrls(zoneId: ZoneId): string[] {
 function loadAndDecodeImage(url: string): Promise<HTMLImageElement | null> {
   const existing = decodedImageCache.get(url);
   if (existing) {
+    touchDecodedImage(url, existing);
     return Promise.resolve(existing);
   }
   const inflight = inflightImageLoads.get(url);
@@ -159,7 +177,7 @@ function loadAndDecodeImage(url: string): Promise<HTMLImageElement | null> {
       settled = true;
       inflightImageLoads.delete(url);
       if (ok) {
-        decodedImageCache.set(url, img);
+        touchDecodedImage(url, img);
         resolve(img);
       } else {
         resolve(null);
@@ -191,11 +209,12 @@ function loadAndDecodeImage(url: string): Promise<HTMLImageElement | null> {
 
 /** True if all bitmap assets for the target zone are already decoded in memory. */
 export function isZoneCached(zoneId: ZoneId): boolean {
-  if (cachedZones.has(zoneId)) return true;
   const urls = getZoneAssetUrls(zoneId);
   const allReady = urls.every((u) => decodedImageCache.has(u));
   if (allReady) {
     cachedZones.add(zoneId);
+  } else {
+    cachedZones.delete(zoneId);
   }
   return allReady;
 }
@@ -225,6 +244,11 @@ export function preloadImageAssets(
 /** Loads & decodes a zone's images into memory and retains references so room switches never flash blank. */
 export function preloadZone(zoneId: ZoneId): Promise<void> {
   if (isZoneCached(zoneId)) {
+    // Refresh LRU order for this zone's assets
+    getZoneAssetUrls(zoneId).forEach((u) => {
+      const hit = decodedImageCache.get(u);
+      if (hit) touchDecodedImage(u, hit);
+    });
     return Promise.resolve();
   }
   const inflight = inflightZoneLoads.get(zoneId);
@@ -250,13 +274,13 @@ function getAdjacentZones(zoneId: ZoneId): ZoneId[] {
   zone?.portals.forEach((p) => {
     if (p.targetZone !== zoneId) adj.add(p.targetZone);
   });
-  // From any panel floor, the elevator can reach every other panel floor directly.
+  // From any panel floor, prioritize elevator-accessible floors next
   if (isPanelFloorId(zoneId)) {
     PANEL_FLOOR_IDS.forEach((fid) => {
       if (fid !== zoneId) adj.add(fid);
     });
   }
-  return Array.from(adj);
+  return Array.from(adj).slice(0, 4);
 }
 
 /** Runs low-priority background work without stalling active gameplay frames. */
@@ -276,41 +300,31 @@ function scheduleIdle(fn: () => void, timeoutMs: number): () => void {
   return () => window.clearTimeout(id);
 }
 
-/** Preloads the current zone's neighbors (portals + elevator floors) in memory during idle frames. */
+/** Preloads up to 4 nearest neighbors (portals + elevator floors) sequentially during idle frames. */
 export function preloadAdjacentZones(zoneId: ZoneId): () => void {
   const neighbors = getAdjacentZones(zoneId).filter((z) => !isZoneCached(z));
   if (neighbors.length === 0) return () => {};
-  return scheduleIdle(() => {
-    neighbors.forEach((z) => {
-      void preloadZone(z);
-    });
-  }, 600);
-}
-
-/** Gently warms any remaining map backdrops into memory once nearby rooms are ready. */
-export function preloadRemainingZones(priorityZoneId: ZoneId): () => void {
-  const allZones = Object.keys(OVERWORLD_BACKDROPS) as ZoneId[];
-  const cancelPriority = preloadAdjacentZones(priorityZoneId);
-
   let cancelled = false;
-  const cancelRest = scheduleIdle(() => {
-    if (cancelled) return;
-    const rest = allZones.filter((z) => z !== priorityZoneId && !isZoneCached(z));
-    // Sequential warm-up so we don't spike bandwidth/CPU during gameplay
+  let stepTimer: number | null = null;
+  const cancelIdle = scheduleIdle(() => {
     const step = (idx: number) => {
-      if (cancelled || idx >= rest.length) return;
-      void preloadZone(rest[idx]).then(() => {
+      if (cancelled || idx >= neighbors.length) return;
+      void preloadZone(neighbors[idx]).then(() => {
         if (!cancelled) {
-          window.setTimeout(() => step(idx + 1), 180);
+          stepTimer = window.setTimeout(() => step(idx + 1), 160);
         }
       });
     };
     step(0);
-  }, 2200);
-
+  }, 800);
   return () => {
     cancelled = true;
-    cancelPriority();
-    cancelRest();
+    cancelIdle();
+    if (stepTimer !== null) window.clearTimeout(stepTimer);
   };
+}
+
+/** Kept for API compatibility; warms only nearby rooms instead of decoding every map into RAM. */
+export function preloadRemainingZones(priorityZoneId: ZoneId): () => void {
+  return preloadAdjacentZones(priorityZoneId);
 }

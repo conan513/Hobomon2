@@ -242,8 +242,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
           '„Hé, te vagy a negyedikről?! Itt a jobb oldali lépcsőn tudsz lemenni a másodikra — de előbb játsszunk le egy párbajt a lámpa fényében!”',
           '„Itt megtanulod a támadást, a PP-t, a típus-előnyöket és a Forint zsákmányolást. Mutasd, mit tud az új társad!”'
         ],
-        trainerTeam: [{ speciesId: 'repontos_robi', level: 2 }],
-        rewardForint: 350
+        trainerTeam: [
+          { speciesId: 'repontos_robi', level: 2 },
+          { speciesId: 'kuka_karcsi', level: 2 }
+        ],
+        rewardForint: 400
       }
     ]
   },
@@ -252,7 +255,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     id: 'panel_lift',
     name: 'Panelház · 2. Emelet (Lifttér)',
     subtitle: 'Balra a 3. emeleti lépcső, középen őrzött lift — jobbra deszkával eltorlaszolt lépcsőház',
-    recommendedLevels: 'Lv. 2–3 (2. Párbaj)',
+    recommendedLevels: 'Lv. 3–4 (2. Párbaj)',
     ambientTheme: 'panel',
     // Seamless 27x11 side-scrolling corridor (2307x768, panel_f2_panorama_new.jpg):
     // West: UP stairwell A (1,8), radiator & notice board (3-5), door #9 (6-8), plant shelf + crates (11-13)
@@ -320,9 +323,10 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         ],
         trainerTeam: [
           { speciesId: 'toltottcigis_toni', level: 3 },
-          { speciesId: 'szotyis_sanyi', level: 3 }
+          { speciesId: 'szotyis_sanyi', level: 3 },
+          { speciesId: 'galamb_geza', level: 4 }
         ],
-        rewardForint: 550
+        rewardForint: 750
       }
     ]
   },
@@ -622,11 +626,11 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     subtitle: 'Udvari vaskerítés balra, út fel a garázsközbe, Lada, Golf, furgon és trafik',
     recommendedLevels: 'Lv. 2–4',
     ambientTheme: 'urban',
-    // 27x11 wide scrolling panorama (2307x768, panel_parking_wide_new.jpg):
-    // Left (cols 0-4): panelház #12 corner & barred iron courtyard fence returning west A (0,8-9) -> panel_courtyard
+    // 27x11 wide scrolling panorama (2307x768, panel_parking_pest_wide.jpg):
+    // Left (cols 0-4): panelház #12 corner & barred iron courtyard fence (blocked); sidewalk west exit A (0,9-10) -> panel_courtyard
     // Left-mid (cols 5-7): open asphalt road leading UP/NORTH to panel_garages (NNN at row 6)
-    // Mid-right (cols 8-20): rusty Lada, P sign, green Golf, white van, bollard, tires & REpont kiosk gap
-    // Right (cols 22-26): Nemzeti Dohánybolt doorway E (25,8 & 26,8) -> panel_trafik
+    // Mid-right (cols 9-21): Lada, P sign, green Golf + Foglalt hely, white van, leaning bollard, tires & REpont kiosk (blocked via ZONE_SOLID_RECTS)
+    // Right (cols 22-26): Nemzeti Dohánybolt facade; actual glass doorway EE (24,8 & 25,8) -> panel_trafik, right wall/pillar blocked (#)
     grid: [
       '###########################',
       '###########################',
@@ -636,9 +640,9 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '###########################',
       '#####NNN###################',
       '#####...###################',
-      'A........................EE',
+      '#.......................EE#',
       'A..........................',
-      '##.......................##'
+      'A..........................'
     ],
     portals: [
       {
@@ -701,7 +705,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         id: 'parking_pigeon_2',
         name: 'Furgonos Feri-Galamb',
         role: 'Törzsvendég · Fehér furgon',
-        x: 19,
+        x: 18,
         y: 9,
         spriteVariant: 'pigeon',
         activeWindows: [{ startHour: 16, endHour: 4 }],
@@ -785,7 +789,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     id: 'panel_garage4',
     name: '4-es Garázs · Éjszakai Zacis',
     subtitle: 'Csak éjjel nyitva (22:00–05:00) · Gyula mindent megvesz áron alul',
-    recommendedLevels: 'Zacis',
+    recommendedLevels: 'Lv. 6–7 (Zacis)',
     ambientTheme: 'panel',
     // 16x11 interior (1376x768, garage4_popculture_bg_1798437463660.jpg):
     // Left open metal garage door A (0,8-9) returning to panel_garages (11,8);
@@ -822,6 +826,12 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         y: 8.02,
         spriteVariant: 'shopkeeper',
         opensPawnShop: true,
+        trainerTeam: [
+          { speciesId: 'kerek_krisz', level: 6 },
+          { speciesId: 'aram_anti', level: 6 },
+          { speciesId: 'repont_kiraly', level: 7 }
+        ],
+        rewardForint: 1900,
         dialogue: [
           '„*köhög* Pszt, tesó! Nem kérdezem honnan van — bármit átveszek kp-ban, csak áron alul.”',
           '„Csukd be gyorsan vagy gyere beljebb, hadd maradjon bent a füst… ötkor meg húzom a rolót!”'
@@ -833,7 +843,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     id: 'panel_zugkocsma',
     name: 'Pincei Zugkocsma',
     subtitle: 'Cigifüst, zenegép és csapolt fröccs · Nyitva: 05:00–10:00, 14:00–24:00',
-    recommendedLevels: 'Kocsma',
+    recommendedLevels: 'Lv. 4–5 (Kocsma)',
     ambientTheme: 'panel',
     // 16x11 basement interior (1376x768, zugkocsma_interior_1798446203958.jpg):
     // Steep concrete cellar stairs on the left exit A (1,8-9) back up to panel_storage (22,8);
@@ -891,6 +901,12 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         seatFacing: 'right',
         seatScale: 0.90,
         spriteVariant: 'villager',
+        trainerTeam: [
+          { speciesId: 'patkany_peti', level: 4 },
+          { speciesId: 'doboz_dani', level: 4 },
+          { speciesId: 'feles_feri', level: 5 }
+        ],
+        rewardForint: 1100,
         dialogue: [
           '„Ne lesd a lapjaimat, tesó! Ha nem akarsz bajt, maradj a pultnál és igyál egy sört.”',
           '„Évek óta itt kártyázunk minden délután, a zöld ajtó meg mindig csak akkor nyílik, ha meg kell.”'
@@ -962,7 +978,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     id: 'panel_trafik',
     name: 'Nemzeti Dohánybolt',
     subtitle: 'Kaparsz egy sorsjegyet, vagy hozol csukát a Blahára? · 18+',
-    recommendedLevels: 'Bolt',
+    recommendedLevels: 'Lv. 5–6 (Bolt)',
     ambientTheme: 'panel',
     // 16x11 interior (1376x768, panel_trafik_interior_1798208803874.jpg):
     // Left glass door A (0,8-9) returning to panel_parking (24,8);
@@ -985,7 +1001,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         direction: 'west',
         targetZone: 'panel_parking',
         targetX: 24,
-        targetY: 8,
+        targetY: 9,
         label: 'Vissza a parkolóba'
       }
     ],
@@ -999,6 +1015,12 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         y: 7,
         spriteVariant: 'shopkeeper',
         opensShop: true,
+        trainerTeam: [
+          { speciesId: 'csikk_csaba', level: 5 },
+          { speciesId: 'parkolo_pista', level: 5 },
+          { speciesId: 'sodro_sandor', level: 6 }
+        ],
+        rewardForint: 1450,
         dialogue: [
           '„Csáó tesám! Megjött az áru, csak ne vedd észre a lejárati dátumot.”',
           '„Sorsjegy, kőbányai, szotyi vagy extra bogyó? Mutatom a készletet!”'
@@ -1010,7 +1032,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
     id: 'panel_playground',
     name: 'Panel Előtti Játszótér',
     subtitle: 'Rozsdás mászóka, félrecsúszott hinta, homokozó és kijárat a Blaha Lujza Térre',
-    recommendedLevels: 'Lv. 2–4',
+    recommendedLevels: 'Lv. 7–9 (Finálé)',
     ambientTheme: 'urban',
     // Seamless 27x11 side-scrolling playground (2307x768, panel_playground_wide.jpg):
     // Row 5: central fence gap NN (12-13,5) -> panel_courtyard (tucked deeper into gate to prevent accidental exits)
@@ -1104,6 +1126,25 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
           '„Ja, megy a kickflip… vagyis menne, ha nem állna ki minden második betonlap öt centit.”',
           '„A Marika néni mindig kiabál, hogy hangos a kerék, pedig ez egy csendes, rozsdás csapágy.”',
           '„Van egy cigid vagy egy húszasod energiaitalra? Oké, akkor semmi.”'
+        ]
+      },
+      {
+        id: 'playground_k_courier',
+        name: '„K.” Maszkos Futár',
+        role: 'Kapuőr · I. Felvonás Főellenfél',
+        x: 13,
+        y: 9,
+        spriteVariant: 'inspector',
+        trainerTeam: [
+          { speciesId: 'sikator_sanyi', level: 7 },
+          { speciesId: 'hollo_hubert', level: 7 },
+          { speciesId: 'ejszakai_erwin', level: 8 },
+          { speciesId: 'galambcsaszar_gusztav', level: 9 }
+        ],
+        rewardForint: 2600,
+        dialogue: [
+          '„A déli kapu zárva van, kölyök. Fordulj vissza, amíg nem késő.”',
+          '„Itt ne szimatolj — ez a körzet már ‚K.’ fennhatósága alatt áll.”'
         ]
       }
     ]

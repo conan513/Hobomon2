@@ -77,23 +77,23 @@ export function pickOffscreenWalkablePoint(zoneId: ZoneId): { x: number; y: numb
 
   for (let attempt = 0; attempt < 40; attempt++) {
     let x = 2.0 + Math.random() * Math.max(4, gridW - 4.0);
-    let y = 8.0 + Math.random() * 1.1;
+    let y = 8.0 + Math.random() * 1.3;
 
     if (zoneId === 'panel_parking') {
-      x = 1.6 + Math.random() * (gridW - 3.6);
-      y = 8.05 + Math.random() * 1.15;
+      x = 2.0 + Math.random() * (gridW - 4.2);
+      y = 8.1 + Math.random() * 1.25;
     } else if (zoneId === 'panel_garages') {
       x = 4.2 + Math.random() * 7.6;
       y = 6.6 + Math.random() * 2.9;
     } else if (zoneId === 'panel_playground') {
       x = 2.1 + Math.random() * (gridW - 4.2);
-      y = 6.2 + Math.random() * 3.05;
+      y = 5.9 + Math.random() * 3.1;
     } else if (zoneId === 'panel_storage') {
       x = 2.6 + Math.random() * (gridW - 4.4);
-      y = 7.75 + Math.random() * 1.25;
+      y = 7.7 + Math.random() * 1.6;
     } else {
       x = 1.8 + Math.random() * (gridW - 3.6);
-      y = 7.72 + Math.random() * 1.35;
+      y = 7.8 + Math.random() * 1.6;
     }
 
     const rx = Math.round(x * 100) / 100;
@@ -106,10 +106,10 @@ export function pickOffscreenWalkablePoint(zoneId: ZoneId): { x: number; y: numb
   return { x: Math.max(3, Math.min(gridW - 3, gridW * 0.5)), y: 8.6 };
 }
 
-/** Strict direct adjacency test: only merge two piles when right next to each other. */
+/** Direct adjacency test: merge two or more piles whenever they sit right next to each other. */
 export function arePilesDirectlyAdjacent(a: DroppedGroundPile, b: DroppedGroundPile): boolean {
   if (a.zoneId !== b.zoneId) return false;
-  return Math.abs(a.x - b.x) <= 0.75 && Math.abs(a.y - b.y) <= 0.45;
+  return Math.abs(a.x - b.x) <= 1.05 && Math.abs(a.y - b.y) <= 0.6;
 }
 
 export function mergeTwoPiles(a: DroppedGroundPile, b: DroppedGroundPile): DroppedGroundPile {

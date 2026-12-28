@@ -99,6 +99,11 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
   const [lastReceipt, setLastReceipt] = useState<RepontReceipt | null>(null);
 
   const acceptLockRef = useRef(false);
+  const scanProgressRef = useRef(0);
+  const acceptRafRef = useRef(0);
+  const chuteTimerRef = useRef<number | null>(null);
+  const countedUidsRef = useRef<Set<string>>(new Set());
+  const payoutLockRef = useRef(false);
   const t = REPONT_TEXT[lang];
   const currentItem = queue[qIdx] ?? null;
   const returnedTotal = returnedPet + returnedAlu + returnedGlass;
@@ -118,16 +123,38 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
     currentItem && !isNonDrs && !needsDentFix && !needsWipe && isOrientValid && isAngleAligned
   );
 
-  const loadItem = useCallback((item: RepontQueueItem | undefined) => {
-    acceptLockRef.current = false;
-    setScanProgress(0);
-    setAcceptAnim(0);
-    setRejectFlash(0);
-    setErrorMsg(null);
-    if (!item) return;
-    setAngleDeg(item.initialAngleDeg);
-    setOrientation(item.initialOrientation);
+  const cancelPendingAccept = useCallback(() => {
+    if (acceptRafRef.current) {
+      cancelAnimationFrame(acceptRafRef.current);
+      acceptRafRef.current = 0;
+    }
+    if (chuteTimerRef.current !== null) {
+      window.clearTimeout(chuteTimerRef.current);
+      chuteTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelPendingAccept();
+    };
+  }, [cancelPendingAccept]);
+
+  const loadItem = useCallback(
+    (item: RepontQueueItem | undefined) => {
+      cancelPendingAccept();
+      acceptLockRef.current = false;
+      scanProgressRef.current = 0;
+      setScanProgress(0);
+      setAcceptAnim(0);
+      setRejectFlash(0);
+      setErrorMsg(null);
+      if (!item) return;
+      setAngleDeg(item.initialAngleDeg);
+      setOrientation(item.initialOrientation);
+    },
+    [cancelPendingAccept]
+  );
 
   const handleStartSession = () => {
     if (totalBagCount <= 0) {
@@ -135,6 +162,9 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
       return;
     }
     soundFx.playSelect();
+    cancelPendingAccept();
+    countedUidsRef.current.clear();
+    payoutLockRef.current = false;
     const q = generateRepontSessionQueue(bag);
     setQueue(q);
     setQIdx(0);
@@ -166,13 +196,21 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
   );
 
   const acceptCurrentItem = useCallback(() => {
-    if (!currentItem || acceptLockRef.current) return;
+    if (!currentItem || acceptLockRef.current || countedUidsRef.current.has(currentItem.uid)) {
+      return;
+    }
     acceptLockRef.current = true;
+    cancelPendingAccept();
     soundFx.playRepontScan();
     setErrorMsg(null);
+    scanProgressRef.current = 1;
     setScanProgress(1);
 
-    window.setTimeout(() => {
+    const acceptedItem = currentItem;
+    const nextIndex = qIdx + 1;
+
+    chuteTimerRef.current = window.setTimeout(() => {
+      chuteTimerRef.current = null;
       soundFx.playRepontChute();
     }, 110);
 
@@ -182,17 +220,22 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
       const p = Math.min(1, (now - startAt) / animDur);
       setAcceptAnim(p);
       if (p < 1) {
-        requestAnimationFrame(step);
+        acceptRafRef.current = requestAnimationFrame(step);
       } else {
-        if (currentItem.product.kind === 'pet') setReturnedPet((v) => v + 1);
-        else if (currentItem.product.kind === 'alu') setReturnedAlu((v) => v + 1);
+        acceptRafRef.current = 0;
+        if (countedUidsRef.current.has(acceptedItem.uid)) return;
+        countedUidsRef.current.add(acceptedItem.uid);
+        if (acceptedItem.product.kind === 'pet') setReturnedPet((v) => v + 1);
+        else if (acceptedItem.product.kind === 'alu') setReturnedAlu((v) => v + 1);
         else setReturnedGlass((v) => v + 1);
-        setLastScannedLabel(`${currentItem.product.brand} ${currentItem.product.flavor} (${currentItem.product.ean13}) · +50 Ft`);
-        advanceToNext(qIdx + 1);
+        setLastScannedLabel(
+          `${acceptedItem.product.brand} ${acceptedItem.product.flavor} (${acceptedItem.product.ean13}) · +50 Ft`
+        );
+        advanceToNext(nextIndex);
       }
     };
-    requestAnimationFrame(step);
-  }, [currentItem, qIdx, advanceToNext]);
+    acceptRafRef.current = requestAnimationFrame(step);
+  }, [currentItem, qIdx, advanceToNext, cancelPendingAccept]);
 
   // Smooth optical scanner auto-lock when barcode faces laser cleanly!
   useEffect(() => {
@@ -201,21 +244,24 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
     let rafId = 0;
     let last = performance.now();
     const tick = (now: number) => {
+      if (acceptLockRef.current) return;
       const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
 
       setRejectFlash((prev) => (prev > 0 ? Math.max(0, prev - dt * 2.4) : 0));
 
       if (readyToScan) {
-        setScanProgress((prev) => {
-          const next = Math.min(1, prev + dt / SCAN_HOLD_SECONDS);
-          if (next >= 1 && !acceptLockRef.current) {
-            queueMicrotask(() => acceptCurrentItem());
-          }
-          return next;
-        });
-      } else {
-        setScanProgress((prev) => (prev > 0 ? Math.max(0, prev - dt * 1.8) : 0));
+        const next = Math.min(1, scanProgressRef.current + dt / SCAN_HOLD_SECONDS);
+        scanProgressRef.current = next;
+        setScanProgress(next);
+        if (next >= 1) {
+          acceptCurrentItem();
+          return;
+        }
+      } else if (scanProgressRef.current > 0) {
+        const next = Math.max(0, scanProgressRef.current - dt * 1.8);
+        scanProgressRef.current = next;
+        setScanProgress(next);
       }
 
       rafId = requestAnimationFrame(tick);
@@ -286,6 +332,8 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
   };
 
   const finalizePayout = (method: RepontPayoutMethod, charityIdx?: number) => {
+    if (payoutLockRef.current || returnedTotal <= 0) return;
+    payoutLockRef.current = true;
     const charity = typeof charityIdx === 'number' ? REPONT_CHARITIES[charityIdx] : undefined;
     const receipt = createRepontReceipt(
       returnedPet,
@@ -742,7 +790,11 @@ export const RepontMachineModal: React.FC<RepontMachineModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setScreen('idle')}
+                    onClick={() => {
+                      cancelPendingAccept();
+                      acceptLockRef.current = false;
+                      setScreen('idle');
+                    }}
                     className="w-full py-2 text-xs font-semibold opacity-70 hover:opacity-100"
                   >
                     {t.cancelBtn}

@@ -145,8 +145,8 @@ const activeRenderers = new Set<RegisteredRenderer>();
 
 let lastLightingFlushNow = -9999;
 let sharedRafId = 0;
-const IDLE_FRAME_INTERVAL_MS = 16; // ~60fps shared ambient & shadow sync even when standing still
-const MIN_MOVE_FLUSH_INTERVAL_MS = 16; // ~60fps smooth shadow tracking while walking
+const IDLE_FRAME_INTERVAL_MS = 33; // ~30fps shared ambient & shadow sync when standing still
+const MIN_MOVE_FLUSH_INTERVAL_MS = 20; // ~50fps smooth shadow tracking while walking
 
 function tickSharedLighting(now: number): void {
   if (activeRenderers.size === 0) {
@@ -585,8 +585,8 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
     const rawW = source.width;
     const rawH = source.height;
     if (rawW <= 0 || rawH <= 0) return null;
-    // High-res cached silhouette readback (cached per poseKey so smooth cast shadows stay crisp at low cost)
-    const scale = Math.min(1, 256 / Math.max(rawW, rawH));
+    // Crisp cached silhouette readback capped at 128px (4x fewer pixels than 256px; soft cast shadows look identical)
+    const scale = Math.min(1, 128 / Math.max(rawW, rawH));
     const sw = Math.max(1, Math.round(rawW * scale));
     const sh = Math.max(1, Math.round(rawH * scale));
 
@@ -607,7 +607,11 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     const poseKey = getSpritePoseKey(source) ?? null;
     if (bufs.lastResult && bufs.lastResult.sw === sw && bufs.lastResult.sh === sh) {
-      if (poseKey !== null ? bufs.lastPoseKey === poseKey : now - bufs.lastExtractTime < 16) {
+      // Skip expensive GPU->CPU getImageData() when pose is unchanged OR extracted very recently (<45ms)
+      if (
+        (poseKey !== null ? bufs.lastPoseKey === poseKey : false) ||
+        now - bufs.lastExtractTime < 45
+      ) {
         return bufs.lastResult;
       }
     }
@@ -1326,13 +1330,13 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     const syncSizes = () => {
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
       if (cw <= 0 || ch <= 0) return;
-      // Crisp foreground/shadow backing buffer capped at 960px wide
-      const fgScale = Math.min(1, 960 / cw);
+      // Crisp foreground/shadow backing buffer capped at 800px wide
+      const fgScale = Math.min(1, 800 / cw);
       const fw = Math.max(1, Math.round(cw * fgScale));
       const fh = Math.max(1, Math.round(ch * fgScale));
       if (canvas.width !== fw || canvas.height !== fh) { canvas.width = fw; canvas.height = fh; }
-      // Crisp volumetric beam & floor-shadow buffer (capped at 860px wide instead of 0.25x)
-      const scale = Math.min(1, 860 / cw);
+      // Soft volumetric beam & floor-shadow buffer capped at 640px wide
+      const scale = Math.min(1, 640 / cw);
       const bw = Math.max(1, Math.round(cw * scale)), bh = Math.max(1, Math.round(ch * scale));
       if (beamCanvas.width !== bw || beamCanvas.height !== bh) { beamCanvas.width = bw; beamCanvas.height = bh; }
       sizeRef.current = { w: cw, h: ch, bw, bh, fgScale };
