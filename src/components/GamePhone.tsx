@@ -248,23 +248,23 @@ export const GamePhoneButton: React.FC<{
             }`
       }
       title={open ? 'Bezárás (Esc / P)' : `Telefon · ${tod.clockText} (P / B / Tab)`}
-      className={`fixed bottom-4 right-4 z-[3200] w-14 h-16 flex flex-col items-center justify-center rounded-xl border-2 transition-colors cursor-pointer select-none ${
+      className={`fixed bottom-5 right-5 z-[3200] w-20 h-24 flex flex-col items-center justify-center rounded-2xl border-[3px] transition-colors cursor-pointer select-none ${
         open
           ? 'bg-amber-400 text-slate-950 border-amber-100 shadow-[0_0_26px_rgba(251,191,36,0.65)] scale-95'
           : 'bg-[#0e1422]/92 hover:bg-[#172136]/95 text-slate-100 border-amber-400/85 hover:border-amber-200 shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:scale-105'
       }`}
     >
       {!open && unreadSmsCount > 0 && (
-        <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full border-2 border-[#080c14] bg-red-600 shadow-[0_0_12px_rgba(239,68,68,0.85)] text-white font-mono-num text-[10px] font-bold flex items-center justify-center animate-pulse">
+        <span className="absolute -top-2.5 -right-2.5 min-w-[30px] h-[30px] px-1.5 rounded-full border-2 border-[#080c14] bg-red-600 shadow-[0_0_12px_rgba(239,68,68,0.85)] text-white font-mono-num text-xs font-bold flex items-center justify-center animate-pulse">
           {unreadSmsCount}
         </span>
       )}
       {open ? (
-        <X className="w-6 h-6 stroke-[2.5]" />
+        <X className="w-9 h-9 stroke-[2.5]" />
       ) : (
         <>
           <div
-            className="w-9 h-10 rounded-[7px] border border-slate-500/90 flex flex-col items-center justify-between py-1 px-0.5 shadow-inner relative"
+            className="w-12 h-14 rounded-[10px] border-2 border-slate-500/90 flex flex-col items-center justify-between py-1.5 px-1 shadow-inner relative"
             style={{
               background: `linear-gradient(160deg, ${tod.phoneSkyFrom}, ${tod.phoneSkyTo})`
             }}
@@ -272,7 +272,7 @@ export const GamePhoneButton: React.FC<{
             {/* Tiny punch-hole camera dot */}
             <span
               aria-hidden="true"
-              className="w-1 h-1 rounded-full bg-black/90"
+              className="w-1.5 h-1.5 rounded-full bg-black/90"
             />
             <Smartphone className="w-3 h-3 text-amber-200/85" />
             <span className="font-mono-num text-[8.5px] font-bold leading-none text-white drop-shadow">
@@ -738,7 +738,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
       {/* Mid-range Android Smartphone Chassis (matte graphite frame, side buttons, subtle bottom chin) */}
       <div className="relative flex items-center animate-thought-pop">
         <div
-          className="relative w-[316px] sm:w-[324px] h-[min(648px,calc(100vh-106px))] rounded-[32px] p-[5px] pb-[4px] flex flex-col select-none"
+          className="relative w-[min(94vw,460px)] h-[min(84vh,780px)] rounded-[36px] p-[6px] pb-[5px] flex flex-col select-none"
           style={{
             background: 'linear-gradient(155deg, #4b5463 0%, #2a303b 32%, #1b2029 100%)',
             boxShadow:

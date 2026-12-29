@@ -1,5 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Users, Wifi } from 'lucide-react';
 import { BattleArena } from './components/BattleArena';
+import { MultiplayerPanel } from './components/MultiplayerPanel';
+import { PvpBattleModal } from './components/PvpBattleModal';
+import { MultiplayerSocket, SocketStatus, multiplayerApi } from './utils/multiplayerClient';
+import type { HeroDir8 } from './components/hero16BitSprite';
+import type {
+  ChatMessage,
+  LeaderboardEntry,
+  OnlinePlayerSummary,
+  OnlineUser,
+  PvpBattleEndResult,
+  PvpBattleView,
+  PvpInvite,
+  ServerWsMessage,
+  ZonePlayerPresence
+} from './types/multiplayer';
 import {
   BattleTransitionOverlay,
   BattleTransitionPhase
@@ -226,6 +242,34 @@ export function App() {
 
   const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
   const [hasSeenMenuSplash, setHasSeenMenuSplash] = useState<boolean>(false);
+  const [isTitleIntroPlaying, setIsTitleIntroPlaying] = useState<boolean>(true);
+
+  // ── Full Online Multiplayer State (SQLite + WebSocket + @pkmn/sim PvP) ──
+  const [mpOpen, setMpOpen] = useState<boolean>(false);
+  const [mpToken, setMpToken] = useState<string | null>(null);
+  const [mpUser, setMpUser] = useState<OnlineUser | null>(null);
+  const [mpSocketStatus, setMpSocketStatus] = useState<SocketStatus>('disconnected');
+  const [mpAuthBusy, setMpAuthBusy] = useState<boolean>(false);
+  const [mpAuthError, setMpAuthError] = useState<string | null>(null);
+  const [mpRemotePlayers, setMpRemotePlayers] = useState<ZonePlayerPresence[]>([]);
+  const [mpOnlinePlayers, setMpOnlinePlayers] = useState<OnlinePlayerSummary[]>([]);
+  const [mpChatMessages, setMpChatMessages] = useState<ChatMessage[]>([]);
+  const [mpIncomingInvite, setMpIncomingInvite] = useState<PvpInvite | null>(null);
+  const [mpPvpView, setMpPvpView] = useState<PvpBattleView | null>(null);
+  const [mpPvpEndResult, setMpPvpEndResult] = useState<PvpBattleEndResult | null>(null);
+  const [mpLeaderboard, setMpLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [mpCloudStatus, setMpCloudStatus] = useState<string | null>(null);
+  const [mpCloudUpdatedAt, setMpCloudUpdatedAt] = useState<number | null>(null);
+  const mpSocketRef = useRef<MultiplayerSocket | null>(null);
+  const mpPoseRef = useRef<{
+    x: number;
+    y: number;
+    facing: 'left' | 'right';
+    dir8: HeroDir8;
+    isMoving: boolean;
+  }>({ x: 2, y: 8, facing: 'right', dir8: 'south-east', isMoving: false });
+  const mpLastMoveSentRef = useRef<number>(0);
+  const mpLastCloudSyncRef = useRef<number>(0);
   const [bootTransition, setBootTransition] = useState<GameBootTransitionState | null>(null);
   const bootTransitionActiveRef = useRef<boolean>(false);
   const bootTransitionTokenRef = useRef<number>(0);
@@ -2848,7 +2892,9 @@ export function App() {
   const isShowingIntro = screenMode === 'intro';
   const isShowingTitle = screenMode === 'title' || (!isShowingIntro && party.length === 0);
   const activeMusicTrack: MusicTrackId = isShowingTitle
-    ? 'title'
+    ? isTitleIntroPlaying
+      ? 'none'
+      : 'title'
     : isShowingIntro
     ? introMusicPhase === 'bus'
       ? 'intro'
@@ -2860,13 +2906,12 @@ export function App() {
       musicPlayer.setTrack('intro', { fadeInMs: 850, fadeOutMs: 650, restart: true });
       return;
     }
-    if (activeMusicTrack === 'none' && isShowingIntro) {
-      // Fade out completely when the key-jingle starts and stay silent until starter selection
-      musicPlayer.setTrack('none', { fadeOutMs: 750 });
+    if (activeMusicTrack === 'none' && (isShowingIntro || isTitleIntroPlaying)) {
+      musicPlayer.setTrack('none', { fadeOutMs: isTitleIntroPlaying ? 250 : 750 });
       return;
     }
     musicPlayer.setTrack(activeMusicTrack, { fadeInMs: 900, fadeOutMs: 800 });
-  }, [activeMusicTrack, isShowingIntro]);
+  }, [activeMusicTrack, isShowingIntro, isTitleIntroPlaying]);
 
   useEffect(() => {
     musicPlayer.setMuted(muted);
@@ -2875,6 +2920,332 @@ export function App() {
   useEffect(() => {
     musicPlayer.setDucked(Boolean(activeBattle));
   }, [activeBattle]);
+
+  const handleMpWsMessage = useCallback((msg: ServerWsMessage) => {
+    switch (msg.type) {
+      case 'auth:ok':
+        setMpUser(msg.user);
+        setMpAuthError(null);
+        break;
+      case 'auth:error':
+        setMpAuthError(msg.error);
+        setMpToken(null);
+        setMpUser(null);
+        mpSocketRef.current?.disconnect();
+        break;
+      case 'world:snapshot':
+        setMpRemotePlayers(msg.players);
+        setMpOnlinePlayers(msg.onlinePlayers);
+        setMpChatMessages(msg.messages);
+        break;
+      case 'world:player_joined':
+        setMpRemotePlayers((prev) => {
+          const filtered = prev.filter((p) => p.userId !== msg.player.userId);
+          return [...filtered, msg.player];
+        });
+        break;
+      case 'world:player_left':
+        setMpRemotePlayers((prev) => prev.filter((p) => p.userId !== msg.userId));
+        break;
+      case 'world:player_moved':
+        setMpRemotePlayers((prev) =>
+          prev.map((p) =>
+            p.userId === msg.userId
+              ? {
+                  ...p,
+                  x: msg.x,
+                  y: msg.y,
+                  facing: msg.facing,
+                  dir8: msg.dir8,
+                  isMoving: msg.isMoving,
+                  updatedAt: Date.now()
+                }
+              : p
+          )
+        );
+        break;
+      case 'world:player_appearance':
+        setMpRemotePlayers((prev) =>
+          prev.map((p) =>
+            p.userId === msg.userId ? { ...p, appearance: msg.appearance } : p
+          )
+        );
+        break;
+      case 'world:player_battle_state':
+        setMpRemotePlayers((prev) =>
+          prev.map((p) =>
+            p.userId === msg.userId ? { ...p, inBattle: msg.inBattle } : p
+          )
+        );
+        break;
+      case 'world:online_list':
+        setMpOnlinePlayers(msg.onlinePlayers);
+        break;
+      case 'chat:message':
+        setMpChatMessages((prev) => {
+          if (prev.some((m) => m.id === msg.message.id)) return prev;
+          return [...prev.slice(-49), msg.message];
+        });
+        break;
+      case 'pvp:invite':
+        soundFx.playSelect();
+        setMpIncomingInvite(msg.invite);
+        setStatusBanner(`${msg.invite.fromUsername} párbajra hívott! (Online menü)`);
+        break;
+      case 'pvp:invite_sent':
+        setStatusBanner(`Kihívás elküldve: ${msg.targetUsername}.`);
+        break;
+      case 'pvp:invite_declined':
+        setStatusBanner(`${msg.byUsername} elutasította a párbaj-kihívást.`);
+        break;
+      case 'pvp:start':
+        setMpIncomingInvite(null);
+        setMpPvpEndResult(null);
+        setMpPvpView(msg.view);
+        setMpOpen(false);
+        break;
+      case 'pvp:update':
+        setMpPvpView(msg.view);
+        break;
+      case 'pvp:end':
+        setMpPvpView(msg.view);
+        setMpPvpEndResult(msg.result);
+        setMpUser((cur) =>
+          cur
+            ? {
+                ...cur,
+                rating: msg.result.newRating,
+                wins: msg.result.wins,
+                losses: msg.result.losses
+              }
+            : cur
+        );
+        break;
+      case 'error':
+        setStatusBanner(msg.message);
+        setMpCloudStatus(msg.message);
+        break;
+      case 'pong':
+        break;
+    }
+  }, []);
+
+  useEffect(() => {
+    const socket = new MultiplayerSocket(handleMpWsMessage, setMpSocketStatus);
+    mpSocketRef.current = socket;
+    return () => {
+      socket.disconnect();
+      mpSocketRef.current = null;
+    };
+  }, [handleMpWsMessage]);
+
+  useEffect(() => {
+    if (mpToken) {
+      mpSocketRef.current?.connect(mpToken);
+    } else {
+      mpSocketRef.current?.disconnect();
+      setMpRemotePlayers([]);
+      setMpOnlinePlayers([]);
+      setMpChatMessages([]);
+      setMpIncomingInvite(null);
+    }
+  }, [mpToken]);
+
+  useEffect(() => {
+    if (mpSocketStatus === 'connected' && mpUser) {
+      mpSocketRef.current?.send({
+        type: 'world:join',
+        zoneId,
+        x: playerX,
+        y: playerY,
+        facing: mpPoseRef.current.facing,
+        dir8: mpPoseRef.current.dir8,
+        appearance: playerAppearance
+      });
+    }
+  }, [mpSocketStatus, mpUser?.id, zoneId]);
+
+  useEffect(() => {
+    if (mpSocketStatus === 'connected' && mpUser) {
+      mpSocketRef.current?.send({
+        type: 'player:appearance',
+        appearance: playerAppearance
+      });
+    }
+  }, [mpSocketStatus, mpUser?.id, playerAppearance]);
+
+  const handleReportPose = useCallback(
+    (x: number, y: number, facing: 'left' | 'right', dir8: HeroDir8, isMoving: boolean) => {
+      mpPoseRef.current = { x, y, facing, dir8, isMoving };
+      if (!mpUser || mpSocketStatus !== 'connected') return;
+      const now = Date.now();
+      if (isMoving && now - mpLastMoveSentRef.current < 85) return;
+      mpLastMoveSentRef.current = now;
+      mpSocketRef.current?.send({ type: 'player:move', x, y, facing, dir8, isMoving });
+    },
+    [mpUser, mpSocketStatus]
+  );
+
+  const handleMpRefreshLeaderboard = useCallback(() => {
+    void multiplayerApi
+      .leaderboard()
+      .then((res) => setMpLeaderboard(res.entries))
+      .catch(() => {});
+  }, []);
+
+  const handleMpLogin = async (username: string, password: string) => {
+    setMpAuthBusy(true);
+    setMpAuthError(null);
+    try {
+      const res = await multiplayerApi.login(username, password);
+      setMpToken(res.token);
+      setMpUser(res.user);
+      setMpCloudStatus('Sikeres bejelentkezés!');
+      const saved = await multiplayerApi.loadSave(res.token).catch(() => null);
+      if (saved?.updatedAt) setMpCloudUpdatedAt(saved.updatedAt);
+    } catch (err) {
+      setMpAuthError(err instanceof Error ? err.message : 'Sikertelen bejelentkezés.');
+    } finally {
+      setMpAuthBusy(false);
+    }
+  };
+
+  const handleMpRegister = async (username: string, password: string) => {
+    setMpAuthBusy(true);
+    setMpAuthError(null);
+    try {
+      const res = await multiplayerApi.register(username, password);
+      setMpToken(res.token);
+      setMpUser(res.user);
+      setMpCloudStatus('Fiók létrehozva!');
+    } catch (err) {
+      setMpAuthError(err instanceof Error ? err.message : 'Sikertelen regisztráció.');
+    } finally {
+      setMpAuthBusy(false);
+    }
+  };
+
+  const handleMpLogout = async () => {
+    const t = mpToken;
+    setMpToken(null);
+    setMpUser(null);
+    setMpCloudStatus(null);
+    if (t) {
+      await multiplayerApi.logout(t).catch(() => {});
+    }
+  };
+
+  const handleMpUploadSave = useCallback(async () => {
+    if (!mpToken || party.length === 0) return;
+    flushSaveNow();
+    let payload: Record<string, unknown> | null = null;
+    try {
+      const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+      if (raw) payload = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      payload = null;
+    }
+    if (!payload) return;
+    try {
+      const res = await multiplayerApi.uploadSave(mpToken, payload);
+      setMpCloudUpdatedAt(res.updatedAt);
+      setMpCloudStatus('Mentve a szerver SQLite adatbázisába!');
+      mpLastCloudSyncRef.current = Date.now();
+    } catch (err) {
+      setMpCloudStatus(err instanceof Error ? err.message : 'Nem sikerült a felhőmentés.');
+    }
+  }, [mpToken, party.length]);
+
+  const handleMpDownloadSave = useCallback(async () => {
+    if (!mpToken) return;
+    try {
+      const res = await multiplayerApi.loadSave(mpToken);
+      if (!res.save) {
+        setMpCloudStatus('Még nincs felhőmentés ezen a fiókon.');
+        return;
+      }
+      window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(res.save));
+      setMpCloudUpdatedAt(res.updatedAt);
+      setMpCloudStatus('Felhőmentés betöltve! Újratöltés…');
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 450);
+    } catch (err) {
+      setMpCloudStatus(err instanceof Error ? err.message : 'Nem sikerült betölteni.');
+    }
+  }, [mpToken]);
+
+  // Periodic background cloud sync when logged in and playing
+  useEffect(() => {
+    if (!mpToken || !mpUser || screenMode !== 'game' || party.length === 0) return;
+    const now = Date.now();
+    if (now - mpLastCloudSyncRef.current < 25_000) return;
+    const timer = window.setTimeout(() => {
+      void handleMpUploadSave();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [mpToken, mpUser, screenMode, party.length, zoneId, forint, handleMpUploadSave]);
+
+  const mpOverlay = (
+    <>
+      <MultiplayerPanel
+        open={mpOpen}
+        onClose={() => setMpOpen(false)}
+        user={mpUser}
+        socketStatus={mpSocketStatus}
+        currentZoneId={zoneId}
+        onlinePlayers={mpOnlinePlayers}
+        chatMessages={mpChatMessages}
+        incomingInvite={mpIncomingInvite}
+        cloudStatus={mpCloudStatus}
+        cloudUpdatedAt={mpCloudUpdatedAt}
+        hasLocalSave={party.length > 0}
+        leaderboard={mpLeaderboard}
+        authBusy={mpAuthBusy}
+        authError={mpAuthError}
+        onLogin={handleMpLogin}
+        onRegister={handleMpRegister}
+        onLogout={handleMpLogout}
+        onUploadSave={handleMpUploadSave}
+        onDownloadSave={handleMpDownloadSave}
+        onSendChat={(text) => mpSocketRef.current?.send({ type: 'chat:send', message: text })}
+        onChallenge={(targetUserId) =>
+          mpSocketRef.current?.send({ type: 'pvp:challenge', targetUserId })
+        }
+        onRespondInvite={(inviteId, accept) => {
+          mpSocketRef.current?.send({ type: 'pvp:respond', inviteId, accept });
+          setMpIncomingInvite(null);
+        }}
+        onRefreshLeaderboard={handleMpRefreshLeaderboard}
+      />
+      {mpPvpView && mpUser && (
+        <PvpBattleModal
+          view={mpPvpView}
+          endResult={mpPvpEndResult}
+          myUserId={mpUser.id}
+          myUsername={mpUser.username}
+          onAction={(actionType, index) =>
+            mpSocketRef.current?.send({
+              type: 'pvp:action',
+              battleId: mpPvpView.battleId,
+              actionType,
+              index
+            })
+          }
+          onForfeit={() =>
+            mpSocketRef.current?.send({
+              type: 'pvp:forfeit',
+              battleId: mpPvpView.battleId
+            })
+          }
+          onCloseAfterEnd={() => {
+            setMpPvpView(null);
+            setMpPvpEndResult(null);
+          }}
+        />
+      )}
+    </>
+  );
 
   const bootOverlay = bootTransition ? (
     <GameBootTransitionOverlay state={bootTransition} />
@@ -2919,10 +3290,33 @@ export function App() {
           muted={muted}
           skipSplash={hasSeenMenuSplash}
           onToggleMute={toggleMute}
-          onSplashComplete={() => setHasSeenMenuSplash(true)}
+          onSplashComplete={() => {
+            setHasSeenMenuSplash(true);
+            setIsTitleIntroPlaying(false);
+          }}
+          onIntroVisibilityChange={setIsTitleIntroPlaying}
           onContinueGame={() => startGameWithBootTransition('continue')}
           onStartIntroStory={() => startGameWithBootTransition('new')}
         />
+        {!isTitleIntroPlaying && (
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playSelect();
+              setMpOpen(true);
+            }}
+            className="fixed top-6 sm:top-7 right-[92px] sm:right-[116px] lg:right-[132px] z-[150] inline-flex items-center gap-2.5 h-14 px-5 bg-[#1b242e]/95 hover:bg-[#f5b942] text-[#f2e8cf] hover:text-[#11151b] border-[3px] border-[#11151b] text-sm font-extrabold tracking-wide cursor-pointer transition-colors whitespace-nowrap"
+            style={{ boxShadow: '4px 4px 0 #11151b' }}
+          >
+            {mpSocketStatus === 'connected' ? (
+              <Wifi className="w-6 h-6 text-emerald-400" />
+            ) : (
+              <Users className="w-6 h-6" />
+            )}
+            <span>{mpUser ? mpUser.username : 'Online'}</span>
+          </button>
+        )}
+        {mpOverlay}
         {bootOverlay}
       </>
     );
@@ -3077,6 +3471,15 @@ export function App() {
                 }}
                 party={party}
                 storage={storage}
+                remotePlayers={mpRemotePlayers}
+                onChallengeRemotePlayer={(targetUserId) => {
+                  if (!mpUser) {
+                    setMpOpen(true);
+                    return;
+                  }
+                  mpSocketRef.current?.send({ type: 'pvp:challenge', targetUserId });
+                }}
+                onReportPose={handleReportPose}
                 pigeonEventDone={pigeonEventDone}
                 pigeonIntroPending={pigeonIntroPending}
                 onPigeonEventComplete={() => {
@@ -3312,6 +3715,32 @@ export function App() {
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playSelect();
+              setMpOpen(true);
+            }}
+            className="fixed bottom-5 left-5 z-[950] inline-flex items-center gap-2.5 min-h-[56px] px-5 py-3 bg-[#1b242e]/95 hover:bg-[#f5b942] text-[#f2e8cf] hover:text-[#11151b] border-[3px] border-[#11151b] text-sm font-extrabold cursor-pointer transition-colors"
+            style={{ boxShadow: '4px 4px 0 #11151b' }}
+          >
+            {mpSocketStatus === 'connected' ? (
+              <Wifi className="w-6 h-6 text-emerald-400" />
+            ) : (
+              <Users className="w-6 h-6" />
+            )}
+            <span>
+              {mpUser
+                ? `${mpUser.username} (${mpOnlinePlayers.length})`
+                : 'Online / PvP'}
+            </span>
+            {mpIncomingInvite && (
+              <span className="px-2 py-0.5 text-xs bg-[#b53e32] text-white border border-[#11151b]">
+                !
+              </span>
+            )}
+          </button>
+
           <GamePhoneButton
             open={bagOpen}
             gameMinutes={gameMinutes}
@@ -3447,6 +3876,7 @@ export function App() {
           onClose={() => setRepontOpen(false)}
         />
       )}
+      {mpOverlay}
       {bootOverlay}
     </div>
   );

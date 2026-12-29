@@ -90,6 +90,7 @@ import { HeroCustomSprite, HeroMirrorPortrait } from './HeroSprites';
 import { HeroDir8, dir8FromVector } from './hero16BitSprite';
 import { EncounterPropSprite } from './PixelSprites';
 import { EvaluatedQuest, DialogueChoice, getNpcQuestMarker } from '../data/quests';
+import type { ZonePlayerPresence } from '../types/multiplayer';
 
 interface OverworldMapProps {
   zoneId: ZoneId;
@@ -168,6 +169,15 @@ interface OverworldMapProps {
   onToggleTimePaused?: () => void;
   party?: CreatureInstance[];
   storage?: CreatureInstance[];
+  remotePlayers?: ZonePlayerPresence[];
+  onChallengeRemotePlayer?: (userId: string) => void;
+  onReportPose?: (
+    x: number,
+    y: number,
+    facing: 'left' | 'right',
+    dir8: HeroDir8,
+    isMoving: boolean
+  ) => void;
   pigeonEventDone?: boolean;
   pigeonIntroPending?: boolean;
   onPigeonEventComplete?: () => void;
@@ -542,7 +552,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onWithdrawFromStorage,
   evaluatedQuests = [],
   trackedQuest = null,
-  onOpenQuests
+  onOpenQuests,
+  remotePlayers = [],
+  onChallengeRemotePlayer,
+  onReportPose
 }) => {
   const zone = ZONES[zoneId];
   const heroGender = playerBackstory?.gender ?? playerAppearance?.gender ?? 'fiú';
@@ -562,6 +575,10 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [dir8, setDir8] = useState<HeroDir8>('south-east');
   const [isMoving, setIsMoving] = useState<boolean>(false);
+
+  useEffect(() => {
+    onReportPose?.(playerX, playerY, facing, dir8, isMoving);
+  }, [playerX, playerY, facing, dir8, isMoving, onReportPose]);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
   const [internalMirrorEditor, setInternalMirrorEditor] = useState<boolean>(false);
   const [showPigeonPc, setShowPigeonPc] = useState<boolean>(false);
@@ -3471,6 +3488,71 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Live Remote Online Players in the same zone */}
+        {remotePlayers.map((rp) => {
+          const leftPct = (rp.x / gridW) * 100;
+          const topPct = (rp.y / GRID_H) * 100;
+          return (
+            <button
+              key={rp.userId}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChallengeRemotePlayer?.(rp.userId);
+              }}
+              title={`${rp.username} (Elo ${rp.rating}) — kattints a párbajhoz`}
+              className="absolute cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-none"
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                width: `${100 / gridW}%`,
+                height: `${100 / GRID_H}%`,
+                zIndex: Math.max(10, Math.round(rp.y * 10) + 15),
+                transition: 'left 110ms linear, top 110ms linear'
+              }}
+            >
+              <div className="w-full h-full flex items-end justify-center relative pb-0.5 origin-bottom">
+                <div
+                  className="pointer-events-none flex flex-col items-center justify-end shrink-0"
+                  style={{ height: `${ZONE_CHARACTER_SCALE[zoneId].heroHeightPct}%` }}
+                >
+                  <div
+                    className="mb-1 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap border border-[#11151b] flex items-center gap-1"
+                    style={{
+                      backgroundColor: rp.inBattle ? '#b53e32' : '#f2e8cf',
+                      color: rp.inBattle ? '#f5ecd6' : '#141920',
+                      boxShadow: '2px 2px 0 #11151b'
+                    }}
+                  >
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                    <span>{rp.username}</span>
+                    {rp.inBattle && <span>⚔</span>}
+                  </div>
+                  <div className="h-full flex items-end justify-center">
+                    <HeroCustomSprite
+                      appearance={rp.appearance}
+                      facing={rp.facing}
+                      dir8={rp.dir8}
+                      isMoving={rp.isMoving}
+                      fullHeight
+                      disableDropShadow={
+                        isInteriorZone(zoneId) ||
+                        isPanelExteriorZone(zoneId) ||
+                        zoneId === 'panel_garages' ||
+                        isWidePanel ||
+                        useClosePanelCam
+                      }
+                      rimTheme={zone.ambientTheme}
+                      gameMinutes={gameMinutes}
+                      season={season}
+                    />
+                  </div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
 
         {/* Live Nemzeti Dohánybolt facade signage: opening-hours window sticker, door flip sign, and glowing NYITVA/EBÉDSZÜNET/ZÁRVA neon */}
         {zoneId === 'panel_parking' && (() => {

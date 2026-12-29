@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+@theme {
+  --text-xs: 1.125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1.25rem;
+  --text-sm--line-height: 1.42;
+  --text-base: 1.375rem;
+  --text-base--line-height: 1.45;
+  --text-lg: 1.55rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.75rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 2.05rem;
+  --text-2xl--line-height: 1.2;
+}
+
 @layer base {
   :root {
     --font-pixel: 'Jersey 25', monospace;
@@ -13,8 +28,18 @@
     font-family: var(--font-sans);
     background-color: #12171f;
     color: #f4f1ea;
+    font-size: 18px;
   }
 }
+
+/* Global ~2x legibility boost for micro UI labels across all screens */
+[class*="text-[8px]"] { font-size: clamp(13px, 1.05vw, 16px) !important; line-height: 1.25 !important; }
+[class*="text-[8.5px]"] { font-size: clamp(13px, 1.1vw, 17px) !important; line-height: 1.25 !important; }
+[class*="text-[9px]"] { font-size: clamp(14px, 1.15vw, 18px) !important; line-height: 1.25 !important; }
+[class*="text-[9.5px]"] { font-size: clamp(15px, 1.2vw, 19px) !important; line-height: 1.25 !important; }
+[class*="text-[10px]"] { font-size: clamp(15px, 1.25vw, 20px) !important; line-height: 1.25 !important; }
+[class*="text-[10.5px]"] { font-size: clamp(16px, 1.3vw, 21px) !important; line-height: 1.25 !important; }
+[class*="text-[11px]"] { font-size: clamp(16px, 1.35vw, 22px) !important; line-height: 1.28 !important; }
 
 .font-pixel {
   font-family: var(--font-pixel);
@@ -724,6 +749,273 @@
   animation: comic-pigeon-bob 2.8s ease-in-out infinite;
 }
 
+@keyframes menu-scene-kenburns-a {
+  0% { transform: scale(1.04) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.11) translate3d(-1.8%, -1.1%, 0); }
+  100% { transform: scale(1.04) translate3d(0%, 0%, 0); }
+}
+
+@keyframes menu-scene-kenburns-b {
+  0% { transform: scale(1.09) translate3d(-1.6%, 0.6%, 0); }
+  50% { transform: scale(1.03) translate3d(1.2%, -0.8%, 0); }
+  100% { transform: scale(1.09) translate3d(-1.6%, 0.6%, 0); }
+}
+
+@keyframes menu-night-bus-cruise {
+  0% { transform: translate3d(-125%, 2px, 0) scale(0.98); opacity: 0; }
+  6% { opacity: 0.96; }
+  22% { transform: translate3d(-32%, -1px, 0) scale(1); }
+  48% { transform: translate3d(58%, 2px, 0) scale(1); }
+  74% { transform: translate3d(135%, -1px, 0) scale(1); opacity: 0.95; }
+  82%, 100% { transform: translate3d(165%, 0px, 0) scale(1); opacity: 0; }
+}
+
+@keyframes menu-pigeon-wing {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(-0.55); }
+}
+
+@keyframes menu-pigeon-glide-1 {
+  0% { transform: translate3d(-14vw, 4vh, 0) scale(0.85); opacity: 0; }
+  8% { opacity: 0.9; }
+  48% { transform: translate3d(48vw, -3vh, 0) scale(1.02); }
+  90% { opacity: 0.85; }
+  100% { transform: translate3d(114vw, -8vh, 0) scale(0.78); opacity: 0; }
+}
+
+@keyframes menu-pigeon-glide-2 {
+  0% { transform: translate3d(112vw, 2vh, 0) scaleX(-1) scale(0.7); opacity: 0; }
+  10% { opacity: 0.78; }
+  55% { transform: translate3d(42vw, -5vh, 0) scaleX(-1) scale(0.92); }
+  92% { opacity: 0.72; }
+  100% { transform: translate3d(-16vw, 1vh, 0) scaleX(-1) scale(0.68); opacity: 0; }
+}
+
+@keyframes menu-neon-pulse {
+  0%, 100% { opacity: 0.65; }
+  24% { opacity: 0.95; }
+  26% { opacity: 0.42; }
+  29% { opacity: 0.92; }
+  66% { opacity: 0.8; }
+  68% { opacity: 0.5; }
+  71% { opacity: 0.88; }
+}
+
+@keyframes menu-mist-drift {
+  0%, 100% { transform: translate3d(0%, 0%, 0) scale(1); opacity: 0.45; }
+  50% { transform: translate3d(3%, -6%, 0) scale(1.12); opacity: 0.72; }
+}
+
+@keyframes menu-lightning-flash {
+  0%, 84%, 100% { opacity: 0; }
+  86% { opacity: 0.46; }
+  88% { opacity: 0.08; }
+  90% { opacity: 0.62; }
+  94% { opacity: 0; }
+}
+
+@keyframes menu-owl-glint {
+  0%, 70%, 100% { opacity: 0.5; transform: scale(1); }
+  78% { opacity: 1; transform: scale(1.22); }
+  85% { opacity: 0.62; transform: scale(1.04); }
+}
+
+@keyframes menu-progress-fill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes menu-caption-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes menu-crew-idle-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes menu-comic-flash {
+  0% { opacity: 0.3; }
+  100% { opacity: 0; }
+}
+
+@keyframes menu-ready-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.animate-menu-kenburns-a {
+  animation: menu-scene-kenburns-a 16s ease-in-out infinite;
+}
+
+.animate-menu-kenburns-b {
+  animation: menu-scene-kenburns-b 18s ease-in-out infinite;
+}
+
+.animate-menu-night-bus {
+  animation: menu-night-bus-cruise 19s linear infinite;
+}
+
+.animate-menu-pigeon-wing {
+  animation: menu-pigeon-wing 0.42s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-menu-pigeon-glide-1 {
+  animation: menu-pigeon-glide-1 14s linear infinite;
+}
+
+.animate-menu-pigeon-glide-2 {
+  animation: menu-pigeon-glide-2 18s linear infinite;
+}
+
+.animate-menu-neon-pulse {
+  animation: menu-neon-pulse 4.4s ease-in-out infinite;
+}
+
+.animate-menu-mist-drift {
+  animation: menu-mist-drift 6.8s ease-in-out infinite;
+}
+
+.animate-menu-lightning-flash {
+  animation: menu-lightning-flash 7.5s linear infinite;
+}
+
+.animate-menu-owl-glint {
+  animation: menu-owl-glint 3.8s ease-in-out infinite;
+}
+
+.animate-menu-progress-fill {
+  animation: menu-progress-fill 7.5s linear forwards;
+  transform-origin: left center;
+}
+
+.animate-menu-caption-in {
+  animation: menu-caption-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-menu-crew-idle-float {
+  animation: menu-crew-idle-float 3.8s ease-in-out infinite;
+}
+
+.animate-menu-comic-flash {
+  animation: menu-comic-flash 0.42s ease-out both;
+}
+
+.animate-menu-ready-fade {
+  animation: menu-ready-fade 0.4s ease-out both;
+}
+
+@keyframes anime-op-zoom-out {
+  0% { transform: scale(1.16); }
+  100% { transform: scale(1.02); }
+}
+
+@keyframes anime-op-zoom-in {
+  0% { transform: scale(1.01); }
+  100% { transform: scale(1.15); }
+}
+
+@keyframes anime-op-slam {
+  0% { opacity: 0; transform: scale(2.15) rotate(-6deg); }
+  58% { opacity: 1; transform: scale(0.94) rotate(1.5deg); }
+  80% { transform: scale(1.04) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes anime-op-card-left {
+  0% { opacity: 0; transform: translate3d(-40%, 0, 0) skewX(-12deg) scale(0.9); }
+  62% { opacity: 1; transform: translate3d(3%, 0, 0) skewX(2deg) scale(1.04); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) skewX(0deg) scale(1); }
+}
+
+@keyframes anime-op-card-right {
+  0% { opacity: 0; transform: translate3d(40%, 0, 0) skewX(12deg) scale(0.9); }
+  62% { opacity: 1; transform: translate3d(-3%, 0, 0) skewX(-2deg) scale(1.04); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) skewX(0deg) scale(1); }
+}
+
+@keyframes anime-op-card-up {
+  0% { opacity: 0; transform: translate3d(0, 38%, 0) scale(0.86); }
+  62% { opacity: 1; transform: translate3d(0, -4%, 0) scale(1.05); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes anime-op-speedlines {
+  0% { transform: scale(1) rotate(0deg); opacity: 0.72; }
+  50% { transform: scale(1.08) rotate(3deg); opacity: 0.92; }
+  100% { transform: scale(1) rotate(0deg); opacity: 0.72; }
+}
+
+@keyframes anime-op-shockwave {
+  0% { opacity: 0.95; transform: scale(0.18); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+
+@keyframes anime-op-flash-white {
+  0% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+@keyframes anime-op-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(-7px, 4px, 0); }
+  36% { transform: translate3d(6px, -5px, 0); }
+  54% { transform: translate3d(-4px, -3px, 0); }
+  72% { transform: translate3d(5px, 3px, 0); }
+}
+
+@keyframes anime-op-can-spin {
+  0% { transform: rotate(-18deg) scale(0.4); opacity: 0; }
+  45% { opacity: 1; }
+  100% { transform: rotate(360deg) scale(1.1); opacity: 1; }
+}
+
+.animate-anime-op-zoom-out {
+  animation: anime-op-zoom-out 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-anime-op-zoom-in {
+  animation: anime-op-zoom-in 4.2s linear forwards;
+}
+
+.animate-anime-op-slam {
+  animation: anime-op-slam 0.56s cubic-bezier(0.18, 1.38, 0.36, 1) both;
+}
+
+.animate-anime-op-card-left {
+  animation: anime-op-card-left 0.42s cubic-bezier(0.18, 1.3, 0.36, 1) both;
+}
+
+.animate-anime-op-card-right {
+  animation: anime-op-card-right 0.42s cubic-bezier(0.18, 1.3, 0.36, 1) both;
+}
+
+.animate-anime-op-card-up {
+  animation: anime-op-card-up 0.42s cubic-bezier(0.18, 1.3, 0.36, 1) both;
+}
+
+.animate-anime-op-speedlines {
+  animation: anime-op-speedlines 0.48s steps(3, end) infinite;
+}
+
+.animate-anime-op-shockwave {
+  animation: anime-op-shockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-anime-op-flash-white {
+  animation: anime-op-flash-white 0.32s ease-out both;
+}
+
+.animate-anime-op-shake {
+  animation: anime-op-shake 0.48s ease-in-out;
+}
+
+.animate-anime-op-can-spin {
+  animation: anime-op-can-spin 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bob,
   .animate-lunge-right,
@@ -785,7 +1077,33 @@
   .animate-comic-card-pop,
   .animate-comic-title-slam,
   .animate-comic-crew-enter,
-  .animate-comic-pigeon-bob {
+  .animate-comic-pigeon-bob,
+  .animate-menu-kenburns-a,
+  .animate-menu-kenburns-b,
+  .animate-menu-night-bus,
+  .animate-menu-pigeon-wing,
+  .animate-menu-pigeon-glide-1,
+  .animate-menu-pigeon-glide-2,
+  .animate-menu-neon-pulse,
+  .animate-menu-mist-drift,
+  .animate-menu-lightning-flash,
+  .animate-menu-owl-glint,
+  .animate-menu-progress-fill,
+  .animate-menu-caption-in,
+  .animate-menu-crew-idle-float,
+  .animate-menu-comic-flash,
+  .animate-menu-ready-fade,
+  .animate-anime-op-zoom-out,
+  .animate-anime-op-zoom-in,
+  .animate-anime-op-slam,
+  .animate-anime-op-card-left,
+  .animate-anime-op-card-right,
+  .animate-anime-op-card-up,
+  .animate-anime-op-speedlines,
+  .animate-anime-op-shockwave,
+  .animate-anime-op-flash-white,
+  .animate-anime-op-shake,
+  .animate-anime-op-can-spin {
     animation: none;
   }
 }

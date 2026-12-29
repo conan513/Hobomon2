@@ -10,6 +10,7 @@ import {
   Glasses,
   Hand,
   HelpCircle,
+  KeyRound,
   Loader2,
   MapPin,
   Package,
@@ -17,6 +18,7 @@ import {
   Search,
   Shirt,
   ShoppingBag,
+  Sparkles,
   Trash2,
   Weight,
   X
@@ -26,7 +28,6 @@ import {
   ActiveLootContainer,
   BagHand,
   BagItemId,
-  BagPackedItem,
   BagStyleId,
   BottomStyleId,
   HatStyleId,
@@ -56,6 +57,7 @@ import {
   getItemTetrisSpec,
   getUsedGridCells,
   isBagItemId,
+  isBottleItemId,
   LOOT_CONTAINER_COLS,
   LOOT_CONTAINER_ROWS,
   nextInvUid,
@@ -84,7 +86,8 @@ interface InventoryAndBagViewProps {
   onStatusMessage: (text: string) => void;
 }
 
-const CELL_PX = 40;
+const CELL_PX = 50;
+const LOOT_CELL_PX = 48;
 const EXAMINE_MS = 620;
 
 const HAT_LABELS: Record<HatStyleId, string> = {
@@ -153,7 +156,95 @@ interface HoverTarget {
   y: number;
 }
 
-/** Authentic Tarkov-style angled gray section header bar. */
+interface HoverPreviewData {
+  kind: 'item' | 'gear';
+  clientX: number;
+  clientY: number;
+  // For items
+  itemId?: string;
+  qty?: number;
+  rotated?: boolean;
+  cashAmount?: number;
+  revealed?: boolean;
+  source?: GridLocation;
+  // For gear/slot summaries
+  gearTitle?: string;
+  gearSubtitle?: string;
+  gearDesc?: string;
+  gearColor?: string;
+  gearIcon?: 'hat' | 'glasses' | 'jacket' | 'bottom' | 'backpack';
+  gearBagItemId?: string;
+}
+
+function getCategoryMeta(itemId: string): { label: string; className: string } {
+  if (itemId === 'cash_forint') {
+    return { label: 'Készpénz', className: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300' };
+  }
+  if (isBottleItemId(itemId)) {
+    return { label: 'REpont palack', className: 'bg-sky-950/90 border-sky-500/60 text-sky-300' };
+  }
+  const cat = ITEMS[itemId]?.category;
+  if (cat === 'capture') {
+    return { label: 'Csali', className: 'bg-amber-950/90 border-amber-500/60 text-amber-300' };
+  }
+  if (cat === 'heal') {
+    return { label: 'Gyógyítás', className: 'bg-rose-950/90 border-rose-500/60 text-rose-300' };
+  }
+  if (cat === 'bag') {
+    return { label: 'Szatyor', className: 'bg-indigo-950/90 border-indigo-400/60 text-indigo-200' };
+  }
+  if (cat === 'charm') {
+    return { label: 'Talizmán', className: 'bg-yellow-950/90 border-yellow-400/60 text-yellow-200' };
+  }
+  if (cat === 'key') {
+    return { label: 'Kulcstárgy', className: 'bg-orange-950/90 border-orange-400/60 text-orange-200' };
+  }
+  return { label: 'Tárgy', className: 'bg-[#1f242c] border-[#434c59] text-[#cbd2db]' };
+}
+
+function getItemDescription(itemId: string, cashAmount?: number): string {
+  if (itemId === 'cash_forint') {
+    return `${cashAmount ?? 0} Ft apró és bankjegy. Húzd át a táskádba vagy kattints duplán, hogy azonnal zsebre tedd.`;
+  }
+  if (itemId === 'bottle_pet') {
+    return 'Visszaváltható műanyag palack. A REpont automatában 50 Ft-ot kapsz érte darabonként.';
+  }
+  if (itemId === 'bottle_alu') {
+    return 'Összegyűretlen alumínium italosdoboz. Kompakt 1×1 méret, 50 Ft visszaváltási díjjal.';
+  }
+  if (itemId === 'bottle_glass') {
+    return 'Visszaváltható üvegpalack (50 Ft). Nehéz és törékeny — óvatosan pakold!';
+  }
+  return ITEMS[itemId]?.description || 'Utcai lelet a zsebedbe.';
+}
+
+function getHintForItem(params: {
+  revealed?: boolean;
+  isCash?: boolean;
+  isBag?: boolean;
+  isRotatable?: boolean;
+  source?: GridLocation;
+}): string {
+  if (params.revealed === false) {
+    return 'Kattints rá az átvizsgáláshoz';
+  }
+  if (params.isCash) {
+    return 'Dupla katt vagy áthúzás: zsebre tesz';
+  }
+  if (params.isBag && params.source !== 'right_bag' && params.source !== 'left_bag') {
+    return 'Dupla katt: kézbe vesz · Húzd át átrakáshoz';
+  }
+  const parts = ['Húzd át'];
+  if (params.isRotatable) parts.push('R: forgat');
+  parts.push('Dupla katt: gyors átrakás');
+  return parts.join(' · ');
+}
+
+function isProtectedItem(itemId: string): boolean {
+  return itemId === 'kaparos_sorsjegy' || ITEMS[itemId]?.category === 'key';
+}
+
+/** Crisp angled section header bar with safe non-clipping layout. */
 const TarkovSectionHeader: React.FC<{
   title: string;
   meta?: string;
@@ -161,32 +252,231 @@ const TarkovSectionHeader: React.FC<{
   onToggle?: () => void;
   rightSlot?: React.ReactNode;
 }> = ({ title, meta, open, onToggle, rightSlot }) => (
-  <div className="flex items-stretch justify-between gap-2 bg-[#14171b] border-b border-[#2c3138]">
+  <div className="flex items-center justify-between gap-2 bg-[#14181e] border-b border-[#2b323d] min-h-[38px] overflow-hidden">
     <button
       type="button"
       onClick={onToggle}
       disabled={!onToggle}
-      className={`flex items-center gap-2 px-2.5 py-1 bg-[#d4d6d9] text-[#111316] font-semibold text-[11px] tracking-wider uppercase shrink-0 ${
+      className={`flex items-center gap-1.5 pl-2.5 pr-4 py-1.5 bg-[#d9dce0] text-[#101317] font-bold text-[12px] tracking-wider uppercase min-w-0 shrink ${
         onToggle ? 'cursor-pointer hover:bg-white' : 'cursor-default'
       }`}
       style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%)' }}
+      title={title}
     >
       {onToggle &&
         (open ? (
-          <ChevronDown className="w-3 h-3 shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
         ) : (
-          <ChevronRight className="w-3 h-3 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
         ))}
-      <span className="pr-2">{title}</span>
+      <span className="truncate">{title}</span>
     </button>
-    <div className="flex items-center gap-2 pr-2 min-w-0">
+    <div className="flex items-center gap-2 pr-2 shrink-0">
       {meta && (
-        <span className="text-[10px] font-mono-num text-[#9ba2aa] truncate">{meta}</span>
+        <span className="text-[12px] font-mono-num text-[#9aa4b2] whitespace-nowrap">{meta}</span>
       )}
       {rightSlot}
     </div>
   </div>
 );
+
+/** Large floating preview card clamped strictly inside the viewport. */
+const HoverPreviewCard: React.FC<{ data: HoverPreviewData }> = ({ data }) => {
+  const CARD_W = 324;
+  const EST_H = data.kind === 'item' ? 275 : 190;
+  const OFFSET = 18;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+
+  let left = data.clientX + OFFSET;
+  let top = data.clientY + OFFSET;
+  if (left + CARD_W > vw - 14) {
+    left = Math.max(12, data.clientX - CARD_W - OFFSET);
+  }
+  if (top + EST_H > vh - 14) {
+    top = Math.max(12, Math.min(vh - EST_H - 14, data.clientY - EST_H - 10));
+  }
+
+  if (data.kind === 'gear') {
+    return (
+      <div
+        className="pointer-events-none fixed z-[220] w-[300px] bg-[#0e1116]/98 border-2 border-[#6e5f44] shadow-[0_18px_50px_rgba(0,0,0,0.78)] p-3.5 text-[#eef1f5]"
+        style={{ left, top }}
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-20 h-20 shrink-0 bg-[#171c24] border border-[#363e4b] flex items-center justify-center relative">
+            {data.gearBagItemId ? (
+              <BaitItemSprite itemId={data.gearBagItemId} size={62} />
+            ) : data.gearIcon === 'glasses' ? (
+              <Glasses className="w-10 h-10 text-[#cbd2db]" />
+            ) : data.gearIcon === 'jacket' ? (
+              <Shirt className="w-10 h-10" style={{ color: data.gearColor || '#cbd2db' }} />
+            ) : data.gearIcon === 'backpack' ? (
+              <Backpack className="w-10 h-10 text-[#e6c478]" />
+            ) : data.gearIcon === 'bottom' ? (
+              <span
+                className="w-10 h-10 border-2 border-white/40"
+                style={{ backgroundColor: data.gearColor || '#475569' }}
+              />
+            ) : (
+              <Package className="w-10 h-10 text-[#cbd2db]" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[16px] font-bold text-white leading-tight">
+              {data.gearTitle}
+            </div>
+            {data.gearSubtitle && (
+              <div className="mt-1 text-[12px] font-mono-num text-[#e6c478]">
+                {data.gearSubtitle}
+              </div>
+            )}
+          </div>
+        </div>
+        {data.gearDesc && (
+          <p className="mt-2.5 pt-2 border-t border-[#262d37] text-[13px] leading-relaxed text-[#b7c0cc]">
+            {data.gearDesc}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const itemId = data.itemId || '';
+  const isUnrevealed = data.revealed === false;
+  const isCash = itemId === 'cash_forint';
+  const spec = getItemTetrisSpec(itemId);
+  const dims = getItemDims(itemId, Boolean(data.rotated));
+  const qty = data.qty ?? 1;
+  const entryG = isCash ? 0 : getEntryWeightG(itemId, qty);
+  const cat = isUnrevealed
+    ? { label: 'Ismeretlen', className: 'bg-[#20252d] border-[#4b5463] text-[#c8d0db]' }
+    : getCategoryMeta(itemId);
+  const itemDef = ITEMS[itemId];
+  const isBag = isBagItemId(itemId);
+  const isBottle = isBottleItemId(itemId);
+  const protectedFlag = isProtectedItem(itemId);
+
+  const unitPrice = isBottle ? 50 : itemDef?.price ?? 0;
+
+  return (
+    <div
+      className="pointer-events-none fixed z-[220] w-[324px] bg-[#0e1116]/98 border-2 shadow-[0_20px_56px_rgba(0,0,0,0.82)] overflow-hidden text-[#eef1f5]"
+      style={{
+        left,
+        top,
+        borderColor: isUnrevealed
+          ? '#b79a61'
+          : isCash
+          ? 'rgba(52,211,153,0.85)'
+          : spec.borderTint
+      }}
+    >
+      {/* Top hero preview row with BIG icon */}
+      <div className="p-3.5 flex items-center gap-3.5 bg-[#12161d]">
+        <div
+          className="w-24 h-24 shrink-0 border flex items-center justify-center relative"
+          style={{
+            backgroundColor: isUnrevealed
+              ? '#181c23'
+              : isCash
+              ? 'rgba(6,78,59,0.52)'
+              : spec.bgTint,
+            borderColor: isUnrevealed
+              ? '#5a6370'
+              : isCash
+              ? 'rgba(52,211,153,0.7)'
+              : spec.borderTint
+          }}
+        >
+          {isUnrevealed ? (
+            <HelpCircle className="w-12 h-12 text-[#d8b467]" />
+          ) : isCash ? (
+            <Banknote className="w-12 h-12 text-emerald-300" />
+          ) : (
+            <BaitItemSprite
+              itemId={itemId}
+              size={74}
+              className={data.rotated ? 'rotate-90' : ''}
+            />
+          )}
+          {!isUnrevealed && !isCash && qty > 1 && (
+            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-[#090b0f]/95 border border-[#5d5033] text-[12px] font-mono-num font-bold text-[#f3d17d] leading-none">
+              ×{qty}
+            </span>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`px-1.5 py-0.5 border text-[12px] font-semibold leading-none ${cat.className}`}
+            >
+              {cat.label}
+            </span>
+            {!isUnrevealed && spec.fragile && (
+              <span className="px-1.5 py-0.5 border border-rose-500/60 bg-rose-950/80 text-rose-200 text-[12px] font-semibold leading-none">
+                Törékeny
+              </span>
+            )}
+          </div>
+
+          <div className="text-[16px] font-bold text-white leading-snug">
+            {isUnrevealed
+              ? 'Ismeretlen tárgy'
+              : isCash
+              ? `${data.cashAmount ?? 0} Ft készpénz`
+              : itemDef?.name || spec.label}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] font-mono-num text-[#b8c1cd]">
+            <span>{dims.w}×{dims.h} rács</span>
+            {!isUnrevealed && !isCash && <span>{formatWeightKg(entryG)}</span>}
+            {!isUnrevealed && !isCash && unitPrice > 0 && (
+              <span className="text-emerald-300">
+                {isBottle ? '50 Ft/db' : `${unitPrice} Ft`}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Body description */}
+      <div className="px-3.5 py-2.5 border-t border-[#262d37] space-y-2">
+        <p className="text-[13px] leading-relaxed text-[#cfd6e0]">
+          {isUnrevealed
+            ? 'Még nem nézted meg, mi ez. Kattints rá (vagy használd az Átnéz mind gombot)!'
+            : getItemDescription(itemId, data.cashAmount)}
+        </p>
+
+        {!isUnrevealed && protectedFlag && (
+          <div className="flex items-center gap-1.5 text-[12px] text-amber-300 font-medium">
+            {itemId === 'kaparos_sorsjegy' ? (
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <KeyRound className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {itemId === 'kaparos_sorsjegy'
+                ? 'Védett kabala — a hátizsákban marad.'
+                : 'Fontos kulcstárgy — nem dobható el.'}
+            </span>
+          </div>
+        )}
+
+        <div className="pt-1.5 border-t border-[#1e242d] text-[12px] text-[#8d98a8]">
+          {getHintForItem({
+            revealed: data.revealed,
+            isCash,
+            isBag,
+            isRotatable: !isCash && spec.w !== spec.h,
+            source: data.source
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
   inventoryState,
@@ -209,13 +499,14 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
   const [selected, setSelected] = useState<SelectedRef | null>(null);
   const [dragging, setDragging] = useState<DragItem | null>(null);
   const [hover, setHover] = useState<HoverTarget | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<HoverPreviewData | null>(null);
 
-  // Collapsible middle-column container sections (just like Tarkov!)
+  // Collapsible middle-column container sections
   const [openBackpack, setOpenBackpack] = useState(true);
   const [openRightBag, setOpenRightBag] = useState(true);
   const [openLeftBag, setOpenLeftBag] = useState(true);
 
-  // Tarkov-style item examine / search animation inside right-hand loot container
+  // Examine / search animation inside right-hand loot container
   const [examiningUid, setExaminingUid] = useState<string | null>(null);
   const [examineProgress, setExamineProgress] = useState<number>(0);
   const [searchAllActive, setSearchAllActive] = useState<boolean>(false);
@@ -226,8 +517,13 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     if (activeLootContainer) {
       setSearchAllActive(false);
       setSelected(null);
+      setHoverPreview(null);
     }
   }, [activeLootContainer?.id]);
+
+  useEffect(() => {
+    if (dragging) setHoverPreview(null);
+  }, [dragging]);
 
   useEffect(() => {
     return () => {
@@ -251,6 +547,41 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     () => activeLootContainer?.items.filter((it) => !it.revealed) || [],
     [activeLootContainer]
   );
+
+  const showItemPreview = (
+    e: React.MouseEvent,
+    payload: Omit<HoverPreviewData, 'kind' | 'clientX' | 'clientY'>
+  ) => {
+    if (dragging) return;
+    setHoverPreview({
+      kind: 'item',
+      clientX: e.clientX,
+      clientY: e.clientY,
+      ...payload
+    });
+  };
+
+  const showGearPreview = (
+    e: React.MouseEvent,
+    payload: Omit<HoverPreviewData, 'kind' | 'clientX' | 'clientY'>
+  ) => {
+    if (dragging) return;
+    setHoverPreview({
+      kind: 'gear',
+      clientX: e.clientX,
+      clientY: e.clientY,
+      ...payload
+    });
+  };
+
+  const movePreview = (e: React.MouseEvent) => {
+    if (dragging) return;
+    setHoverPreview((prev) =>
+      prev ? { ...prev, clientX: e.clientX, clientY: e.clientY } : prev
+    );
+  };
+
+  const clearPreview = () => setHoverPreview(null);
 
   const startExamineItem = (uid: string) => {
     if (!activeLootContainer || examiningUid) return;
@@ -398,8 +729,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
   // Validate if an item can be placed at a destination slot (includes bag weight cap!)
   const canDropAt = (item: DragItem, targetLoc: GridLocation, x: number, y: number): boolean => {
     if (item.itemId === 'cash_forint') return targetLoc !== 'container' || item.source === 'container';
-    const isProtected = (id: string) => id === 'kaparos_sorsjegy' || ITEMS[id]?.category === 'key';
-    if (isProtected(item.itemId) && targetLoc === 'container') return false;
+    if (isProtectedItem(item.itemId) && targetLoc === 'container') return false;
     const sameSrc = item.source === targetLoc;
 
     if (targetLoc === 'backpack') {
@@ -418,7 +748,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       const hand: BagHand = targetLoc === 'right_bag' ? 'right' : 'left';
       const bag = getBagStateByHand(inventoryState, hand);
       if (!bag) return false;
-      if (isProtected(item.itemId)) return false;
+      if (isProtectedItem(item.itemId)) return false;
       const dims = getBagGridDims(bag.bagItemId);
       const fitsGrid = canPlaceInBagGrid(
         dims.cols,
@@ -456,14 +786,14 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     return false;
   };
 
-  // Execute drop onto any grid cell across all 4 grids!
+  // Execute drop onto any grid cell across all 4 grids
   const handleDropOnSlot = (targetLoc: GridLocation, cellX: number, cellY: number) => {
     if (!dragging) return;
     const item = dragging;
     setDragging(null);
     setHover(null);
+    setHoverPreview(null);
 
-    // Pocketing cash from container onto backpack/hand
     if (item.itemId === 'cash_forint' && item.source === 'container' && targetLoc !== 'container') {
       const amount = item.cashAmount ?? 0;
       if (amount > 0) {
@@ -474,7 +804,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return;
     }
 
-    if ((item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') && targetLoc === 'container') {
+    if (isProtectedItem(item.itemId) && targetLoc === 'container') {
       soundFx.playRepontReject();
       onStatusMessage(
         ITEMS[item.itemId]?.category === 'key'
@@ -484,7 +814,6 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return;
     }
 
-    // Check bag weight limit specifically so we can give clear feedback
     if ((targetLoc === 'right_bag' || targetLoc === 'left_bag') && item.source !== targetLoc) {
       const hand: BagHand = targetLoc === 'right_bag' ? 'right' : 'left';
       const bag = getBagStateByHand(inventoryState, hand);
@@ -505,7 +834,6 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return;
     }
 
-    // Reorder within same grid
     if (item.source === targetLoc) {
       soundFx.playSelect();
       if (targetLoc === 'backpack') {
@@ -541,7 +869,6 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return;
     }
 
-    // Cross-container move!
     soundFx.playBagRustle(0.35);
     const newUid = nextInvUid(targetLoc === 'container' ? 'loot' : targetLoc === 'backpack' ? 'g' : 'bi');
 
@@ -628,6 +955,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     from: GridLocation,
     to: GridLocation
   ) => {
+    setHoverPreview(null);
     if (item.itemId === 'cash_forint' && from === 'container') {
       const amount = item.cashAmount ?? 0;
       if (amount > 0) {
@@ -659,7 +987,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
         onStatusMessage(`Nincs szatyor a ${HAND_LABELS[hand].toLowerCase()}ben!`);
         return;
       }
-      if (item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') {
+      if (isProtectedItem(item.itemId)) {
         soundFx.playRepontReject();
         onStatusMessage(
           ITEMS[item.itemId]?.category === 'key'
@@ -686,7 +1014,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     }
 
     if (to === 'container') {
-      if (item.itemId === 'kaparos_sorsjegy' || ITEMS[item.itemId]?.category === 'key') {
+      if (isProtectedItem(item.itemId)) {
         soundFx.playRepontReject();
         onStatusMessage(
           ITEMS[item.itemId]?.category === 'key'
@@ -851,6 +1179,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     if (targetHand === 'right') setOpenRightBag(true);
     else setOpenLeftBag(true);
     setSelected(null);
+    setHoverPreview(null);
     onStatusMessage(`${HAND_LABELS[targetHand]}be vetted: ${ITEMS[itemId]?.shortName}!`);
   };
 
@@ -885,7 +1214,8 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
       return addItemToInventoryState(setBagStateByHand(prev, hand, null), cur.bagItemId, 1).next;
     });
     setSelected(null);
-    onStatusMessage('Összehajtottad és eltettük a szatyrot a hátizsákba.');
+    setHoverPreview(null);
+    onStatusMessage('Összehajtottad és eltetted a szatyrot a hátizsákba.');
   };
 
   const handleSwapHands = () => {
@@ -970,7 +1300,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dragging, selectedDetails, gridItems, rightHandBag, leftHandBag, activeLootContainer]);
 
-  // Shared Tarkov Tetris grid renderer used for Backpack, Right Bag, Left Bag, AND Loot Container!
+  // Fixed, pixel-perfect, icon-only CSS Grid Tetris renderer
   const renderTetrisGrid = (params: {
     loc: GridLocation;
     cols: number;
@@ -996,210 +1326,285 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     }) => void;
   }) => {
     const px = params.cellPx ?? CELL_PX;
+    const gridW = params.cols * px;
+    const gridH = params.rows * px;
     const isHoveredHere = hover?.loc === params.loc && Boolean(dragging);
     const ghostValid =
       isHoveredHere && dragging && hover
         ? canDropAt(dragging, params.loc, hover.x, hover.y)
         : false;
+    const bgCells = Array.from({ length: params.cols * params.rows });
 
     return (
-      <div
-        className="relative bg-[#0c0e11] border border-[#2a2f36] select-none shrink-0"
-        style={{
-          width: params.cols * px,
-          height: params.rows * px,
-          backgroundImage:
-            'linear-gradient(to right, rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.12) 1px, transparent 1px)',
-          backgroundSize: `${px}px ${px}px`
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!dragging) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const dims = getItemDims(dragging.itemId, dragging.rotated);
-          const cx = Math.floor((e.clientX - rect.left) / px);
-          const cy = Math.floor((e.clientY - rect.top) / px);
-          setHover({
-            loc: params.loc,
-            x: Math.max(0, Math.min(params.cols - dims.w, cx)),
-            y: Math.max(0, Math.min(params.rows - dims.h, cy))
-          });
-        }}
-        onDragLeave={() => {
-          setHover((cur) => (cur?.loc === params.loc ? null : cur));
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (hover && hover.loc === params.loc) {
-            handleDropOnSlot(params.loc, hover.x, hover.y);
-          }
-        }}
-        onClick={() => setSelected(null)}
-      >
-        {params.items.length === 0 && params.emptyHint && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-2 text-center text-[10px] text-[#5e656f]">
-            {params.emptyHint}
+      <div className="inline-block bg-[#080a0d] border border-[#323a46] p-[1px] shrink-0 shadow-[inset_0_0_24px_rgba(0,0,0,0.65)]">
+        <div
+          className="relative box-content select-none"
+          style={{ width: gridW, height: gridH }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!dragging) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const dims = getItemDims(dragging.itemId, dragging.rotated);
+            const cx = Math.floor((e.clientX - rect.left) / px);
+            const cy = Math.floor((e.clientY - rect.top) / px);
+            setHover({
+              loc: params.loc,
+              x: Math.max(0, Math.min(params.cols - dims.w, cx)),
+              y: Math.max(0, Math.min(params.rows - dims.h, cy))
+            });
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setHover((cur) => (cur?.loc === params.loc ? null : cur));
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (hover && hover.loc === params.loc) {
+              handleDropOnSlot(params.loc, hover.x, hover.y);
+            }
+          }}
+          onClick={() => setSelected(null)}
+        >
+          {/* Explicit CSS Grid backdrop cells — 100% locked alignment, zero gradient drift */}
+          <div
+            className="grid pointer-events-none"
+            style={{
+              gridTemplateColumns: `repeat(${params.cols}, ${px}px)`,
+              gridTemplateRows: `repeat(${params.rows}, ${px}px)`,
+              width: gridW,
+              height: gridH
+            }}
+          >
+            {bgCells.map((_, idx) => {
+              const col = idx % params.cols;
+              const row = Math.floor(idx / params.cols);
+              const isChecker = (col + row) % 2 === 1;
+              return (
+                <div
+                  key={idx}
+                  className={`box-border border border-[#1c222b] ${
+                    isChecker ? 'bg-[#0e1217]' : 'bg-[#0b0e13]'
+                  }`}
+                  style={{ width: px, height: px }}
+                />
+              );
+            })}
           </div>
-        )}
 
-        {/* Placement ghost preview */}
-        {isHoveredHere && dragging && hover && (() => {
-          const dims = getItemDims(dragging.itemId, dragging.rotated);
-          return (
-            <div
-              className={`pointer-events-none absolute border z-20 ${
-                ghostValid
-                  ? 'bg-emerald-500/22 border-emerald-400'
-                  : 'bg-red-500/25 border-red-400'
-              }`}
-              style={{
-                left: hover.x * px,
-                top: hover.y * px,
-                width: dims.w * px,
-                height: dims.h * px
-              }}
-            />
-          );
-        })()}
+          {params.items.length === 0 && params.emptyHint && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-[12px] text-[#5e6875]">
+              {params.emptyHint}
+            </div>
+          )}
 
-        {params.items.map((it) => {
-          const spec = getItemTetrisSpec(it.itemId);
-          const dims = getItemDims(it.itemId, it.rotated);
-          const isUnrevealed = it.revealed === false;
-          const isExamining = examiningUid === it.uid;
-          const isSelected = selected?.uid === it.uid && selected.source === params.loc;
-          const isDragged = dragging?.uid === it.uid && dragging.source === params.loc;
-          const isCash = it.itemId === 'cash_forint';
-          const entryG = getEntryWeightG(it.itemId, it.qty);
-
-          if (isUnrevealed) {
+          {/* Drag placement ghost highlight */}
+          {isHoveredHere && dragging && hover && (() => {
+            const dims = getItemDims(dragging.itemId, dragging.rotated);
             return (
-              <button
-                key={it.uid}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  startExamineItem(it.uid);
-                }}
+              <div
+                className={`pointer-events-none absolute box-border border-2 z-20 transition-none ${
+                  ghostValid
+                    ? 'bg-emerald-500/20 border-emerald-400'
+                    : 'bg-rose-500/22 border-rose-400'
+                }`}
                 style={{
-                  left: it.x * px + 1,
-                  top: it.y * px + 1,
+                  left: hover.x * px + 1,
+                  top: hover.y * px + 1,
                   width: dims.w * px - 2,
                   height: dims.h * px - 2
                 }}
-                title={`Ismeretlen (${dims.w}×${dims.h}) — kattints az átvizsgáláshoz!`}
-                className={`absolute border flex flex-col items-center justify-center overflow-hidden cursor-pointer transition-colors ${
-                  isExamining
-                    ? 'bg-[#20242a] border-[#d8b467] z-10'
-                    : 'bg-[#171a1f] hover:bg-[#22272f] border-[#3d434d] hover:border-[#b79a61] z-[2]'
-                }`}
-              >
-                {isExamining ? (
-                  <Search className="w-4 h-4 text-[#e2be70] animate-pulse" />
-                ) : (
-                  <HelpCircle className="w-4 h-4 text-[#7c8490]" />
-                )}
-                <span className="pointer-events-none absolute top-0.5 left-1 text-[8px] font-mono-num text-[#7f8792] leading-none">
-                  {dims.w}×{dims.h}
-                </span>
-                {isExamining && (
-                  <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1 bg-[#0a0c0e]">
-                    <div
-                      className="h-full bg-[#e2be70]"
-                      style={{ width: `${Math.round(examineProgress * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </button>
+              />
             );
-          }
+          })()}
 
-          return (
-            <div
-              key={it.uid}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(
-                  'application/x-csovimon-item',
-                  JSON.stringify({ uid: it.uid, itemId: it.itemId, qty: it.qty })
-                );
-                e.dataTransfer.effectAllowed = 'move';
-                setDragging({
-                  uid: it.uid,
-                  itemId: it.itemId,
-                  qty: it.qty,
-                  source: params.loc,
-                  rotated: it.rotated,
-                  cashAmount: it.cashAmount
-                });
-                setSelected({ uid: it.uid, source: params.loc });
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setHover(null);
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                soundFx.playSelect();
-                setSelected({ uid: it.uid, source: params.loc });
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                params.onDoubleClickItem?.(it);
-              }}
-              style={{
-                left: it.x * px + 1,
-                top: it.y * px + 1,
-                width: dims.w * px - 2,
-                height: dims.h * px - 2,
-                backgroundColor: isCash ? 'rgba(6,78,59,0.52)' : spec.bgTint,
-                borderColor: isSelected ? '#e8c474' : isCash ? 'rgba(52,211,153,0.75)' : spec.borderTint
-              }}
-              title={
-                isCash
-                  ? `${it.cashAmount} Ft készpénz`
-                  : `${spec.label} (${formatWeightKg(entryG)})`
-              }
-              className={`absolute border flex flex-col items-center justify-center p-0.5 cursor-grab active:cursor-grabbing ${
-                isSelected ? 'z-10 ring-1 ring-[#e8c474]' : 'z-[2]'
-              } ${isDragged ? 'opacity-35' : 'opacity-100'}`}
-            >
-              {isCash ? (
-                <Banknote className="w-5 h-5 text-emerald-300" />
-              ) : (
-                <BaitItemSprite
-                  itemId={it.itemId}
-                  size={Math.max(18, Math.min(dims.w, dims.h) * (px * 0.56))}
-                  className={it.rotated ? 'rotate-90 transition-transform' : ''}
-                />
-              )}
-              <span className="pointer-events-none absolute top-0 left-0.5 right-0.5 text-[7.5px] font-medium text-[#e7eaee]/90 leading-tight truncate text-right pr-0.5">
-                {isCash ? `${it.cashAmount}Ft` : spec.shortLabel}
-              </span>
-              {!isCash && (
-                <span className="pointer-events-none absolute bottom-0 left-0.5 text-[7px] font-mono-num text-[#cdd2d8]/75 leading-tight">
-                  {entryG >= 1000 ? `${(entryG / 1000).toFixed(1)}k` : `${entryG}g`}
-                </span>
-              )}
-              {it.qty > 1 && !isCash && (
-                <span className="pointer-events-none absolute bottom-0 right-0.5 text-[8px] font-mono-num font-bold text-[#f3d17d] leading-tight">
-                  {it.qty}
-                </span>
-              )}
-              {spec.fragile && (
-                <span className="pointer-events-none absolute top-0 left-0.5 text-[7px] text-rose-300 leading-tight">
-                  ◆
-                </span>
-              )}
-            </div>
-          );
-        })}
+          {/* Icon-only placed items */}
+          {params.items.map((it) => {
+            const spec = getItemTetrisSpec(it.itemId);
+            const dims = getItemDims(it.itemId, it.rotated);
+            const isUnrevealed = it.revealed === false;
+            const isExamining = examiningUid === it.uid;
+            const isSelected = selected?.uid === it.uid && selected.source === params.loc;
+            const isDragged = dragging?.uid === it.uid && dragging.source === params.loc;
+            const isCash = it.itemId === 'cash_forint';
+            const protectedFlag = isProtectedItem(it.itemId);
+
+            const boxW = dims.w * px - 4;
+            const boxH = dims.h * px - 4;
+            const iconSize = Math.max(24, Math.min(Math.floor(Math.min(boxW, boxH) * 0.78), 76));
+
+            if (isUnrevealed) {
+              return (
+                <button
+                  key={it.uid}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startExamineItem(it.uid);
+                  }}
+                  onMouseEnter={(e) =>
+                    showItemPreview(e, {
+                      itemId: it.itemId,
+                      qty: it.qty,
+                      rotated: it.rotated,
+                      revealed: false,
+                      source: params.loc
+                    })
+                  }
+                  onMouseMove={movePreview}
+                  onMouseLeave={clearPreview}
+                  style={{
+                    left: it.x * px + 2,
+                    top: it.y * px + 2,
+                    width: boxW,
+                    height: boxH
+                  }}
+                  aria-label="Ismeretlen tárgy — kattints az átvizsgáláshoz"
+                  className={`absolute box-border border flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
+                    isExamining
+                      ? 'bg-[#21252d] border-[#e2be70] z-10'
+                      : 'bg-[#161a21] hover:bg-[#222833] border-[#3d4654] hover:border-[#d8b467] z-[2]'
+                  }`}
+                >
+                  {isExamining ? (
+                    <Search className="w-6 h-6 text-[#e2be70] animate-spin" />
+                  ) : (
+                    <HelpCircle
+                      className="text-[#8590a0]"
+                      style={{
+                        width: Math.max(20, Math.min(Math.min(boxW, boxH) * 0.52, 32)),
+                        height: Math.max(20, Math.min(Math.min(boxW, boxH) * 0.52, 32))
+                      }}
+                    />
+                  )}
+                  {isExamining && (
+                    <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-[#0a0c0e]">
+                      <div
+                        className="h-full bg-[#e2be70]"
+                        style={{ width: `${Math.round(examineProgress * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                </button>
+              );
+            }
+
+            return (
+              <div
+                key={it.uid}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(
+                    'application/x-csovimon-item',
+                    JSON.stringify({ uid: it.uid, itemId: it.itemId, qty: it.qty })
+                  );
+                  e.dataTransfer.effectAllowed = 'move';
+                  setHoverPreview(null);
+                  setDragging({
+                    uid: it.uid,
+                    itemId: it.itemId,
+                    qty: it.qty,
+                    source: params.loc,
+                    rotated: it.rotated,
+                    cashAmount: it.cashAmount
+                  });
+                  setSelected({ uid: it.uid, source: params.loc });
+                }}
+                onDragEnd={() => {
+                  setDragging(null);
+                  setHover(null);
+                }}
+                onMouseEnter={(e) =>
+                  showItemPreview(e, {
+                    itemId: it.itemId,
+                    qty: it.qty,
+                    rotated: it.rotated,
+                    cashAmount: it.cashAmount,
+                    revealed: true,
+                    source: params.loc
+                  })
+                }
+                onMouseMove={movePreview}
+                onMouseLeave={clearPreview}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundFx.playSelect();
+                  setSelected({ uid: it.uid, source: params.loc });
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  params.onDoubleClickItem?.(it);
+                }}
+                style={{
+                  left: it.x * px + 2,
+                  top: it.y * px + 2,
+                  width: boxW,
+                  height: boxH,
+                  backgroundColor: isCash ? 'rgba(6,78,59,0.58)' : spec.bgTint,
+                  borderColor: isSelected
+                    ? '#f0cf7b'
+                    : isCash
+                    ? 'rgba(52,211,153,0.82)'
+                    : spec.borderTint
+                }}
+                aria-label={isCash ? `${it.cashAmount} Ft készpénz` : spec.label}
+                className={`absolute box-border border flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing transition-[opacity,box-shadow] ${
+                  isSelected ? 'z-10 ring-2 ring-[#f0cf7b]/80' : 'z-[2] hover:z-10 hover:brightness-110'
+                } ${isDragged ? 'opacity-30' : 'opacity-100'}`}
+              >
+                {isCash ? (
+                  <Banknote
+                    className="text-emerald-300"
+                    style={{
+                      width: Math.max(24, Math.min(Math.min(boxW, boxH) * 0.62, 42)),
+                      height: Math.max(24, Math.min(Math.min(boxW, boxH) * 0.62, 42))
+                    }}
+                  />
+                ) : (
+                  <BaitItemSprite
+                    itemId={it.itemId}
+                    size={iconSize}
+                    className={it.rotated ? 'rotate-90 transition-transform' : ''}
+                  />
+                )}
+
+                {/* Minimal corner marker for fragile items (no text) */}
+                {!isCash && spec.fragile && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 left-1 w-2 h-2 rotate-45 bg-rose-400 border border-[#0b0d10]"
+                  />
+                )}
+
+                {/* Minimal corner pip for protected/key items (no text) */}
+                {!isCash && protectedFlag && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-300 border border-[#0b0d10]"
+                  />
+                )}
+
+                {/* Only text allowed in a cell: crisp stack count when qty > 1 */}
+                {it.qty > 1 && !isCash && (
+                  <span className="pointer-events-none absolute bottom-0.5 right-0.5 px-1 bg-[#090b0f]/92 border border-[#4c422c] text-[12px] font-mono-num font-bold text-[#f4d27c] leading-none">
+                    {it.qty}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   };
 
-  // Render an equipped carrier bag section in the middle Tarkov column
-  const renderHandBagSection = (hand: BagHand, bag: HeldBagState, isOpen: boolean, setOpen: (v: boolean) => void) => {
+  // Render an equipped carrier bag section in the middle column
+  const renderHandBagSection = (
+    hand: BagHand,
+    bag: HeldBagState,
+    isOpen: boolean,
+    setOpen: (v: boolean) => void
+  ) => {
     const dims = getBagGridDims(bag.bagItemId);
     const bagDef = ITEMS[bag.bagItemId];
     const wG = getBagWeightG(bag);
@@ -1208,10 +1613,10 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     const loc: GridLocation = hand === 'right' ? 'right_bag' : 'left_bag';
 
     return (
-      <div className="bg-[#121417] border border-[#282d33]">
+      <div className="bg-[#12151a] border border-[#2a313c]">
         <TarkovSectionHeader
-          title={hand === 'right' ? 'JOBB KÉZI SZATYOR' : 'BAL KÉZI SZATYOR'}
-          meta={`${dims.cols}×${dims.rows} · ${formatWeightKg(wG)} / ${formatWeightKg(maxG)}`}
+          title={hand === 'right' ? 'JOBB SZATYOR' : 'BAL SZATYOR'}
+          meta={`${dims.cols}×${dims.rows} · ${formatWeightKg(wG)}/${formatWeightKg(maxG)}`}
           open={isOpen}
           onToggle={() => setOpen(!isOpen)}
           rightSlot={
@@ -1223,7 +1628,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                   e.stopPropagation();
                   handleEmptyBag(hand);
                 }}
-                className="px-1.5 py-0.5 bg-[#1e2228] hover:bg-[#2c323a] disabled:opacity-35 border border-[#363c44] text-[9px] text-[#e0c179] cursor-pointer"
+                className="px-2 py-1 bg-[#1e232b] hover:bg-[#2b323e] disabled:opacity-35 border border-[#3a4350] text-[12px] font-medium text-[#e6c478] cursor-pointer whitespace-nowrap"
               >
                 Kiürít
               </button>
@@ -1234,7 +1639,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                   e.stopPropagation();
                   handleFoldBag(hand);
                 }}
-                className="px-1.5 py-0.5 bg-[#1e2228] hover:bg-[#2c323a] disabled:opacity-35 border border-[#363c44] text-[9px] text-[#c7ccd2] cursor-pointer"
+                className="px-2 py-1 bg-[#1e232b] hover:bg-[#2b323e] disabled:opacity-35 border border-[#3a4350] text-[12px] font-medium text-[#cbd2db] cursor-pointer whitespace-nowrap"
               >
                 Eltesz
               </button>
@@ -1242,25 +1647,29 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
           }
         />
         {isOpen && (
-          <div className="p-2.5 flex flex-wrap items-start gap-2.5">
-            {/* Left Tarkov gear icon card */}
-            <div className="w-[74px] shrink-0 bg-[#171a1f] border border-[#6e5f44] p-1.5 flex flex-col items-center justify-between gap-1">
-              <div className="text-[8px] font-medium text-[#d8dadf] text-center leading-tight line-clamp-1 w-full">
-                {bagDef?.shortName}
-              </div>
-              <BaitItemSprite itemId={bag.bagItemId} size={40} />
-              <div className="w-full space-y-0.5">
-                <div className="h-1 w-full bg-[#0a0c0e] overflow-hidden">
-                  <div
-                    className={`h-full ${
-                      ratio >= 0.9 ? 'bg-red-500' : ratio >= 0.7 ? 'bg-amber-400' : 'bg-emerald-400'
-                    }`}
-                    style={{ width: `${Math.round(ratio * 100)}%` }}
-                  />
-                </div>
-                <div className="text-[8px] font-mono-num text-[#9ca3ad] text-center">
-                  {Math.round(ratio * 100)}%
-                </div>
+          <div className="p-3 flex flex-wrap items-start gap-3">
+            {/* Icon-only bag badge with fill bar (full details on hover) */}
+            <div
+              onMouseEnter={(e) =>
+                showGearPreview(e, {
+                  gearTitle: bagDef?.name || 'Szatyor',
+                  gearSubtitle: `${dims.cols}×${dims.rows} rács · ${formatWeightKg(wG)} / ${formatWeightKg(maxG)}`,
+                  gearDesc: bagDef?.description,
+                  gearBagItemId: bag.bagItemId
+                })
+              }
+              onMouseMove={movePreview}
+              onMouseLeave={clearPreview}
+              className="w-[72px] shrink-0 bg-[#171c23] border border-[#6e5f44] p-2 flex flex-col items-center justify-center gap-2 cursor-help"
+            >
+              <BaitItemSprite itemId={bag.bagItemId} size={46} />
+              <div className="w-full h-1.5 bg-[#090b0e] overflow-hidden">
+                <div
+                  className={`h-full ${
+                    ratio >= 0.9 ? 'bg-rose-500' : ratio >= 0.7 ? 'bg-amber-400' : 'bg-emerald-400'
+                  }`}
+                  style={{ width: `${Math.round(ratio * 100)}%` }}
+                />
               </div>
             </div>
 
@@ -1288,50 +1697,64 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
     );
   };
 
-  // Equip slot card helper for left Tarkov silhouette column
+  // Equip slot card helper for left silhouette column
   const renderHandEquipSlot = (hand: BagHand) => {
     const bag = getBagStateByHand(inventoryState, hand);
     const bagDef = bag ? ITEMS[bag.bagItemId] : null;
     const wG = getBagWeightG(bag);
     const maxG = bag ? getBagMaxWeightG(bag.bagItemId) : 0;
     const dims = bag ? getBagGridDims(bag.bagItemId) : null;
+    const ratio = maxG > 0 ? Math.min(1, wG / maxG) : 0;
 
     return (
       <div
-        className={`relative bg-[#111316]/90 border px-2.5 py-2 flex items-center gap-2.5 min-h-[70px] ${
-          bag ? 'border-[#7c6a4a]' : 'border-dashed border-[#343a42]'
+        onMouseEnter={(e) => {
+          if (bag && bagDef && dims) {
+            showGearPreview(e, {
+              gearTitle: bagDef.name,
+              gearSubtitle: `${HAND_LABELS[hand]} · ${dims.cols}×${dims.rows} · ${formatWeightKg(wG)} / ${formatWeightKg(maxG)}`,
+              gearDesc: bagDef.description,
+              gearBagItemId: bag.bagItemId
+            });
+          } else {
+            showGearPreview(e, {
+              gearTitle: `${HAND_LABELS[hand]} — Üres`,
+              gearSubtitle: 'Nincs felszerelt szatyor',
+              gearDesc: 'Vegyél szatyrot a Trafikban vagy kattints duplán egy szatyorra a táskádban, hogy kézbe vedd.'
+            });
+          }
+        }}
+        onMouseMove={movePreview}
+        onMouseLeave={clearPreview}
+        className={`relative bg-[#111419]/92 border px-3 py-2.5 flex items-center gap-3 min-h-[68px] ${
+          bag ? 'border-[#7c6a4a] cursor-help' : 'border-dashed border-[#343c47]'
         }`}
       >
-        <div className="absolute -top-2 left-2 px-1 bg-[#0a0b0d] text-[9px] font-semibold tracking-wider text-[#aeb4bc] uppercase flex items-center gap-1">
-          <Hand className="w-2.5 h-2.5" />
+        <div className="absolute -top-2.5 left-2 px-1.5 bg-[#0b0d11] text-[12px] font-semibold tracking-wide text-[#aeb6c2] uppercase flex items-center gap-1 leading-none">
+          <Hand className="w-3 h-3" />
           {HAND_LABELS[hand]}
         </div>
         {bag && bagDef && dims ? (
           <>
-            <div className="w-11 h-11 shrink-0 bg-[#171a1f] border border-[#2f353d] flex items-center justify-center">
-              <BaitItemSprite itemId={bag.bagItemId} size={34} />
+            <div className="w-11 h-11 shrink-0 bg-[#171c23] border border-[#343c47] flex items-center justify-center">
+              <BaitItemSprite itemId={bag.bagItemId} size={36} />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[#eceef0] truncate">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="text-[13px] font-semibold text-[#eef1f5] truncate">
                 {bagDef.shortName}
               </div>
-              <div className="text-[10px] font-mono-num text-[#9ca3ad] mt-0.5">
-                {dims.cols}×{dims.rows} rács · {formatWeightKg(wG)} / {formatWeightKg(maxG)}
-              </div>
-              <div className="h-1 w-full bg-[#090a0c] mt-1 overflow-hidden">
+              <div className="h-1.5 w-full bg-[#090a0c] overflow-hidden">
                 <div
                   className={`h-full ${
-                    wG / maxG >= 0.9 ? 'bg-red-500' : wG / maxG >= 0.7 ? 'bg-amber-400' : 'bg-emerald-400'
+                    ratio >= 0.9 ? 'bg-rose-500' : ratio >= 0.7 ? 'bg-amber-400' : 'bg-emerald-400'
                   }`}
-                  style={{ width: `${Math.min(100, Math.round((wG / maxG) * 100))}%` }}
+                  style={{ width: `${Math.round(ratio * 100)}%` }}
                 />
               </div>
             </div>
           </>
         ) : (
-          <div className="text-[11px] text-[#666d78] w-full text-center">
-            Üres kéz — tegyél bele szatyrot
-          </div>
+          <div className="text-[12px] text-[#6d7684] w-full text-center">Üres kéz</div>
         )}
       </div>
     );
@@ -1341,60 +1764,59 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
   const containerRows = activeLootContainer?.rows ?? LOOT_CONTAINER_ROWS;
 
   return (
-    <div className="bg-[#090a0c] border border-[#282d33] text-[#e5e7eb] -mx-1 sm:mx-0">
-      {/* Compact Top Utility Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#111316] border-b border-[#282d33]">
+    <div className="bg-[#090b0e] border border-[#2a313c] text-[#e7ebf0] -mx-1 sm:mx-0">
+      {/* Top Utility Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#12161c] border-b border-[#2a313c]">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="font-pixel text-sm sm:text-base text-[#e6c478] truncate">
+          <span className="font-pixel text-[18px] text-[#e6c478] truncate">
             {activeLootContainer
               ? `${CONTAINER_KIND_LABELS[activeLootContainer.kind]} · ${activeLootContainer.title}`
               : 'FELSZERELÉS & TÁSKA'}
           </span>
-          <span className="hidden md:inline text-[11px] text-[#8d949e]">
-            Húzd át a cuccokat · <kbd className="px-1 bg-[#1e2228] border border-[#3a4049] text-[#e6c478]">R</kbd> forgatás · dupla kattintás = gyors átpakolás
+          <span className="hidden xl:inline text-[12px] text-[#8f99a8] whitespace-nowrap">
+            Rámutat: részletek · Húzás · <kbd className="px-1.5 py-0.5 bg-[#1d222b] border border-[#3d4654] text-[#e6c478]">R</kbd> forgat
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenShop}
-            className="px-2.5 py-1 bg-[#1a1e24] hover:bg-[#262c34] border border-[#383e47] text-[11px] text-[#e6c478] flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 bg-[#1b2028] hover:bg-[#272f3a] border border-[#3b4452] text-[12px] font-medium text-[#e6c478] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <ShoppingBag className="w-3.5 h-3.5" /> Szatyor (Trafik)
           </button>
           <button
             type="button"
             onClick={onCloseLootView}
-            className="px-3 py-1 bg-[#d4d6d9] hover:bg-white text-[#111316] font-semibold text-xs flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 bg-[#d9dce0] hover:bg-white text-[#101317] font-bold text-[12px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <X className="w-3.5 h-3.5" /> Vissza
           </button>
         </div>
       </div>
 
-      {/* MAIN 3-COLUMN ESCAPE FROM TARKOV LAYOUT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[292px_minmax(0,1fr)_316px] xl:grid-cols-[310px_minmax(0,1fr)_336px] min-h-[600px]">
-        {/* ============ COLUMN 1: LEFT — EQUIP / CHARACTER SILHOUETTE ============ */}
-        <aside className="relative bg-gradient-to-b from-[#13161a] via-[#0c0e11] to-[#08090b] border-b lg:border-b-0 lg:border-r border-[#262b32] p-3 flex flex-col justify-between gap-3">
-          {/* Background live character preview layered cleanly like Tarkov operator */}
-          <div className="pointer-events-none absolute inset-x-0 top-12 bottom-16 flex items-center justify-center opacity-55">
+      {/* MAIN 3-COLUMN LAYOUT */}
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_336px] xl:grid-cols-[280px_minmax(0,1fr)_360px] min-h-[580px]">
+        {/* ============ COLUMN 1: LEFT — CHARACTER & EQUIPMENT ============ */}
+        <aside className="relative bg-gradient-to-b from-[#13171e] via-[#0c0f14] to-[#080a0d] border-b lg:border-b-0 lg:border-r border-[#272e38] p-3 flex flex-col justify-between gap-3">
+          {/* Background live character preview */}
+          <div className="pointer-events-none absolute inset-x-0 top-14 bottom-16 flex items-center justify-center opacity-50">
             <HeroCustomSprite
               appearance={playerAppearance}
               dir8={previewDir}
               isMoving={false}
               heldBags={heroHeldBags}
-              size={250}
+              size={240}
               applyWorldLighting={false}
               gameMinutes={gameMinutes}
               season={season}
             />
           </div>
 
-          {/* Relative slot overlay */}
-          <div className="relative z-10 space-y-3">
+          <div className="relative z-10 space-y-3.5">
             {/* View direction & swap hands strip */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex border border-[#2f353d] bg-[#0e1013]">
+              <div className="flex border border-[#323a46] bg-[#0e1116]">
                 {([
                   { id: 'south', label: 'Elöl' },
                   { id: 'east', label: 'Oldalt' },
@@ -1407,10 +1829,10 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                       soundFx.playSelect();
                       setPreviewDir(opt.id);
                     }}
-                    className={`px-2 py-0.5 text-[10px] cursor-pointer ${
+                    className={`px-2 py-1 text-[12px] cursor-pointer whitespace-nowrap ${
                       previewDir === opt.id
-                        ? 'bg-[#d4d6d9] text-[#111316] font-semibold'
-                        : 'text-[#9aa1aa] hover:text-white'
+                        ? 'bg-[#d9dce0] text-[#101317] font-bold'
+                        : 'text-[#9aa4b2] hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -1422,121 +1844,169 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSwapHands}
-                  className="px-2 py-0.5 bg-[#16191e]/90 hover:bg-[#232830] border border-[#353b44] text-[10px] text-[#d6d9de] flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-1 bg-[#161a21]/92 hover:bg-[#232934] border border-[#394250] text-[12px] text-[#dce2ea] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   title="Kezek felcserélése"
                 >
-                  <ArrowLeftRight className="w-3 h-3" /> Csere
+                  <ArrowLeftRight className="w-3.5 h-3.5" /> Csere
                 </button>
               )}
             </div>
 
-            {/* Top gear row: Fejfedő & Szemüveg */}
+            {/* Compact icon-first paper-doll grid (details on hover!) */}
             <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div className="relative bg-[#111316]/85 border border-[#3a4048] p-2 min-h-[62px] flex flex-col justify-between">
-                <span className="absolute -top-2 left-1.5 px-1 bg-[#0b0d10] text-[8px] font-semibold tracking-wider text-[#9ea5ae] uppercase">
-                  Fejfedő
+              <div
+                onMouseEnter={(e) =>
+                  showGearPreview(e, {
+                    gearTitle: HAT_LABELS[playerAppearance.hatStyle] || 'Üres',
+                    gearSubtitle: 'Fejfedő',
+                    gearDesc: 'A karaktered megjelenése. Később külön ruhaként is cserélhető lesz.',
+                    gearIcon: 'hat'
+                  })
+                }
+                onMouseMove={movePreview}
+                onMouseLeave={clearPreview}
+                className="relative bg-[#111419]/88 border border-[#38404d] hover:border-[#7c6a4a] px-2 py-2.5 min-h-[60px] flex items-center justify-center cursor-help"
+              >
+                <span className="absolute -top-2.5 left-1.5 px-1 bg-[#0b0d11] text-[12px] font-semibold text-[#9ea8b6] leading-none">
+                  Fej
                 </span>
-                <div className="text-[11px] text-[#e5e7eb] truncate mt-1">
+                <span className="text-[12px] font-medium text-[#e7ebf0] truncate">
                   {HAT_LABELS[playerAppearance.hatStyle] || 'Üres'}
-                </div>
-                <span className="text-[8px] text-[#6d747e]">Később cserélhető</span>
-              </div>
-
-              <div className="relative bg-[#111316]/85 border border-[#3a4048] p-2 min-h-[62px] flex flex-col justify-between">
-                <span className="absolute -top-2 left-1.5 px-1 bg-[#0b0d10] text-[8px] font-semibold tracking-wider text-[#9ea5ae] uppercase">
-                  Szemüveg
                 </span>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#e5e7eb] mt-1">
-                  <Glasses className="w-3.5 h-3.5 text-[#9ea5ae]" />
-                  <span className="truncate">{playerAppearance.hasGlasses ? 'Szemüveg' : 'Üres'}</span>
-                </div>
-                <span className="text-[8px] text-[#6d747e]">Később cserélhető</span>
               </div>
-            </div>
 
-            {/* Clothing row: Felső & Alsó */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              <div className="relative bg-[#111316]/85 border border-[#3a4048] p-2 min-h-[62px] flex flex-col justify-between">
-                <span className="absolute -top-2 left-1.5 px-1 bg-[#0b0d10] text-[8px] font-semibold tracking-wider text-[#9ea5ae] uppercase">
+              <div
+                onMouseEnter={(e) =>
+                  showGearPreview(e, {
+                    gearTitle: playerAppearance.hasGlasses ? 'Szemüveg' : 'Nincs szemüveg',
+                    gearSubtitle: 'Szemüveg',
+                    gearDesc: 'Optikai vagy napszemüveg kiegészítő a karakteredhez.',
+                    gearIcon: 'glasses'
+                  })
+                }
+                onMouseMove={movePreview}
+                onMouseLeave={clearPreview}
+                className="relative bg-[#111419]/88 border border-[#38404d] hover:border-[#7c6a4a] px-2 py-2.5 min-h-[60px] flex items-center justify-center gap-1.5 cursor-help"
+              >
+                <span className="absolute -top-2.5 left-1.5 px-1 bg-[#0b0d11] text-[12px] font-semibold text-[#9ea8b6] leading-none">
+                  Szem
+                </span>
+                <Glasses className={`w-6 h-6 ${playerAppearance.hasGlasses ? 'text-[#e6c478]' : 'text-[#5b6472]'}`} />
+              </div>
+
+              <div
+                onMouseEnter={(e) =>
+                  showGearPreview(e, {
+                    gearTitle: 'Kabát',
+                    gearSubtitle: 'Felsőruházat',
+                    gearDesc: 'A viselt felsőd színe és fazonja.',
+                    gearIcon: 'jacket',
+                    gearColor: playerAppearance.jacketColor
+                  })
+                }
+                onMouseMove={movePreview}
+                onMouseLeave={clearPreview}
+                className="relative bg-[#111419]/88 border border-[#38404d] hover:border-[#7c6a4a] px-2 py-2.5 min-h-[60px] flex items-center justify-center gap-2 cursor-help"
+              >
+                <span className="absolute -top-2.5 left-1.5 px-1 bg-[#0b0d11] text-[12px] font-semibold text-[#9ea8b6] leading-none">
                   Felső
                 </span>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#e5e7eb] mt-1">
-                  <span
-                    className="w-2.5 h-2.5 border border-white/30 shrink-0"
-                    style={{ backgroundColor: playerAppearance.jacketColor }}
-                  />
-                  <Shirt className="w-3.5 h-3.5 text-[#9ea5ae] shrink-0" />
-                  <span className="truncate">Kabát</span>
-                </div>
-                <span className="text-[8px] text-[#6d747e]">Később cserélhető</span>
+                <Shirt className="w-6 h-6 shrink-0" style={{ color: playerAppearance.jacketColor }} />
               </div>
 
-              <div className="relative bg-[#111316]/85 border border-[#3a4048] p-2 min-h-[62px] flex flex-col justify-between">
-                <span className="absolute -top-2 left-1.5 px-1 bg-[#0b0d10] text-[8px] font-semibold tracking-wider text-[#9ea5ae] uppercase">
+              <div
+                onMouseEnter={(e) =>
+                  showGearPreview(e, {
+                    gearTitle: BOTTOM_LABELS[playerAppearance.bottomStyle || 'pants'] || 'Nadrág',
+                    gearSubtitle: 'Alsóruházat',
+                    gearDesc: 'A viselt nadrágod vagy szoknyád fazonja és színe.',
+                    gearIcon: 'bottom',
+                    gearColor: playerAppearance.pantsColor
+                  })
+                }
+                onMouseMove={movePreview}
+                onMouseLeave={clearPreview}
+                className="relative bg-[#111419]/88 border border-[#38404d] hover:border-[#7c6a4a] px-2 py-2.5 min-h-[60px] flex items-center justify-center gap-2 cursor-help"
+              >
+                <span className="absolute -top-2.5 left-1.5 px-1 bg-[#0b0d11] text-[12px] font-semibold text-[#9ea8b6] leading-none">
                   Alsó
                 </span>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#e5e7eb] mt-1">
-                  <span
-                    className="w-2.5 h-2.5 border border-white/30 shrink-0"
-                    style={{ backgroundColor: playerAppearance.pantsColor }}
-                  />
-                  <span className="truncate">
-                    {BOTTOM_LABELS[playerAppearance.bottomStyle || 'pants'] || 'Nadrág'}
-                  </span>
-                </div>
-                <span className="text-[8px] text-[#6d747e]">Később cserélhető</span>
+                <span
+                  className="w-6 h-6 border border-white/40 shrink-0"
+                  style={{ backgroundColor: playerAppearance.pantsColor }}
+                />
               </div>
             </div>
 
             {/* Backpack slot summary card */}
-            <div className="relative bg-[#111316]/88 border border-[#6e5f44] px-2.5 py-2 flex items-center gap-2.5 mt-2">
-              <span className="absolute -top-2 left-2 px-1 bg-[#0b0d10] text-[8px] font-semibold tracking-wider text-[#9ea5ae] uppercase">
+            <div
+              onMouseEnter={(e) =>
+                showGearPreview(e, {
+                  gearTitle: BACKPACK_LABELS[playerAppearance.bagStyle || 'classic'],
+                  gearSubtitle: `${gridCols}×${gridRows} rács · ${usedCells}/${totalCells} foglalt · ${formatWeightKg(backpackWeightG)}`,
+                  gearDesc: 'Fő hátizsákod: itt maradnak a kulcstárgyak, csalik és az összegyűjtött cuccok.',
+                  gearIcon: 'backpack'
+                })
+              }
+              onMouseMove={movePreview}
+              onMouseLeave={clearPreview}
+              className="relative bg-[#111419]/92 border border-[#6e5f44] px-3 py-2.5 flex items-center gap-3 cursor-help"
+            >
+              <span className="absolute -top-2.5 left-2 px-1.5 bg-[#0b0d11] text-[12px] font-semibold text-[#aeb6c2] uppercase leading-none">
                 Hátizsák
               </span>
-              <div className="w-10 h-10 shrink-0 bg-[#171a1f] border border-[#2f353d] flex items-center justify-center text-[#c9d0d8]">
-                <Backpack className="w-5 h-5" />
+              <div className="w-11 h-11 shrink-0 bg-[#171c23] border border-[#343c47] flex items-center justify-center text-[#e6c478]">
+                <Backpack className="w-6 h-6" />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-[#eceef0] truncate">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="text-[13px] font-semibold text-[#eef1f5] truncate">
                   {BACKPACK_LABELS[playerAppearance.bagStyle || 'classic']}
                 </div>
-                <div className="text-[10px] font-mono-num text-[#9ca3ad]">
-                  {gridCols}×{gridRows} rács · {usedCells}/{totalCells} foglalt · {formatWeightKg(backpackWeightG)}
+                <div className="h-1.5 w-full bg-[#090a0c] overflow-hidden">
+                  <div
+                    className={`h-full ${
+                      usedCells / totalCells >= 0.9
+                        ? 'bg-rose-500'
+                        : usedCells / totalCells >= 0.7
+                        ? 'bg-amber-400'
+                        : 'bg-sky-400'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.round((usedCells / totalCells) * 100))}%` }}
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Dual Hand Bag Slots (Tarkov weapon-card style!) */}
-            <div className="space-y-3 pt-2">
+            {/* Dual Hand Bag Slots */}
+            <div className="space-y-3 pt-1">
               {renderHandEquipSlot('right')}
               {renderHandEquipSlot('left')}
             </div>
           </div>
 
-          {/* Bottom Tarkov vital status row */}
-          <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-[#252930] font-mono-num text-xs">
-            <div className="flex items-center gap-1.5 text-[#eceef0]" title="Összsúly">
-              <Weight className="w-3.5 h-3.5 text-[#aeb4bc]" />
+          {/* Bottom vital status row */}
+          <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-[#262d37] font-mono-num text-[13px]">
+            <div className="flex items-center gap-1 text-[#eef1f5]" title="Összsúly">
+              <Weight className="w-3.5 h-3.5 text-[#aeb6c2] shrink-0" />
               <strong>{(totalWeightG / 1000).toFixed(2).replace('.', ',')}</strong>
-              <span className="text-[9px] text-[#8d949e]">KG</span>
+              <span className="text-[12px] text-[#8f99a8]">kg</span>
             </div>
-            <div className="flex items-center gap-1.5 text-emerald-300" title="Forint">
-              <Coins className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="flex items-center gap-1 text-emerald-300" title="Forint">
+              <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <strong>{forint}</strong>
-              <span className="text-[9px] text-[#8d949e]">FT</span>
+              <span className="text-[12px] text-[#8f99a8]">Ft</span>
             </div>
-            <div className="flex items-center gap-1.5 text-sky-300" title="Visszaváltható palackok">
-              <Package className="w-3.5 h-3.5 text-sky-400" />
+            <div className="flex items-center gap-1 text-sky-300" title="Visszaváltható palackok">
+              <Package className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <strong>{repontCount}</strong>
-              <span className="text-[9px] text-[#8d949e]">PAL</span>
             </div>
           </div>
         </aside>
 
-        {/* ============ COLUMN 2: MIDDLE — STACKED TETRIS CONTAINERS (BACKPACK + HAND BAGS) ============ */}
-        <section className="bg-[#0a0b0d] border-b lg:border-b-0 lg:border-r border-[#262b32] p-3 space-y-3 overflow-y-auto max-h-[760px]">
+        {/* ============ COLUMN 2: MIDDLE — FIXED ICON-ONLY TETRIS CONTAINERS ============ */}
+        <section className="bg-[#0a0c10] border-b lg:border-b-0 lg:border-r border-[#272e38] p-3 space-y-3 overflow-y-auto max-h-[780px] min-w-0">
           {/* 1) HÁTIZSÁK */}
-          <div className="bg-[#121417] border border-[#282d33]">
+          <div className="bg-[#12151a] border border-[#2a313c]">
             <TarkovSectionHeader
               title="HÁTIZSÁK"
               meta={`${gridCols}×${gridRows} · ${usedCells}/${totalCells} · ${formatWeightKg(backpackWeightG)}`}
@@ -1544,16 +2014,36 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
               onToggle={() => setOpenBackpack((v) => !v)}
             />
             {openBackpack && (
-              <div className="p-2.5 flex flex-wrap items-start gap-2.5">
-                <div className="w-[74px] shrink-0 bg-[#171a1f] border border-[#6e5f44] p-1.5 flex flex-col items-center justify-center gap-1.5 min-h-[82px]">
-                  <div className="text-[8px] font-medium text-[#d8dadf] text-center leading-tight line-clamp-1 w-full">
-                    {BACKPACK_LABELS[playerAppearance.bagStyle || 'classic']}
-                  </div>
-                  <Backpack className="w-9 h-9 text-[#c9d0d8]" />
-                  <div className="text-[8px] font-mono-num text-[#9ca3ad]">
-                    {gridCols}×{gridRows}
+              <div className="p-3 flex flex-wrap items-start gap-3">
+                {/* Icon-only backpack badge (full info on hover) */}
+                <div
+                  onMouseEnter={(e) =>
+                    showGearPreview(e, {
+                      gearTitle: BACKPACK_LABELS[playerAppearance.bagStyle || 'classic'],
+                      gearSubtitle: `${gridCols}×${gridRows} rács · ${usedCells}/${totalCells} · ${formatWeightKg(backpackWeightG)}`,
+                      gearDesc: 'A fő hátizsákod rácsa. Mutass bármelyik ikonra a részletes adatokhoz.',
+                      gearIcon: 'backpack'
+                    })
+                  }
+                  onMouseMove={movePreview}
+                  onMouseLeave={clearPreview}
+                  className="w-[72px] shrink-0 bg-[#171c23] border border-[#6e5f44] p-2 flex flex-col items-center justify-center gap-2 cursor-help"
+                >
+                  <Backpack className="w-10 h-10 text-[#e6c478]" />
+                  <div className="w-full h-1.5 bg-[#090b0e] overflow-hidden">
+                    <div
+                      className={`h-full ${
+                        usedCells / totalCells >= 0.9
+                          ? 'bg-rose-500'
+                          : usedCells / totalCells >= 0.7
+                          ? 'bg-amber-400'
+                          : 'bg-sky-400'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.round((usedCells / totalCells) * 100))}%` }}
+                    />
                   </div>
                 </div>
+
                 <div className="overflow-x-auto max-w-full">
                   {renderTetrisGrid({
                     loc: 'backpack',
@@ -1591,32 +2081,34 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
             )}
           </div>
 
-          {/* 2) JOBB KÉZI SZATYOR (appears as a Tarkov Tetris grid when equipped!) */}
+          {/* 2) JOBB KÉZI SZATYOR */}
           {rightHandBag &&
             renderHandBagSection('right', rightHandBag, openRightBag, setOpenRightBag)}
 
-          {/* 3) BAL KÉZI SZATYOR (appears as a Tarkov Tetris grid when equipped!) */}
+          {/* 3) BAL KÉZI SZATYOR */}
           {leftHandBag &&
             renderHandBagSection('left', leftHandBag, openLeftBag, setOpenLeftBag)}
 
-          {/* Overflow tray if older saves / full grid left anything waiting */}
+          {/* Overflow tray (icon-only!) */}
           {pendingLoot.length > 0 && (
-            <div className="bg-[#1b1610] border border-[#7c5a2a] p-2.5 space-y-2">
-              <div className="text-[11px] font-semibold text-[#e6c478] uppercase tracking-wider">
+            <div className="bg-[#1b1610] border border-[#7c5a2a] p-3 space-y-2">
+              <div className="text-[12px] font-bold text-[#e6c478] uppercase tracking-wider">
                 Kézben váró cuccok ({pendingLoot.length})
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {pendingLoot.map((entry) => {
                   const spec = getItemTetrisSpec(entry.itemId);
                   return (
-                    <div
+                    <button
                       key={entry.uid}
+                      type="button"
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData(
                           'application/x-csovimon-item',
                           JSON.stringify({ uid: entry.uid, itemId: entry.itemId, qty: entry.qty })
                         );
+                        setHoverPreview(null);
                         setDragging({
                           uid: entry.uid,
                           itemId: entry.itemId,
@@ -1629,26 +2121,35 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                         setDragging(null);
                         setHover(null);
                       }}
-                      className="flex items-center gap-1.5 px-2 py-1 bg-[#121417] border border-[#6b5330] cursor-grab"
+                      onClick={() =>
+                        quickMoveItem(
+                          { ...entry, rotated: false },
+                          'pending',
+                          'backpack'
+                        )
+                      }
+                      onMouseEnter={(e) =>
+                        showItemPreview(e, {
+                          itemId: entry.itemId,
+                          qty: entry.qty,
+                          rotated: false,
+                          revealed: true,
+                          source: 'pending'
+                        })
+                      }
+                      onMouseMove={movePreview}
+                      onMouseLeave={clearPreview}
+                      style={{ backgroundColor: spec.bgTint, borderColor: spec.borderTint }}
+                      className="relative w-12 h-12 border flex items-center justify-center cursor-grab hover:brightness-110"
+                      aria-label={spec.label}
                     >
-                      <BaitItemSprite itemId={entry.itemId} size={20} />
-                      <span className="text-[10px] text-[#e5e7eb]">
-                        {spec.shortLabel} {entry.qty > 1 ? `×${entry.qty}` : ''}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          quickMoveItem(
-                            { ...entry, rotated: false },
-                            'pending',
-                            'backpack'
-                          )
-                        }
-                        className="px-1 py-0.5 bg-[#262b32] hover:bg-[#353c45] text-[9px] text-[#e6c478] cursor-pointer"
-                      >
-                        Táska
-                      </button>
-                    </div>
+                      <BaitItemSprite itemId={entry.itemId} size={34} />
+                      {entry.qty > 1 && (
+                        <span className="pointer-events-none absolute bottom-0.5 right-0.5 px-1 bg-[#090b0f]/92 border border-[#4c422c] text-[12px] font-mono-num font-bold text-[#f4d27c] leading-none">
+                          {entry.qty}
+                        </span>
+                      )}
+                    </button>
                   );
                 })}
               </div>
@@ -1656,12 +2157,12 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
           )}
 
           {!rightHandBag && !leftHandBag && (
-            <div className="bg-[#121417] border border-dashed border-[#343a42] p-3 flex items-center justify-between gap-2 text-xs text-[#8f96a0]">
-              <span>Nincs szatyor a kezedben. A Trafikból vehetsz extra tárolóhelyet!</span>
+            <div className="bg-[#12151a] border border-dashed border-[#363e4a] p-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9aa4b2]">
+              <span>Nincs szatyor a kezedben. A Trafikból vehetsz extra tárolót!</span>
               <button
                 type="button"
                 onClick={onOpenShop}
-                className="px-2.5 py-1 bg-[#22272f] hover:bg-[#2f3641] border border-[#454d59] text-[11px] text-[#e6c478] shrink-0 cursor-pointer"
+                className="px-3 py-1 bg-[#222832] hover:bg-[#303846] border border-[#485261] text-[12px] font-medium text-[#e6c478] shrink-0 cursor-pointer whitespace-nowrap"
               >
                 Trafik →
               </button>
@@ -1670,29 +2171,29 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
         </section>
 
         {/* ============ COLUMN 3: RIGHT — LOOT CONTAINER / FÖLD ============ */}
-        <section className="bg-[#0e1013] flex flex-col justify-between">
+        <section className="bg-[#0e1116] flex flex-col justify-between min-w-0">
           <div>
             <TarkovSectionHeader
               title={activeLootContainer ? activeLootContainer.title : 'FÖLD'}
               meta={
                 activeLootContainer
-                  ? `${activeLootContainer.items.length} db${unrevealedItems.length > 0 ? ` · ${unrevealedItems.length} ?` : ''}`
-                  : 'Üres'
+                  ? `${activeLootContainer.items.length} db`
+                  : undefined
               }
               rightSlot={
                 unrevealedItems.length > 0 ? (
                   <button
                     type="button"
                     onClick={() => setSearchAllActive((v) => !v)}
-                    className="px-2 py-0.5 bg-[#d8b467] hover:bg-[#ebd08a] text-[#111316] font-semibold text-[10px] flex items-center gap-1 cursor-pointer shrink-0"
+                    className="px-2.5 py-1 bg-[#d8b467] hover:bg-[#ecd18d] text-[#101317] font-bold text-[12px] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {searchAllActive ? (
                       <>
-                        <Loader2 className="w-3 h-3 animate-spin" /> Átnézés
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Átnézés
                       </>
                     ) : (
                       <>
-                        <Search className="w-3 h-3" /> Átnéz mind
+                        <Search className="w-3.5 h-3.5" /> Átnéz mind
                       </>
                     )}
                   </button>
@@ -1701,7 +2202,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
             />
 
             {activeLootContainer?.subtitle && (
-              <div className="px-3 py-1.5 bg-[#121519] border-b border-[#252a31] text-[11px] text-[#9aa1aa] flex items-center gap-1.5">
+              <div className="px-3 py-1.5 bg-[#12161c] border-b border-[#262d37] text-[12px] text-[#9aa4b2] flex items-center gap-1.5 min-w-0">
                 {activeLootContainer.kind === 'ground' ? (
                   <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
@@ -1716,7 +2217,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                 loc: 'container',
                 cols: containerCols,
                 rows: containerRows,
-                cellPx: CELL_PX,
+                cellPx: LOOT_CELL_PX,
                 items: (activeLootContainer?.items || []).map((it) => ({
                   uid: it.uid,
                   itemId: it.itemId,
@@ -1735,33 +2236,40 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Inspector Bar (works for selected item in ANY column!) */}
-          <div className="border-t border-[#2a2f36] bg-[#121519] p-3 min-h-[96px] flex flex-col justify-between gap-2">
+          {/* Bottom Inspector & Action Bar (for clicked/selected items) */}
+          <div className="border-t border-[#2a313c] bg-[#12161c] p-3 min-h-[112px] flex flex-col justify-between gap-2.5">
             {selectedDetails ? (() => {
               const isCash = selectedDetails.itemId === 'cash_forint';
               const spec = getItemTetrisSpec(selectedDetails.itemId);
               const dims = getItemDims(selectedDetails.itemId, selectedDetails.rotated);
+              const protectedFlag = isProtectedItem(selectedDetails.itemId);
               return (
                 <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-9 h-9 bg-[#191d23] border border-[#343a42] flex items-center justify-center shrink-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-11 h-11 border flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: isCash ? 'rgba(6,78,59,0.52)' : spec.bgTint,
+                          borderColor: isCash ? 'rgba(52,211,153,0.75)' : spec.borderTint
+                        }}
+                      >
                         {isCash ? (
-                          <Banknote className="w-5 h-5 text-emerald-300" />
+                          <Banknote className="w-6 h-6 text-emerald-300" />
                         ) : (
-                          <BaitItemSprite itemId={selectedDetails.itemId} size={28} />
+                          <BaitItemSprite itemId={selectedDetails.itemId} size={34} />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-white truncate">
+                        <div className="text-[14px] font-bold text-white truncate">
                           {isCash
                             ? `${selectedDetails.cashAmount} Ft készpénz`
                             : `${spec.label}${selectedDetails.qty > 1 ? ` ×${selectedDetails.qty}` : ''}`}
                         </div>
-                        <div className="text-[10px] font-mono-num text-[#9ca3ad]">
+                        <div className="text-[12px] font-mono-num text-[#9aa4b2]">
                           {isCash
                             ? 'Készpénz'
-                            : `${dims.w}×${dims.h} · ${formatWeightKg(getEntryWeightG(selectedDetails.itemId, selectedDetails.qty))}${spec.fragile ? ' · Törékeny' : ''}`}
+                            : `${dims.w}×${dims.h} · ${formatWeightKg(getEntryWeightG(selectedDetails.itemId, selectedDetails.qty))}`}
                         </div>
                       </div>
                     </div>
@@ -1769,9 +2277,9 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                       <button
                         type="button"
                         onClick={rotateSelected}
-                        className="px-2 py-1 bg-[#1e2228] hover:bg-[#2b313a] border border-[#3d444e] text-[10px] text-[#e6c478] flex items-center gap-1 cursor-pointer shrink-0"
+                        className="px-2.5 py-1.5 bg-[#1e232b] hover:bg-[#2b323e] border border-[#3e4756] text-[12px] font-semibold text-[#e6c478] flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        <RotateCw className="w-3 h-3" /> R
+                        <RotateCw className="w-3.5 h-3.5" /> R
                       </button>
                     )}
                   </div>
@@ -1781,11 +2289,13 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                       <button
                         type="button"
                         onClick={() => quickMoveItem(selectedDetails, 'container', 'backpack')}
-                        className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-[#0b0d10] font-semibold text-[11px] cursor-pointer"
+                        className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-[#0b0d10] font-bold text-[12px] cursor-pointer whitespace-nowrap"
                       >
                         Zsebre tesz (+{selectedDetails.cashAmount} Ft)
                       </button>
-                    ) : isBagItemId(selectedDetails.itemId) && selectedDetails.source !== 'right_bag' && selectedDetails.source !== 'left_bag' ? (
+                    ) : isBagItemId(selectedDetails.itemId) &&
+                      selectedDetails.source !== 'right_bag' &&
+                      selectedDetails.source !== 'left_bag' ? (
                       <>
                         <button
                           type="button"
@@ -1797,7 +2307,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                               'right'
                             )
                           }
-                          className="px-2 py-1 bg-[#d8b467] hover:bg-[#ebd08a] text-[#111316] font-semibold text-[10px] cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#d8b467] hover:bg-[#ecd18d] text-[#101317] font-bold text-[12px] cursor-pointer whitespace-nowrap"
                         >
                           Jobb kézbe
                         </button>
@@ -1811,7 +2321,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                               'left'
                             )
                           }
-                          className="px-2 py-1 bg-[#a8b3c2] hover:bg-white text-[#111316] font-semibold text-[10px] cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#a8b6c7] hover:bg-white text-[#101317] font-bold text-[12px] cursor-pointer whitespace-nowrap"
                         >
                           Bal kézbe
                         </button>
@@ -1819,7 +2329,7 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                           <button
                             type="button"
                             onClick={() => quickMoveItem(selectedDetails, 'container', 'backpack')}
-                            className="px-2 py-1 bg-[#252a32] hover:bg-[#333a44] text-white text-[10px] cursor-pointer"
+                            className="px-2.5 py-1.5 bg-[#252b35] hover:bg-[#333b48] text-white text-[12px] font-medium cursor-pointer whitespace-nowrap"
                           >
                             Táskába
                           </button>
@@ -1833,60 +2343,67 @@ export const InventoryAndBagView: React.FC<InventoryAndBagViewProps> = ({
                             onClick={() =>
                               quickMoveItem(selectedDetails, selectedDetails.source, 'backpack')
                             }
-                            className="px-2 py-1 bg-[#252a32] hover:bg-[#343b46] border border-[#3e4550] text-[10px] text-white font-semibold cursor-pointer"
+                            className="px-2.5 py-1.5 bg-[#252b35] hover:bg-[#343c49] border border-[#424b59] text-[12px] text-white font-semibold cursor-pointer whitespace-nowrap"
                           >
                             Táskába
                           </button>
                         )}
-                        {rightHandBag && selectedDetails.source !== 'right_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              quickMoveItem(selectedDetails, selectedDetails.source, 'right_bag')
-                            }
-                            className="px-2 py-1 bg-[#d8b467] hover:bg-[#ebd08a] text-[#111316] font-semibold text-[10px] cursor-pointer"
-                          >
-                            Jobb szatyorba
-                          </button>
-                        )}
-                        {leftHandBag && selectedDetails.source !== 'left_bag' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              quickMoveItem(selectedDetails, selectedDetails.source, 'left_bag')
-                            }
-                            className="px-2 py-1 bg-[#9fb0c4] hover:bg-white text-[#111316] font-semibold text-[10px] cursor-pointer"
-                          >
-                            Bal szatyorba
-                          </button>
-                        )}
+                        {rightHandBag &&
+                          selectedDetails.source !== 'right_bag' &&
+                          !protectedFlag && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                quickMoveItem(selectedDetails, selectedDetails.source, 'right_bag')
+                              }
+                              className="px-2.5 py-1.5 bg-[#d8b467] hover:bg-[#ecd18d] text-[#101317] font-bold text-[12px] cursor-pointer whitespace-nowrap"
+                            >
+                              Jobb szatyorba
+                            </button>
+                          )}
+                        {leftHandBag &&
+                          selectedDetails.source !== 'left_bag' &&
+                          !protectedFlag && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                quickMoveItem(selectedDetails, selectedDetails.source, 'left_bag')
+                              }
+                              className="px-2.5 py-1.5 bg-[#a8b6c7] hover:bg-white text-[#101317] font-bold text-[12px] cursor-pointer whitespace-nowrap"
+                            >
+                              Bal szatyorba
+                            </button>
+                          )}
                       </>
                     )}
-                    {selectedDetails.source !== 'container' && selectedDetails.itemId !== 'kaparos_sorsjegy' && ITEMS[selectedDetails.itemId]?.category !== 'key' && (
+                    {selectedDetails.source !== 'container' && !protectedFlag && (
                       <button
                         type="button"
                         onClick={() =>
                           quickMoveItem(selectedDetails, selectedDetails.source, 'container')
                         }
-                        className="ml-auto px-2 py-1 bg-[#2a1818] hover:bg-[#3d2121] border border-[#613434] text-rose-200 text-[10px] flex items-center gap-1 cursor-pointer"
+                        className="ml-auto px-2.5 py-1.5 bg-[#2a1818] hover:bg-[#3d2121] border border-[#613434] text-rose-200 text-[12px] font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
                         title="Letesz a földre"
                       >
-                        <Trash2 className="w-3 h-3" /> Földre
+                        <Trash2 className="w-3.5 h-3.5" /> Földre
                       </button>
                     )}
                   </div>
                 </>
               );
             })() : (
-              <div className="my-auto text-[11px] text-[#7f8792]">
+              <div className="my-auto text-[13px] text-[#8d98a8] leading-snug">
                 {unrevealedItems.length > 0
-                  ? 'Kattints a ? mezőkre jobb oldalt, hogy megnézd mi van bennük!'
-                  : 'Kattints egy tárgyra a forgatáshoz vagy gyors átpakoláshoz.'}
+                  ? 'Mutass rá bármelyik ikonra a részletekért, vagy kattints a ? mezőkre az átnézéshez.'
+                  : 'Mutass rá bármelyik ikonra a nagy előnézetért, kattints a műveletekhez.'}
               </div>
             )}
           </div>
         </section>
       </div>
+
+      {/* Large Floating Hover Preview Card */}
+      {hoverPreview && !dragging && <HoverPreviewCard data={hoverPreview} />}
     </div>
   );
 };
