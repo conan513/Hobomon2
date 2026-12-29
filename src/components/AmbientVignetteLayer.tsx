@@ -20,6 +20,7 @@ import { ZONE_CHARACTER_SCALE, getDepthScale } from '../utils/depthPerspective';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
 import { SeasonId } from '../utils/timeOfDay';
 import { HdNpcSprite } from './HdNpcSprites';
+import { TypewriterText } from './ThoughtBubble';
 
 interface AmbientVignetteLayerProps {
   zoneId: ZoneId;
@@ -736,7 +737,12 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
                       ) : null}
                       <span>{actor.def.label}</span>
                     </div>
-                    <span>{speechText}</span>
+                    <TypewriterText
+                      text={speechText}
+                      speedMs={20}
+                      startDelayMs={80}
+                      cursorClassName={isScavenger ? 'bg-emerald-700' : 'bg-slate-700'}
+                    />
                   </div>
                   <div
                     className={`w-2.5 h-2.5 border-r-2 border-b-2 rotate-45 mx-auto -mt-[5px] ${

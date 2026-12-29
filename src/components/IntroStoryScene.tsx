@@ -24,6 +24,8 @@ import type { HeroArmPose } from './heroDirectionalRenderer';
 import { BaitItemSprite } from './PixelSprites';
 import { StarterInspectModal } from './StarterInspectModal';
 import { DualTypeBadges } from './TypeBadge';
+import { ThoughtBubble } from './ThoughtBubble';
+import { BirthYearPicker, normalizeBirthYear } from './BirthYearPicker';
 import {
   ZoneTransitionOverlay,
   ZoneTransitionPhase
@@ -208,7 +210,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     initialBackstory || DEFAULT_PLAYER_BACKSTORY
   );
   const [birthInput, setBirthInput] = useState<string>(
-    initialBackstory?.birthYear || ''
+    normalizeBirthYear(initialBackstory?.birthYear)
   );
   const [rivalInput, setRivalInput] = useState<string>(
     initialBackstory?.rivalName || ''
@@ -255,6 +257,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const burstIdRef = useRef<number>(1);
   const thoughtIdRef = useRef<number>(1);
+  const activeBubbleSkipRef = useRef<(() => boolean) | null>(null);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const starterTargetsRef = useRef<Record<string, HTMLElement | null>>({});
   const timersRef = useRef<number[]>([]);
@@ -566,7 +569,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   };
 
   const cleanBackstory = (bs: PlayerBackstory): PlayerBackstory => ({
-    birthYear: bs.birthYear.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear,
+    birthYear: normalizeBirthYear(bs.birthYear),
     gender: bs.gender,
     rivalName: bs.rivalName.trim() || DEFAULT_PLAYER_BACKSTORY.rivalName,
     schoolName: bs.schoolName.trim() || DEFAULT_PLAYER_BACKSTORY.schoolName,
@@ -641,7 +644,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
 
   const commitCurrentBusStepAndAdvance = () => {
     if (beat === 'bus_birth') {
-      const val = birthInput.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear;
+      const val = normalizeBirthYear(birthInput);
       setBirthInput(val);
       setBackstory((prev) => ({ ...prev, birthYear: val }));
       setBeatIndex(BEAT_ORDER.indexOf('bus_kindergarten'));
@@ -788,7 +791,12 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
         return;
       }
       if (mirrorModalOpen) {
@@ -828,6 +836,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        if (activeBubbleSkipRef.current?.()) {
+          return;
+        }
         if (beat === 'bathroom_reveal') {
           if (revealStartle) return;
           soundFx.playSelect();
@@ -869,7 +880,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     clearTimers();
     setBackstory((prev) => cleanBackstory({
       ...prev,
-      birthYear: birthInput.trim() || prev.birthYear,
+      birthYear: normalizeBirthYear(birthInput || prev.birthYear),
       rivalName: rivalInput.trim() || prev.rivalName,
       schoolName: schoolInput.trim() || prev.schoolName,
       profession: professionInput.trim() || prev.profession,
@@ -1179,7 +1190,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     ? appearance.name.trim() || 'Hősünk'
     : 'Hősünk';
 
-  const safeBirth = backstory.birthYear.trim() || DEFAULT_PLAYER_BACKSTORY.birthYear;
+  const safeBirth = normalizeBirthYear(backstory.birthYear);
   const safeRival = backstory.rivalName.trim() || DEFAULT_PLAYER_BACKSTORY.rivalName;
   const safeSchool = backstory.schoolName.trim() || DEFAULT_PLAYER_BACKSTORY.schoolName;
   const safeProf = backstory.profession.trim() || DEFAULT_PLAYER_BACKSTORY.profession;
@@ -1240,9 +1251,9 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
       text: '„Túl fáradt vagyok, már nem is érdekel… ma büdösen fogok lefeküdni.”'
     },
     bedroom_sleep: {
-      speaker: 'Narrátor',
+      speaker: speakerLabel,
       role: '02:47 · Panel hálószoba',
-      text: 'Késő éjjel van a pesti lakótelepen. A nátriumlámpa fénye csíkokban ömlik be az ablakon, és végre elnyomna az álom...'
+      text: 'Végre hazaértem… a nátriumlámpa fénye csíkokban ömlik be az ablakon, lassan elnyom az álom…'
     },
     bedroom_shout: {
       speaker: speakerLabel,
@@ -1252,12 +1263,12 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
     bedroom_gear: {
       speaker: speakerLabel,
       role: 'Éjjeliszekrény',
-      text: 'Odabotorkálsz az éjjeliszekrényhez, és felkapod az aprópénzt meg pár szál töltött cigit. Egyedül nem bírsz minddel: előbb magad mellé kell állítanod valakit!'
+      text: 'Elkapom az aprópénzt meg pár szál töltött cigit az éjjeliszekrényről. Egyedül nem bírok minddel — előbb magam mellé kell állítanom valakit!'
     },
     bedroom_to_bath: {
-      speaker: 'Narrátor',
+      speaker: speakerLabel,
       role: 'Irány a fürdőszoba',
-      text: 'Mielőtt kilépnél a lakásból a lépcsőházba, még benézel a fürdőbe a tükör elé, hogy rendbe szedd magad...'
+      text: 'Mielőtt kilépnék a lépcsőházba, még benézek a fürdőbe a tükör elé, hogy rendbe szedjem magam…'
     },
     bathroom_mirror: {
       speaker: 'Fürdőszoba · Tükör',
@@ -1507,7 +1518,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             {/* Subtle top progress indicator for monologue steps */}
             <div
               aria-hidden="true"
-              className="absolute top-3.5 left-4 z-[2050] flex items-center gap-1.5"
+              className="absolute top-3.5 left-4 z-[2050] pointer-events-none flex items-center gap-1.5"
             >
               {BEAT_ORDER.slice(0, 7).map((bId, idx) => (
                 <span
@@ -2432,11 +2443,10 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
               </div>
             )}
 
-            {/* Comic-Book Hero Thought Bubble hoisted above all lighting layers */}
-            {thoughtBubble && !mirrorModalOpen && (
+            {/* Dynamic Comic-Book Hero Thought Bubble hoisted above all lighting layers */}
+            {thoughtBubble && !mirrorModalOpen && beat !== 'bathroom_mirror' && (
               <div
-                key={thoughtBubble.id}
-                className="absolute flex flex-col items-center pointer-events-none animate-thought-pop z-[1950]"
+                className="absolute pointer-events-none z-[1950]"
                 style={{
                   left: bathroomHeroLeft,
                   bottom: '53.5%',
@@ -2444,24 +2454,15 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                   transition: bathroomHeroTransition
                 }}
               >
-                <div
-                  className="w-max max-w-[230px] sm:max-w-[270px] bg-[#fffdf4] text-slate-900 border-[2.5px] border-slate-950 rounded-[22px] px-3.5 py-2 text-[11px] sm:text-xs font-semibold italic leading-snug text-center"
-                  style={{ boxShadow: '3px 3px 0 #0f172a' }}
-                >
-                  {thoughtBubble.text}
-                </div>
-                <div className="flex flex-col items-center -mt-0.5 pointer-events-none">
-                  <span
-                    aria-hidden="true"
-                    className="w-3.5 h-3.5 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 -translate-x-1"
-                    style={{ boxShadow: '2px 2px 0 #0f172a' }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 mt-0.5 -translate-x-2.5"
-                    style={{ boxShadow: '1.5px 1.5px 0 #0f172a' }}
-                  />
-                </div>
+                <ThoughtBubble
+                  key={thoughtBubble.id}
+                  text={thoughtBubble.text}
+                  variant="thought"
+                  tailDirection="bottom"
+                  size="compact"
+                  speedMs={24}
+                  startDelayMs={160}
+                />
               </div>
             )}
 
@@ -2580,7 +2581,7 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           </>
         )}
 
-        {/* Exact Same In-Viewport RPG Dialogue Box as OverworldMap — stays hidden while any scene animation is playing OR during starter selection! */}
+        {/* Dynamic Head-Anchored Thought / Speech Bubble replacing the static bottom narration box */}
         {(() => {
           const isSceneAnimating =
             busFadeToBed ||
@@ -2597,278 +2598,454 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
             (beat === 'bathroom_reveal' && revealStartle);
 
           if (!activeCopy || mirrorModalOpen || isSceneAnimating || isChoosingStarter) return null;
+
+          // Compute exact character head anchor & tail direction per beat
+          let posStyle: React.CSSProperties = {
+            left: '53.5%',
+            top: '6%',
+            width: 'min(43%, 560px)'
+          };
+          let tailDirection: 'bottom' | 'bottom-left' | 'bottom-right' | 'left' | 'right' | 'none' = 'bottom-left';
+          let bubbleVariant: 'thought' | 'speech' = 'thought';
+          let accentColor: 'ink' | 'amber' | 'rose' | 'emerald' = 'ink';
+
+          if (isBus) {
+            posStyle = {
+              left: '48%',
+              top: '5%',
+              width: 'min(49%, 620px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+            accentColor = 'ink';
+          } else if (isDoorway) {
+            posStyle = {
+              left: '50%',
+              top: '54%',
+              width: 'min(74%, 520px)',
+              transform: 'translateX(-50%)'
+            };
+            tailDirection = 'none';
+            bubbleVariant = 'thought';
+            accentColor = 'amber';
+          } else if (beat === 'bedroom_sleep') {
+            posStyle = {
+              left: '11%',
+              bottom: '49%',
+              width: 'min(46%, 470px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+          } else if (beat === 'bedroom_shout') {
+            posStyle = {
+              left: '19%',
+              bottom: '57%',
+              width: 'min(45%, 455px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+            accentColor = 'rose';
+          } else if (beat === 'bedroom_gear') {
+            posStyle = {
+              left: '11%',
+              bottom: '56%',
+              width: 'min(47%, 480px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+            accentColor = 'amber';
+          } else if (beat === 'bedroom_to_bath') {
+            posStyle = {
+              right: '8%',
+              bottom: '55%',
+              width: 'min(45%, 470px)'
+            };
+            tailDirection = 'bottom-right';
+            bubbleVariant = 'thought';
+          } else if (beat === 'bathroom_mirror') {
+            posStyle = {
+              left: '16%',
+              bottom: '55%',
+              width: 'min(42%, 440px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+            accentColor = 'amber';
+          } else if (beat === 'bathroom_noise') {
+            posStyle = {
+              left: '15%',
+              bottom: '55%',
+              width: 'min(44%, 460px)'
+            };
+            tailDirection = 'bottom-left';
+            bubbleVariant = 'thought';
+          } else if (beat === 'bathroom_reveal') {
+            if (revealDialogueStep === 1) {
+              posStyle = {
+                left: '26%',
+                bottom: '61%',
+                width: 'min(42%, 440px)'
+              };
+              tailDirection = 'bottom';
+              bubbleVariant = 'speech';
+              accentColor = 'emerald';
+            } else if (revealDialogueStep === 2) {
+              posStyle = {
+                left: '33%',
+                bottom: '61%',
+                width: 'min(42%, 440px)'
+              };
+              tailDirection = 'bottom';
+              bubbleVariant = 'speech';
+              accentColor = 'amber';
+            } else if (revealDialogueStep === 4) {
+              posStyle = {
+                left: '42%',
+                bottom: '61%',
+                width: 'min(42%, 440px)'
+              };
+              tailDirection = 'bottom';
+              bubbleVariant = 'speech';
+              accentColor = 'rose';
+            } else if (revealDialogueStep === 5) {
+              posStyle = {
+                left: '14%',
+                bottom: '55%',
+                width: 'min(44%, 460px)'
+              };
+              tailDirection = 'bottom-left';
+              bubbleVariant = 'thought';
+              accentColor = 'ink';
+            } else {
+              posStyle = {
+                left: '14%',
+                bottom: '55%',
+                width: 'min(44%, 460px)'
+              };
+              tailDirection = 'bottom-left';
+              bubbleVariant = 'speech';
+              accentColor = 'ink';
+            }
+          } else if (beat === 'bathroom_recruit') {
+            const slotIdx = Math.max(0, STARTER_IDS.indexOf(selectedStarter as (typeof STARTER_IDS)[number]));
+            posStyle = {
+              left: slotIdx === 0 ? '24%' : slotIdx === 1 ? '33%' : '42%',
+              bottom: '61%',
+              width: 'min(46%, 480px)'
+            };
+            tailDirection = 'bottom';
+            bubbleVariant = 'speech';
+            accentColor = 'emerald';
+          }
+
+          const hasBusForm =
+            beat === 'bus_birth' ||
+            beat === 'bus_kindergarten' ||
+            beat === 'bus_rival' ||
+            beat === 'bus_school' ||
+            beat === 'bus_career_check' ||
+            beat === 'bus_career_detail';
+
+          const bubbleKey =
+            beat === 'bathroom_reveal'
+              ? `${beat}-${revealDialogueStep}`
+              : `${beat}-${backstory.worksInField ? 'in' : 'out'}`;
+
           return (
-          <div className="absolute bottom-3 left-3 sm:left-8 right-3 sm:right-8 z-[2000] bg-[#f6f1e4]/98 text-slate-900 border-2 border-amber-400 p-3.5 sm:p-4 shadow-2xl animate-intro-pop">
-            <div className="flex items-baseline justify-between gap-2 mb-1">
-              <span className="font-pixel text-sm sm:text-base font-bold text-red-800">
-                {activeCopy.speaker}
-              </span>
-              <span className="text-xs text-slate-600">{activeCopy.role}</span>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p className="text-sm sm:text-base font-medium leading-relaxed">
-                {activeCopy.text}
-              </p>
-
-              {/* Interactive Bus Monologue Prompts */}
-              {beat === 'bus_birth' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitCurrentBusStepAndAdvance();
-                  }}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-slate-300/80"
-                >
-                  <label
-                    htmlFor="intro-birth"
-                    className="text-xs font-semibold text-slate-700 shrink-0"
+            <div
+              className="absolute z-[2000] pointer-events-auto max-sm:!left-2.5 max-sm:!right-2.5 max-sm:!w-auto max-sm:!transform-none"
+              style={posStyle}
+            >
+              <ThoughtBubble
+                key={bubbleKey}
+                text={activeCopy.text}
+                variant={bubbleVariant}
+                tailDirection={tailDirection}
+                size="narration"
+                speakerLabel={activeCopy.speaker}
+                contextLabel={activeCopy.role}
+                accentColor={accentColor}
+                speedMs={isBus ? 15 : 18}
+                startDelayMs={bubbleVariant === 'thought' ? 210 : 120}
+                interactive={!hasBusForm}
+                skipRef={activeBubbleSkipRef}
+                onClick={
+                  hasBusForm
+                    ? undefined
+                    : beat === 'bathroom_mirror'
+                    ? openMirrorCustomizer
+                    : beat === 'bathroom_noise'
+                    ? handleOpenCurtain
+                    : advanceBeat
+                }
+              >
+                {/* Interactive Bus Monologue Prompts */}
+                {beat === 'bus_birth' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      commitCurrentBusStepAndAdvance();
+                    }}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2"
                   >
-                    Mikor születtél?
-                  </label>
-                  <input
-                    id="intro-birth"
-                    type="text"
-                    value={birthInput}
-                    onChange={(e) => setBirthInput(e.target.value)}
-                    placeholder="pl. 1998 vagy 1998. 05. 12."
-                    autoFocus
-                    className="flex-1 px-3 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Tovább ▶
-                  </button>
-                </form>
-              )}
-
-              {beat === 'bus_kindergarten' && (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-300/80">
-                  <span className="text-xs font-semibold text-slate-700">
-                    Fiú vagy lány vagy?
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleChooseGender('fiú')}
-                      className={`px-5 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
-                        backstory.gender === 'fiú'
-                          ? 'bg-sky-700 text-white border-slate-900'
-                          : 'bg-white hover:bg-sky-50 text-slate-900 border-slate-500'
-                      }`}
+                    <label
+                      htmlFor="intro-birth"
+                      className="text-xs font-semibold text-slate-700 shrink-0"
                     >
-                      Fiú
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleChooseGender('lány')}
-                      className={`px-5 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
-                        backstory.gender === 'lány'
-                          ? 'bg-rose-700 text-white border-slate-900'
-                          : 'bg-white hover:bg-rose-50 text-slate-900 border-slate-500'
-                      }`}
-                    >
-                      Lány
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {beat === 'bus_rival' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitCurrentBusStepAndAdvance();
-                  }}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-slate-300/80"
-                >
-                  <label
-                    htmlFor="intro-rival"
-                    className="text-xs font-semibold text-slate-700 shrink-0"
-                  >
-                    Mi volt a barátod / riválisod neve?
-                  </label>
-                  <input
-                    id="intro-rival"
-                    type="text"
-                    value={rivalInput}
-                    onChange={(e) => setRivalInput(e.target.value)}
-                    placeholder="pl. Bence, Tomi, Anna…"
-                    autoFocus
-                    className="flex-1 px-3 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Tovább ▶
-                  </button>
-                </form>
-              )}
-
-              {beat === 'bus_school' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitCurrentBusStepAndAdvance();
-                  }}
-                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 pt-1 border-t border-slate-300/80 items-end"
-                >
-                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
-                    Milyen iskolába jártál?
-                    <input
-                      type="text"
-                      value={schoolInput}
-                      onChange={(e) => setSchoolInput(e.target.value)}
-                      placeholder="pl. Kandó Technikum"
+                      Mikor születtél?
+                    </label>
+                    <BirthYearPicker
+                      id="intro-birth"
+                      value={birthInput}
+                      onChange={setBirthInput}
                       autoFocus
-                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
                     />
-                  </label>
-                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
-                    Mit tanultál?
-                    <input
-                      type="text"
-                      value={professionInput}
-                      onChange={(e) => setProfessionInput(e.target.value)}
-                      placeholder="pl. villanyszerelő, informatikus…"
-                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
-                    />
-                  </label>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer h-[38px]"
-                  >
-                    Tovább ▶
-                  </button>
-                </form>
-              )}
+                    <button
+                      type="submit"
+                      data-bubble-action="true"
+                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
+                    >
+                      Tovább ▶
+                    </button>
+                  </form>
+                )}
 
-              {beat === 'bus_career_check' && (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-300/80">
-                  <span className="text-xs font-semibold text-slate-700">
-                    Sikerült a szakmában elhelyezkedni?
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleChooseCareerMatch(true)}
-                      className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer"
-                    >
-                      Igen, a szakmámban
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleChooseCareerMatch(false)}
-                      className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer"
-                    >
-                      Nem, máshol dolgozom
-                    </button>
+                {beat === 'bus_kindergarten' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Fiú vagy lány vagy?
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-bubble-action="true"
+                        onClick={() => handleChooseGender('fiú')}
+                        className={`px-4 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer rounded-md ${
+                          backstory.gender === 'fiú'
+                            ? 'bg-sky-700 text-white border-slate-900'
+                            : 'bg-white hover:bg-sky-50 text-slate-900 border-slate-500'
+                        }`}
+                      >
+                        Fiú
+                      </button>
+                      <button
+                        type="button"
+                        data-bubble-action="true"
+                        onClick={() => handleChooseGender('lány')}
+                        className={`px-4 py-1.5 font-pixel text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer rounded-md ${
+                          backstory.gender === 'lány'
+                            ? 'bg-rose-700 text-white border-slate-900'
+                            : 'bg-white hover:bg-rose-50 text-slate-900 border-slate-500'
+                        }`}
+                      >
+                        Lány
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {beat === 'bus_career_detail' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitCurrentBusStepAndAdvance();
-                  }}
-                  className={`grid grid-cols-1 gap-2 pt-1 border-t border-slate-300/80 items-end ${
-                    backstory.worksInField
-                      ? 'sm:grid-cols-[1fr_auto]'
-                      : 'sm:grid-cols-[1fr_1fr_auto]'
-                  }`}
-                >
-                  <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
-                    {backstory.worksInField
-                      ? 'Mi a munkahelyed neve?'
-                      : 'Milyen cégnél dolgozol?'}
+                {beat === 'bus_rival' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      commitCurrentBusStepAndAdvance();
+                    }}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2"
+                  >
+                    <label
+                      htmlFor="intro-rival"
+                      className="text-xs font-semibold text-slate-700 shrink-0"
+                    >
+                      Riválisod neve:
+                    </label>
                     <input
+                      id="intro-rival"
                       type="text"
-                      value={workplaceInput}
-                      onChange={(e) => setWorkplaceInput(e.target.value)}
-                      placeholder={
-                        backstory.worksInField
-                          ? 'pl. Fővárosi Művek Zrt.'
-                          : 'pl. GyorsLogisztika Kft.'
-                      }
+                      value={rivalInput}
+                      onChange={(e) => setRivalInput(e.target.value)}
+                      placeholder="pl. Bence, Tomi, Anna…"
                       autoFocus
-                      className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium rounded-md"
                     />
-                  </label>
-                  {!backstory.worksInField && (
+                    <button
+                      type="submit"
+                      data-bubble-action="true"
+                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
+                    >
+                      Tovább ▶
+                    </button>
+                  </form>
+                )}
+
+                {beat === 'bus_school' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      commitCurrentBusStepAndAdvance();
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end"
+                  >
                     <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
-                      Milyen pozícióban?
+                      Milyen iskolába jártál?
                       <input
                         type="text"
-                        value={positionInput}
-                        onChange={(e) => setPositionInput(e.target.value)}
-                        placeholder="pl. raktáros, ügyfélszolgálatos…"
-                        className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium"
+                        value={schoolInput}
+                        onChange={(e) => setSchoolInput(e.target.value)}
+                        placeholder="pl. Kandó Technikum"
+                        autoFocus
+                        className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium rounded-md"
                       />
                     </label>
-                  )}
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer h-[38px]"
-                  >
-                    Tovább ▶
-                  </button>
-                </form>
-              )}
+                    <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                      Mit tanultál?
+                      <input
+                        type="text"
+                        value={professionInput}
+                        onChange={(e) => setProfessionInput(e.target.value)}
+                        placeholder="pl. villanyszerelő…"
+                        className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium rounded-md"
+                      />
+                    </label>
+                    <div className="sm:col-span-2 flex justify-end">
+                      <button
+                        type="submit"
+                        data-bubble-action="true"
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
+                      >
+                        Tovább ▶
+                      </button>
+                    </div>
+                  </form>
+                )}
 
-              {beat !== 'bus_birth' &&
-                beat !== 'bus_kindergarten' &&
-                beat !== 'bus_rival' &&
-                beat !== 'bus_school' &&
-                beat !== 'bus_career_check' &&
-                beat !== 'bus_career_detail' && (
+                {beat === 'bus_career_check' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Szakmában helyezkedtél el?
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-bubble-action="true"
+                        onClick={() => handleChooseCareerMatch(true)}
+                        className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer rounded-md"
+                      >
+                        Igen, a szakmámban
+                      </button>
+                      <button
+                        type="button"
+                        data-bubble-action="true"
+                        onClick={() => handleChooseCareerMatch(false)}
+                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border-2 border-slate-900 transition-colors cursor-pointer rounded-md"
+                      >
+                        Nem, máshol dolgozom
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {beat === 'bus_career_detail' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      commitCurrentBusStepAndAdvance();
+                    }}
+                    className={`grid grid-cols-1 gap-2 items-end ${
+                      backstory.worksInField ? 'sm:grid-cols-[1fr_auto]' : 'sm:grid-cols-2'
+                    }`}
+                  >
+                    <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                      {backstory.worksInField
+                        ? 'Munkahelyed neve:'
+                        : 'Milyen cégnél dolgozol?'}
+                      <input
+                        type="text"
+                        value={workplaceInput}
+                        onChange={(e) => setWorkplaceInput(e.target.value)}
+                        placeholder={
+                          backstory.worksInField
+                            ? 'pl. Fővárosi Művek Zrt.'
+                            : 'pl. GyorsLogisztika Kft.'
+                        }
+                        autoFocus
+                        className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium rounded-md"
+                      />
+                    </label>
+                    {!backstory.worksInField && (
+                      <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-slate-700">
+                        Milyen pozícióban?
+                        <input
+                          type="text"
+                          value={positionInput}
+                          onChange={(e) => setPositionInput(e.target.value)}
+                          placeholder="pl. raktáros, ügyfélszolgálat…"
+                          className="px-2.5 py-1.5 bg-white border-2 border-slate-400 focus:border-amber-600 focus:outline-none text-sm text-slate-900 font-medium rounded-md"
+                        />
+                      </label>
+                    )}
+                    <div className={!backstory.worksInField ? 'sm:col-span-2 flex justify-end' : 'flex justify-end'}>
+                      <button
+                        type="submit"
+                        data-bubble-action="true"
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer h-[38px] rounded-md"
+                      >
+                        Tovább ▶
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {!hasBusForm && (
                   <div className="flex justify-end">
                     {beat === 'bus_outro' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={commitCurrentBusStepAndAdvance}
-                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Hazáig a panelhez ▶
                       </button>
                     ) : beat === 'doorway_dark' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={advanceBeat}
-                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Ágyba ▶
                       </button>
                     ) : beat === 'bathroom_mirror' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={openMirrorCustomizer}
-                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Tükörbe nézek ▶
                       </button>
                     ) : beat === 'bathroom_noise' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={handleOpenCurtain}
-                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Zuhanyfüggöny elhúzása ▶
                       </button>
                     ) : beat === 'bathroom_reveal' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={advanceBeat}
-                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Tovább ▶
                       </button>
                     ) : beat === 'bathroom_recruit' ? (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={() => {
                           onComplete(
                             selectedStarter,
@@ -2876,23 +3053,24 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                             cleanBackstory(backstory)
                           );
                         }}
-                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-pixel text-xs sm:text-sm font-bold border border-slate-900 transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Indulás! ▶
                       </button>
                     ) : (
                       <button
                         type="button"
+                        data-bubble-action="true"
                         onClick={advanceBeat}
-                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+                        className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer rounded-md"
                       >
                         Tovább ▶
                       </button>
                     )}
                   </div>
                 )}
+              </ThoughtBubble>
             </div>
-          </div>
           );
         })()}
 

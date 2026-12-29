@@ -47,6 +47,7 @@ import {
   TrashRummageParticles
 } from './TrashRummageParticles';
 import { AmbientVignetteLayer } from './AmbientVignetteLayer';
+import { ThoughtBubble, TypewriterText } from './ThoughtBubble';
 import {
   COURTYARD_GATE_CENTER_X,
   COURTYARD_WORLD_W,
@@ -756,6 +757,9 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   const [thoughtBubble, setThoughtBubble] = useState<{ id: number; text: string } | null>(null);
   const thoughtActiveRef = React.useRef<boolean>(false);
   const thoughtShownAtRef = React.useRef<number>(0);
+  const thoughtDurationRef = React.useRef<number>(4000);
+  const dialogueSkipRef = React.useRef<(() => boolean) | null>(null);
+  const [completedDialogueKey, setCompletedDialogueKey] = useState<string | null>(null);
   const thoughtIdxRef = React.useRef<Partial<Record<PanelThoughtTopic, number>>>({});
   const thoughtAnchorRef = React.useRef<HTMLDivElement | null>(null);
   const thoughtTailRef = React.useRef<HTMLDivElement | null>(null);
@@ -921,6 +925,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     }
     thoughtActiveRef.current = true;
     thoughtShownAtRef.current = performance.now();
+    thoughtDurationRef.current = Math.max(4000, 2600 + text.length * 32);
     setThoughtBubble({ id: Date.now() + Math.random(), text });
   }, []);
 
@@ -929,6 +934,12 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       clearElevatorTimers();
     };
   }, [clearElevatorTimers]);
+
+  useEffect(() => {
+    if (!activeDialogue) {
+      setCompletedDialogueKey(null);
+    }
+  }, [activeDialogue]);
 
   useEffect(() => {
     if (!elevatorMoving) {
@@ -1736,6 +1747,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       return;
     }
     if (s.activeDialogue) {
+      if (dialogueSkipRef.current?.()) return;
       const hasActiveChoices =
         s.activeDialogue.lineIdx === s.activeDialogue.lines.length - 1 &&
         Boolean(s.activeDialogue.choices && s.activeDialogue.choices.length > 0);
@@ -2002,7 +2014,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           const movedDist = Math.hypot(nx - posRef.current.x, ny - posRef.current.y);
           playerMovedThisFrame = true;
           posRef.current = { x: nx, y: ny };
-          if (thoughtActiveRef.current && now - thoughtShownAtRef.current >= 3000) {
+          if (thoughtActiveRef.current && now - thoughtShownAtRef.current >= thoughtDurationRef.current) {
             thoughtActiveRef.current = false;
             setThoughtBubble(null);
           }
@@ -4321,34 +4333,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           }}
         >
           {thoughtBubble && !activeDialogue && !showElevatorPanel && !showClockModal && (
-            <button
+            <ThoughtBubble
               key={thoughtBubble.id}
-              type="button"
-              onClick={() => setThoughtBubble(null)}
-              aria-label="Gondolatbuborék bezárása"
-              className="pointer-events-auto cursor-pointer flex flex-col items-center animate-thought-pop focus:outline-none"
-            >
-              <div
-                className="max-w-[235px] sm:max-w-[270px] bg-[#fffdf4] text-slate-900 border-[2.5px] border-slate-950 rounded-[22px] px-3.5 py-2 text-[11px] sm:text-xs font-semibold italic leading-snug text-center"
-                style={{
-                  boxShadow: '3px 3px 0 #0f172a'
-                }}
-              >
-                {thoughtBubble.text}
-              </div>
-              <div ref={thoughtTailRef} className="flex flex-col items-center -mt-0.5 pointer-events-none">
-                <span
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 -translate-x-1"
-                  style={{ boxShadow: '2px 2px 0 #0f172a' }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="w-2 h-2 rounded-full bg-[#fffdf4] border-[2px] border-slate-950 mt-0.5 -translate-x-2.5"
-                  style={{ boxShadow: '1.5px 1.5px 0 #0f172a' }}
-                />
-              </div>
-            </button>
+              text={thoughtBubble.text}
+              variant="thought"
+              tailDirection="bottom"
+              size="compact"
+              speedMs={24}
+              startDelayMs={160}
+              interactive
+              tailRef={thoughtTailRef}
+              ariaLabel="Gondolatbuborék bezárása"
+              onClick={() => {
+                thoughtActiveRef.current = false;
+                setThoughtBubble(null);
+              }}
+            />
           )}
         </div>
 
@@ -4376,84 +4376,118 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                   : activeDialogue.role}
               </span>
             </div>
-            <p className="text-sm sm:text-base font-medium leading-relaxed">
-              {activeDialogue.lines[activeDialogue.lineIdx]}
-            </p>
             {(() => {
-              const showChoices =
-                activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
-                Boolean(activeDialogue.choices && activeDialogue.choices.length > 0);
-              if (showChoices) {
-                return (
-                  <div className="flex flex-col sm:flex-row flex-wrap gap-2 mt-3 pt-2.5 border-t border-amber-400/40">
-                    {activeDialogue.choices!.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        onClick={() => onSelectDialogueChoice?.(choice)}
-                        className={`flex items-center gap-2 px-3.5 py-2 text-left text-xs sm:text-sm font-semibold border-2 transition-colors cursor-pointer ${
-                          choice.isClueChoice
-                            ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-600 shadow'
-                            : 'bg-slate-900 hover:bg-slate-800 text-amber-100 border-slate-700'
-                        }`}
-                      >
-                        {choice.badge && (
-                          <span
-                            className={`px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide shrink-0 ${
-                              choice.isClueChoice
-                                ? 'bg-red-700 text-amber-100'
-                                : 'bg-slate-700 text-slate-200'
-                            }`}
-                          >
-                            {choice.badge}
-                          </span>
-                        )}
-                        <span>{choice.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                );
-              }
+              const dialogueKey = `${activeDialogue.speaker}-${activeDialogue.lineIdx}-${activeDialogue.lines[activeDialogue.lineIdx]}`;
+              const isTextDone = completedDialogueKey === dialogueKey;
               return (
-                <div className="flex justify-end gap-2 mt-2.5 flex-wrap">
-                  {activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
-                    activeDialogue.npc?.paidHeal &&
-                    onPaidHeal && (
-                      <button
-                        type="button"
-                        onClick={() => onPaidHeal(activeDialogue.npc!)}
-                        className={`px-4 py-1.5 font-pixel text-xs transition-colors whitespace-nowrap ${
-                          playerForint >= activeDialogue.npc.paidHeal.cost
-                            ? 'bg-emerald-700 hover:bg-emerald-600 text-amber-200'
-                            : 'bg-slate-400 hover:bg-slate-500 text-slate-900'
-                        }`}
-                      >
-                        {activeDialogue.npc.paidHeal.label} · {activeDialogue.npc.paidHeal.cost} Ft
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={onAdvanceDialogue}
-                    className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs transition-colors whitespace-nowrap cursor-pointer"
+                <>
+                  <p
+                    className="text-sm sm:text-base font-medium leading-relaxed cursor-pointer"
+                    onClick={() => {
+                      dialogueSkipRef.current?.();
+                    }}
                   >
-                    {activeDialogue.lineIdx < activeDialogue.lines.length - 1
-                      ? 'Tovább ▶'
-                      : activeDialogue.afterAction === 'shop'
-                      ? 'Bolt megnyitása'
-                      : activeDialogue.afterAction === 'pawn'
-                      ? 'Zacis megnyitása'
-                      : activeDialogue.afterAction === 'close'
-                      ? 'Bezárás'
-                      : activeDialogue.afterAction === 'battle'
-                      ? 'Párbaj Indítása!'
-                      : activeDialogue.npc?.trainerTeam &&
-                        !defeatedTrainers[activeDialogue.npc.id]
-                      ? 'Párbaj Indítása!'
-                      : activeDialogue.npc?.cryptidEncounter
-                      ? 'Kriptid Megidézése! ★'
-                      : 'Bezárás'}
-                  </button>
-                </div>
+                    <TypewriterText
+                      key={dialogueKey}
+                      text={activeDialogue.lines[activeDialogue.lineIdx]}
+                      speedMs={16}
+                      startDelayMs={40}
+                      cursorClassName="bg-red-800"
+                      skipRef={dialogueSkipRef}
+                      onComplete={() => setCompletedDialogueKey(dialogueKey)}
+                    />
+                  </p>
+                  {(() => {
+                    const revealClass = `transition-[opacity,transform,visibility,border-color] duration-500 ease-out motion-reduce:transition-none ${
+                      isTextDone
+                        ? 'opacity-100 translate-y-0 visible pointer-events-auto delay-75'
+                        : 'opacity-0 translate-y-1 invisible pointer-events-none select-none'
+                    }`;
+                    const showChoices =
+                      activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+                      Boolean(activeDialogue.choices && activeDialogue.choices.length > 0);
+                    if (showChoices) {
+                      return (
+                        <div
+                          aria-hidden={!isTextDone}
+                          className={`flex flex-col sm:flex-row flex-wrap gap-2 mt-3 pt-2.5 border-t ${
+                            isTextDone ? 'border-amber-400/40' : 'border-transparent'
+                          } ${revealClass}`}
+                        >
+                          {activeDialogue.choices!.map((choice) => (
+                            <button
+                              key={choice.id}
+                              type="button"
+                              onClick={() => onSelectDialogueChoice?.(choice)}
+                              className={`flex items-center gap-2 px-3.5 py-2 text-left text-xs sm:text-sm font-semibold border-2 transition-colors cursor-pointer ${
+                                choice.isClueChoice
+                                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-600 shadow'
+                                  : 'bg-slate-900 hover:bg-slate-800 text-amber-100 border-slate-700'
+                              }`}
+                            >
+                              {choice.badge && (
+                                <span
+                                  className={`px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide shrink-0 ${
+                                    choice.isClueChoice
+                                      ? 'bg-red-700 text-amber-100'
+                                      : 'bg-slate-700 text-slate-200'
+                                  }`}
+                                >
+                                  {choice.badge}
+                                </span>
+                              )}
+                              <span>{choice.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        aria-hidden={!isTextDone}
+                        className={`flex justify-end gap-2 mt-2.5 flex-wrap ${revealClass}`}
+                      >
+                        {activeDialogue.lineIdx === activeDialogue.lines.length - 1 &&
+                          activeDialogue.npc?.paidHeal &&
+                          onPaidHeal && (
+                            <button
+                              type="button"
+                              onClick={() => onPaidHeal(activeDialogue.npc!)}
+                              className={`px-4 py-1.5 font-pixel text-xs transition-colors whitespace-nowrap ${
+                                playerForint >= activeDialogue.npc.paidHeal.cost
+                                  ? 'bg-emerald-700 hover:bg-emerald-600 text-amber-200'
+                                  : 'bg-slate-400 hover:bg-slate-500 text-slate-900'
+                              }`}
+                            >
+                              {activeDialogue.npc.paidHeal.label} · {activeDialogue.npc.paidHeal.cost} Ft
+                            </button>
+                          )}
+                        <button
+                          type="button"
+                          onClick={onAdvanceDialogue}
+                          className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 font-pixel text-xs transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {activeDialogue.lineIdx < activeDialogue.lines.length - 1
+                            ? 'Tovább ▶'
+                            : activeDialogue.afterAction === 'shop'
+                            ? 'Bolt megnyitása'
+                            : activeDialogue.afterAction === 'pawn'
+                            ? 'Zacis megnyitása'
+                            : activeDialogue.afterAction === 'close'
+                            ? 'Bezárás'
+                            : activeDialogue.afterAction === 'battle'
+                            ? 'Párbaj Indítása!'
+                            : activeDialogue.npc?.trainerTeam &&
+                              !defeatedTrainers[activeDialogue.npc.id]
+                            ? 'Párbaj Indítása!'
+                            : activeDialogue.npc?.cryptidEncounter
+                            ? 'Kriptid Megidézése! ★'
+                            : 'Bezárás'}
+                        </button>
+                      </div>
+                    );
+                  })()}
+                </>
               );
             })()}
           </div>

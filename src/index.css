@@ -190,6 +190,96 @@
   animation: thought-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes thought-dot-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.15) translateY(4px);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.22) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes thought-cloud-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.22) translateY(10px);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.045) translateY(-2px);
+  }
+  82% {
+    transform: scale(0.985) translateY(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes thought-float-idle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes thought-cursor-blink {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+
+@keyframes thought-controls-in {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-thought-dot-1 {
+  animation: thought-dot-pop 0.2s cubic-bezier(0.22, 1.45, 0.36, 1) 0ms both;
+}
+
+.animate-thought-dot-2 {
+  animation: thought-dot-pop 0.22s cubic-bezier(0.22, 1.45, 0.36, 1) 75ms both;
+}
+
+.animate-thought-dot-3 {
+  animation: thought-dot-pop 0.22s cubic-bezier(0.22, 1.45, 0.36, 1) 140ms both;
+}
+
+.animate-thought-cloud-bloom {
+  animation: thought-cloud-bloom 0.34s cubic-bezier(0.2, 1.38, 0.36, 1) 120ms both;
+}
+
+.animate-thought-speech-bloom {
+  animation: thought-cloud-bloom 0.26s cubic-bezier(0.2, 1.32, 0.36, 1) 40ms both;
+}
+
+.animate-thought-float-idle {
+  animation: thought-float-idle 3.6s ease-in-out 0.48s infinite;
+}
+
+.animate-thought-cursor {
+  animation: thought-cursor-blink 0.65s steps(1, end) infinite;
+}
+
+.animate-thought-controls-in {
+  animation: thought-controls-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes ambush-flash {
   0% { opacity: 0; }
   12% { opacity: 0.92; }
@@ -1029,6 +1119,14 @@
   .animate-intro-float,
   .animate-prop-shake,
   .animate-thought-pop,
+  .animate-thought-dot-1,
+  .animate-thought-dot-2,
+  .animate-thought-dot-3,
+  .animate-thought-cloud-bloom,
+  .animate-thought-speech-bloom,
+  .animate-thought-float-idle,
+  .animate-thought-cursor,
+  .animate-thought-controls-in,
   .animate-ambush-flash,
   .animate-ambush-bang,
   .animate-beggar-ambush-leap,
