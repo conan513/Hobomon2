@@ -234,6 +234,7 @@ export const PanelSpotForeground: React.FC<{
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const kind = fgKindForProp(propType);
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
 
   useEffect(() => {
     const c = ref.current;
@@ -293,7 +294,7 @@ export const PanelSpotForeground: React.FC<{
 
       applyCharacterSurfaceFX(ctx, W, H, {
         theme: surfaceTheme,
-        gameMinutes,
+        gameMinutes: lightingBucket * 15,
         season,
         strength: 0.72,
         floorAO: true
@@ -332,7 +333,7 @@ export const PanelSpotForeground: React.FC<{
       disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [kind, seed, rummaging, cleared, surfaceTheme, gameMinutes, season]);
+  }, [kind, seed, rummaging, cleared, surfaceTheme, lightingBucket, season]);
 
   return (
     <canvas

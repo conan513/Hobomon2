@@ -50,6 +50,9 @@ export const HeroCustomSprite: React.FC<{
   const poseRevRef = useRef<number>(0);
   const resolvedDir8: HeroDir8 = dir8 ?? (facing === 'left' ? 'west' : 'east');
   const resolvedDir4 = toDir4(resolvedDir8);
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
+  const gameMinutesRef = useRef<number>(gameMinutes);
+  gameMinutesRef.current = gameMinutes;
 
   useEffect(() => {
     preloadHeroDirectional(appearance.gender);
@@ -81,14 +84,14 @@ export const HeroCustomSprite: React.FC<{
         {
           applyWorldLighting: silhouette ? false : applyWorldLighting,
           rimTheme,
-          gameMinutes,
+          gameMinutes: gameMinutesRef.current,
           season
         },
         gripTarget,
         armPose,
         heldBags
       );
-      const poseBucket = Math.floor(animT * (animMove ? 20 : 6));
+      const poseBucket = Math.floor(animT * (animMove ? 12 : 4));
       setSpritePoseKey(
         c,
         `hero|${resolvedDir8}|${animMove ? 'm' : 'i'}|${armPose ?? ''}|${poseBucket}`
@@ -127,7 +130,7 @@ export const HeroCustomSprite: React.FC<{
     hideGroundShadow,
     applyWorldLighting,
     rimTheme,
-    gameMinutes,
+    lightingBucket,
     season,
     silhouette,
     gripTarget,

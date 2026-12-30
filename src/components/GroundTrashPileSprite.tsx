@@ -308,6 +308,7 @@ export const GroundTrashPileSprite: React.FC<{
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const variant = getTrashPileVariant(tier, variantSeed);
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
 
   useEffect(() => {
     const c = ref.current;
@@ -372,7 +373,7 @@ export const GroundTrashPileSprite: React.FC<{
 
       applyCharacterSurfaceFX(ctx, W, H, {
         theme: surfaceTheme,
-        gameMinutes,
+        gameMinutes: lightingBucket * 15,
         season,
         strength: 0.72,
         floorAO: true
@@ -392,7 +393,7 @@ export const GroundTrashPileSprite: React.FC<{
     return () => {
       disposed = true;
     };
-  }, [variant.key, flipX, highlighted, surfaceTheme, gameMinutes, season]);
+  }, [variant.key, flipX, highlighted, surfaceTheme, lightingBucket, season]);
 
   return (
     <canvas

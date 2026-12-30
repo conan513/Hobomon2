@@ -155,6 +155,7 @@ export const RepontKioskSprite: React.FC<RepontKioskSpriteProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [ready, setReady] = useState(Boolean(cachedCleanCanvas));
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,12 +205,12 @@ export const RepontKioskSprite: React.FC<RepontKioskSpriteProps> = ({
 
     applyCharacterSurfaceFX(ctx, W, H, {
       theme: 'urban',
-      gameMinutes,
+      gameMinutes: lightingBucket * 15,
       season,
       strength: 0.74,
       floorAO: true
     });
-  }, [ready, gameMinutes, season]);
+  }, [ready, lightingBucket, season]);
 
   return (
     <button

@@ -633,10 +633,17 @@ export function rgbCss(c: RgbColor, alpha: number): string {
  * Counteracts the moody overcast slate-blue base art during bright daytime (especially summer noon!)
  * while returning smoothly to crisp, rich twilight/night levels after sunset.
  */
-export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
+export function getOutdoorBackdropFilter(tod: TimeOfDayLighting, weatherId?: string | null): string {
+  const low = (weatherId || '').toLowerCase().replace(/[^a-z]/g, '');
+  const isRain = low === 'raindance' || low === 'rain' || low === 'primordialsea';
+  const isHeavyRain = low === 'primordialsea';
+  const isSnow = low === 'snowscape' || low === 'snow' || low === 'hail';
+  const isSand = low === 'sandstorm' || low === 'sand';
+
   const day = Math.max(0, Math.min(1, tod.exteriorDayMix));
-  const goldenFactor =
+  const rawGolden =
     tod.phaseId === 'golden' ? 1 : tod.phaseId === 'dawn' ? 0.65 : tod.phaseId === 'dusk' ? 0.45 : 0;
+  const goldenFactor = isRain ? rawGolden * 0.08 : isSnow || isSand ? rawGolden * 0.28 : rawGolden;
 
   // Base brightness ramps smoothly from moody night (0.88) to sunlit day depending on season
   const dayBright =
@@ -647,7 +654,7 @@ export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
       : tod.season === 'winter'
       ? 1.15
       : 1.13;
-  const brightness = lerp(0.88, dayBright, day) + goldenFactor * 0.04;
+  let brightness = lerp(0.88, dayBright, day) + goldenFactor * 0.04;
 
   const daySat =
     tod.season === 'summer'
@@ -657,9 +664,9 @@ export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
       : tod.season === 'autumn'
       ? 1.2
       : 0.78;
-  const saturate = lerp(0.92, daySat, day) + goldenFactor * 0.14;
+  let saturate = lerp(0.92, daySat, day) + goldenFactor * 0.14;
 
-  const contrast = lerp(1.06, tod.season === 'winter' ? 1.1 : 1.08, day) + goldenFactor * 0.04;
+  let contrast = lerp(1.06, tod.season === 'winter' ? 1.1 : 1.08, day) + goldenFactor * 0.04;
 
   // Subtle warm sepia tint for bright summer noon, autumn, and dawn/golden hour
   const baseSepia =
@@ -670,9 +677,9 @@ export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
       : tod.season === 'spring'
       ? 0.03 * day
       : 0;
-  const sepia = Math.min(0.32, baseSepia + goldenFactor * 0.12);
+  let sepia = Math.min(0.32, baseSepia + goldenFactor * 0.12);
 
-  const hue =
+  let hue =
     tod.season === 'autumn'
       ? -8 * day
       : tod.season === 'winter'
@@ -680,6 +687,25 @@ export function getOutdoorBackdropFilter(tod: TimeOfDayLighting): string {
       : tod.season === 'summer'
       ? -2 * day
       : 0;
+
+  if (isRain) {
+    brightness = isHeavyRain ? lerp(0.74, 0.86, day) : lerp(0.80, 0.94, day);
+    saturate = lerp(0.68, 0.76, day);
+    contrast = lerp(1.02, 1.04, day);
+    sepia *= 0.1;
+    hue = 6;
+  } else if (isSnow) {
+    brightness = lerp(0.84, 1.08, day);
+    saturate = lerp(0.62, 0.70, day);
+    contrast = lerp(1.0, 1.03, day);
+    sepia *= 0.2;
+    hue = 6 * day;
+  } else if (isSand) {
+    brightness = lerp(0.84, 1.04, day);
+    saturate = lerp(0.82, 0.95, day);
+    contrast = 1.02;
+    sepia = Math.min(0.38, sepia + 0.18);
+  }
 
   const parts = [
     `brightness(${brightness.toFixed(2)})`,

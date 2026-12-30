@@ -445,13 +445,49 @@ const NAMED_PRESETS: Record<string, PlayerAppearance> = {
 
 const VARIANT_JACKETS: Record<string, string[]> = {
   prof: ['#364d6b', '#4d5c6e', '#584863', '#2e5152', '#5b4b38'],
-  inspector: ['#26374f', '#363d4a', '#2d4548', '#423931'],
+  inspector: ['#26374f', '#363d4a', '#2d4548', '#423931', '#2f3e52', '#3c4943'],
   shopkeeper: ['#7a342c', '#5e4b2c', '#3d5c3e', '#633d54', '#854e32'],
-  villager: ['#4f6948', '#6b4e38', '#3e5d75', '#6e424c', '#555b66', '#8a5d36', '#4c5f6e', '#754e60']
+  villager: [
+    '#4f6948',
+    '#6b4e38',
+    '#3e5d75',
+    '#6e424c',
+    '#555b66',
+    '#8a5d36',
+    '#4c5f6e',
+    '#754e60',
+    '#2f5d5a',
+    '#7a3e38',
+    '#4b4f73',
+    '#636a46',
+    '#8c6a4a',
+    '#394c61',
+    '#915238',
+    '#5d435f'
+  ]
 };
 
-const VARIANT_PANTS = ['#2f3846', '#3d3935', '#2a333f', '#424b57', '#353e38', '#3c3442'];
-const HAIR_COLORS = ['#2e241d', '#543825', '#785032', '#3f3d3b', '#9ea5ae', '#6e4a2a', '#8c4930'];
+const VARIANT_PANTS = [
+  '#2f3846',
+  '#3d3935',
+  '#2a333f',
+  '#424b57',
+  '#353e38',
+  '#3c3442',
+  '#4a4339',
+  '#26323c'
+];
+const HAIR_COLORS = [
+  '#2e241d',
+  '#543825',
+  '#785032',
+  '#3f3d3b',
+  '#9ea5ae',
+  '#6e4a2a',
+  '#8c4930',
+  '#a6834e',
+  '#302c2f'
+];
 const MALE_HAIRS: PlayerAppearance['hairStyle'][] = ['short', 'messy', 'bald', 'wavy'];
 const FEMALE_HAIRS: PlayerAppearance['hairStyle'][] = ['long', 'ponytail', 'bob', 'bun', 'wavy'];
 const MALE_HATS: PlayerAppearance['hatStyle'][] = ['none', 'cap_black', 'beanie', 'hood', 'cap_red'];
@@ -558,4 +594,54 @@ export function getNpcAppearance(
         ? 'happy'
         : 'sleepy'
   };
+}
+
+/**
+ * Returns true if two NPC appearances look like "twins" (same jacket color + gender,
+ * or same face shape + hair style + hair color + gender).
+ */
+export function isTooSimilarAppearance(a: PlayerAppearance, b: PlayerAppearance): boolean {
+  if (a.gender !== b.gender) return false;
+  if (a.jacketColor.toLowerCase() === b.jacketColor.toLowerCase()) return true;
+  if (
+    a.headShape === b.headShape &&
+    a.hairStyle === b.hairStyle &&
+    a.hairColor.toLowerCase() === b.hairColor.toLowerCase()
+  ) {
+    return true;
+  }
+  if (a.hatStyle === b.hatStyle && a.hatStyle !== 'none' && a.pantsColor.toLowerCase() === b.pantsColor.toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Generates a unique humanoid NPC appearance guaranteed (across up to 64 attempts)
+ * not to look like any NPC in `avoidList` (static zone NPCs, currently walking NPCs, or recent spawns).
+ */
+export function getUniqueNpcAppearance(
+  variant: MapNpc['spriteVariant'],
+  uniqueSeed: string,
+  avoidList: PlayerAppearance[] = []
+): PlayerAppearance {
+  let fallback: PlayerAppearance | null = null;
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const candidate = getNpcAppearance(variant, `${uniqueSeed}_v${attempt}`);
+    if (!fallback) fallback = candidate;
+    const collides = avoidList.some((other) => isTooSimilarAppearance(candidate, other));
+    if (!collides) {
+      return candidate;
+    }
+  }
+  // Strict fallback: pick the jacket color least used among avoidList so outfits still differ
+  const base = fallback ?? getNpcAppearance(variant, uniqueSeed);
+  const jackets = VARIANT_JACKETS[variant] || VARIANT_JACKETS.villager;
+  const unusedJacket = jackets.find(
+    (col) => !avoidList.some((o) => o.jacketColor.toLowerCase() === col.toLowerCase())
+  );
+  if (unusedJacket) {
+    return { ...base, jacketColor: unusedJacket };
+  }
+  return base;
 }

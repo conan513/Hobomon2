@@ -67,6 +67,32 @@ const VIGNETTES: AmbientVignetteScript[] = [
     id: 'vig_evening_walk',
     actors: [{ id: 'walker_eve', label: 'Járókelő', variant: 'villager' }],
     lines: [{ actorIdx: 0, text: 'Jó hűvös este van ma a lakótelepen.' }]
+  },
+  {
+    id: 'vig_grocery_run',
+    actors: [{ id: 'walker_shop', label: 'Bevásárló lakó', variant: 'villager' }],
+    lines: [{ actorIdx: 0, text: 'Csak kifliért mentem le, aztán ez lett belőle…' }]
+  },
+  {
+    id: 'vig_courier_rush',
+    actors: [{ id: 'walker_courier', label: 'Futár', variant: 'villager', isPhoneCaller: true }],
+    lines: [{ actorIdx: 0, text: 'Bocsánat, hol van a kettes lépcsőház?' }]
+  },
+  {
+    id: 'vig_tired_worker',
+    actors: [{ id: 'walker_worker', label: 'Műszakos lakó', variant: 'inspector' }],
+    lines: [{ actorIdx: 0, text: 'Végre vége a műszaknak, hazaérek lassan.' }]
+  },
+  {
+    id: 'vig_two_friends',
+    actors: [
+      { id: 'fr_1', label: 'Haver', variant: 'villager' },
+      { id: 'fr_2', label: 'Környékbeli', variant: 'villager' }
+    ],
+    lines: [
+      { actorIdx: 0, text: 'Beugrunk egy sörre a sarokra?' },
+      { actorIdx: 1, text: 'Csak ha te állod, még nem jött meg a fizu.' }
+    ]
   }
 ];
 

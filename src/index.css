@@ -1201,7 +1201,34 @@
   .animate-anime-op-shockwave,
   .animate-anime-op-flash-white,
   .animate-anime-op-shake,
-  .animate-anime-op-can-spin {
+  .animate-anime-op-can-spin,
+  .animate-parallax-cloud-drift,
+  .animate-parallax-cloud-drift-slow,
+  .animate-parallax-lightning {
     animation: none;
   }
+}
+
+@keyframes parallax-cloud-drift {
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes parallax-lightning {
+  0%, 92%, 96%, 100% { opacity: 0; }
+  93% { opacity: 0.55; }
+  94.5% { opacity: 0.12; }
+  95.2% { opacity: 0.42; }
+}
+
+.animate-parallax-cloud-drift {
+  animation: parallax-cloud-drift 72s linear infinite;
+}
+
+.animate-parallax-cloud-drift-slow {
+  animation: parallax-cloud-drift 108s linear infinite reverse;
+}
+
+.animate-parallax-lightning {
+  animation: parallax-lightning 11s ease-in-out infinite;
 }

@@ -147,6 +147,20 @@ export function normalizeWeatherId(
   return 'clear';
 }
 
+/**
+ * Multiplier for direct outdoor sunlight and moonlight intensity based on weather.
+ * Heavy cloud cover during rain suppresses both sun glare and bright moonlight bloom
+ * while leaving artificial lamps and windows glowing normally.
+ */
+export function getWeatherCelestialLightScale(raw?: string | null): number {
+  const norm = normalizeWeatherId(raw);
+  if (norm === 'primordialsea') return 0.04;
+  if (norm === 'raindance') return 0.08;
+  if (norm === 'snowscape' || norm === 'hail') return 0.28;
+  if (norm === 'sandstorm') return 0.32;
+  return 1;
+}
+
 export const WEATHER_META_MAP: Record<string, WeatherMeta> = {
   clear: {
     id: 'clear',

@@ -24,6 +24,7 @@ import {
   getNpcHeightPct
 } from '../utils/depthPerspective';
 import { isNpcActiveAtMinutes } from '../utils/npcSchedule';
+import { getNpcAppearance } from '../utils/npcAppearances';
 import {
   ActiveWorldEncounter,
   DailyDistrictEvent,
@@ -54,6 +55,15 @@ import {
   CourtyardSouthFence,
   CourtyardSouthFenceHandle
 } from './CourtyardSouthFence';
+import {
+  ParkingForegroundLamps,
+  ParkingForegroundLampsHandle
+} from './ParkingForegroundLamps';
+import {
+  OutdoorParallaxSky,
+  OutdoorParallaxSkyHandle,
+  SKY_PARALLAX_ZONES
+} from './OutdoorParallaxSky';
 import { RepontKioskSprite } from './RepontKioskSprite';
 import { soundFx } from '../utils/sound';
 import {
@@ -79,7 +89,8 @@ import { AtmosphericLightingCanvas, flushCharacterLighting } from './Atmospheric
 import { AshtraySmokeCanvas } from './AshtraySmokeCanvas';
 import { OccluderSeasonLayer, OutdoorSeasonCanvas } from './OutdoorSeasonCanvas';
 import { WeatherOverlay } from './WeatherOverlay';
-import type { WorldWeatherState } from '../utils/weather';
+import { RainGroundOverlay } from './RainGroundOverlay';
+import { getWeatherCelestialLightScale, type WorldWeatherState } from '../utils/weather';
 import {
   ELEVATOR_CONFIGS,
   ElevatorDoorOverlay,
@@ -568,6 +579,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onReportPose
 }) => {
   const zone = ZONES[zoneId];
+  const staticNpcAppearances = useMemo(
+    () =>
+      zone.npcs
+        .filter(
+          (n) =>
+            n.spriteVariant === 'prof' ||
+            n.spriteVariant === 'inspector' ||
+            n.spriteVariant === 'shopkeeper' ||
+            n.spriteVariant === 'villager'
+        )
+        .map((n) => getNpcAppearance(n.spriteVariant, n.id)),
+    [zone.npcs]
+  );
   const heroGender = playerBackstory?.gender ?? playerAppearance?.gender ?? 'fiú';
   const effectiveAppearance: PlayerAppearance = useMemo(() => {
     const base =
@@ -973,6 +997,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
   const cameraStageRef = React.useRef<HTMLDivElement | null>(null);
   const courtyardFenceRef = React.useRef<CourtyardSouthFenceHandle | null>(null);
+  const parkingLampsRef = React.useRef<ParkingForegroundLampsHandle | null>(null);
+  const outdoorSkyRef = React.useRef<OutdoorParallaxSkyHandle | null>(null);
   const playerAvatarRef = React.useRef<HTMLDivElement | null>(null);
   const playerScaleRef = React.useRef<HTMLDivElement | null>(null);
   const npcTargetsRef = React.useRef<Record<string, HTMLElement | null>>({});
@@ -1119,10 +1145,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           const tx = Math.max(minShiftPct, Math.min(0, viewWInStage * 0.5 - camPxPct));
           stage.style.transform = `translate3d(${tx}%, 0, 0)`;
           sxPct = ratio * (pxPct + tx);
+          const txCenter = minShiftPct * 0.5;
+          if (outdoorSkyRef.current && SKY_PARALLAX_ZONES.has(zId)) {
+            outdoorSkyRef.current.setParallax(tx - txCenter);
+          }
           if (zId === 'panel_courtyard' && courtyardFenceRef.current) {
             const gateCenterPct = (COURTYARD_GATE_CENTER_X / COURTYARD_WORLD_W) * 100;
             const txAtGate = viewWInStage * 0.5 - gateCenterPct;
             courtyardFenceRef.current.setParallax(tx - txAtGate);
+          } else if (zId === 'panel_parking' && parkingLampsRef.current) {
+            parkingLampsRef.current.setParallax(tx - txCenter);
           }
         } else {
           stage.style.transform = 'none';
@@ -2481,12 +2513,22 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             contain: 'layout paint'
           }}
         >
+        {/* Multi-plane parallax weather-reactive sky & distant Budapest skyline behind skycut outdoor backdrops */}
+        {SKY_PARALLAX_ZONES.has(zoneId) && (
+          <OutdoorParallaxSky
+            ref={outdoorSkyRef}
+            zoneId={zoneId}
+            gameMinutes={gameMinutes}
+            season={season}
+            weatherId={weather?.id ?? 'clear'}
+          />
+        )}
         {/* Top-Down / Side-Scrolling HD-2D Environment Backdrop (single seamless image — pre-blended panorama for F4!) */}
         {!imgFailed && (() => {
           const backdropSrc = getOverworldBackdrop(zoneId, season, isGarage4Open, isZugkocsmaOpen);
           const isOutdoorBackdrop = !isPanelFloorZone(zoneId) && !isInteriorZone(zoneId);
           const backdropFilter = isOutdoorBackdrop
-            ? getOutdoorBackdropFilter(getTimeOfDayLighting(gameMinutes, season))
+            ? getOutdoorBackdropFilter(getTimeOfDayLighting(gameMinutes, season), weather?.id)
             : undefined;
           return (
             <>
@@ -2497,7 +2539,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 style={backdropFilter ? { filter: backdropFilter } : undefined}
-                className={`absolute inset-0 w-full h-full object-fill pixelated ${
+                className={`absolute z-[1] inset-0 w-full h-full object-fill pixelated ${
                   !isOutdoorBackdrop ? 'brightness-[0.94] contrast-[1.06]' : ''
                 }`}
               />
@@ -2511,6 +2553,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           zoneId={zoneId}
           gameMinutes={gameMinutes}
           season={season}
+          weatherId={weather?.id ?? 'clear'}
           layer="backdrop"
           className={`absolute inset-0 w-full h-full ${
             isPanelFloorZone(zoneId) || isInteriorZone(zoneId) ? 'z-[3]' : 'z-[1095]'
@@ -2518,17 +2561,19 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         />
         {/* True GPU-composited outdoor daylight backdrop grading (soft-light sky-to-ground + warm sunlit clarity) */}
         {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (() => {
+          const celestialScale = getWeatherCelestialLightScale(weather?.id);
+          if (celestialScale <= 0.12) return null;
           const dTod = getTimeOfDayLighting(gameMinutes, season);
-          const day = Math.max(0, Math.min(1, dTod.exteriorDayMix));
+          const day = Math.max(0, Math.min(1, dTod.exteriorDayMix)) * celestialScale;
           if (day <= 0.05) return null;
           const isSummer = season === 'summer';
           const isSpring = season === 'spring';
           const isAutumn = season === 'autumn';
-          const isGolden = dTod.phaseId === 'golden' || dTod.phaseId === 'dawn';
+          const isGolden = (dTod.phaseId === 'golden' || dTod.phaseId === 'dawn') && celestialScale >= 0.5;
           const skyTopA = (day * (isSummer ? 0.56 : isSpring ? 0.44 : isAutumn ? 0.40 : 0.38)).toFixed(3);
           const skyMidA = (day * (isSummer ? 0.30 : 0.22)).toFixed(3);
           const groundA = (day * (isSummer ? 0.40 : isSpring ? 0.24 : isAutumn ? 0.32 : 0.14)).toFixed(3);
-          const overlayA = (day * (isSummer ? 0.22 : isSpring ? 0.12 : isAutumn ? 0.16 : 0.07) + (isGolden ? 0.08 : 0)).toFixed(3);
+          const overlayA = (day * (isSummer ? 0.22 : isSpring ? 0.12 : isAutumn ? 0.16 : 0.07) + (isGolden ? 0.08 * celestialScale : 0)).toFixed(3);
           const sunWarm = isSummer ? '255, 240, 178' : isAutumn ? '255, 214, 140' : isSpring ? '255, 248, 218' : '232, 244, 255';
           const sunEdge = isSummer ? '255, 224, 142' : isAutumn ? '255, 176, 98' : isSpring ? '255, 238, 198' : '196, 226, 255';
           return (
@@ -2559,6 +2604,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             season={season}
             gameMinutes={gameMinutes}
             className="absolute inset-0 w-full h-full z-[4]"
+          />
+        )}
+        {/* Outdoor wet pavement, puddles & raindrop ground impact ripples (strictly BELOW characters & props!) */}
+        {weather && weather.isOutdoor && (weather.id === 'raindance' || weather.id === 'primordialsea' as string) && (
+          <RainGroundOverlay
+            zoneId={zoneId}
+            weatherId={weather.id}
+            gameMinutes={gameMinutes}
+            season={season}
+            className="absolute inset-0 w-full h-full z-[5]"
           />
         )}
         {/* Outdoor Pokémon Gen 9 weather visual layer (rain, sandstorm, snowscape, sun glare) */}
@@ -4104,6 +4159,17 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           <CourtyardSouthFence ref={courtyardFenceRef} season={season} />
         )}
 
+        {/* Foreground off-screen streetlamp shafts with parallax & night sidewalk pools in panel_parking */}
+        {zoneId === 'panel_parking' && (
+          <ParkingForegroundLamps
+            ref={parkingLampsRef}
+            gameMinutes={gameMinutes}
+            season={season}
+            weatherId={weather?.id ?? 'clear'}
+            playerTargetRef={playerAvatarRef}
+          />
+        )}
+
         {/* Roaming NPCs: day-heavy litterers drop unexamined random loot; night-heavy scavengers clean up piles */}
         <AmbientVignetteLayer
           zoneId={zoneId}
@@ -4116,6 +4182,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           onNpcDropLoot={(x, y, entries) => onNpcDropLoot?.(x, y, entries)}
           onNpcScavengePile={(pileId, maxItems) => (onNpcScavengePile ? onNpcScavengePile(pileId, maxItems) : 0)}
           paused={Boolean(activeDialogue || pendingAmbush || activeMicroEvent || showClockModal || isBagOpen || showPigeonPc)}
+          staticNpcAppearances={staticNpcAppearances}
         />
 
         {/* Subtle twinkling golden pixel glints hinting at unclaimed hidden outdoor/interior secrets */}
@@ -4170,6 +4237,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           zoneId={zoneId}
           gameMinutes={gameMinutes}
           season={season}
+          weatherId={weather?.id ?? 'clear'}
           playerTargetRef={playerAvatarRef}
           npcTargetsRef={npcTargetsRef}
           dynamicLights={dynamicLights}
@@ -4197,6 +4265,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           zoneId={zoneId}
           gameMinutes={gameMinutes}
           season={season}
+          weatherId={weather?.id ?? 'clear'}
           layer="gi_color"
           className="absolute inset-0 w-full h-full"
         />
@@ -4205,6 +4274,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           zoneId={zoneId}
           gameMinutes={gameMinutes}
           season={season}
+          weatherId={weather?.id ?? 'clear'}
           layer="gi_bounce"
           className="absolute inset-0 w-full h-full"
         />
@@ -4212,13 +4282,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
 
         {/* Viewport-anchored huge off-screen circular sun shining into the outdoor scene (true 1:1 circles, never stretched ovals or polygon rays) */}
         {!isPanelFloorZone(zoneId) && !isInteriorZone(zoneId) && (() => {
+          const celestialScale = getWeatherCelestialLightScale(weather?.id);
+          if (celestialScale <= 0.12) return null;
           const sTod = getTimeOfDayLighting(gameMinutes, season);
-          const day = Math.max(0, Math.min(1, sTod.exteriorDayMix));
+          const day = Math.max(0, Math.min(1, sTod.exteriorDayMix)) * celestialScale;
           if (day <= 0.04) return null;
           const isSummer = season === 'summer';
           const isSpring = season === 'spring';
           const isAutumn = season === 'autumn';
-          const isGolden = sTod.phaseId === 'golden' || sTod.phaseId === 'dawn';
+          const isGolden = (sTod.phaseId === 'golden' || sTod.phaseId === 'dawn') && celestialScale >= 0.5;
           // Sweep from beyond left/right edges across the upper sky, staying clearly outside the top edge
           const sunX = 50 + (sTod.bodyAzimuthX - 0.5) * 145;
           const sunY = -4 - sTod.bodyElevation * 34;

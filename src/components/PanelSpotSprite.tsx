@@ -763,6 +763,7 @@ export const PanelSpotSprite: React.FC<{
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const spec = PROP_SPECS[propType];
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
 
   useEffect(() => {
     const c = ref.current;
@@ -787,18 +788,37 @@ export const PanelSpotSprite: React.FC<{
       }
     };
 
+    let lastDrawWasStatic = false;
+    const hasEyes = !cleared && showEyes && Boolean(spec.eyeSpot);
+    const hasSparkles = !cleared && Boolean(spec.sparkles && spec.sparkles.length > 0);
+
     const draw = (t: number) => {
       const asset = currentAsset;
       const aspect = asset?.aspect ?? spec.fallbackAspect;
       resizeForAspect(aspect);
+
+      if (!asset) return;
+
+      // Sample discrete twitch bursts strictly for the loose upper elements
+      const partStates = cleared
+        ? []
+        : asset.parts.map((part) => ({
+            part,
+            twitch: sampleTwitchBurst(t, seed, part.spec.phase, alert, rummaging)
+          }));
+      const anyActive = partStates.some((ps) => ps.twitch.intensity > 0.01);
+
+      // Skip full canvas clear, high-quality drawImage & applyCharacterSurfaceFX when pile is motionless
+      if (!anyActive && !hasEyes && !hasSparkles && lastDrawWasStatic) {
+        return;
+      }
+      lastDrawWasStatic = !anyActive && !hasEyes && !hasSparkles;
 
       const W = c.width;
       const H = c.height;
       ctx.clearRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-
-      if (!asset) return;
 
       const drawH = H / (1 + PAD_TOP + PAD_BOT);
       const drawW = drawH * asset.aspect;
@@ -816,15 +836,6 @@ export const PanelSpotSprite: React.FC<{
         Math.max(9, H * 0.068),
         cleared
       );
-
-      // Sample discrete twitch bursts strictly for the loose upper elements
-      const partStates = cleared
-        ? []
-        : asset.parts.map((part) => ({
-            part,
-            twitch: sampleTwitchBurst(t, seed, part.spec.phase, alert, rummaging)
-          }));
-      const anyActive = partStates.some((ps) => ps.twitch.intensity > 0.01);
 
       if (cleared || !anyActive) {
         // Full opacity, full natural color, rock-solid motionless (both while resting AND while exhausted for 1 min!)
@@ -910,7 +921,7 @@ export const PanelSpotSprite: React.FC<{
 
       applyCharacterSurfaceFX(ctx, W, H, {
         theme: surfaceTheme,
-        gameMinutes,
+        gameMinutes: lightingBucket * 15,
         season,
         strength: 0.74,
         floorAO: true
@@ -930,10 +941,11 @@ export const PanelSpotSprite: React.FC<{
       }
       let lastDraw = performance.now();
       draw(lastDraw / 1000);
+      const intervalMs = rummaging || alert ? 40 : 80;
       const loop = (now: number) => {
         if (disposed) return;
         rafId = requestAnimationFrame(loop);
-        if (document.hidden || now - lastDraw < 40) return;
+        if (document.hidden || now - lastDraw < intervalMs) return;
         lastDraw = now;
         draw(now / 1000);
       };
@@ -954,7 +966,7 @@ export const PanelSpotSprite: React.FC<{
       disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [propType, seed, alert, rummaging, cleared, showEyes, surfaceTheme, gameMinutes, season, spec]);
+  }, [propType, seed, alert, rummaging, cleared, showEyes, surfaceTheme, lightingBucket, season, spec]);
 
   return (
     <canvas

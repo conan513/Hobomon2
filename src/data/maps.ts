@@ -116,7 +116,21 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       { direction: 'south', targetZone: 'bathroom', targetX: 10, targetY: 9, label: 'Fürdőszoba' },
       { direction: 'east', targetZone: 'panel', targetX: 2, targetY: 9, label: '4. emelet' }
     ],
-    npcs: []
+    npcs: [
+      {
+        id: 'storage_lomizo_ferko',
+        name: 'Lomizó Ferkó',
+        role: 'Éjjeli kincskereső (18:00–08:00)',
+        x: 13,
+        y: 8.3,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 18, endHour: 8 }],
+        dialogue: [
+          'Ne nézd le a kukamelléki zsákokat — ma találtam egy szinte új retró kazettát!',
+          'Estétől hajnalig átfésülöm a tárolót, aztán megyek aludni.'
+        ]
+      }
+    ]
   },
   bathroom: {
     id: 'bathroom',
@@ -342,6 +356,48 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
           'Reggel óta járkálnak a gyanús alakok a tároló és a trafik között.',
           'Balra a pincei Zugkocsma, jobbra a parkoló és a REpont!'
         ]
+      },
+      {
+        id: 'courtyard_jogger_attila',
+        name: 'Kondis Attila',
+        role: 'Reggeli futó (05:30–10:30)',
+        x: 14,
+        y: 8.6,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 5.5, endHour: 10.5 }],
+        dialogue: [
+          'Húsz perc kardió a panel körül, aztán egy jó kávé!',
+          'Reggel még üres a járda — ilyenkor bukkannak elő a friss csikkseregletek.'
+        ]
+      },
+      {
+        id: 'courtyard_dog_gizi',
+        name: 'Gizi néni & Csipetke',
+        role: 'Kutyasétáltató (09–13, 15–19)',
+        x: 3.4,
+        y: 8.6,
+        spriteVariant: 'villager',
+        activeWindows: [
+          { startHour: 9, endHour: 13 },
+          { startHour: 15, endHour: 19 }
+        ],
+        dialogue: [
+          'Csipetke ma megint megugatta a kukák mögött motozó alakot!',
+          'Ha délelőtt vagy délután erre jársz, mindig tudok egy jó kis panelpletykát.'
+        ]
+      },
+      {
+        id: 'courtyard_night_karcsi',
+        name: 'Éjjeli Karcsi',
+        role: 'Éjszakai kóborló (19:00–05:00)',
+        x: 22.3,
+        y: 8.6,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 19, endHour: 5 }],
+        dialogue: [
+          'A Zugkocsma és a 4-es garázs éjjel kel igazán életre...',
+          'Csak vigyázz a sötétben — esőben duplán csúszik a járdalap!'
+        ]
       }
     ]
   },
@@ -479,6 +535,48 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
         dialogue: [
           'Az új REpont automata 50 Ft-ot ad minden üvegért, dobozért és palackért!',
           'A garázssor végén a 4-es garázs csak éjszaka (22:00–05:00) van nyitva!'
+        ]
+      },
+      {
+        id: 'parking_mechanic_joci',
+        name: 'Bütykölős Joci bá',
+        role: 'Autószerelő (07:00–17:00)',
+        x: 10.6,
+        y: 8.65,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 7, endHour: 17 }],
+        dialogue: [
+          'Ez az ezerkettes Lada több csövimont látott már, mint én!',
+          'Nappal itt szerelek, ha elakadna valami, nyugodtan szólj.'
+        ]
+      },
+      {
+        id: 'parking_taxi_sanyi',
+        name: 'Taxis Sanyi',
+        role: 'Fuvaros (14:00–02:00)',
+        x: 17.8,
+        y: 8.75,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 14, endHour: 2 }],
+        dialogue: [
+          'Délután óta várom a fuvart, de ez a parkoló tele van furcsa arcokkal.',
+          'Éjjel kettő után már csak a garázssor lámpái égnek.'
+        ]
+      },
+      {
+        id: 'lottozo_jolika',
+        name: 'Sorsjegyes Jolika',
+        role: 'Lottózó törzsvendég (08–12, 13–18:30)',
+        x: 22.8,
+        y: 8.8,
+        spriteVariant: 'villager',
+        activeWindows: [
+          { startHour: 8, endHour: 12 },
+          { startHour: 13, endHour: 18.5 }
+        ],
+        dialogue: [
+          'A Trafikból ma biztos kijön a nagy nyeremény, érzem a kaparón!',
+          'Ebédszünetben (12–13) én is hazaugrom, de délután visszajövök.'
         ]
       }
     ]
@@ -649,6 +747,45 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
           { speciesId: 'postagalamb_pali', level: 13 }
         ],
         rewardForint: 1200
+      },
+      {
+        id: 'playground_granny_marika',
+        name: 'Lángosos Marika néni',
+        role: 'Játszótéri lángosos (07:00–14:00)',
+        x: 18.2,
+        y: 8.7,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 7, endHour: 14 }],
+        dialogue: [
+          'Fokhagymás-tejfölös-sajtos még melegen! Reggeltől délutánig itt vagyok.',
+          'Erősödnek a Csövimonok, ha rendesen megreggeliztek!'
+        ]
+      },
+      {
+        id: 'playground_skater_dominik',
+        name: 'Gördeszkás Dominik',
+        role: 'Délutáni deszkás (13:00–21:00)',
+        x: 6.8,
+        y: 8.7,
+        spriteVariant: 'villager',
+        activeWindows: [{ startHour: 13, endHour: 21 }],
+        dialogue: [
+          'Egy korty energiaital, aztán jöhet a kickflip a pad mellett!',
+          'Este kilenc után hazahúzok, mielőtt a nyugdíjasok kiszólnak az ablakból.'
+        ]
+      },
+      {
+        id: 'prof_tibi',
+        name: 'Professzor Tibi bácsi',
+        role: 'Csövimon-kutató (10:00–16:00)',
+        x: 22,
+        y: 8.1,
+        spriteVariant: 'prof',
+        activeWindows: [{ startHour: 10, endHour: 16 }],
+        dialogue: [
+          'Lám csak! A homokozó és a bokrok között különleges áram- és kavicsnyomokat mértem.',
+          'A különböző napszakokban és időjárásban más-más fajok és lakók bukkannak elő!'
+        ]
       }
     ]
   },

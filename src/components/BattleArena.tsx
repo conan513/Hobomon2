@@ -27,12 +27,19 @@ import {
   CsovidexRecord,
   ZoneId
 } from '../types/game';
-import { getBattleBackdrop } from '../utils/hdAssets';
+import { BATTLE_OUTDOOR_LIGHTS, getBattleBackdrop } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
+import { OutdoorTimeOfDayOverlay } from './OutdoorTimeOfDayOverlay';
 import { BaitItemSprite, CreatureSprite } from './PixelSprites';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
-import { DEFAULT_SEASON, SEASONS, SeasonId, START_GAME_MINUTES } from '../utils/timeOfDay';
+import {
+  DEFAULT_SEASON,
+  SeasonId,
+  START_GAME_MINUTES,
+  getOutdoorBackdropFilter,
+  getTimeOfDayLighting
+} from '../utils/timeOfDay';
 import { getMoveWeatherImpact, getWeatherMeta, isOutdoorZone } from '../utils/weather';
 import {
   getMoveFieldEffectImpact,
@@ -42,6 +49,7 @@ import {
 } from '../utils/fieldEffects';
 import { TypeChartView } from './TypeChartView';
 import { WeatherOverlay } from './WeatherOverlay';
+import { RainGroundOverlay } from './RainGroundOverlay';
 
 interface BattleArenaProps {
   battle: BattleContext;
@@ -766,39 +774,120 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const captureItems = Object.values(ITEMS).filter((i) => i.category === 'capture');
   const healItems = Object.values(ITEMS).filter((i) => i.category === 'heal');
 
+  const isOutdoorBattle = zoneId ? isOutdoorZone(zoneId) : ambientTheme !== 'panel';
+  const battleTod = getTimeOfDayLighting(gameMinutes, season);
+  const outdoorBackdropFilter = isOutdoorBattle
+    ? getOutdoorBackdropFilter(battleTod)
+    : undefined;
+  const effectiveLightingTheme =
+    isOutdoorBattle && ambientTheme === 'panel' ? 'urban' : ambientTheme;
+  const battleDynamicLights =
+    isOutdoorBattle && zoneId && BATTLE_OUTDOOR_LIGHTS[zoneId] && battleTod.outdoorLampFactor > 0.02
+      ? BATTLE_OUTDOOR_LIGHTS[zoneId]!.map((l) => ({
+          ...l,
+          intensity: l.intensity * battleTod.outdoorLampFactor
+        }))
+      : [];
+  const hasCustomBattleLamps = Boolean(isOutdoorBattle && zoneId && BATTLE_OUTDOOR_LIGHTS[zoneId]);
+
   return (
     <div className="w-full flex flex-col border border-slate-700/85 bg-[#0d131d] shadow-2xl overflow-hidden">
       {/* Full-Viewport HD-2D Illuminated Battle Stage */}
       <div className="relative w-full h-[calc(100vh-248px)] min-h-[380px] max-h-[700px] overflow-hidden select-none bg-[#121826]">
-        {/* High-Resolution Generated HD-2D Pixel-Art Arena Backdrop */}
+        {/* High-Resolution Generated HD-2D Seasonal Battle Backdrop */}
         {!bgFailed && (
           <img
-            src={getBattleBackdrop(zoneId, ambientTheme)}
+            src={getBattleBackdrop(zoneId, ambientTheme, season)}
             alt="HD-2D harci helyszín"
             referrerPolicy="no-referrer"
             onError={() => setBgFailed(true)}
-            style={
-              (zoneId ? isOutdoorZone(zoneId) : ambientTheme !== 'panel')
-                ? { filter: SEASONS[season].outdoorCssFilter }
-                : undefined
-            }
-            className="absolute inset-0 w-full h-full object-cover object-bottom pixelated brightness-[0.94] contrast-[1.05]"
+            style={outdoorBackdropFilter ? { filter: outdoorBackdropFilter } : undefined}
+            className={`absolute inset-0 w-full h-full object-cover object-bottom pixelated ${
+              !isOutdoorBattle ? 'brightness-[0.94] contrast-[1.05]' : ''
+            }`}
           />
         )}
 
+        {/* Open-world twilight/night tint wash & GPU-composited daylight grading for outdoor arenas */}
+        {isOutdoorBattle && (
+          <>
+            <AtmosphericLightingCanvas
+              theme={effectiveLightingTheme}
+              gameMinutes={gameMinutes}
+              season={season}
+              weatherId={simSnap.weather}
+              layer="backdrop"
+              zIndexOverride={2}
+              className="absolute inset-0 w-full h-full"
+            />
+            <OutdoorTimeOfDayOverlay
+              gameMinutes={gameMinutes}
+              season={season}
+              weatherId={simSnap.weather}
+              mode="grade"
+              className="z-[3]"
+            />
+          </>
+        )}
+
         {/* Depth-of-field subtle atmospheric horizon scrim */}
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/55 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/15 via-transparent to-slate-950/50 pointer-events-none z-[4]" />
+
+        {/* Wet ground, puddles & raindrop ripple impacts strictly behind battlers */}
+        {isOutdoorBattle && (
+          <RainGroundOverlay
+            zoneId={zoneId}
+            weatherId={simSnap.weather}
+            gameMinutes={gameMinutes}
+            season={season}
+            className="absolute inset-0 w-full h-full z-[4]"
+          />
+        )}
 
         {/* Real-Time Volumetric Lighting, Particles & Attack Shockwave VFX */}
         <AtmosphericLightingCanvas
-          theme={ambientTheme}
+          theme={effectiveLightingTheme}
           gameMinutes={gameMinutes}
           season={season}
+          weatherId={simSnap.weather}
           playerTargetRef={playerBattleRef}
           npcTargetsRef={enemyBattleTargetsRef}
+          dynamicLights={battleDynamicLights}
+          disableDefaultLamps={hasCustomBattleLamps}
           burstTrigger={burstTrigger}
           className="absolute inset-0 w-full h-full z-20"
         />
+
+        {/* Open-world GI color/bounce & viewport-anchored off-screen circular sun above sprites, below HUD */}
+        {isOutdoorBattle && (
+          <>
+            <AtmosphericLightingCanvas
+              theme={effectiveLightingTheme}
+              gameMinutes={gameMinutes}
+              season={season}
+              weatherId={simSnap.weather}
+              layer="gi_color"
+              zIndexOverride={17}
+              className="absolute inset-0 w-full h-full"
+            />
+            <AtmosphericLightingCanvas
+              theme={effectiveLightingTheme}
+              gameMinutes={gameMinutes}
+              season={season}
+              weatherId={simSnap.weather}
+              layer="gi_bounce"
+              zIndexOverride={18}
+              className="absolute inset-0 w-full h-full"
+            />
+            <OutdoorTimeOfDayOverlay
+              gameMinutes={gameMinutes}
+              season={season}
+              weatherId={simSnap.weather}
+              mode="sun"
+              className="z-[19]"
+            />
+          </>
+        )}
 
         {/* Live Gen 9 Weather Visual Layer */}
         <WeatherOverlay

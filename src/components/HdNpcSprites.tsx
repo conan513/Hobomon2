@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { MapNpc } from '../types/game';
+import { MapNpc, PlayerAppearance } from '../types/game';
 import { getNpcAppearance } from '../utils/npcAppearances';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { computeNpcAnimState, draw16BitNpcFrame } from './cast16BitSprites';
@@ -17,7 +17,26 @@ import {
 } from '../utils/characterSurfaceFX';
 import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
 
-export const HdNpcSprite: React.FC<{
+export const HdNpcSprite = React.memo(function HdNpcSprite({
+  variant,
+  npcId,
+  facing = 'left',
+  dir,
+  isMoving = false,
+  fullHeight = false,
+  size = 128,
+  disableDropShadow = false,
+  npcTileX,
+  npcTileY,
+  playerPosRef,
+  trackPlayer = true,
+  rimTheme = 'panel',
+  gameMinutes = START_GAME_MINUTES,
+  season = DEFAULT_SEASON,
+  applyWorldLighting = true,
+  posture,
+  appearanceOverride
+}: {
   variant: MapNpc['spriteVariant'];
   npcId?: string;
   facing?: 'left' | 'right';
@@ -35,42 +54,29 @@ export const HdNpcSprite: React.FC<{
   season?: SeasonId;
   applyWorldLighting?: boolean;
   posture?: 'standing' | 'seated';
-}> = ({
-  variant,
-  npcId,
-  facing = 'left',
-  dir,
-  isMoving = false,
-  fullHeight = false,
-  size = 128,
-  disableDropShadow = false,
-  npcTileX,
-  npcTileY,
-  playerPosRef,
-  trackPlayer = true,
-  rimTheme = 'panel',
-  gameMinutes = START_GAME_MINUTES,
-  season = DEFAULT_SEASON,
-  applyWorldLighting = true,
-  posture
-}) => {
+  appearanceOverride?: PlayerAppearance;
+}) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const poseRevRef = useRef<number>(0);
-  const isCartoonNpc = isCartoonNpcId(npcId);
+  const isCartoonNpc = !appearanceOverride && isCartoonNpcId(npcId);
   const isHumanoid =
-    !isCartoonNpc &&
-    (variant === 'prof' ||
-      variant === 'inspector' ||
-      variant === 'shopkeeper' ||
-      variant === 'villager');
+    Boolean(appearanceOverride) ||
+    (!isCartoonNpc &&
+      (variant === 'prof' ||
+        variant === 'inspector' ||
+        variant === 'shopkeeper' ||
+        variant === 'villager'));
   const isHighRes = isCartoonNpc || isHumanoid;
 
   const appearance = useMemo(
-    () => (isHumanoid ? getNpcAppearance(variant, npcId) : null),
-    [isHumanoid, variant, npcId]
+    () => (appearanceOverride ? appearanceOverride : isHumanoid ? getNpcAppearance(variant, npcId) : null),
+    [appearanceOverride, isHumanoid, variant, npcId]
   );
 
   const resolvedDir: HeroDir8 = dir ?? (facing === 'right' ? 'east' : 'west');
+  const lightingBucket = Math.floor((((gameMinutes % 1440) + 1440) % 1440) / 15);
+  const gameMinutesRef = useRef<number>(gameMinutes);
+  gameMinutesRef.current = gameMinutes;
 
   useEffect(() => {
     const c = ref.current;
@@ -99,14 +105,14 @@ export const HdNpcSprite: React.FC<{
         };
       };
 
-      const lightingOpts = { applyWorldLighting, rimTheme, gameMinutes, season };
       const drawCartoon = (t: number) => {
         if (cancelled) return;
+        const lightingOpts = { applyWorldLighting, rimTheme, gameMinutes: gameMinutesRef.current, season };
         const ok = renderCartoonNpc(ctx, npcId, facing, t, disableDropShadow, getLookDelta(), lightingOpts, isMoving, posture);
         if (ok) {
           const look = getLookDelta();
           const lookKey = look ? `${Math.round(look.dx * 2)}_${Math.round(look.dy * 2)}` : 'n';
-          const bucket = Math.floor(t * (isMoving ? 16 : 4));
+          const bucket = Math.floor(t * (isMoving ? 10 : 3));
           setSpritePoseKey(c, `cartoon|${npcId}|${facing}|${posture ?? ''}|${isMoving ? 'm' : 'i'}|${lookKey}|${bucket}`);
         } else {
           loadCartoonNpc(npcId).then(() => {
@@ -118,7 +124,7 @@ export const HdNpcSprite: React.FC<{
                 performance.now() / 1000,
                 disableDropShadow,
                 getLookDelta(),
-                lightingOpts,
+                { applyWorldLighting, rimTheme, gameMinutes: gameMinutesRef.current, season },
                 isMoving,
                 posture
               );
@@ -138,7 +144,7 @@ export const HdNpcSprite: React.FC<{
         };
       }
 
-      const intervalMs = isMoving ? 25 : 66; // ~40fps moving, ~15fps idle
+      const intervalMs = isMoving ? 33 : 90; // ~30fps moving, ~11fps idle
       const renderLoop = (now: number) => {
         if (!document.hidden && now - lastDraw >= intervalMs) {
           lastDraw = now;
@@ -213,13 +219,13 @@ export const HdNpcSprite: React.FC<{
             {
               applyWorldLighting,
               rimTheme,
-              gameMinutes,
+              gameMinutes: gameMinutesRef.current,
               season
             }
           );
         }
         if (drawn) {
-          const bucket = Math.floor(animT * (moveActive ? 16 : 5));
+          const bucket = Math.floor(animT * (moveActive ? 10 : 3));
           setSpritePoseKey(c, `hdnpc|${npcId ?? variant}|${resolvedDir}|${moveActive ? 'm' : 'i'}|${bucket}`);
         }
       };
@@ -233,7 +239,7 @@ export const HdNpcSprite: React.FC<{
         return () => unsubscribe();
       }
 
-      const intervalMs = isMoving ? 25 : 66;
+      const intervalMs = isMoving ? 33 : 90;
       let lastDraw = performance.now();
       drawHumanoid(lastDraw / 1000);
       const renderLoop = (now: number) => {
@@ -305,7 +311,7 @@ export const HdNpcSprite: React.FC<{
 
     let rafId = 0;
     let lastDraw = performance.now();
-    const intervalMs = isMoving ? 33 : 66;
+    const intervalMs = isMoving ? 33 : 90;
     drawFrame(lastDraw / 1000);
     const render = (now: number) => {
       if (!document.hidden && now - lastDraw >= intervalMs) {
@@ -316,7 +322,7 @@ export const HdNpcSprite: React.FC<{
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, isCartoonNpc, appearance, disableDropShadow, npcTileX, npcTileY, playerPosRef, trackPlayer, rimTheme, gameMinutes, season, applyWorldLighting]);
+  }, [variant, npcId, facing, resolvedDir, isMoving, isHumanoid, isCartoonNpc, appearance, disableDropShadow, npcTileX, npcTileY, playerPosRef, trackPlayer, rimTheme, lightingBucket, season, applyWorldLighting]);
 
   const canvasRes = isHighRes ? (fullHeight ? 384 : 256) : 128;
 
@@ -332,4 +338,4 @@ export const HdNpcSprite: React.FC<{
       aria-hidden="true"
     />
   );
-};
+});

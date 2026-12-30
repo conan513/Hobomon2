@@ -15,9 +15,10 @@ import {
   TimeBucket,
   rollNpcDroppedLoot
 } from '../data/worldEncounters';
-import { DroppedGroundPile, ZoneId } from '../types/game';
+import { DroppedGroundPile, PlayerAppearance, ZoneId } from '../types/game';
 import { ZONE_CHARACTER_SCALE, getDepthScale } from '../utils/depthPerspective';
 import { LootContainerEntryInput } from '../utils/inventoryTetris';
+import { getUniqueNpcAppearance } from '../utils/npcAppearances';
 import { SeasonId } from '../utils/timeOfDay';
 import { HdNpcSprite } from './HdNpcSprites';
 import { TypewriterText } from './ThoughtBubble';
@@ -34,6 +35,8 @@ interface AmbientVignetteLayerProps {
   onNpcScavengePile: (pileId: string, maxItems: number) => number;
   /** Pause spawning/advancing while player is in battle or modal dialogue. */
   paused?: boolean;
+  /** Appearances of static NPCs present in the zone so walkers never look like their twins. */
+  staticNpcAppearances?: PlayerAppearance[];
 }
 
 type NpcRole = 'litterer' | 'scavenger';
@@ -47,6 +50,7 @@ interface Point2D {
 interface ActiveActorState {
   id: string;
   def: VignetteActorDef;
+  appearance: PlayerAppearance;
   x: number;
   y: number;
   facing: 'left' | 'right';
@@ -69,9 +73,18 @@ interface ActiveRun {
   didDropLoot: boolean;
   shouldDropLoot: boolean;
   speed: number;
+  spawnedAt: number;
+  lastProgressAt: number;
+  lastPosX: number;
+  lastPosY: number;
+  lastFacingFlipAt: number;
 }
 
 const MAX_CONCURRENT_RUNS = 2;
+const MAX_CONCURRENT_ACTORS = 3;
+const MAX_RUN_LIFETIME_MS = 45000;
+const STUCK_PROGRESS_TIMEOUT_MS = 6500;
+const STUCK_EXIT_TIMEOUT_MS = 16000;
 const MAX_PILES_FOR_NEW_DROP = 7;
 
 const ROLE_CONFIG: Record<TimeBucket, { scavengerChance: number; dropChance: number }> = {
@@ -206,11 +219,14 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   isWalkablePoint,
   onNpcDropLoot,
   onNpcScavengePile,
-  paused = false
+  paused = false,
+  staticNpcAppearances = []
 }) => {
   const [runs, setRuns] = useState<ActiveRun[]>([]);
   const runsRef = useRef<ActiveRun[]>([]);
   const recentIdsRef = useRef<string[]>([]);
+  const recentAppearancesRef = useRef<PlayerAppearance[]>([]);
+  const staticAppearancesRef = useRef<PlayerAppearance[]>(staticNpcAppearances);
   const runCounterRef = useRef<number>(1);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
@@ -218,6 +234,9 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   const actorTimersRef = useRef<Map<number, number>>(new Map());
   const pausedRef = useRef<boolean>(paused);
   const pilesRef = useRef<DroppedGroundPile[]>(droppedPiles);
+  const timeBucketRef = useRef<TimeBucket>(timeBucket);
+  const seasonRef = useRef<SeasonId>(season);
+  const eventIdRef = useRef<DistrictEventId>(eventId);
   const walkableRef = useRef(isWalkablePoint);
   const dropCbRef = useRef(onNpcDropLoot);
   const scavengeCbRef = useRef(onNpcScavengePile);
@@ -226,23 +245,31 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   runsRef.current = runs;
   pausedRef.current = paused;
   pilesRef.current = droppedPiles;
+  staticAppearancesRef.current = staticNpcAppearances;
+  timeBucketRef.current = timeBucket;
+  seasonRef.current = season;
+  eventIdRef.current = eventId;
   walkableRef.current = isWalkablePoint;
   dropCbRef.current = onNpcDropLoot;
   scavengeCbRef.current = onNpcScavengePile;
 
   const isSupported = NPC_LOOT_ZONES.has(zoneId);
 
-  const clearAllTimers = () => {
+  const clearSpawnAndActionTimers = () => {
     if (spawnTimerRef.current !== null) {
       window.clearTimeout(spawnTimerRef.current);
       spawnTimerRef.current = null;
     }
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
     actorTimersRef.current.forEach((id) => window.clearTimeout(id));
     actorTimersRef.current.clear();
+  };
+
+  const clearActorTimer = (runKey: number) => {
+    const prev = actorTimersRef.current.get(runKey);
+    if (prev !== undefined) {
+      window.clearTimeout(prev);
+      actorTimersRef.current.delete(runKey);
+    }
   };
 
   const applyActorDomTransform = (actorKey: string, x: number, y: number) => {
@@ -258,24 +285,54 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
   };
 
   const scheduleActionTimer = (runKey: number, fn: () => void, ms: number) => {
-    const prev = actorTimersRef.current.get(runKey);
-    if (prev !== undefined) window.clearTimeout(prev);
+    clearActorTimer(runKey);
     const id = window.setTimeout(() => {
       actorTimersRef.current.delete(runKey);
+      if (pausedRef.current || document.hidden) {
+        // Defer cleanly while paused instead of advancing or stranding the NPC
+        scheduleActionTimer(runKey, fn, 450);
+        return;
+      }
       fn();
     }, ms);
     actorTimersRef.current.set(runKey, id);
   };
 
+  const countActiveActors = (list: ActiveRun[]) =>
+    list.reduce((sum, r) => sum + r.actors.length, 0);
+
   const startNextRun = () => {
     if (!isSupported) return;
-    if (pausedRef.current) return;
-    if (runsRef.current.length >= MAX_CONCURRENT_RUNS) return;
+    if (pausedRef.current || document.hidden) return;
+
+    const currentRuns = runsRef.current;
+    const activeActors = countActiveActors(currentRuns);
+
+    // If over budget, gracefully send ONLY the single oldest active NPC to exit instead of wiping all
+    if (currentRuns.length > MAX_CONCURRENT_RUNS || activeActors > MAX_CONCURRENT_ACTORS) {
+      const oldestActive = currentRuns
+        .filter((r) => r.phase !== 'walking_exit')
+        .sort((a, b) => a.spawnedAt - b.spawnedAt)[0];
+      if (oldestActive) {
+        clearActorTimer(oldestActive.runKey);
+        beginExiting(oldestActive.runKey);
+      }
+      return;
+    }
+
+    if (currentRuns.length >= MAX_CONCURRENT_RUNS || activeActors >= MAX_CONCURRENT_ACTORS) {
+      return;
+    }
+
+    const curBucket = timeBucketRef.current;
+    const curSeason = seasonRef.current;
+    const curEventId = eventIdRef.current;
+    const nowMs = performance.now();
 
     const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0);
-    const cfg = ROLE_CONFIG[timeBucket];
+    const cfg = ROLE_CONFIG[curBucket];
     const claimedPileIds = new Set(
-      runsRef.current.map((r) => r.targetPileId).filter((v): v is string => Boolean(v))
+      currentRuns.map((r) => r.targetPileId).filter((v): v is string => Boolean(v))
     );
     const freePiles = zonePiles.filter((p) => !claimedPileIds.has(p.id));
 
@@ -307,6 +364,15 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         : pickReachablePoint(zoneId, gridW, walkableRef.current);
       const waypoints = buildPathTo(zoneId, entry, rawTarget, walkableRef.current);
 
+      const avoidList: PlayerAppearance[] = [
+        ...staticAppearancesRef.current,
+        ...currentRuns.flatMap((r) => r.actors.map((a) => a.appearance)),
+        ...recentAppearancesRef.current
+      ];
+      const uniqueSeed = `${zoneId}_${runKey}_${Math.floor(Math.random() * 100000)}`;
+      const uniqueAppearance = getUniqueNpcAppearance(scavDef.variant, uniqueSeed, avoidList);
+      recentAppearancesRef.current = [uniqueAppearance, ...recentAppearancesRef.current].slice(0, 6);
+
       const newRun: ActiveRun = {
         runKey,
         role: 'scavenger',
@@ -317,6 +383,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
           {
             id: `${scavDef.id}_${runKey}`,
             def: scavDef,
+            appearance: uniqueAppearance,
             x: entry.x,
             y: entry.y,
             facing: fromSide === 'left' ? 'right' : 'left'
@@ -328,10 +395,15 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         waypoints,
         targetPileId: targetPile ? targetPile.id : null,
         pilesCleaned: 0,
-        maxPilesToClean: timeBucket === 'ejjel' ? 3 : 2,
+        maxPilesToClean: curBucket === 'ejjel' ? 3 : 2,
         didDropLoot: false,
         shouldDropLoot: false,
-        speed: timeBucket === 'ejjel' ? 2.25 : 2.05
+        speed: curBucket === 'ejjel' ? 2.25 : 2.05,
+        spawnedAt: nowMs,
+        lastProgressAt: nowMs,
+        lastPosX: entry.x,
+        lastPosY: entry.y,
+        lastFacingFlipAt: 0
       };
 
       setRuns((prev) => [...prev, newRun]);
@@ -339,10 +411,13 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
     }
 
     // Litterer / everyday wandering NPC vignette
-    const script = pickAmbientVignette(zoneId, timeBucket, season, eventId, recentIdsRef.current);
-    const actorDefs: VignetteActorDef[] = script
+    const script = pickAmbientVignette(zoneId, curBucket, curSeason, curEventId, recentIdsRef.current);
+    const rawActorDefs: VignetteActorDef[] = script
       ? script.actors
       : [{ id: `walker_${runKey}`, label: 'Járókelő', variant: 'villager' }];
+    // Avoid exceeding MAX_CONCURRENT_ACTORS: trim a duo script to its lead when someone is already walking
+    const actorDefs =
+      activeActors + rawActorDefs.length > MAX_CONCURRENT_ACTORS ? rawActorDefs.slice(0, 1) : rawActorDefs;
     if (script) {
       recentIdsRef.current = [script.id, ...recentIdsRef.current.slice(0, 6)];
     }
@@ -353,13 +428,26 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
     const stopPoint = pickReachablePoint(zoneId, gridW, walkableRef.current);
     const waypoints = buildPathTo(zoneId, entry, stopPoint, walkableRef.current);
 
-    const actors: ActiveActorState[] = actorDefs.map((def, idx) => ({
-      id: `${def.id}_${runKey}`,
-      def,
-      x: isDuo && idx === 1 ? entry.x + (fromSide === 'left' ? -1.25 : 1.25) : entry.x,
-      y: entry.y,
-      facing: fromSide === 'left' ? 'right' : 'left'
-    }));
+    const avoidList: PlayerAppearance[] = [
+      ...staticAppearancesRef.current,
+      ...currentRuns.flatMap((r) => r.actors.map((a) => a.appearance)),
+      ...recentAppearancesRef.current
+    ];
+    const generatedAppearances: PlayerAppearance[] = [];
+    const actors: ActiveActorState[] = actorDefs.map((def, idx) => {
+      const uniqueSeed = `${zoneId}_${runKey}_${idx}_${Math.floor(Math.random() * 100000)}`;
+      const app = getUniqueNpcAppearance(def.variant, uniqueSeed, [...avoidList, ...generatedAppearances]);
+      generatedAppearances.push(app);
+      return {
+        id: `${def.id}_${runKey}_${idx}`,
+        def,
+        appearance: app,
+        x: isDuo && idx === 1 ? entry.x + (fromSide === 'left' ? -1.25 : 1.25) : entry.x,
+        y: entry.y,
+        facing: fromSide === 'left' ? 'right' : 'left'
+      };
+    });
+    recentAppearancesRef.current = [...generatedAppearances, ...recentAppearancesRef.current].slice(0, 6);
 
     const newRun: ActiveRun = {
       runKey,
@@ -368,7 +456,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       fromSide,
       exitSide,
       actors,
-      lines: script ? script.lines : [],
+      lines: script ? script.lines.filter((l) => l.actorIdx < actorDefs.length) : [],
       lineIdx: -1,
       bubbleOverride: null,
       waypoints,
@@ -377,16 +465,23 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       maxPilesToClean: 0,
       didDropLoot: false,
       shouldDropLoot,
-      speed: 1.95 + Math.random() * 0.35
+      speed: 1.95 + Math.random() * 0.35,
+      spawnedAt: nowMs,
+      lastProgressAt: nowMs,
+      lastPosX: entry.x,
+      lastPosY: entry.y,
+      lastFacingFlipAt: 0
     };
 
     setRuns((prev) => [...prev, newRun]);
   };
 
   const beginExiting = (runKey: number) => {
+    clearActorTimer(runKey);
+    const nowMs = performance.now();
     setRuns((prev) =>
       prev.map((r) => {
-        if (r.runKey !== runKey) return r;
+        if (r.runKey !== runKey || r.phase === 'walking_exit') return r;
         const lead = r.actors[0];
         const exitPt = getEntryPoint(zoneId, gridW, r.exitSide);
         return {
@@ -395,6 +490,9 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
           lineIdx: -1,
           bubbleOverride: null,
           targetPileId: null,
+          lastProgressAt: nowMs,
+          lastPosX: lead.x,
+          lastPosY: lead.y,
           waypoints: buildPathTo(zoneId, { x: lead.x, y: lead.y }, exitPt, walkableRef.current)
         };
       })
@@ -421,7 +519,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0);
       if (zonePiles.length < MAX_PILES_FOR_NEW_DROP) {
         const lead = cur.actors[0];
-        const entries = rollNpcDroppedLoot(timeBucket, eventId);
+        const entries = rollNpcDroppedLoot(timeBucketRef.current, eventIdRef.current);
         if (entries.length > 0) {
           dropCbRef.current(lead.x, lead.y, entries);
           const line = pickRandom(LITTER_DROP_LINES);
@@ -463,7 +561,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
           () => {
             const latest = runsRef.current.find((r) => r.runKey === runKey);
             if (!latest) return;
-            const takeCount = timeBucket === 'ejjel' ? 3 : 2;
+            const takeCount = timeBucketRef.current === 'ejjel' ? 3 : 2;
             const took = scavengeCbRef.current(pile.id, takeCount);
             const cleanedNow = latest.pilesCleaned + (took > 0 ? 1 : 0);
 
@@ -543,9 +641,9 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
     scheduleActionTimer(runKey, () => advanceLittererStop(runKey), 120);
   };
 
-  // Reset cleanly on zone change
+  // Reset ONLY on real zone change — never wipe all walking NPCs on timeBucket/season/eventId changes!
   useEffect(() => {
-    clearAllTimers();
+    clearSpawnAndActionTimers();
     setRuns([]);
     if (!isSupported) return;
 
@@ -553,27 +651,28 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       spawnTimerRef.current = window.setTimeout(() => {
         spawnTimerRef.current = null;
         startNextRun();
+        const curBucket = timeBucketRef.current;
         const zonePiles = pilesRef.current.filter((p) => p.zoneId === zoneId && p.items.length > 0).length;
         const baseDelay =
-          timeBucket === 'ejjel'
+          curBucket === 'ejjel'
             ? zonePiles > 0
-              ? 3600 + Math.floor(Math.random() * 2600)
-              : 6500 + Math.floor(Math.random() * 4500)
-            : timeBucket === 'nappal'
-            ? 4600 + Math.floor(Math.random() * 3400)
-            : 5400 + Math.floor(Math.random() * 3800);
+              ? 6500 + Math.floor(Math.random() * 3500)
+              : 9500 + Math.floor(Math.random() * 4500)
+            : curBucket === 'nappal'
+            ? 8000 + Math.floor(Math.random() * 4200)
+            : 8800 + Math.floor(Math.random() * 4400);
         scheduleSpawn(baseDelay);
       }, delayMs);
     };
 
-    scheduleSpawn(1800 + Math.floor(Math.random() * 1400));
+    scheduleSpawn(2200 + Math.floor(Math.random() * 1800));
 
     return () => {
-      clearAllTimers();
+      clearSpawnAndActionTimers();
     };
-  }, [zoneId, gridW, timeBucket, season, eventId, isSupported]);
+  }, [zoneId, gridW, isSupported]);
 
-  // Smooth 60fps 2D waypoint movement driving DOM refs directly
+  // Smooth 60fps 2D waypoint movement driving DOM refs directly (isolated rafRef, per-run watchdogs)
   useEffect(() => {
     if (!isSupported) return;
     lastTimeRef.current = performance.now();
@@ -585,12 +684,35 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
       if (!document.hidden && !pausedRef.current && runsRef.current.length > 0) {
         const finishedExitKeys: number[] = [];
         const arrivedKeys: number[] = [];
-        let anyFacingFlip = false;
+        const forceExitKeys: number[] = [];
+        const flippedRunKeys = new Set<number>();
 
         for (const run of runsRef.current) {
-          if (run.phase !== 'walking_to_target' && run.phase !== 'walking_exit') continue;
-          const target = run.waypoints[0];
           const lead = run.actors[0];
+          if (!lead) {
+            finishedExitKeys.push(run.runKey);
+            continue;
+          }
+
+          // Continuous per-NPC lifetime & stuck watchdogs (retire ONE NPC at a time, never wipe all)
+          if (run.phase !== 'walking_exit' && now - run.spawnedAt > MAX_RUN_LIFETIME_MS) {
+            forceExitKeys.push(run.runKey);
+            continue;
+          }
+
+          if (run.phase !== 'walking_to_target' && run.phase !== 'walking_exit') continue;
+
+          if (Math.hypot(lead.x - run.lastPosX, lead.y - run.lastPosY) > 0.05) {
+            run.lastPosX = lead.x;
+            run.lastPosY = lead.y;
+            run.lastProgressAt = now;
+          } else if (now - run.lastProgressAt > (run.phase === 'walking_exit' ? STUCK_EXIT_TIMEOUT_MS : STUCK_PROGRESS_TIMEOUT_MS)) {
+            if (run.phase === 'walking_exit') finishedExitKeys.push(run.runKey);
+            else forceExitKeys.push(run.runKey);
+            continue;
+          }
+
+          const target = run.waypoints[0];
           if (!target) {
             if (run.phase === 'walking_exit') finishedExitKeys.push(run.runKey);
             else arrivedKeys.push(run.runKey);
@@ -614,9 +736,15 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
             nextY = lead.y + (dy / dist) * step;
           }
 
-          const newFacing: 'left' | 'right' =
-            Math.abs(dx) > 0.04 ? (dx >= 0 ? 'right' : 'left') : lead.facing;
-          if (lead.facing !== newFacing) anyFacingFlip = true;
+          let newFacing: 'left' | 'right' = lead.facing;
+          if (Math.abs(dx) > 0.12 && now - run.lastFacingFlipAt > 260) {
+            const desired: 'left' | 'right' = dx >= 0 ? 'right' : 'left';
+            if (desired !== lead.facing) {
+              newFacing = desired;
+              run.lastFacingFlipAt = now;
+              flippedRunKeys.add(run.runKey);
+            }
+          }
 
           lead.x = nextX;
           lead.y = nextY;
@@ -644,14 +772,20 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         }
 
         if (finishedExitKeys.length > 0) {
+          for (const fk of finishedExitKeys) clearActorTimer(fk);
           setRuns((prev) => prev.filter((r) => !finishedExitKeys.includes(r.runKey)));
-        } else if (anyFacingFlip) {
+        } else if (flippedRunKeys.size > 0) {
+          // Only clone the specific run(s) whose facing changed so other NPCs don't re-render
           setRuns((prev) =>
-            prev.map((r) => ({
-              ...r,
-              actors: r.actors.map((a) => ({ ...a }))
-            }))
+            prev.map((r) =>
+              flippedRunKeys.has(r.runKey)
+                ? { ...r, actors: r.actors.map((a) => ({ ...a })) }
+                : r
+            )
           );
+        }
+        for (const rk of forceExitKeys) {
+          beginExiting(rk);
         }
         for (const rk of arrivedKeys) {
           handleArrivalAtTarget(rk);
@@ -668,7 +802,7 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
         rafRef.current = null;
       }
     };
-  }, [zoneId, gridW, isSupported, timeBucket, eventId]);
+  }, [zoneId, gridW, isSupported]);
 
   if (!isSupported || runs.length === 0) return null;
 
@@ -768,7 +902,8 @@ export const AmbientVignetteLayer: React.FC<AmbientVignetteLayerProps> = ({
 
               <HdNpcSprite
                 variant={actor.def.variant}
-                npcId={actor.def.id}
+                npcId={actor.id}
+                appearanceOverride={actor.appearance}
                 facing={actor.facing}
                 dir={actor.facing === 'right' ? 'east' : 'west'}
                 isMoving={isWalking}

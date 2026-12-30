@@ -1015,6 +1015,8 @@ export function App() {
   // Debounced auto-save so walking/clock ticks never stall the main thread with sync JSON.stringify + localStorage writes
   const pendingSaveRef = useRef<SavedGameData | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const gameMinutesRef = useRef<number>(gameMinutes);
+  gameMinutesRef.current = gameMinutes;
 
   const flushSaveNow = () => {
     if (saveTimerRef.current !== null) {
@@ -1024,6 +1026,7 @@ export function App() {
     const pending = pendingSaveRef.current;
     if (!pending) return;
     pendingSaveRef.current = null;
+    pending.gameMinutes = gameMinutesRef.current;
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(pending));
     } catch {
@@ -1044,6 +1047,15 @@ export function App() {
       flushSaveNow();
     };
   }, []);
+
+  // Keep a calm 20s background snapshot for pure clock progression without stalling every 2.5s tick
+  useEffect(() => {
+    if (screenMode !== 'game' || party.length === 0) return;
+    const id = window.setInterval(() => {
+      if (pendingSaveRef.current) flushSaveNow();
+    }, 20000);
+    return () => window.clearInterval(id);
+  }, [screenMode, party.length]);
 
   useEffect(() => {
     if (party.length === 0) return;
@@ -1068,7 +1080,7 @@ export function App() {
       playerBackstory,
       lastCheckpoint,
       elevatorFloor,
-      gameMinutes,
+      gameMinutes: gameMinutesRef.current,
       gameDay,
       knockedOutBeggars,
       season,
@@ -1109,7 +1121,6 @@ export function App() {
     playerBackstory,
     lastCheckpoint,
     elevatorFloor,
-    gameMinutes,
     gameDay,
     knockedOutBeggars,
     season,

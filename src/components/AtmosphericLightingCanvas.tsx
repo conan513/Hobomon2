@@ -14,6 +14,7 @@ import {
   getTimeOfDayLighting,
   rgbCss
 } from '../utils/timeOfDay';
+import { getWeatherCelestialLightScale, normalizeWeatherId } from '../utils/weather';
 import { MAP_REF_H, MAP_REF_W, WORLD_OCCLUDERS } from '../utils/worldOccluders';
 
 type LayerMode = 'gi_color' | 'gi_bounce' | 'backdrop' | 'beams_back' | 'foreground' | 'beams' | 'both';
@@ -55,10 +56,13 @@ interface AtmosphericLightingCanvasProps {
   zoneId?: ZoneId;
   gameMinutes?: number;
   season?: SeasonId;
+  weatherId?: string | null;
   playerLightPct?: { x: number; y: number } | null;
   playerTargetRef?: React.RefObject<HTMLElement | null>;
   npcTargetsRef?: React.RefObject<Record<string, HTMLElement | null>>;
-  dynamicLights?: { xPct: number; yPct: number; radius: number; color: string; intensity: number }[];
+  dynamicLights?: { xPct: number; yPct: number; radius: number; color: string; intensity: number; scaleY?: number }[];
+  disableDefaultLamps?: boolean;
+  zIndexOverride?: number;
   burstTrigger?: { id: number; xPct: number; yPct: number; color: string } | null;
   layer?: LayerMode;
   className?: string;
@@ -99,6 +103,7 @@ interface RegisteredRenderer {
     npcMap: Record<string, HTMLElement | null> | null;
   };
   getTime: () => { minutes: number; season: SeasonId };
+  getWeather: () => string | null | undefined;
   render: (now: number, shared: SharedFrameCtx | null) => void;
 }
 
@@ -145,8 +150,8 @@ const activeRenderers = new Set<RegisteredRenderer>();
 
 let lastLightingFlushNow = -9999;
 let sharedRafId = 0;
-const IDLE_FRAME_INTERVAL_MS = 33; // ~30fps shared ambient & shadow sync when standing still
-const MIN_MOVE_FLUSH_INTERVAL_MS = 20; // ~50fps smooth shadow tracking while walking
+const IDLE_FRAME_INTERVAL_MS = 50; // ~20fps shared ambient & shadow sync when standing still
+const MIN_MOVE_FLUSH_INTERVAL_MS = 25; // ~40fps smooth shadow tracking while walking
 
 function tickSharedLighting(now: number): void {
   if (activeRenderers.size === 0) {
@@ -538,16 +543,28 @@ function measureEntityOccluders(
   return out;
 }
 
-function computeGiPalette(tod: TimeOfDayLighting) {
-  const baseGi = mixRgb(tod.beamColor, tod.extSkyBottom, 0.36);
+function computeGiPalette(tod: TimeOfDayLighting, weatherId?: string | null) {
+  const cScale = getWeatherCelestialLightScale(weatherId);
+  const wNorm = normalizeWeatherId(weatherId);
+  const isRain = wNorm === 'raindance' || wNorm === 'primordialsea';
+  const rawBaseGi = mixRgb(tod.beamColor, tod.extSkyBottom, 0.36);
+  const baseGi = isRain
+    ? mixRgb(rawBaseGi, { r: 78, g: 94, b: 114 }, 0.72)
+    : cScale < 1
+    ? mixRgb(rawBaseGi, tod.extSkyBottom, 0.45)
+    : rawBaseGi;
   // Cap cityMix so night GI stays cool moonlight blue instead of muddying with sodium orange
   const cityMix = Math.min(0.18, tod.cityGlowAlpha * 0.36);
   const giColor = cityMix > 0.01 ? mixRgb(baseGi, tod.cityGlowColor, cityMix) : baseGi;
-  const giSky = mixRgb(tod.extSkyTop, tod.extSkyBottom, 0.52);
+  const rawSky = mixRgb(tod.extSkyTop, tod.extSkyBottom, 0.52);
+  const giSky = isRain ? mixRgb(rawSky, { r: 58, g: 72, b: 92 }, 0.7) : rawSky;
   const giCeiling = mixRgb(giColor, giSky, 0.44);
   const chroma = (Math.max(giColor.r, giColor.g, giColor.b) - Math.min(giColor.r, giColor.g, giColor.b)) / 255;
-  const giDayLift = Math.min(0.22, tod.exteriorDayMix * 0.14 + tod.daylightLiftAlpha * 0.22);
-  const giStrength = Math.min(0.58, 0.16 + tod.beamAlpha * 0.34 + tod.exteriorDayMix * 0.12 + tod.cityGlowAlpha * 0.16);
+  const giDayLift = Math.min(0.22, (tod.exteriorDayMix * 0.14 + tod.daylightLiftAlpha * 0.22) * cScale);
+  const giStrength = Math.min(
+    0.58,
+    (isRain ? 0.08 : 0.16) + tod.beamAlpha * 0.34 * cScale + tod.exteriorDayMix * 0.12 * cScale + tod.cityGlowAlpha * 0.16
+  );
   const shRgb = mixRgb({ r: 5, g: 8, b: 22 }, giColor, 0.18);
   const giShadowBase = `${Math.round(shRgb.r * 0.42)}, ${Math.round(shRgb.g * 0.42)}, ${Math.round(shRgb.b * 0.48)}`;
   return { giColor, giSky, giCeiling, chroma, giDayLift, giStrength, giShadowBase };
@@ -569,13 +586,14 @@ export function flushCharacterLighting(nowArg?: number, force = false): void {
   const lh = Number(primary.canvas.dataset.lh) || 0;
   const { minutes, season } = primary.getTime();
   const tod = getTimeOfDayLighting(minutes, season);
+  const weatherId = primary.getWeather();
   const shared: SharedFrameCtx = {
     entities:
       lw > 0 && lh > 0
         ? measureEntityOccluders(primary.canvas, lw, lh, primary.getTargets().playerEl, primary.getTargets().npcMap)
         : null,
     tod,
-    giShadowBase: computeGiPalette(tod).giShadowBase
+    giShadowBase: computeGiPalette(tod, weatherId).giShadowBase
   };
   for (let i = 0; i < sorted.length; i++) sorted[i].render(now, shared);
 }
@@ -607,10 +625,10 @@ function extractCleanSilhouette(source: HTMLCanvasElement, now: number): CleanSi
 
     const poseKey = getSpritePoseKey(source) ?? null;
     if (bufs.lastResult && bufs.lastResult.sw === sw && bufs.lastResult.sh === sh) {
-      // Skip expensive GPU->CPU getImageData() when pose is unchanged OR extracted very recently (<45ms)
+      // Skip expensive GPU->CPU getImageData() when pose is unchanged OR extracted recently (<120ms)
       if (
         (poseKey !== null ? bufs.lastPoseKey === poseKey : false) ||
-        now - bufs.lastExtractTime < 45
+        now - bufs.lastExtractTime < 120
       ) {
         return bufs.lastResult;
       }
@@ -1012,13 +1030,20 @@ function drawStaticLayer(
   layer: 'gi_color' | 'gi_bounce' | 'backdrop',
   theme: ThemeId,
   curZoneId: ZoneId | undefined,
-  tod: TimeOfDayLighting
+  tod: TimeOfDayLighting,
+  weatherId?: string | null
 ) {
   ctx.clearRect(0, 0, w, h);
   const config = ZONE_LIGHTING[theme];
   const isPanelIndoor = theme === 'panel' && Boolean(curZoneId);
   const zoneWindows = curZoneId ? ZONE_WINDOWS[curZoneId] : undefined;
-  const { giColor, giSky, giCeiling, chroma, giDayLift, giStrength, giShadowBase } = computeGiPalette(tod);
+  const celestialScale = isPanelIndoor ? 1 : getWeatherCelestialLightScale(weatherId);
+  const wNorm = normalizeWeatherId(weatherId);
+  const isRain = !isPanelIndoor && (wNorm === 'raindance' || wNorm === 'primordialsea');
+  const { giColor, giSky, giCeiling, chroma, giDayLift, giStrength, giShadowBase } = computeGiPalette(
+    tod,
+    isPanelIndoor ? 'clear' : weatherId
+  );
 
   const fillRadial = (x: number, y: number, r0: number, r1: number, stops: [number, string][]) => {
     const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
@@ -1081,10 +1106,10 @@ function drawStaticLayer(
         ]);
       }
     } else if (tod.isNight || tod.exteriorDayMix < 0.35) {
-      // Keep subtle moonlight / dusk sky bounce at night; daytime directional sun is rendered as a true off-screen sun circle in OverworldMap
+      // Keep subtle moonlight / dusk sky bounce at night (heavily suppressed during rain/overcast); daytime directional sun is rendered as an off-screen sun circle in OverworldMap
       const nightFade = tod.isNight ? 1 : Math.max(0, 1 - tod.exteriorDayMix / 0.35);
       const sx = w * Math.max(0.1, Math.min(0.9, 0.5 - tod.beamSkewX * 0.45));
-      const oa = Math.min(0.22, 0.05 + tod.beamAlpha * 0.18) * nightFade;
+      const oa = Math.min(0.22, 0.05 + tod.beamAlpha * 0.18) * nightFade * celestialScale;
       if (oa > 0.005) {
         fillRadial(sx, h * 0.08, 12, Math.max(w, h) * 0.85, [
           [0, rgbCss(tod.beamColor, oa)], [0.55, rgbCss(giSky, oa * 0.35)], [1, rgbCss(giSky, 0)]
@@ -1166,9 +1191,12 @@ function drawStaticLayer(
   } else {
     const day = Math.max(0, Math.min(1, tod.exteriorDayMix));
     // Fade dark ambient night tint cleanly out during bright daylight so noon never looks muddy
-    if (day < 0.96) {
+    // Under heavy rain clouds, keep overcast atmospheric shade even during daytime
+    const darkFloor = isRain ? (wNorm === 'primordialsea' ? 0.56 : 0.42) : 0;
+    const ambientAlpha = Math.max(darkFloor, 1 - day * 0.96);
+    if (ambientAlpha > 0.04) {
       ctx.save();
-      ctx.globalAlpha = 1 - day * 0.96;
+      ctx.globalAlpha = ambientAlpha;
       ctx.fillStyle = config.ambientTint;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
@@ -1176,7 +1204,18 @@ function drawStaticLayer(
     // Keep rich night/twilight/dusk tint washes; during full bright daylight let GPU CSS blend layers paint crisp sun & sky
     const tintScale = day > 0.35 ? Math.max(0, 1 - (day - 0.35) * 1.45) : 1;
     if (tintScale > 0.01 && tod.outdoorTintAlpha > 0.005) {
-      ctx.fillStyle = rgbCss(tod.outdoorTintColor, tod.outdoorTintAlpha * tintScale);
+      const tintColor = isRain
+        ? mixRgb(tod.outdoorTintColor, { r: 22, g: 32, b: 48 }, 0.65)
+        : tod.outdoorTintColor;
+      const tintAlpha = isRain
+        ? tod.outdoorTintAlpha * tintScale * 0.82
+        : tod.outdoorTintAlpha * tintScale;
+      ctx.fillStyle = rgbCss(tintColor, tintAlpha);
+      ctx.fillRect(0, 0, w, h);
+    }
+    // Extra cool slate cloud-cover wash during daytime rain so rain clearly dims direct skylight
+    if (isRain && day > 0.05) {
+      ctx.fillStyle = `rgba(34, 48, 66, ${(day * (wNorm === 'primordialsea' ? 0.34 : 0.24)).toFixed(3)})`;
       ctx.fillRect(0, 0, w, h);
     }
   }
@@ -1187,9 +1226,12 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
   zoneId,
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
+  weatherId = 'clear',
   playerTargetRef,
   npcTargetsRef,
   dynamicLights = [],
+  disableDefaultLamps = false,
+  zIndexOverride,
   burstTrigger = null,
   layer = 'both',
   className = ''
@@ -1204,17 +1246,21 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
   const playerRef = useRef(playerTargetRef);
   const npcsRef = useRef(npcTargetsRef);
   const dynLightsRef = useRef(dynamicLights);
+  const disableDefaultLampsRef = useRef(disableDefaultLamps);
   const zoneIdRef = useRef(zoneId);
   const minutesRef = useRef(gameMinutes);
   const seasonRef = useRef<SeasonId>(season);
+  const weatherIdRef = useRef<string | null | undefined>(weatherId);
   const sizeRef = useRef({ w: 0, h: 0, bw: 0, bh: 0, fgScale: 1 });
 
   playerRef.current = playerTargetRef;
   npcsRef.current = npcTargetsRef;
   dynLightsRef.current = dynamicLights;
+  disableDefaultLampsRef.current = disableDefaultLamps;
   zoneIdRef.current = zoneId;
   minutesRef.current = gameMinutes;
   seasonRef.current = season;
+  weatherIdRef.current = weatherId;
 
   const isStatic = layer === 'gi_color' || layer === 'gi_bounce' || layer === 'backdrop';
   const needDust = layer === 'foreground' || layer === 'beams' || layer === 'both';
@@ -1292,7 +1338,16 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       const tw = Math.max(1, Math.round(cw * sc)), th = Math.max(1, Math.round(ch * sc));
       if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      drawStaticLayer(ctx, tw, th, layer, theme, zoneIdRef.current, getTimeOfDayLighting(minutesRef.current, seasonRef.current));
+      drawStaticLayer(
+        ctx,
+        tw,
+        th,
+        layer,
+        theme,
+        zoneIdRef.current,
+        getTimeOfDayLighting(minutesRef.current, seasonRef.current),
+        weatherIdRef.current
+      );
     };
 
     paint();
@@ -1304,7 +1359,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       ro.disconnect();
       if (dayImg) dayImg.removeEventListener('load', paint);
     };
-  }, [isStatic, layer, theme, zoneId, gameMinutes, season]);
+  }, [isStatic, layer, theme, zoneId, gameMinutes, season, weatherId]);
 
   // Dynamic layers (beams_back, foreground, beams, both)
   useEffect(() => {
@@ -1499,7 +1554,8 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         ctx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
         ctx.clearRect(0, 0, w, h);
         if (layer === 'both') {
-          const bkKey = `${theme}|${curZoneId ?? ''}|${tod.phaseId}|${tod.season}|${Math.round(tod.exteriorDayMix * 20)}|${Math.round(tod.bodyAzimuthX * 20)}|${Math.round(tod.outdoorTintAlpha * 100)}|${canvas.width}x${canvas.height}`;
+          const bkWeather = normalizeWeatherId(weatherIdRef.current);
+          const bkKey = `${theme}|${curZoneId ?? ''}|${tod.phaseId}|${tod.season}|${bkWeather}|${Math.round(tod.exteriorDayMix * 20)}|${Math.round(tod.bodyAzimuthX * 20)}|${Math.round(tod.outdoorTintAlpha * 100)}|${canvas.width}x${canvas.height}`;
           if (!backdropCacheCanvas || backdropCacheKey !== bkKey) {
             backdropCacheCanvas = backdropCacheCanvas ?? makeCanvas(canvas.width, canvas.height);
             if (backdropCacheCanvas.width !== canvas.width || backdropCacheCanvas.height !== canvas.height) {
@@ -1509,7 +1565,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
             const bkCtx = backdropCacheCanvas.getContext('2d');
             if (bkCtx) {
               bkCtx.setTransform(fgScale, 0, 0, fgScale, 0, 0);
-              drawStaticLayer(bkCtx, w, h, 'backdrop', theme, curZoneId, tod);
+              drawStaticLayer(bkCtx, w, h, 'backdrop', theme, curZoneId, tod, weatherIdRef.current);
             }
             backdropCacheKey = bkKey;
           }
@@ -1552,7 +1608,12 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
         if (renderForeground) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const lampScale = isPanelIndoor ? 1 : tod.outdoorLampFactor;
+          const isOutdoorPanelZone =
+            curZoneId === 'panel_courtyard' ||
+            curZoneId === 'panel_storage' ||
+            curZoneId === 'panel_parking' ||
+            curZoneId === 'panel_playground';
+          const lampScale = isPanelIndoor && !isOutdoorPanelZone ? 1 : tod.outdoorLampFactor;
           const activeLamps =
             curZoneId === 'room'
               ? [{ xPct: 0.062, yPct: 0.628, radius: 135, color: '255, 196, 108', intensity: 0.34 }]
@@ -1597,9 +1658,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                       ? '255, 190, 72'
                       : '255, 72, 64';
                   return [
-                    { xPct: 0.921, yPct: 0.618, radius: 95, color: '255, 212, 136', intensity: tStatus === 'open' ? 0.28 : 0.14 },
-                    { xPct: 0.957, yPct: 0.594, radius: 56, color: neonColor, intensity: 0.34 },
-                    { xPct: 0.252, yPct: 0.440, radius: 115, color: '255, 204, 128', intensity: 0.22 }
+                    // Real drawn fixtures: Nemzeti Dohánybolt backlit sign bar, window, door & status neon
+                    { xPct: 0.892, yPct: 0.482, radius: 120, color: '255, 224, 168', intensity: 0.34 },
+                    { xPct: 0.858, yPct: 0.615, radius: 95, color: '255, 212, 138', intensity: tStatus === 'open' ? 0.22 : 0.10 },
+                    { xPct: 0.921, yPct: 0.618, radius: 105, color: '255, 214, 140', intensity: tStatus === 'open' ? 0.32 : 0.16 },
+                    { xPct: 0.957, yPct: 0.594, radius: 58, color: neonColor, intensity: 0.38 },
+                    // Real distant drawn streetlamp poles (beside P sign, behind van, right street edge)
+                    { xPct: 0.499, yPct: 0.422, radius: 115, color: '255, 198, 108', intensity: 0.40 },
+                    { xPct: 0.716, yPct: 0.445, radius: 105, color: '255, 198, 108', intensity: 0.34 },
+                    { xPct: 0.781, yPct: 0.415, radius: 95, color: '255, 198, 108', intensity: 0.30 }
                   ];
                 })()
               : curZoneId === 'panel_garages'
@@ -1646,13 +1713,31 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
                 ]
               : config.lamps;
 
-          const drawLight = (xPct: number, yPct: number, radius: number, color: string, intensity: number) => {
-            const lx = xPct * w, ly = yPct * h, rad = radius * (h / 502);
+          const drawLight = (
+            xPct: number,
+            yPct: number,
+            radius: number,
+            color: string,
+            intensity: number,
+            scaleY = 1
+          ) => {
+            const lx = xPct * w;
+            const ly = yPct * h;
+            const rad = radius * (h / 502);
             ctx.globalAlpha = Math.min(1, intensity);
-            ctx.drawImage(getGlowSprite(color, 64), lx - rad, ly - rad, rad * 2, rad * 2);
+            const sprite = getGlowSprite(color, 64);
+            if (scaleY !== 1) {
+              ctx.save();
+              ctx.translate(lx, ly);
+              ctx.scale(1, scaleY);
+              ctx.drawImage(sprite, -rad, -rad, rad * 2, rad * 2);
+              ctx.restore();
+            } else {
+              ctx.drawImage(sprite, lx - rad, ly - rad, rad * 2, rad * 2);
+            }
           };
 
-          if (lampScale > 0.01) {
+          if (lampScale > 0.01 && !disableDefaultLampsRef.current) {
             for (let i = 0; i < activeLamps.length; i++) {
               const lamp = activeLamps[i];
               const flicker = prefersReduced
@@ -1663,9 +1748,48 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
               drawLight(lamp.xPct, lamp.yPct, lamp.radius * (0.96 + flicker * 0.04), lamp.color, lamp.intensity * flicker * lampScale);
             }
           }
+
+          // Night-only ground light pools strictly directly beneath real drawn lamps & backlit shop signs
+          const nightPoolScale = tod.outdoorLampFactor;
+          if (nightPoolScale > 0.03 && !disableDefaultLampsRef.current) {
+            const groundPools: { xPct: number; yPct: number; radius: number; color: string; intensity: number; scaleY: number }[] =
+              curZoneId === 'panel_parking'
+                ? [
+                    // Pools strictly under real streetlamp poles & right in front of the Nemzeti Dohánybolt
+                    { xPct: 0.499, yPct: 0.59, radius: 175, color: '255, 194, 102', intensity: 0.28, scaleY: 0.34 },
+                    { xPct: 0.716, yPct: 0.59, radius: 165, color: '255, 190, 96', intensity: 0.24, scaleY: 0.34 },
+                    { xPct: 0.895, yPct: 0.76, radius: 195, color: '255, 206, 130', intensity: 0.30, scaleY: 0.30 }
+                  ]
+                : curZoneId === 'panel_courtyard'
+                ? [
+                    // Pools strictly under left/right caged wall lamps & central entrance door
+                    { xPct: 0.285, yPct: 0.76, radius: 220, color: '255, 192, 98', intensity: 0.28, scaleY: 0.30 },
+                    { xPct: 0.487, yPct: 0.76, radius: 210, color: '255, 198, 112', intensity: 0.26, scaleY: 0.30 },
+                    { xPct: 0.688, yPct: 0.76, radius: 220, color: '255, 192, 98', intensity: 0.28, scaleY: 0.30 }
+                  ]
+                : curZoneId === 'panel_storage'
+                ? [
+                    // Pools strictly under the three real caged wall lamps
+                    { xPct: 0.194, yPct: 0.76, radius: 205, color: '255, 190, 96', intensity: 0.26, scaleY: 0.30 },
+                    { xPct: 0.285, yPct: 0.76, radius: 205, color: '255, 190, 96', intensity: 0.26, scaleY: 0.30 },
+                    { xPct: 0.688, yPct: 0.76, radius: 210, color: '255, 192, 102', intensity: 0.28, scaleY: 0.30 }
+                  ]
+                : curZoneId === 'panel_playground'
+                ? [
+                    // Pools strictly under the three real lantern posts
+                    { xPct: 0.282, yPct: 0.66, radius: 220, color: '255, 192, 98', intensity: 0.30, scaleY: 0.32 },
+                    { xPct: 0.689, yPct: 0.66, radius: 220, color: '255, 192, 98', intensity: 0.30, scaleY: 0.32 },
+                    { xPct: 0.906, yPct: 0.66, radius: 220, color: '255, 192, 98', intensity: 0.30, scaleY: 0.32 }
+                  ]
+                : [];
+            for (const gp of groundPools) {
+              drawLight(gp.xPct, gp.yPct, gp.radius, gp.color, gp.intensity * nightPoolScale, gp.scaleY);
+            }
+          }
+
           for (const dl of dynLightsRef.current) {
             const pulse = prefersReduced ? 1 : 0.88 + Math.sin(t * 3.1 + dl.xPct * 12) * 0.12;
-            drawLight(dl.xPct, dl.yPct, dl.radius, dl.color, dl.intensity * pulse);
+            drawLight(dl.xPct, dl.yPct, dl.radius, dl.color, dl.intensity * pulse, dl.scaleY ?? 1);
           }
           ctx.globalAlpha = 1;
           ctx.restore();
@@ -2020,6 +2144,7 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
       canvas,
       getTargets: () => ({ playerEl: playerRef.current?.current ?? null, npcMap: npcsRef.current?.current ?? null }),
       getTime: () => ({ minutes: minutesRef.current, season: seasonRef.current }),
+      getWeather: () => weatherIdRef.current,
       render: renderFrame
     };
     activeRenderers.add(entry);
@@ -2036,10 +2161,15 @@ export const AtmosphericLightingCanvas: React.FC<AtmosphericLightingCanvasProps>
     };
   }, [theme, layer, isStatic, season, needDust, needWeather]);
 
+  const resolvedStyle =
+    zIndexOverride !== undefined
+      ? { ...LAYER_STYLES[layer], zIndex: zIndexOverride }
+      : LAYER_STYLES[layer];
+
   return (
     <canvas
       ref={canvasRef}
-      style={LAYER_STYLES[layer]}
+      style={resolvedStyle}
       className={`pointer-events-none select-none ${className}`}
       aria-hidden="true"
     />
