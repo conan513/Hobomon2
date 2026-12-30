@@ -29,9 +29,15 @@ import {
 } from '../types/game';
 import { BATTLE_OUTDOOR_LIGHTS, getBattleBackdrop } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
+import {
+  formatRarityAnnouncement,
+  getEffectiveTcgRarity,
+  getTcgRarityMeta
+} from '../data/tcgRarity';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { OutdoorTimeOfDayOverlay } from './OutdoorTimeOfDayOverlay';
 import { BaitItemSprite, CreatureSprite } from './PixelSprites';
+import { RarityBadge, RaritySymbol } from './RarityBadge';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
 import {
   DEFAULT_SEASON,
@@ -170,24 +176,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   useEffect(() => {
     onMarkSeen(enemyMon.speciesId, enemyMon.isShiny);
+    const enemyRarity = getEffectiveTcgRarity(enemyMon, enemySpecies);
+    const enemyRarityMeta = getTcgRarityMeta(enemyRarity);
     const shinyPrefix = enemyMon.isShiny ? '★ RITKA CSILLOGÓ (SHINY) ' : '';
+    const rarityTag =
+      enemyRarityMeta.rank >= 2 || enemyMon.isReverseHolo
+        ? ` [${formatRarityAnnouncement(enemyRarity, enemyMon.isReverseHolo)}]`
+        : '';
     if (battle.kind === 'trainer') {
       setLogText(
-        `${battle.trainerName} kihívott párbajra! Pályára lépett: ${shinyPrefix}${enemySpecies.name} (Lv. ${enemyMon.level})!`
+        `${battle.trainerName} kihívott párbajra! Pályára lépett: ${shinyPrefix}${enemySpecies.name}${rarityTag} (Lv. ${enemyMon.level})!`
       );
     } else if (battle.kind === 'cryptid') {
       setLogText(
-        `LEGENDÁS MAGYAR KRIPTID! Felbukkant ${shinyPrefix}${enemySpecies.name} (Lv. ${enemyMon.level})!`
+        `LEGENDÁS MAGYAR KRIPTID! Felbukkant ${shinyPrefix}${enemySpecies.name}${rarityTag} (Lv. ${enemyMon.level})!`
       );
       triggerBurst(0.75, 0.44, '#c084fc');
     } else {
       setLogText(
-        `Az árnyékból előugrott egy vad ${shinyPrefix}${enemySpecies.name} (Lv. ${enemyMon.level})!`
+        `Az árnyékból előugrott egy vad ${shinyPrefix}${enemySpecies.name}${rarityTag} (Lv. ${enemyMon.level})!`
       );
     }
-    if (enemyMon.isShiny) {
+    if (enemyMon.isShiny || enemyRarityMeta.rank >= 4) {
       soundFx.playShinySparkle();
-      triggerBurst(0.75, 0.44, '#fde047');
+      triggerBurst(0.75, 0.44, enemyRarityMeta.cardAccentHex || '#fde047');
     }
     const initEvents = simRef.current ? simRef.current.getInitialEvents() : [];
     const startMsg =
@@ -647,11 +659,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           onUpdateParty(updatedParty);
           onCatchCreature(caughtInstance);
 
-          const bonusFt = enemySpecies.isLegendary ? 900 : 90 + enemyMon.level * 20;
+          const enemyRarity = getEffectiveTcgRarity(enemyMon, enemySpecies);
+          const enemyRarityMeta = getTcgRarityMeta(enemyRarity);
+          const reverseBonus = enemyMon.isReverseHolo && enemyRarityMeta.canReverseHolo ? 45 : 0;
+          const bonusFt =
+            (enemySpecies.isLegendary ? 900 : 90 + enemyMon.level * 20) +
+            enemyRarityMeta.catchBonusForint +
+            reverseBonus;
           setLogText(
             `SIKER! ${enemyMon.isShiny ? '★ CSILLOGÓ ' : ''}${
               enemySpecies.name
-            } csatlakozott hozzád (${item.shortName} meggyőzte)! +${bonusFt} Ft REpont bónusz!`
+            } (${formatRarityAnnouncement(
+              enemyRarity,
+              enemyMon.isReverseHolo
+            )}) csatlakozott hozzád (${item.shortName} meggyőzte)! +${bonusFt} Ft REpont bónusz!`
           );
           schedule(() => onBattleEnd('caught', bonusFt), 1750);
         } else {
@@ -1064,6 +1085,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               secondary={enemySpecies.secondaryType}
               size="xs"
             />
+            <RarityBadge
+              rarity={getEffectiveTcgRarity(enemyMon, enemySpecies)}
+              isReverseHolo={enemyMon.isReverseHolo}
+              compact
+            />
             {enemySpecies.isLegendary && (
               <span className="font-semibold text-purple-300">· Kriptid</span>
             )}
@@ -1122,6 +1148,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <CreatureSprite
                   speciesId={enemyMon.speciesId}
                   isShiny={enemyMon.isShiny}
+                  rarity={getEffectiveTcgRarity(enemyMon, enemySpecies)}
+                  isReverseHolo={enemyMon.isReverseHolo}
                   size={256}
                   flipX={true}
                   animState={enemyAnim}
@@ -1155,7 +1183,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             style={{
               background: enemyMon.isShiny
                 ? 'radial-gradient(ellipse at center, rgba(250,204,21,0.45) 0%, rgba(10,14,24,0.65) 55%, transparent 78%)'
-                : 'radial-gradient(ellipse at center, rgba(6,10,18,0.78) 0%, transparent 75%)'
+                : `radial-gradient(ellipse at center, ${getTcgRarityMeta(getEffectiveTcgRarity(enemyMon, enemySpecies)).groundGlow} 0%, rgba(6,10,18,0.68) 55%, transparent 78%)`
             }}
           />
         </div>
@@ -1176,6 +1204,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <CreatureSprite
                 speciesId={playerMon.speciesId}
                 isShiny={playerMon.isShiny}
+                rarity={getEffectiveTcgRarity(playerMon, playerSpecies)}
+                isReverseHolo={playerMon.isReverseHolo}
                 size={256}
                 animState={playerAnim}
                 className="!w-[208px] !h-[208px] sm:!w-[248px] sm:!h-[248px] lg:!w-[278px] lg:!h-[278px]"
@@ -1191,7 +1221,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             style={{
               background: playerMon.isShiny
                 ? 'radial-gradient(ellipse at center, rgba(250,204,21,0.45) 0%, rgba(10,14,24,0.7) 58%, transparent 80%)'
-                : 'radial-gradient(ellipse at center, rgba(6,10,18,0.82) 0%, transparent 78%)'
+                : `radial-gradient(ellipse at center, ${getTcgRarityMeta(getEffectiveTcgRarity(playerMon, playerSpecies)).groundGlow} 0%, rgba(6,10,18,0.74) 58%, transparent 80%)`
             }}
           />
         </div>
@@ -1220,6 +1250,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               primary={playerSpecies.type}
               secondary={playerSpecies.secondaryType}
               size="xs"
+            />
+            <RarityBadge
+              rarity={getEffectiveTcgRarity(playerMon, playerSpecies)}
+              isReverseHolo={playerMon.isReverseHolo}
+              compact
             />
             {playerMon.isShiny && (
               <span className="font-bold text-amber-300">· ★ Shiny</span>
@@ -1854,15 +1889,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       <CreatureSprite
                         speciesId={member.speciesId}
                         isShiny={member.isShiny}
+                        rarity={getEffectiveTcgRarity(member, sp)}
+                        isReverseHolo={member.isReverseHolo}
                         size={36}
                         showSparkles={false}
                         rimTheme={ambientTheme}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between text-xs gap-1">
-                          <span className="font-semibold text-white truncate">
+                          <span className="font-semibold text-white truncate inline-flex items-center gap-1">
                             {member.isShiny ? '★ ' : ''}
-                            {sp.name}
+                            <span>{sp.name}</span>
+                            <RaritySymbol
+                              rarity={getEffectiveTcgRarity(member, sp)}
+                              isReverseHolo={member.isReverseHolo}
+                              size="xs"
+                            />
                           </span>
                           <span className="font-mono-num text-[11px] text-slate-300 shrink-0">
                             Lv.{member.level}

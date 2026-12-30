@@ -13,6 +13,7 @@ import {
   getCsovimonSpeciesNameForShowdown,
   mapMoveIdToShowdown
 } from '../src/game/showdownEngine';
+import { getTcgRarityMeta, isValidTcgRarity } from '../src/data/tcgRarity';
 import type { CreatureInstance, CreatureType } from '../src/types/game';
 import type {
   PvpBattleView,
@@ -113,11 +114,18 @@ function sanitizeCreatureForPvp(raw: unknown): CreatureInstance | null {
         }))
       : [{ moveId: 'koldus_csapas', currentPp: MOVES.koldus_csapas?.maxPp || 20 }];
 
+  const safeRarity = isValidTcgRarity(candidate.tcgRarity) ? candidate.tcgRarity : undefined;
+  const safeReverse = Boolean(
+    candidate.isReverseHolo && safeRarity && getTcgRarityMeta(safeRarity).canReverseHolo
+  );
+
   return {
     ...normalized,
     level,
     currentHp: maxHp,
     maxHp,
+    tcgRarity: safeRarity,
+    isReverseHolo: safeReverse,
     moves
   };
 }
@@ -444,6 +452,8 @@ export function buildPvpViewForUser(state: ServerPvpBattle, viewerUserId: string
       fainted: pm.fainted,
       status: pm.status || '',
       shiny: Boolean(mon?.isShiny),
+      rarity: mon?.tcgRarity,
+      isReverseHolo: Boolean(mon?.isReverseHolo),
       active: Boolean(myActiveMon && pm === myActiveMon)
     };
   });
@@ -520,6 +530,8 @@ export function buildPvpViewForUser(state: ServerPvpBattle, viewerUserId: string
       fainted: Boolean(oppActiveMon?.fainted),
       status: oppActiveMon?.status || '',
       shiny: Boolean(oppOrigMon?.isShiny),
+      rarity: oppOrigMon?.tcgRarity,
+      isReverseHolo: Boolean(oppOrigMon?.isReverseHolo),
       types: oppSp
         ? oppSp.secondaryType
           ? [oppSp.type, oppSp.secondaryType]

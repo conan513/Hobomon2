@@ -1,6 +1,7 @@
 import type {
   CreatureType,
   PlayerAppearance,
+  TcgRarityId,
   ZoneId
 } from './game';
 import type { HeroDir8 } from '../components/hero16BitSprite';
@@ -86,6 +87,8 @@ export interface PvpTeamMemberView {
   fainted: boolean;
   status: string;
   shiny: boolean;
+  rarity?: TcgRarityId;
+  isReverseHolo?: boolean;
   active: boolean;
 }
 
@@ -97,6 +100,8 @@ export interface PvpOpponentCreatureView {
   fainted: boolean;
   status: string;
   shiny: boolean;
+  rarity?: TcgRarityId;
+  isReverseHolo?: boolean;
   types: CreatureType[];
   boosts: Record<string, number>;
 }

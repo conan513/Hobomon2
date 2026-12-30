@@ -39,3 +39,8 @@ Az éles mód a `dist` mappából szolgálja ki a játékot, és ugyanazt az ala
 - `npm run clean` – generált build fájlok törlése
 
 Az adatbázis a `data` mappában marad a build takarításakor. A `data` mappa nincs verziókezelésben.
+
+### Kártya- és ritkaság specifikáció
+
+- [`docs/CSOVIMON_TCG_CARD_SPEC.md`](docs/CSOVIMON_TCG_CARD_SPEC.md) – a 8 ritkasági kategória + 3 Reverse Holo (összesen 11 változat) pontos rajzolási, fólia-, Reverse Holo ikon- és 3D paralax szabályai bővítéshez.
+

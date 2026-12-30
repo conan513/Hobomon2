@@ -68,8 +68,14 @@ import {
   PlayerAppearance,
   PlayerBackstory,
   QuestProgressState,
+  TcgRarityId,
   ZoneId
 } from './types/game';
+import {
+  formatRarityAnnouncement,
+  getEffectiveTcgRarity,
+  pickHigherRarity
+} from './data/tcgRarity';
 import {
   DialogueChoice,
   KEY_ITEM_IDS,
@@ -1431,15 +1437,27 @@ export function App() {
     });
   };
 
-  const markDexCaught = (speciesId: string, isShiny: boolean) => {
+  const markDexCaught = (
+    speciesId: string,
+    isShiny: boolean,
+    tcgRarity?: TcgRarityId,
+    isReverseHolo?: boolean
+  ) => {
+    const resolvedRarity: TcgRarityId =
+      tcgRarity || (CREATURES[speciesId]?.isLegendary ? 'rare' : 'common');
     setCsovidex((prev) => {
       const curr = prev[speciesId] || {
         seen: true,
         caught: false,
         shinySeen: isShiny,
         shinyCaught: false,
-        countCaught: 0
+        countCaught: 0,
+        raritiesCaught: {}
       };
+      const nextRarities: Partial<Record<TcgRarityId, number>> = {
+        ...(curr.raritiesCaught || {})
+      };
+      nextRarities[resolvedRarity] = (nextRarities[resolvedRarity] || 0) + 1;
       return {
         ...prev,
         [speciesId]: {
@@ -1447,7 +1465,10 @@ export function App() {
           caught: true,
           shinySeen: curr.shinySeen || isShiny,
           shinyCaught: curr.shinyCaught || isShiny,
-          countCaught: curr.countCaught + 1
+          countCaught: curr.countCaught + 1,
+          raritiesCaught: nextRarities,
+          reverseHoloCaught: Boolean(curr.reverseHoloCaught || isReverseHolo),
+          highestRarity: pickHigherRarity(curr.highestRarity, resolvedRarity)
         }
       };
     });
@@ -1550,13 +1571,17 @@ export function App() {
       caughtWithItemId: 'apropenz',
       caughtZone: 'Panelház Fürdőszoba'
     });
+    const starterRarity = getEffectiveTcgRarity(starter, CREATURES[starterId]);
     const initialDex: Record<string, CsovidexRecord> = {
       [starterId]: {
         seen: true,
         caught: true,
         shinySeen: starter.isShiny,
         shinyCaught: starter.isShiny,
-        countCaught: 1
+        countCaught: 1,
+        raritiesCaught: { [starterRarity]: 1 },
+        reverseHoloCaught: Boolean(starter.isReverseHolo),
+        highestRarity: starterRarity
       }
     };
 
@@ -1567,10 +1592,11 @@ export function App() {
     setParty([starter]);
     setCsovidex(initialDex);
     setScreenMode('game');
+    const rarityLabel = formatRarityAnnouncement(starterRarity, starter.isReverseHolo);
     setStatusBanner(
       starter.isShiny
-        ? `SZERENCSÉS KEZDÉS! ${CREATURES[starterId].name} ★ SHINY csatlakozott! Szabadon mozoghatsz — indulj jobbra vissza a szobádba!`
-        : `${CREATURES[starterId].name} csatlakozott hozzád! Szabadon nézz körül a fürdőben, vagy lépj ki jobbra a szobádba!`
+        ? `SZERENCSÉS KEZDÉS! ${CREATURES[starterId].name} ★ SHINY (${rarityLabel}) csatlakozott! Szabadon mozoghatsz — indulj jobbra vissza a szobádba!`
+        : `${CREATURES[starterId].name} (${rarityLabel}) csatlakozott hozzád! Szabadon nézz körül a fürdőben, vagy lépj ki jobbra a szobádba!`
     );
   };
 
@@ -2497,6 +2523,8 @@ export function App() {
         const enemyTeam = npc.trainerTeam.map((t) =>
           createCreatureInstance(t.speciesId, t.level, {
             forceShiny: Boolean(t.isShiny),
+            tcgRarity: t.tcgRarity,
+            isReverseHolo: t.isReverseHolo,
             caughtZone: ZONES[zoneId].name
           })
         );
@@ -2565,6 +2593,8 @@ export function App() {
       const enemyTeam = npc.trainerTeam.map((t) =>
         createCreatureInstance(t.speciesId, t.level, {
           forceShiny: Boolean(t.isShiny),
+          tcgRarity: t.tcgRarity,
+          isReverseHolo: t.isReverseHolo,
           caughtZone: ZONES[zoneId].name
         })
       );
@@ -2621,7 +2651,7 @@ export function App() {
   };
 
   const handleCatchCreature = (caught: CreatureInstance) => {
-    markDexCaught(caught.speciesId, caught.isShiny);
+    markDexCaught(caught.speciesId, caught.isShiny, caught.tcgRarity, caught.isReverseHolo);
     if (activeShrineId) {
       setCaughtCryptidShrines((prev) => ({ ...prev, [activeShrineId]: true }));
     }

@@ -5,11 +5,18 @@ import { CREATURE_LIST, CREATURES } from '../data/creatures';
 import { STARTER_ONLY_IDS, getSpeciesHabitats } from '../data/kantoRoutes';
 import { getSpeciesLearnset } from '../data/learnsets';
 import { MOVES, getMoveEffectTags } from '../data/moves';
+import {
+  TCG_RARITY_META,
+  TCG_RARITY_ORDER,
+  getEffectiveTcgRarity,
+  getTcgRarityMeta
+} from '../data/tcgRarity';
 import { ALL_TYPES, TYPE_META, getDefensiveMatchups } from '../data/types';
-import { CreatureSpecies, CreatureType, CsovidexRecord } from '../types/game';
+import { CreatureSpecies, CreatureType, CsovidexRecord, TcgRarityId } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { CsovimonTcgCard } from './CsovimonTcgCard';
 import { CreatureSprite } from './PixelSprites';
+import { RarityBadge, RaritySymbol } from './RarityBadge';
 import { BaseStatsTable } from './StatsBreakdownPanel';
 import { TmAndMoveLibrary } from './TmAndMoveLibrary';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
@@ -72,8 +79,11 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
   const [viewMode, setViewMode] = useState<'dex' | 'library'>('dex');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [typeFilter, setTypeFilter] = useState<CreatureType | 'ALL'>('ALL');
+  const [rarityFilter, setRarityFilter] = useState<TcgRarityId | 'ALL' | 'reverse'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [previewShiny, setPreviewShiny] = useState<boolean>(false);
+  const [previewRarity, setPreviewRarity] = useState<TcgRarityId | 'caught'>('caught');
+  const [previewReverseHolo, setPreviewReverseHolo] = useState<boolean>(false);
   const [spreadIndex, setSpreadIndex] = useState<number>(0);
   const [pageTurnDir, setPageTurnDir] = useState<'next' | 'prev' | null>(null);
   const [pageTurnKey, setPageTurnKey] = useState<number>(0);
@@ -128,6 +138,19 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
         return false;
       }
 
+      if (rarityFilter !== 'ALL') {
+        if (rarityFilter === 'reverse') {
+          if (!rec?.reverseHoloCaught) return false;
+        } else {
+          const count = rec?.raritiesCaught?.[rarityFilter] ?? 0;
+          const legacyFallback =
+            rec?.caught &&
+            !rec.raritiesCaught &&
+            getEffectiveTcgRarity(undefined, sp) === rarityFilter;
+          if (count <= 0 && !legacyFallback) return false;
+        }
+      }
+
       if (q) {
         const dexStr = String(sp.dexNumber).padStart(3, '0');
         const matches =
@@ -144,14 +167,14 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
       }
       return true;
     });
-  }, [csovidex, filterMode, typeFilter, searchQuery, chainLengthMap]);
+  }, [csovidex, filterMode, typeFilter, rarityFilter, searchQuery, chainLengthMap]);
 
   const totalSpreads = Math.max(1, Math.ceil(filteredSpecies.length / CARDS_PER_SPREAD));
   const safeSpreadIndex = Math.min(spreadIndex, totalSpreads - 1);
 
   useEffect(() => {
     setSpreadIndex(0);
-  }, [filterMode, typeFilter, searchQuery]);
+  }, [filterMode, typeFilter, rarityFilter, searchQuery]);
 
   const goToSpread = useCallback(
     (next: number) => {
@@ -186,6 +209,33 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
         countCaught: 0
       }
     : null;
+  const resolveCardRarity = useCallback(
+    (
+      sp: CreatureSpecies,
+      rec?: CsovidexRecord | null
+    ): { rarity: TcgRarityId; isReverseHolo: boolean } => {
+      if (previewRarity === 'caught') {
+        const caughtRarity: TcgRarityId =
+          rec?.highestRarity || (sp.isLegendary ? 'rare' : 'common');
+        const rh = Boolean(
+          rec?.caught &&
+            rec?.reverseHoloCaught &&
+            getTcgRarityMeta(caughtRarity).canReverseHolo
+        );
+        return { rarity: caughtRarity, isReverseHolo: rh };
+      }
+      const rh = Boolean(
+        previewReverseHolo && getTcgRarityMeta(previewRarity).canReverseHolo
+      );
+      return { rarity: previewRarity, isReverseHolo: rh };
+    },
+    [previewRarity, previewReverseHolo]
+  );
+
+  const activeResolvedRarity = activeSpecies
+    ? resolveCardRarity(activeSpecies, activeRecord)
+    : null;
+
   const defMatchups = activeSpecies
     ? getDefensiveMatchups(activeSpecies.type, activeSpecies.secondaryType)
     : null;
@@ -298,6 +348,10 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
     const isCaught = Boolean(rec?.caught);
     const isSeen = Boolean(rec?.seen);
     const showRealCard = isCaught || isSeen || revealUncaughtInBinder;
+    const resolved = resolveCardRarity(sp, rec);
+    const showRarityChip =
+      (isCaught || previewRarity !== 'caught') &&
+      (resolved.rarity !== 'common' || resolved.isReverseHolo);
 
     return (
       <div
@@ -316,6 +370,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
               species={sp}
               size="mini"
               isShiny={previewShiny}
+              rarity={resolved.rarity}
+              isReverseHolo={resolved.isReverseHolo}
               staticFrame
               caughtCount={rec?.countCaught}
               seenOnly={!isCaught && !revealUncaughtInBinder}
@@ -326,6 +382,17 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
             <div
               className="tcg-pocket-sheen absolute inset-0 rounded-[7px] opacity-65 group-hover:opacity-25 transition-opacity"
             />
+            {showRarityChip && (
+              <span
+                className="pointer-events-none absolute -top-1 -left-1 px-1 py-0.5 rounded bg-[#0e131b]/92 border border-slate-700/90 shadow flex items-center"
+              >
+                <RaritySymbol
+                  rarity={resolved.rarity}
+                  isReverseHolo={resolved.isReverseHolo}
+                  size="xs"
+                />
+              </span>
+            )}
             {isCaught && rec?.shinyCaught && !previewShiny && (
               <span
                 title="Shiny változat is megvan!"
@@ -446,6 +513,7 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
             if (idx >= 0) {
               setFilterMode('all');
               setTypeFilter('ALL');
+              setRarityFilter('ALL');
               setSearchQuery('');
               setSpreadIndex(Math.floor(idx / CARDS_PER_SPREAD));
             }
@@ -561,9 +629,105 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                   </option>
                 ))}
               </select>
+              <select
+                value={rarityFilter}
+                onChange={(e) => {
+                  soundFx.playSelect();
+                  setRarityFilter(e.target.value as TcgRarityId | 'ALL' | 'reverse');
+                }}
+                aria-label="Szűrés ritkaság szerint"
+                className="px-3 py-2 bg-[#12171f] border border-slate-700 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-slate-200"
+              >
+                <option value="ALL">Minden ritkaság (8)</option>
+                {TCG_RARITY_ORDER.map((r) => {
+                  const m = TCG_RARITY_META[r];
+                  return (
+                    <option key={r} value={r}>
+                      {m.symbol} {m.enName} ({m.huName})
+                    </option>
+                  );
+                })}
+                <option value="reverse">RH · Reverse Holo</option>
+              </select>
               <div className="text-xs font-mono-num text-slate-400">
                 Találat: <span className="text-amber-300 font-bold">{filteredSpecies.length}</span>
               </div>
+            </div>
+
+            {/* Rarity Preview Bar (apply any of the 8 S&V tiers + Reverse Holo procedurally) */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[11px] font-semibold text-slate-400 mr-1">
+                Ritkaság nézet:
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playSelect();
+                  setPreviewRarity('caught');
+                }}
+                className={`min-h-[28px] px-2 py-0.5 text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                  previewRarity === 'caught'
+                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                    : 'bg-[#12171f] text-slate-300 border-slate-700 hover:text-white'
+                }`}
+              >
+                Fogott legjobb
+              </button>
+              {TCG_RARITY_ORDER.map((r) => {
+                const meta = TCG_RARITY_META[r];
+                const active = previewRarity === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      if (meta.rank >= 4) {
+                        soundFx.playShinySparkle();
+                      } else {
+                        soundFx.playSelect();
+                      }
+                      setPreviewRarity(r);
+                      if (!meta.canReverseHolo) setPreviewReverseHolo(false);
+                    }}
+                    title={`${meta.enName} (${meta.huName}) — ${meta.description}`}
+                    className={`min-h-[28px] px-2 py-0.5 inline-flex items-center gap-1 text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'border-amber-300 text-white'
+                        : 'bg-[#12171f] border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'
+                    }`}
+                    style={active ? { background: meta.badgeBg } : undefined}
+                  >
+                    <RaritySymbol rarity={r} size="xs" />
+                    <span>{meta.shortLabel}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                disabled={
+                  previewRarity !== 'caught' &&
+                  !getTcgRarityMeta(previewRarity).canReverseHolo
+                }
+                onClick={() => {
+                  soundFx.playSelect();
+                  if (previewRarity === 'caught') {
+                    setPreviewRarity('common');
+                    setPreviewReverseHolo(true);
+                  } else {
+                    setPreviewReverseHolo((v) => !v);
+                  }
+                }}
+                title="Reverse Holo (Common / Uncommon / Rare lapoknál csillogó keret)"
+                className={`min-h-[28px] px-2 py-0.5 text-[11px] font-bold border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                  previewReverseHolo &&
+                  previewRarity !== 'caught' &&
+                  getTcgRarityMeta(previewRarity).canReverseHolo
+                    ? 'bg-gradient-to-r from-cyan-400/30 via-fuchsia-400/25 to-amber-300/30 border-cyan-300 text-cyan-100'
+                    : 'bg-[#12171f] border-slate-700 text-slate-300 hover:text-cyan-200'
+                }`}
+              >
+                RH
+              </button>
             </div>
           </div>
 
@@ -765,8 +929,15 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                     ? ' · Látott'
                     : ' · Még hiányzik az albumból'}
                 </div>
-                <h3 className="font-comic-display font-extrabold text-xl sm:text-2xl text-[#f5ecd6] truncate">
-                  {activeSpecies.name}
+                <h3 className="font-comic-display font-extrabold text-xl sm:text-2xl text-[#f5ecd6] flex items-center gap-2 flex-wrap">
+                  <span className="truncate">{activeSpecies.name}</span>
+                  {activeResolvedRarity && (
+                    <RarityBadge
+                      rarity={activeResolvedRarity.rarity}
+                      isReverseHolo={activeResolvedRarity.isReverseHolo}
+                      compact
+                    />
+                  )}
                 </h3>
               </div>
 
@@ -829,6 +1000,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                   }}
                   backMode={cardBackMode}
                   isShiny={previewShiny}
+                  rarity={activeResolvedRarity?.rarity}
+                  isReverseHolo={activeResolvedRarity?.isReverseHolo}
                   useStarterArt={STARTER_ONLY_IDS.has(activeSpecies.id)}
                   size="large"
                   interactiveTilt
@@ -840,6 +1013,65 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                   selected
                   discoveredIds={csovidex}
                 />
+
+                {/* Quick 8-tier TCG rarity preview switcher */}
+                <div className="w-full max-w-[360px] flex flex-wrap items-center justify-center gap-1 pt-0.5">
+                  {TCG_RARITY_ORDER.map((r) => {
+                    const meta = TCG_RARITY_META[r];
+                    const isActive = activeResolvedRarity?.rarity === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          if (meta.rank >= 4) {
+                            soundFx.playShinySparkle();
+                          } else {
+                            soundFx.playSelect();
+                          }
+                          setPreviewRarity(r);
+                          if (!meta.canReverseHolo) setPreviewReverseHolo(false);
+                        }}
+                        title={`${meta.enName} (${meta.huName}) — ${meta.description}`}
+                        className={`min-h-[26px] px-1.5 py-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold border transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-amber-300 text-white'
+                            : 'bg-[#18202c] border-slate-700 text-slate-300 hover:border-slate-500'
+                        }`}
+                        style={isActive ? { background: meta.badgeBg } : undefined}
+                      >
+                        <RaritySymbol rarity={r} size="xs" />
+                        <span>{meta.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      const currentR = activeResolvedRarity?.rarity ?? 'common';
+                      if (!getTcgRarityMeta(currentR).canReverseHolo) {
+                        setPreviewRarity('rare');
+                        setPreviewReverseHolo(true);
+                      } else {
+                        if (previewRarity === 'caught') {
+                          setPreviewRarity(currentR);
+                          setPreviewReverseHolo(!activeResolvedRarity?.isReverseHolo);
+                        } else {
+                          setPreviewReverseHolo((v) => !v);
+                        }
+                      }
+                    }}
+                    title="Reverse Holo (Common / Uncommon / Rare)"
+                    className={`min-h-[26px] px-1.5 py-0.5 text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                      activeResolvedRarity?.isReverseHolo
+                        ? 'bg-gradient-to-r from-cyan-400/30 via-fuchsia-400/25 to-amber-300/30 border-cyan-300 text-cyan-100'
+                        : 'bg-[#18202c] border-slate-700 text-slate-300 hover:text-cyan-200'
+                    }`}
+                  >
+                    RH
+                  </button>
+                </div>
 
                 <div className="w-full max-w-[360px] flex items-center gap-2">
                   <button
@@ -911,6 +1143,66 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                       {activeSpecies.favoriteDrink}
                     </span>
                   </div>
+
+                  {/* Collected TCG Rarity Breakdown */}
+                  <div className="pt-2 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-300">
+                        Megszerzett ritkaságok (kattints az előnézethez):
+                      </span>
+                      {activeRecord.reverseHoloCaught && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-extrabold border border-cyan-300/70 bg-gradient-to-r from-cyan-400/20 via-fuchsia-400/20 to-amber-300/20 text-cyan-100">
+                          Reverse Holo megvan
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {TCG_RARITY_ORDER.map((r) => {
+                        const meta = TCG_RARITY_META[r];
+                        const count = activeRecord.raritiesCaught?.[r] ?? 0;
+                        const legacyMatch =
+                          activeRecord.caught &&
+                          !activeRecord.raritiesCaught &&
+                          getEffectiveTcgRarity(undefined, activeSpecies) === r;
+                        const owned = count > 0 || legacyMatch;
+                        const isPreviewed = activeResolvedRarity?.rarity === r;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => {
+                              if (meta.rank >= 4) soundFx.playShinySparkle();
+                              else soundFx.playSelect();
+                              setPreviewRarity(r);
+                              if (!meta.canReverseHolo) setPreviewReverseHolo(false);
+                            }}
+                            title={meta.description}
+                            className={`px-2 py-1 border text-left transition-colors cursor-pointer ${
+                              isPreviewed
+                                ? 'border-amber-300 bg-[#1e293b]'
+                                : owned
+                                ? 'border-slate-600 bg-[#161e2b] hover:border-amber-400/60'
+                                : 'border-slate-800 bg-[#0d121a] opacity-65 hover:opacity-100'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <RaritySymbol rarity={r} size="xs" />
+                              <span
+                                className={`font-mono-num text-[10px] font-bold ${
+                                  owned ? 'text-emerald-300' : 'text-slate-500'
+                                }`}
+                              >
+                                {count > 0 ? `${count} db` : legacyMatch ? '1 db' : '—'}
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-semibold text-slate-200 truncate mt-0.5">
+                              {meta.enName}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Clickable Evolution Chain */}
@@ -946,6 +1238,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                               <CreatureSprite
                                 speciesId={baseSp.id}
                                 isShiny={previewShiny}
+                                rarity={previewRarity === 'caught' ? undefined : previewRarity}
+                                isReverseHolo={previewRarity !== 'caught' && previewReverseHolo}
                                 size={28}
                                 showSparkles={false}
                                 staticFrame
@@ -994,6 +1288,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                                 <CreatureSprite
                                   speciesId={targetSp.id}
                                   isShiny={previewShiny}
+                                  rarity={previewRarity === 'caught' ? undefined : previewRarity}
+                                  isReverseHolo={previewRarity !== 'caught' && previewReverseHolo}
                                   size={28}
                                   showSparkles={false}
                                   staticFrame
@@ -1046,6 +1342,8 @@ export const CsovidexView: React.FC<CsovidexViewProps> = ({ csovidex }) => {
                                 <CreatureSprite
                                   speciesId={stageSp.id}
                                   isShiny={previewShiny}
+                                  rarity={previewRarity === 'caught' ? undefined : previewRarity}
+                                  isReverseHolo={previewRarity !== 'caught' && previewReverseHolo}
                                   size={28}
                                   showSparkles={false}
                                   staticFrame

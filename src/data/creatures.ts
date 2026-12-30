@@ -3,7 +3,8 @@ import {
   CreatureSpecies,
   CreatureType,
   NatureId,
-  RarityTier
+  RarityTier,
+  TcgRarityId
 } from '../types/game';
 import { KANTO_TO_CSOVIMON } from './kantoMapping';
 import { KANTO_ROSTER_META } from './kantoRosterMeta.generated';
@@ -11,6 +12,7 @@ import { KANTO_SPECIES_DATA } from './kantoSpeciesData.generated';
 import { getStarterOrWildMovesAtLevel } from './learnsets';
 import { MOVES } from './moves';
 import { NATURE_LIST, computeAllStats, getEmptyEvs, getEmptyHyperTrained } from './statsAndNatures';
+import { getTcgRarityMeta, rollTcgRarity } from './tcgRarity';
 
 export const STARTER_IDS = [
   'szotyis_sanyi',
@@ -134,6 +136,9 @@ export const CREATURE_LIST: CreatureSpecies[] = Object.values(CREATURES).sort(
 export interface CreateCreatureOptions {
   hasShinyCharm?: boolean;
   forceShiny?: boolean;
+  tcgRarity?: TcgRarityId;
+  isReverseHolo?: boolean;
+  boostRarity?: boolean;
   caughtWithItemId?: string;
   caughtZone?: string;
   nature?: NatureId;
@@ -165,6 +170,18 @@ export function createCreatureInstance(
   const stats = computeAllStats(species, lv, ivs, evs, nature, hyperTrained);
   const shinyOdds = options.hasShinyCharm ? 1 / 1365 : 1 / 4096;
   const isShiny = Boolean(options.forceShiny || Math.random() < shinyOdds);
+  const rolledRarity = options.tcgRarity
+    ? {
+        tcgRarity: options.tcgRarity,
+        isReverseHolo: Boolean(
+          options.isReverseHolo && getTcgRarityMeta(options.tcgRarity).canReverseHolo
+        )
+      }
+    : rollTcgRarity({
+        isLegendary: species.isLegendary,
+        isStarter: species.dexNumber <= 9,
+        boostRarity: Boolean(options.boostRarity || options.hasShinyCharm)
+      });
 
   const abilities = species.abilities || [];
   const chosenSlot = abilities.find((a) => !a.isHidden) || abilities[0];
@@ -193,6 +210,8 @@ export function createCreatureInstance(
     hyperTrained,
     nature,
     isShiny,
+    tcgRarity: rolledRarity.tcgRarity,
+    isReverseHolo: rolledRarity.isReverseHolo,
     abilityId: chosenSlot?.id,
     isHiddenAbility: Boolean(chosenSlot?.isHidden),
     caughtWithItemId: options.caughtWithItemId || 'apropenz',

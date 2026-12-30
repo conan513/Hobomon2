@@ -6,14 +6,21 @@ import menuSceneKobanya from '../assets/images/menu_scene_kobanya_underworld_179
 import menuSceneOdyssey from '../assets/images/menu_scene_hungary_odyssey_1798465116964.jpg';
 import { CREATURE_LIST, STARTER_IDS } from '../data/creatures';
 import { STARTER_ONLY_IDS } from '../data/kantoRoutes';
+import {
+  TCG_RARITY_META,
+  TCG_RARITY_ORDER,
+  getTcgRarityMeta
+} from '../data/tcgRarity';
 import { ALL_TYPES, TYPE_META } from '../data/types';
 import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
 import { formatGameClock } from '../utils/timeOfDay';
 import { preloadImageAssets } from '../utils/zoneCache';
-import { CreatureType, ZoneId } from '../types/game';
+import { CreatureType, TcgRarityId, ZoneId } from '../types/game';
 import { ANIME_INTRO_ASSET_URLS, AnimeIntroOpening } from './AnimeIntroOpening';
 import { CsovimonTcgCard } from './CsovimonTcgCard';
+import { CreatureSprite } from './PixelSprites';
+import { RaritySymbol } from './RarityBadge';
 import { TcgCardZoomOverlay } from './TcgCardZoomOverlay';
 import { CsovimonComicMark } from './CsovimonLogoIntro';
 import { MenuLivingCanvas, MenuSceneId } from './MenuLivingCanvas';
@@ -163,6 +170,11 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | undefined>(undefined);
   const [dexSearch, setDexSearch] = useState<string>('');
   const [dexTypeFilter, setDexTypeFilter] = useState<CreatureType | 'ALL'>('ALL');
+  const [dexViewMode, setDexViewMode] = useState<'cards' | 'sprites'>('cards');
+  const [dexRarity, setDexRarity] = useState<TcgRarityId>('common');
+  const [dexReverseHolo, setDexReverseHolo] = useState<boolean>(false);
+  const [dexShiny, setDexShiny] = useState<boolean>(false);
+  const [dexZoomTab, setDexZoomTab] = useState<'card' | 'variants' | 'sprites'>('card');
   const [menuMounted, setMenuMounted] = useState<boolean>(skipSplash);
   const [cameFromSplash, setCameFromSplash] = useState<boolean>(!skipSplash);
 
@@ -946,9 +958,111 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Second toolbar row: Kártyák / Sprite-ok + 8 TCG rarity tiers + RH + Shiny */}
+            <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="inline-flex items-center p-0.5 bg-[#121722]/95 border-2 border-[#39445a] rounded-md shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setDexViewMode('cards');
+                  }}
+                  className={`min-h-[30px] px-2.5 py-1 text-xs font-bold rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    dexViewMode === 'cards'
+                      ? 'bg-[#f5b942] text-[#141920]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Kártyák
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setDexViewMode('sprites');
+                  }}
+                  className={`min-h-[30px] px-2.5 py-1 text-xs font-bold rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    dexViewMode === 'sprites'
+                      ? 'bg-[#f5b942] text-[#141920]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Sprite-ok
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {TCG_RARITY_ORDER.map((r) => {
+                  const meta = TCG_RARITY_META[r];
+                  const active = dexRarity === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => {
+                        if (meta.rank >= 4) {
+                          soundFx.playShinySparkle();
+                        } else {
+                          soundFx.playSelect();
+                        }
+                        setDexRarity(r);
+                        if (!meta.canReverseHolo) setDexReverseHolo(false);
+                      }}
+                      title={`${meta.enName} (${meta.huName}) — ${meta.description}`}
+                      className={`min-h-[30px] px-2 py-0.5 inline-flex items-center gap-1 text-[11px] font-bold border rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'border-amber-300 text-white'
+                          : 'bg-[#141a25]/92 border-[#39445a] text-slate-300 hover:border-slate-500 hover:text-white'
+                      }`}
+                      style={active ? { background: meta.badgeBg } : undefined}
+                    >
+                      <RaritySymbol rarity={r} size="xs" />
+                      <span>{meta.shortLabel}</span>
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    if (!getTcgRarityMeta(dexRarity).canReverseHolo) {
+                      setDexRarity('rare');
+                      setDexReverseHolo(true);
+                    } else {
+                      setDexReverseHolo((v) => !v);
+                    }
+                  }}
+                  title="Reverse Holo (Common / Uncommon / Rare lapoknál csillogó keret)"
+                  className={`min-h-[30px] px-2 py-0.5 text-[11px] font-extrabold border rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    dexReverseHolo && getTcgRarityMeta(dexRarity).canReverseHolo
+                      ? 'bg-gradient-to-r from-cyan-400/35 via-fuchsia-400/25 to-amber-300/35 border-cyan-300 text-cyan-100'
+                      : 'bg-[#141a25]/92 border-[#39445a] text-slate-300 hover:text-cyan-200'
+                  }`}
+                >
+                  RH
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playShinySparkle();
+                    setDexShiny((v) => !v);
+                  }}
+                  className={`min-h-[30px] px-2 py-0.5 text-[11px] font-bold border rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    dexShiny
+                      ? 'bg-amber-400 border-amber-200 text-slate-950'
+                      : 'bg-[#141a25]/92 border-[#39445a] text-slate-300 hover:border-amber-300'
+                  }`}
+                >
+                  ★ Shiny
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Scrollable 150-card gallery */}
+          {/* Scrollable 150-card / sprite gallery */}
           <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-4 sm:px-6 pb-8">
             <div
               className="w-full max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4"
@@ -956,6 +1070,71 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
             >
               {filteredGalleryCreatures.map((sp) => {
                 const isFocused = focusedStarterId === sp.id;
+                const activeRh =
+                  dexReverseHolo && getTcgRarityMeta(dexRarity).canReverseHolo;
+
+                if (dexViewMode === 'sprites') {
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onMouseEnter={() => setFocusedStarterId(sp.id)}
+                      onClick={(e) => {
+                        soundFx.playSelect();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setZoomOrigin({
+                          x: rect.left + rect.width / 2 - window.innerWidth / 2,
+                          y: rect.top + rect.height / 2 - window.innerHeight / 2
+                        });
+                        setFocusedStarterId(sp.id);
+                        setDexZoomTab('sprites');
+                        setZoomedStarterId(sp.id);
+                      }}
+                      className={`group flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer text-left ${
+                        isFocused
+                          ? 'bg-[#1b2434]/95 border-[#f5b942] -translate-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.5)]'
+                          : 'bg-[#111622]/86 border-[#303a4f] hover:border-amber-300/70 hover:-translate-y-0.5'
+                      }`}
+                    >
+                      <div className="w-full flex items-center justify-between text-[11px] font-mono-num">
+                        <span className="text-slate-400 font-bold">
+                          #{String(sp.dexNumber).padStart(3, '0')}
+                        </span>
+                        <RaritySymbol
+                          rarity={dexRarity}
+                          isReverseHolo={activeRh}
+                          size="xs"
+                        />
+                      </div>
+                      <div
+                        className="w-28 h-28 flex items-center justify-center rounded-lg relative"
+                        style={{
+                          background:
+                            'radial-gradient(circle at 50% 60%, rgba(51,65,85,0.4) 0%, rgba(10,14,22,0.72) 78%)'
+                        }}
+                      >
+                        <CreatureSprite
+                          speciesId={sp.id}
+                          isShiny={dexShiny}
+                          rarity={dexRarity}
+                          isReverseHolo={activeRh}
+                          size={96}
+                          staticFrame
+                        />
+                      </div>
+                      <div className="w-full min-w-0">
+                        <div className="text-xs font-comic-display font-extrabold text-[#f5ecd6] truncate">
+                          {sp.name}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {TYPE_META[sp.type].label}
+                          {sp.secondaryType ? ` / ${TYPE_META[sp.secondaryType].label}` : ''}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                }
+
                 return (
                   <div
                     key={sp.id}
@@ -968,19 +1147,37 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                         y: rect.top + rect.height / 2 - window.innerHeight / 2
                       });
                       setFocusedStarterId(sp.id);
+                      setDexZoomTab('card');
                       setZoomedStarterId(sp.id);
                     }}
-                    className={`w-full cursor-pointer transition-transform duration-150 ${
+                    className={`group relative w-full cursor-pointer transition-transform duration-150 ${
                       isFocused ? '-translate-y-1 scale-[1.03]' : 'hover:-translate-y-0.5'
                     }`}
                   >
                     <CsovimonTcgCard
                       species={sp}
                       size="mini"
+                      isShiny={dexShiny}
+                      rarity={dexRarity}
+                      isReverseHolo={activeRh}
                       staticFrame
                       showFlipControl={false}
                       selected={isFocused}
                     />
+                    <button
+                      type="button"
+                      title="Összes variáció megtekintése"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        soundFx.playSelect();
+                        setFocusedStarterId(sp.id);
+                        setDexZoomTab('variants');
+                        setZoomedStarterId(sp.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-[#141a25]/92 hover:bg-[#f5b942] text-[#f5ecd6] hover:text-[#141920] border border-[#f5b942]/75 cursor-pointer"
+                    >
+                      11×
+                    </button>
                   </div>
                 );
               })}
@@ -1003,6 +1200,22 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
             setZoomedStarterId(null);
           }}
           useStarterArt={STARTER_ONLY_IDS.has(zoomedStarterId)}
+          isShiny={dexShiny}
+          rarity={dexRarity}
+          isReverseHolo={dexReverseHolo && getTcgRarityMeta(dexRarity).canReverseHolo}
+          showVariantControls
+          initialTab={dexZoomTab}
+          onStepSpecies={(delta) => {
+            const list =
+              filteredGalleryCreatures.length > 0
+                ? filteredGalleryCreatures
+                : CREATURE_LIST;
+            const idx = list.findIndex((c) => c.id === zoomedStarterId);
+            const base = idx >= 0 ? idx : 0;
+            const next = list[(base + delta + list.length) % list.length];
+            setFocusedStarterId(next.id);
+            setZoomedStarterId(next.id);
+          }}
         />
       )}
 

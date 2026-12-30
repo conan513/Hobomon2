@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Flag, Shield, Swords, Trophy, WifiOff, X } from 'lucide-react';
 import type { PvpBattleEndResult, PvpBattleView } from '../types/multiplayer';
 import { CreatureSprite } from './PixelSprites';
+import { RarityBadge } from './RarityBadge';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
 
 interface PvpBattleModalProps {
@@ -166,24 +167,42 @@ export const PvpBattleModal: React.FC<PvpBattleModalProps> = ({
               </div>
             </div>
 
-            <div className="self-center md:self-start md:ml-8">
+            <div className="self-center md:self-start md:ml-8 flex flex-col items-center gap-1">
               <CreatureSprite
                 speciesId={view.myActive.speciesId}
                 isShiny={view.myActive.shiny}
+                rarity={view.myActive.rarity}
+                isReverseHolo={view.myActive.isReverseHolo}
                 size={172}
                 flipX
               />
+              {view.myActive.rarity && (
+                <RarityBadge
+                  rarity={view.myActive.rarity}
+                  isReverseHolo={view.myActive.isReverseHolo}
+                  compact
+                />
+              )}
             </div>
           </div>
 
           {/* Opponent creature */}
           <div className="flex flex-col-reverse md:flex-col items-center md:items-end gap-2.5">
-            <div className="self-center md:self-end md:mr-8">
+            <div className="self-center md:self-end md:mr-8 flex flex-col items-center gap-1">
               <CreatureSprite
                 speciesId={view.opponentActive.speciesId}
                 isShiny={view.opponentActive.shiny}
+                rarity={view.opponentActive.rarity}
+                isReverseHolo={view.opponentActive.isReverseHolo}
                 size={172}
               />
+              {view.opponentActive.rarity && (
+                <RarityBadge
+                  rarity={view.opponentActive.rarity}
+                  isReverseHolo={view.opponentActive.isReverseHolo}
+                  compact
+                />
+              )}
             </div>
 
             <div className="w-full max-w-md bg-[#1d2733] border-[2.5px] border-[#11151b] p-3.5" style={{ boxShadow: '4px 4px 0 #0b0f14' }}>

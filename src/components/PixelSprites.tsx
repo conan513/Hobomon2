@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { CREATURES } from '../data/creatures';
-import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance } from '../types/game';
+import { getRaritySpriteFilter } from '../data/tcgRarity';
+import { DEFAULT_PLAYER_APPEARANCE, PlayerAppearance, TcgRarityId } from '../types/game';
 import { CartoonStarterMesh } from './CartoonStarterMesh';
 import { hasCartoonStarterRig } from './cartoon/starterRigs';
 import { drawDetailedCreature, hasDetailedSprite } from './DetailedStarters';
+import { RaritySpriteFx } from './RarityBadge';
 import { drawUniqueSpecies } from './uniqueSprites';
 import { setSpritePoseKey } from '../utils/spriteCache';
 import { DEFAULT_SEASON, START_GAME_MINUTES, SeasonId } from '../utils/timeOfDay';
@@ -1098,6 +1100,8 @@ function drawCreatureFrame(
 interface CreatureSpriteProps {
   speciesId: string;
   isShiny?: boolean;
+  rarity?: TcgRarityId;
+  isReverseHolo?: boolean;
   size?: number;
   flipX?: boolean;
   className?: string;
@@ -1113,6 +1117,8 @@ interface CreatureSpriteProps {
 export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
   speciesId,
   isShiny = false,
+  rarity,
+  isReverseHolo = false,
   size = 128,
   flipX = false,
   className = '',
@@ -1124,6 +1130,7 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
   season,
   applyWorldLighting = false
 }) => {
+  const rarityFilter = getRaritySpriteFilter(rarity, isReverseHolo);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animStateRef = useRef<'idle' | 'lunge' | 'hit'>(animState);
   animStateRef.current = animState;
@@ -1192,19 +1199,40 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
         className={`relative inline-flex items-center justify-center select-none ${className}`}
         style={{ width: size, height: size }}
       >
-        <CartoonStarterMesh
-          speciesId={speciesId}
-          size={size}
-          isShiny={isShiny && showSparkles}
-          flipX={flipX}
-          staticFrame={staticFrame}
-          animState={animState}
-          rimTheme={rimTheme}
-          gameMinutes={gameMinutes}
-          season={season}
-          applyWorldLighting={applyWorldLighting}
-          className="!w-full !h-full"
-        />
+        {rarity && (
+          <RaritySpriteFx
+            rarity={rarity}
+            isReverseHolo={isReverseHolo}
+            staticFrame={staticFrame}
+            layer="back"
+          />
+        )}
+        <div
+          className="relative z-10 w-full h-full"
+          style={rarityFilter ? { filter: rarityFilter } : undefined}
+        >
+          <CartoonStarterMesh
+            speciesId={speciesId}
+            size={size}
+            isShiny={isShiny && showSparkles}
+            flipX={flipX}
+            staticFrame={staticFrame}
+            animState={animState}
+            rimTheme={rimTheme}
+            gameMinutes={gameMinutes}
+            season={season}
+            applyWorldLighting={applyWorldLighting}
+            className="!w-full !h-full"
+          />
+        </div>
+        {rarity && showSparkles && (
+          <RaritySpriteFx
+            rarity={rarity}
+            isReverseHolo={isReverseHolo}
+            staticFrame={staticFrame}
+            layer="front"
+          />
+        )}
       </div>
     );
   }
@@ -1214,15 +1242,32 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({
       className={`relative inline-flex items-center justify-center select-none ${className}`}
       style={{ width: size, height: size }}
     >
+      {rarity && (
+        <RaritySpriteFx
+          rarity={rarity}
+          isReverseHolo={isReverseHolo}
+          staticFrame={staticFrame}
+          layer="back"
+        />
+      )}
       <canvas
         ref={canvasRef}
         width={res}
         height={res}
-        className={`w-full h-full pixelated ${
+        className={`relative z-10 w-full h-full pixelated ${
           flipX ? '-scale-x-100' : ''
         }`}
+        style={rarityFilter ? { filter: rarityFilter } : undefined}
         aria-label={`${species.name}${isShiny ? ' (Csillogó Shiny)' : ''}`}
       />
+      {rarity && showSparkles && (
+        <RaritySpriteFx
+          rarity={rarity}
+          isReverseHolo={isReverseHolo}
+          staticFrame={staticFrame}
+          layer="front"
+        />
+      )}
     </div>
   );
 };

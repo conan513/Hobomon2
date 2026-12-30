@@ -10,9 +10,11 @@ import {
   getNature,
   getTotalStats
 } from '../data/statsAndNatures';
+import { getEffectiveTcgRarity, getTcgRarityMeta } from '../data/tcgRarity';
 import { CreatureInstance, NatureId } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { BaitItemSprite, CreatureSprite } from './PixelSprites';
+import { RarityBadge, RaritySymbol } from './RarityBadge';
 import { CreatureDetailedStats } from './StatsBreakdownPanel';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
 
@@ -81,12 +83,19 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
           const hpPct = Math.round((mon.currentHp / Math.max(1, mon.maxHp)) * 100);
           const effNature = getNature(getEffectiveNatureId(mon));
           const evTotal = mon.evs ? getTotalStats(mon.evs) : 0;
+          const effRarity = getEffectiveTcgRarity(mon, sp);
+          const rarityMeta = getTcgRarityMeta(effRarity);
           const isExpanded = expandedUid === mon.uid;
 
           return (
             <div
               key={mon.uid}
-              className="bg-[#18202c] border-2 border-slate-700 p-4 flex flex-col justify-between gap-4"
+              className="bg-[#18202c] border-2 p-4 flex flex-col justify-between gap-4"
+              style={{
+                borderColor: rarityMeta.rank >= 3 ? rarityMeta.badgeBorder : '#334155',
+                boxShadow:
+                  rarityMeta.rank >= 6 ? '0 0 18px rgba(250,204,21,0.18)' : undefined
+              }}
             >
               <div>
                 <div className="flex items-start gap-4">
@@ -94,6 +103,8 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                     <CreatureSprite
                       speciesId={mon.speciesId}
                       isShiny={mon.isShiny}
+                      rarity={effRarity}
+                      isReverseHolo={mon.isReverseHolo}
                       size={92}
                       rimTheme={sp.isLegendary ? 'mystic' : 'urban'}
                     />
@@ -108,8 +119,9 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
                     <h3 className="font-pixel text-base text-white truncate mt-0.5">
                       {sp.name}
                     </h3>
-                    <div className="mt-1">
+                    <div className="mt-1 flex items-center flex-wrap gap-1.5">
                       <DualTypeBadges primary={sp.type} secondary={sp.secondaryType} size="xs" />
+                      <RarityBadge rarity={effRarity} isReverseHolo={mon.isReverseHolo} />
                     </div>
                     <div className="text-xs font-mono-num text-slate-300 mt-1">
                       Lv. {mon.level} · TP {mon.xp}/{mon.nextLevelXp}
@@ -412,21 +424,29 @@ export const PartyAndStorageView: React.FC<PartyAndStorageViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {storage.map((mon, sIdx) => {
               const sp = CREATURES[mon.speciesId];
+              const effRarity = getEffectiveTcgRarity(mon, sp);
+              const rarityMeta = getTcgRarityMeta(effRarity);
               return (
                 <div
                   key={mon.uid}
-                  className="bg-[#18202c] border border-slate-700 p-3 flex items-center justify-between gap-3"
+                  className="bg-[#18202c] border p-3 flex items-center justify-between gap-3"
+                  style={{
+                    borderColor: rarityMeta.rank >= 3 ? rarityMeta.badgeBorder : '#334155'
+                  }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <CreatureSprite
                       speciesId={mon.speciesId}
                       isShiny={mon.isShiny}
+                      rarity={effRarity}
+                      isReverseHolo={mon.isReverseHolo}
                       size={48}
                     />
                     <div className="min-w-0">
-                      <div className="font-pixel text-xs text-white truncate">
+                      <div className="font-pixel text-xs text-white truncate inline-flex items-center gap-1">
                         {mon.isShiny ? '★ ' : ''}
-                        {sp.name}
+                        <span>{sp.name}</span>
+                        <RaritySymbol rarity={effRarity} isReverseHolo={mon.isReverseHolo} size="xs" />
                       </div>
                       <div className="text-[11px] font-mono-num text-slate-400 mt-0.5 flex items-center gap-1 flex-wrap">
                         <span>Lv.{mon.level}</span>

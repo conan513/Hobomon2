@@ -20,6 +20,16 @@ export type CreatureType =
 
 export type RarityTier = 'Kezdő' | 'Gyakori' | 'Ritka' | 'Legendás Kriptid';
 
+export type TcgRarityId =
+  | 'common'
+  | 'uncommon'
+  | 'rare'
+  | 'double_rare'
+  | 'ultra_rare'
+  | 'illustration_rare'
+  | 'special_illustration_rare'
+  | 'hyper_rare';
+
 export type MoveCategory = 'physical' | 'special' | 'status';
 
 export type StatusAilmentId =
@@ -227,6 +237,8 @@ export interface CreatureInstance {
   nature?: NatureId;
   mintNature?: NatureId;
   isShiny: boolean;
+  tcgRarity?: TcgRarityId;
+  isReverseHolo?: boolean;
   abilityId?: string;
   isHiddenAbility?: boolean;
   caughtWithItemId: string;
@@ -400,7 +412,13 @@ export interface MapNpc {
   opensShop?: boolean;
   opensPawnShop?: boolean;
   givesGiftItem?: { itemId: string; count: number; flagId: string };
-  trainerTeam?: { speciesId: string; level: number; isShiny?: boolean }[];
+  trainerTeam?: {
+    speciesId: string;
+    level: number;
+    isShiny?: boolean;
+    tcgRarity?: TcgRarityId;
+    isReverseHolo?: boolean;
+  }[];
   rewardForint?: number;
   cryptidEncounter?: { speciesId: string; level: number };
   /** Optional street presence schedule (morning, noon, afternoon, evening, night). */
@@ -437,6 +455,9 @@ export interface CsovidexRecord {
   shinySeen: boolean;
   shinyCaught: boolean;
   countCaught: number;
+  raritiesCaught?: Partial<Record<TcgRarityId, number>>;
+  reverseHoloCaught?: boolean;
+  highestRarity?: TcgRarityId;
 }
 
 export type ActiveTab = 'map' | 'party' | 'bag' | 'shop' | 'dex' | 'guide';

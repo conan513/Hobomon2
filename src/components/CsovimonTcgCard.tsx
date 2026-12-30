@@ -8,11 +8,17 @@ import {
   getStatBarColor,
   getTotalStats
 } from '../data/statsAndNatures';
+import {
+  formatTcgCardNumber,
+  getRaritySpriteFilter,
+  getTcgRarityMeta
+} from '../data/tcgRarity';
 import { TYPE_META, getDefensiveMatchups } from '../data/types';
-import { CreatureSpecies, CreatureType, MoveCategory } from '../types/game';
+import { CreatureSpecies, CreatureType, MoveCategory, TcgRarityId } from '../types/game';
 import { CsovimonComicMark } from './CsovimonLogoIntro';
 import { DetailedStarterSprite } from './DetailedStarters';
 import { CreatureSprite } from './PixelSprites';
+import { RaritySymbol } from './RarityBadge';
 import { StatHexChart } from './StatHexChart';
 import tcgArtSzotyisSanyi from '../assets/images/tcg_art_szotyis_sanyi_1798643204809.jpg';
 import tcgArtAluljaroArpi from '../assets/images/tcg_art_aluljaro_arpi_1798643206938.jpg';
@@ -150,9 +156,48 @@ const CARD_SURFACE_BY_TYPE: Record<
   }
 };
 
-export function getTcgCardTheme(species: CreatureSpecies, isShiny = false): TcgCardTheme {
+export function getTcgCardTheme(
+  species: CreatureSpecies,
+  isShiny = false,
+  rarity?: TcgRarityId
+): TcgCardTheme {
   const meta = TYPE_META[species.type];
   const surface = CARD_SURFACE_BY_TYPE[species.type] || CARD_SURFACE_BY_TYPE.Átlag;
+
+  if (rarity) {
+    const rMeta = getTcgRarityMeta(rarity);
+    return {
+      frameOuter: rMeta.cardFrameOuter,
+      frameBorder: rMeta.cardFrameBorder,
+      surfaceBg:
+        rarity === 'hyper_rare'
+          ? 'radial-gradient(circle at 50% 30%, #fffbe0 0%, #f7d66b 32%, #c8961c 68%, #85580c 100%)'
+          : rarity === 'special_illustration_rare'
+          ? `radial-gradient(circle at 30% 25%, rgba(244,114,182,0.52) 0%, rgba(139,92,246,0.42) 34%, rgba(15,23,42,0.88) 78%), ${surface.bg}`
+          : rarity === 'illustration_rare'
+          ? `radial-gradient(circle at 50% 36%, rgba(255,251,235,0.68) 0%, rgba(251,191,36,0.28) 38%, rgba(56,189,248,0.28) 74%, rgba(15,23,42,0.42) 100%), ${surface.bg}`
+          : rarity === 'ultra_rare'
+          ? `radial-gradient(circle at 50% 32%, rgba(255,255,255,0.72) 0%, rgba(203,213,225,0.34) 44%, ${meta.accentHex}55 100%), ${surface.bg}`
+          : surface.bg,
+      surfaceTop: surface.top,
+      artBg:
+        rarity === 'hyper_rare'
+          ? 'radial-gradient(circle at 50% 42%, #fffbe6 0%, #f5cf58 48%, #9e6e0e 100%)'
+          : rarity === 'double_rare'
+          ? `radial-gradient(circle at 50% 48%, #f8fafc 0%, ${meta.accentHex}99 42%, #0f172a 100%)`
+          : surface.artBg,
+      inkDark:
+        rarity === 'hyper_rare'
+          ? '#2c1902'
+          : rarity === 'special_illustration_rare'
+          ? '#f8fafc'
+          : surface.ink,
+      accentHex: rMeta.cardAccentHex,
+      energyHex: meta.accentHex,
+      foil: rMeta.artFoil || rMeta.fullCardFoil || isShiny
+    };
+  }
+
   const isFoil = Boolean(isShiny || species.isLegendary || species.dexNumber <= 9);
 
   if (isShiny) {
@@ -270,6 +315,10 @@ export interface CsovimonTcgCardProps {
   backMode?: 'stats' | 'brand';
   /** Display card as shiny holo variant. */
   isShiny?: boolean;
+  /** Modern Scarlet & Violet 8-tier TCG rarity. */
+  rarity?: TcgRarityId;
+  /** Reverse Holo variant (border/background shimmers, valid for Common/Uncommon/Rare). */
+  isReverseHolo?: boolean;
   /** Use detailed animated starter sprite artwork (ideal for starters / spotlight). */
   useStarterArt?: boolean;
   /** Freeze sprite frame for high-FPS grids inside the binder. */
@@ -312,6 +361,8 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
   onToggleFlip,
   backMode = 'stats',
   isShiny = false,
+  rarity,
+  isReverseHolo = false,
   useStarterArt = false,
   staticFrame = false,
   size = 'regular',
@@ -392,7 +443,84 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
     }
   }
 
-  const theme = useMemo(() => getTcgCardTheme(species, isShiny), [species, isShiny]);
+  const resolvedRarity: TcgRarityId | undefined = rarity;
+  const rarityMeta = resolvedRarity ? getTcgRarityMeta(resolvedRarity) : null;
+  const showReverseHolo = Boolean(
+    isReverseHolo && (!rarityMeta || rarityMeta.canReverseHolo)
+  );
+  const isExCard = Boolean(rarityMeta?.isExCard);
+  const isFullArt = Boolean(rarityMeta?.isFullArt);
+  const isFullBleed = Boolean(rarityMeta?.isFullBleed);
+  const isGoldCard = Boolean(rarityMeta?.isGoldCard);
+  const isSir = resolvedRarity === 'special_illustration_rare';
+  const isIr = resolvedRarity === 'illustration_rare';
+  const isDoubleRare = resolvedRarity === 'double_rare';
+  const isRareOnlyArtHolo = resolvedRarity === 'rare' && !showReverseHolo;
+  const isUncommonMatte = resolvedRarity === 'uncommon' && !showReverseHolo;
+  const etchedClass = isGoldCard
+    ? 'tcg-gold-etched-texture'
+    : isSir
+    ? 'tcg-sir-etched-texture'
+    : 'tcg-etched-texture';
+  const fullFoilClass = isGoldCard
+    ? 'tcg-gold-foil-overlay'
+    : isSir
+    ? 'tcg-sir-prism-overlay'
+    : isIr
+    ? 'tcg-ir-holo-overlay'
+    : isDoubleRare
+    ? 'tcg-ex-star-foil'
+    : 'tcg-holo-overlay';
+
+  const artFilter = useMemo(() => {
+    const parts: string[] = [];
+    if (isShiny) parts.push('hue-rotate(38deg) saturate(1.25) brightness(1.06)');
+    const rf = resolvedRarity ? getRaritySpriteFilter(resolvedRarity, showReverseHolo) : undefined;
+    if (rf) parts.push(rf);
+    return parts.length > 0 ? parts.join(' ') : undefined;
+  }, [isShiny, resolvedRarity, showReverseHolo]);
+
+  const theme = useMemo(
+    () => getTcgCardTheme(species, isShiny, resolvedRarity),
+    [species, isShiny, resolvedRarity]
+  );
+  // On Reverse Holo cards, artwork stays matte; foil goes ONLY on the frame/background!
+  const showArtFoil = !showReverseHolo && Boolean(rarityMeta ? rarityMeta.artFoil || isShiny : theme.foil);
+
+  // Tilt- and drag-reactive foil position (no auto-sliding animation!)
+  const foilIsMoving = dragState.dragging || (interactiveTilt && tilt.active);
+  const dragShift = dragState.usingDragAngle
+    ? ((Math.sin((dragState.angleY * Math.PI) / 180) + 1) * 0.5) * 100
+    : tilt.gx;
+  const foilX = foilIsMoving ? Math.max(0, Math.min(100, dragShift)) : 38;
+  const foilY = foilIsMoving ? Math.max(0, Math.min(100, tilt.gy)) : 32;
+  const foilBgPos = `${foilX.toFixed(1)}% ${foilY.toFixed(1)}%`;
+  const foilBoost = foilIsMoving ? 1 : 0.72;
+  const foilStyleBase: React.CSSProperties = {
+    backgroundPosition: foilBgPos,
+    transition: dragState.dragging ? 'opacity 0.15s ease-out' : 'background-position 0.18s ease-out, opacity 0.25s ease-out'
+  };
+  // 3D parallax spatial depth strictly for IR ★ and SIR ★★ (Hyper Rare Gold stays flat & solid!)
+  const isGoldStar = isIr || isSir;
+  const parallaxActive = isGoldStar && foilIsMoving;
+  const parallaxScale = parallaxActive ? 1 : 0;
+  const normX = !parallaxActive
+    ? 0
+    : dragState.dragging && dragState.usingDragAngle
+    ? Math.max(-1, Math.min(1, Math.sin((dragState.angleY * Math.PI) / 180) * 1.4))
+    : Math.max(-1, Math.min(1, (tilt.gx - 50) / 42));
+  const normY = !parallaxActive
+    ? 0
+    : Math.max(-1, Math.min(1, (tilt.gy - 50) / 42));
+  const parallaxTransition = dragState.dragging
+    ? 'none'
+    : parallaxActive
+    ? 'transform 80ms ease-out, filter 80ms ease-out'
+    : 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), filter 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+  const fgDropShadow = parallaxActive
+    ? `drop-shadow(${(-normX * 8).toFixed(1)}px ${(6 - normY * 6).toFixed(1)}px ${Math.round(11 * Math.max(0.5, renderScale))}px rgba(0,0,0,0.52))`
+    : undefined;
+  const fgFilter = [artFilter, fgDropShadow].filter(Boolean).join(' ') || undefined;
   const baseStats = useMemo(() => getSpeciesBaseStats(species), [species]);
   const bst = useMemo(() => getTotalStats(baseStats), [baseStats]);
   const defMatchups = useMemo(
@@ -588,8 +716,18 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
     onClick?.();
   };
 
-  // Compact mini card designed strictly for the 9-pocket binder grid
+  // Compact mini card designed strictly for the 9-pocket binder grid & variants showcase
   if (size === 'mini') {
+    const miniPanelBg = isGoldCard
+      ? 'linear-gradient(180deg, rgba(254, 243, 199, 0.96) 0%, rgba(232, 188, 68, 0.94) 100%)'
+      : isSir
+      ? 'rgba(15, 23, 42, 0.62)'
+      : isIr
+      ? 'rgba(255, 255, 255, 0.72)'
+      : isFullArt
+      ? 'rgba(255, 255, 255, 0.56)'
+      : undefined;
+
     return (
       <div
         onClick={onClick}
@@ -598,33 +736,129 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
         } ${seenOnly ? 'grayscale-[82%] sepia-[22%] opacity-78' : ''} ${className}`}
         style={{
           borderRadius: 7,
-          padding: 4,
+          padding: isFullBleed ? 2.5 : 4,
           background: seenOnly
             ? 'linear-gradient(145deg, #646a73 0%, #3d434b 100%)'
             : theme.frameOuter,
           border: `2px solid ${selected ? '#f5b942' : theme.frameBorder}`,
           boxShadow: selected
             ? '0 0 0 2px #f5b942, 0 8px 16px rgba(0,0,0,0.55)'
+            : isGoldCard && !seenOnly
+            ? '0 0 14px rgba(250,204,21,0.45), 0 4px 10px rgba(0,0,0,0.45)'
+            : isSir && !seenOnly
+            ? '0 0 12px rgba(244,114,182,0.42), 0 4px 10px rgba(0,0,0,0.45)'
             : '0 4px 10px rgba(0,0,0,0.45)'
         }}
       >
+        {/* Reverse Holo sparkling OUTER border (keep icons strictly inside inner surface) */}
+        {showReverseHolo && !seenOnly && (
+          <div
+            aria-hidden="true"
+            className="tcg-reverse-holo-border absolute inset-0 rounded-[5px] opacity-80"
+          />
+        )}
+
+        {/* Double Rare (ex) subtle star gleam on outer border (static when idle) */}
+        {isDoubleRare && !seenOnly && (
+          <div
+            aria-hidden="true"
+            className="tcg-ex-star-foil absolute inset-0 rounded-[5px] opacity-55"
+          />
+        )}
+
         <div
-          className="relative w-full h-full flex flex-col overflow-hidden"
+          className="relative z-10 w-full h-full flex flex-col overflow-hidden"
           style={{
-            borderRadius: 4,
+            borderRadius: isFullBleed ? 5 : 4,
             background: theme.surfaceBg,
             color: theme.inkDark,
-            padding: '3px 4px'
+            padding: '3px 4px',
+            boxShadow: isUncommonMatte
+              ? 'inset 0 0 0 1px rgba(255,255,255,0.48), inset 0 0 0 2px rgba(15,23,42,0.2)'
+              : undefined
           }}
         >
+          {/* Full Art / Full-Bleed / Gold background illustration layer */}
+          {isFullArt && (
+            <div aria-hidden="true" className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+              <div
+                className="absolute inset-0 opacity-35"
+                style={{
+                  backgroundImage: isGoldCard
+                    ? 'repeating-conic-gradient(from 0deg at 50% 42%, rgba(255,251,235,0.48) 0deg 10deg, transparent 10deg 22deg)'
+                    : 'repeating-conic-gradient(from 0deg at 50% 42%, rgba(255,255,255,0.3) 0deg 12deg, transparent 12deg 24deg)'
+                }}
+              />
+              {STATIC_TCG_CARD_ART[species.id] ? (
+                <img
+                  src={STATIC_TCG_CARD_ART[species.id]}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-full object-cover object-center scale-[1.08]"
+                  style={artFilter ? { filter: artFilter } : undefined}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center pb-2">
+                  <CreatureSprite
+                    speciesId={species.id}
+                    isShiny={isShiny}
+                    rarity={resolvedRarity}
+                    isReverseHolo={false}
+                    size={96}
+                    showSparkles={false}
+                    rimTheme={species.isLegendary ? 'mystic' : 'urban'}
+                    staticFrame={staticFrame}
+                    className="!w-[94%] !h-[82%] object-contain"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Reverse Holo surface sheen + hidden emblems (strictly behind art window & text, static when idle) */}
+          {showReverseHolo && !seenOnly && (
+            <>
+              <div
+                aria-hidden="true"
+                className="tcg-reverse-holo-surface absolute inset-0 z-[1] opacity-72"
+              />
+              <div
+                aria-hidden="true"
+                className="tcg-reverse-holo-emblems tcg-reverse-holo-emblems-mini absolute inset-0 z-[2] opacity-28"
+              />
+            </>
+          )}
+
           {/* Mini Header */}
-          <div className="flex items-center justify-between gap-1 shrink-0" style={{ minHeight: 15 }}>
-            <span
-              className="font-comic-display font-extrabold truncate"
-              style={{ fontSize: 10, lineHeight: 1.05 }}
-            >
-              {species.name}
-            </span>
+          <div
+            className={`relative z-10 flex items-center justify-between gap-1 shrink-0 ${
+              isFullArt ? 'px-1 rounded-sm backdrop-blur-[2px]' : ''
+            }`}
+            style={{
+              minHeight: 15,
+              background: miniPanelBg,
+              border: isFullArt
+                ? `1px solid ${isSir ? 'rgba(255,255,255,0.26)' : 'rgba(15,23,42,0.18)'}`
+                : undefined
+            }}
+          >
+            <div className="flex items-center gap-0.5 min-w-0">
+              <span
+                className="font-comic-display font-extrabold truncate"
+                style={{ fontSize: isExCard ? 9 : 10, lineHeight: 1.05 }}
+              >
+                {species.name}
+              </span>
+              {isExCard && (
+                <span
+                  className="tcg-ex-badge px-0.5 rounded-[2px] font-comic-display font-black shrink-0"
+                  style={{ fontSize: 7, lineHeight: 1.05 }}
+                >
+                  ex
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-0.5 shrink-0">
               <span
                 className="font-mono-num font-bold"
@@ -636,89 +870,183 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
             </div>
           </div>
 
-          {/* Mini Illustration Box */}
-          <div
-            className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden my-0.5"
-            style={{
-              background: theme.artBg,
-              border: '1.5px solid #2b2317',
-              borderRadius: 2
-            }}
-          >
-            {STATIC_TCG_CARD_ART[species.id] ? (
-              <img
-                src={STATIC_TCG_CARD_ART[species.id]}
-                alt={species.name}
-                referrerPolicy="no-referrer"
-                draggable={false}
-                className="w-full h-full object-cover object-top pointer-events-none select-none"
-                style={
-                  isShiny
-                    ? { filter: 'hue-rotate(38deg) saturate(1.25) brightness(1.06)' }
-                    : undefined
-                }
-              />
-            ) : (
-              <CreatureSprite
-                speciesId={species.id}
-                isShiny={isShiny}
-                size={64}
-                showSparkles={false}
-                rimTheme={species.isLegendary ? 'mystic' : 'urban'}
-                staticFrame={staticFrame}
-                className="max-w-[92%] max-h-[92%] object-contain"
-              />
-            )}
-            {isShiny && (
-              <span
-                aria-label="Shiny"
-                className="absolute top-0.5 right-0.5 font-bold text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
-                style={{ fontSize: 10, lineHeight: 1 }}
-              >
-                ★
-              </span>
-            )}
-          </div>
+          {/* Mini Illustration Box (Classic / Rare / RH / ex) OR spacer (Full Art / IR / SIR / Gold) */}
+          {isFullArt ? (
+            <div className="relative z-10 flex-1 min-h-0" />
+          ) : (
+            <div
+              className="relative z-10 flex-1 min-h-0 flex items-center justify-center my-0.5"
+              style={{
+                background: theme.artBg,
+                border: isDoubleRare
+                  ? '1.5px solid #e2e8f0'
+                  : '1.5px solid #2b2317',
+                borderRadius: 2,
+                overflow: isDoubleRare ? 'visible' : 'hidden',
+                boxShadow: isDoubleRare ? '0 0 8px rgba(196,181,253,0.45)' : undefined
+              }}
+            >
+              {!STATIC_TCG_CARD_ART[species.id] && isRareOnlyArtHolo && showArtFoil && !seenOnly && (
+                <div
+                  aria-hidden="true"
+                  className="tcg-rare-art-holo tcg-rare-art-holo-bg absolute inset-0 z-0 pointer-events-none"
+                  style={{ opacity: 0.78 }}
+                />
+              )}
+              {STATIC_TCG_CARD_ART[species.id] ? (
+                <img
+                  src={STATIC_TCG_CARD_ART[species.id]}
+                  alt={species.name}
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className={`w-full h-full object-cover object-top pointer-events-none select-none ${
+                    isDoubleRare ? 'rounded-[1px] scale-[1.03]' : ''
+                  }`}
+                  style={artFilter ? { filter: artFilter } : undefined}
+                />
+              ) : (
+                <div
+                  className={`relative z-10 flex items-center justify-center w-full h-full ${
+                    isDoubleRare ? 'scale-[1.12] -translate-y-[2px]' : ''
+                  }`}
+                >
+                  <CreatureSprite
+                    speciesId={species.id}
+                    isShiny={isShiny}
+                    rarity={resolvedRarity}
+                    isReverseHolo={showReverseHolo}
+                    size={68}
+                    showSparkles={false}
+                    rimTheme={species.isLegendary ? 'mystic' : 'urban'}
+                    staticFrame={staticFrame}
+                    className="max-w-[94%] max-h-[94%] object-contain"
+                  />
+                </div>
+              )}
+              {isShiny && (
+                <span
+                  aria-label="Shiny"
+                  className="z-20 absolute top-0.5 right-0.5 font-bold text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                  style={{ fontSize: 10, lineHeight: 1 }}
+                >
+                  ★
+                </span>
+              )}
+              {/* Rare: holo ONLY around the character (behind sprites, center-masked on painted art); Reverse Holo: art stays strictly MATTE! */}
+              {showArtFoil && !seenOnly && (!isRareOnlyArtHolo || STATIC_TCG_CARD_ART[species.id]) && (
+                <div
+                  className={`${
+                    isDoubleRare
+                      ? 'tcg-ex-star-foil'
+                      : isRareOnlyArtHolo
+                      ? 'tcg-rare-art-holo'
+                      : 'tcg-holo-overlay'
+                  } absolute inset-0 z-10 pointer-events-none`}
+                  style={{ opacity: isDoubleRare ? 0.65 : isRareOnlyArtHolo ? 0.86 : 0.42 }}
+                />
+              )}
+            </div>
+          )}
 
           {/* Mini Footer Meta */}
-          <div className="flex flex-col gap-0.5 shrink-0 pt-0.5">
+          <div
+            className={`relative z-10 flex flex-col gap-0.5 shrink-0 pt-0.5 ${
+              isFullArt ? 'px-1 pb-0.5 rounded-sm backdrop-blur-[2px]' : ''
+            }`}
+            style={{
+              background: miniPanelBg,
+              border: isFullArt
+                ? `1px solid ${isSir ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.16)'}`
+                : undefined
+            }}
+          >
             <div className="flex items-center justify-between gap-1">
               <span
-                className="font-semibold truncate opacity-85"
+                className="font-semibold truncate opacity-90"
                 style={{ fontSize: 8.5, lineHeight: 1 }}
               >
-                {seenOnly ? 'Látott vázlat' : TYPE_META[species.type].label}
+                {seenOnly
+                  ? 'Látott vázlat'
+                  : isGoldCard
+                  ? 'Gold Hyper'
+                  : isSir
+                  ? 'Alt Art ex'
+                  : isIr
+                  ? 'Illusztráció'
+                  : isFullArt
+                  ? 'Full Art ex'
+                  : isDoubleRare
+                  ? 'Modern ex'
+                  : showReverseHolo
+                  ? 'Reverse Holo'
+                  : TYPE_META[species.type].label}
               </span>
               <span
-                className="font-mono-num font-bold opacity-80 shrink-0"
-                style={{ fontSize: 8.5, lineHeight: 1 }}
+                className="font-mono-num font-bold opacity-85 shrink-0"
+                style={{ fontSize: 8, lineHeight: 1 }}
               >
-                #{String(species.dexNumber).padStart(3, '0')}
+                {resolvedRarity
+                  ? formatTcgCardNumber(species, resolvedRarity)
+                  : `#${String(species.dexNumber).padStart(3, '0')}`}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-1 border-t border-black/15 pt-0.5">
+            <div
+              className="flex items-center justify-between gap-1 pt-0.5"
+              style={{
+                borderTop: `1px solid ${isSir ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.16)'}`
+              }}
+            >
               <span
-                className="font-mono-num font-bold opacity-75"
+                className="font-mono-num font-bold opacity-80"
                 style={{ fontSize: 8, lineHeight: 1 }}
               >
                 BST {bst}
               </span>
               <span
-                className="font-bold opacity-90"
+                className="font-bold opacity-95 inline-flex items-center gap-0.5"
                 style={{ fontSize: 8, lineHeight: 1 }}
               >
-                {seenOnly
-                  ? 'Nincs meg'
-                  : caughtCount && caughtCount > 1
-                  ? `${caughtCount}× · ${getRarityGlyph(species, isShiny)}`
-                  : getRarityGlyph(species, isShiny)}
+                {seenOnly ? (
+                  'Nincs meg'
+                ) : (
+                  <>
+                    {caughtCount && caughtCount > 1 ? <span>{caughtCount}×</span> : null}
+                    {resolvedRarity ? (
+                      <RaritySymbol
+                        rarity={resolvedRarity}
+                        isReverseHolo={showReverseHolo}
+                        size="xs"
+                      />
+                    ) : (
+                      getRarityGlyph(species, isShiny)
+                    )}
+                  </>
+                )}
               </span>
             </div>
           </div>
 
-          {/* Subtle holographic sheen for rare/legendary/shiny */}
-          {theme.foil && !seenOnly && (
-            <div className="tcg-holo-overlay tcg-holo-animated absolute inset-0 opacity-45" />
+          {/* Full-card holo / prism / gold sheen strictly BEHIND UI panels, moves, and text */}
+          {(rarityMeta?.fullCardFoil || (!rarityMeta && theme.foil)) && !seenOnly && (
+            <div
+              className={`${fullFoilClass} absolute inset-0 z-[5]`}
+              style={{
+                opacity: isGoldCard
+                  ? 0.82
+                  : isSir
+                  ? 0.56
+                  : isIr
+                  ? 0.48
+                  : isDoubleRare
+                  ? 0.3
+                  : 0.4
+              }}
+            />
+          )}
+
+          {/* Etched micro-lines for Ultra Rare / SIR / Hyper Rare strictly BEHIND UI panels */}
+          {rarityMeta?.etchedTexture && !seenOnly && (
+            <div className={`${etchedClass} absolute inset-0 z-[6] opacity-72`} />
           )}
         </div>
       </div>
@@ -786,50 +1114,307 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
               : undefined
           }
         >
-          {/* ════════ FRONT FACE (Classic Pokémon TCG Style) ════════ */}
+          {/* ════════ FRONT FACE (Authentic Scarlet & Violet 8-Tier TCG Style) ════════ */}
           <div
             onClick={handleCardBodyClick}
             className={`tcg-face overflow-hidden ${onClick && !dragToFlip ? 'cursor-pointer' : ''}`}
             style={{
               borderRadius: px(isLarge ? 18 : 15),
-              padding: px(isLarge ? 10 : 8),
+              padding: px(isFullBleed ? (isLarge ? 6 : 5) : isLarge ? 10 : 8),
               background: theme.frameOuter,
               border: `${px(3)}px solid ${selected ? '#fff4c2' : theme.frameBorder}`,
               boxShadow: selected
                 ? `0 0 0 ${px(3)}px #f5b942, 0 ${px(24)}px ${px(48)}px rgba(0,0,0,0.68)`
+                : isGoldCard
+                ? `0 0 ${px(24)}px rgba(250,204,21,0.45), 0 ${px(16)}px ${px(34)}px rgba(0,0,0,0.58)`
+                : isSir
+                ? `0 0 ${px(22)}px rgba(244,114,182,0.42), 0 ${px(16)}px ${px(34)}px rgba(0,0,0,0.58)`
                 : `0 ${px(16)}px ${px(34)}px rgba(0,0,0,0.58)`
             }}
           >
+            {/* Reverse Holo sparkling OUTER border (emblems stay strictly inside inner surface) */}
+            {showReverseHolo && (
+              <div
+                aria-hidden="true"
+                className="tcg-reverse-holo-border absolute inset-0"
+                style={{
+                  ...foilStyleBase,
+                  opacity: 0.86 * foilBoost
+                }}
+              />
+            )}
+
+            {/* Double Rare (ex) star glint along silver frame border (tilt-reactive) */}
+            {isDoubleRare && (
+              <div
+                aria-hidden="true"
+                className="tcg-ex-star-foil absolute inset-0"
+                style={{
+                  ...foilStyleBase,
+                  opacity: 0.68 * foilBoost
+                }}
+              />
+            )}
+
             <div
-              className="relative w-full h-full flex flex-col overflow-hidden"
+              className="relative z-10 w-full h-full flex flex-col overflow-hidden"
               style={{
-                borderRadius: px(isLarge ? 10 : 8),
+                borderRadius: px(isFullBleed ? (isLarge ? 13 : 11) : isLarge ? 10 : 8),
                 background: theme.surfaceBg,
                 color: theme.inkDark,
                 padding: isLarge
                   ? `${px(10)}px ${px(12)}px ${px(9)}px`
-                  : `${px(8)}px ${px(10)}px ${px(7)}px`
+                  : `${px(8)}px ${px(10)}px ${px(7)}px`,
+                boxShadow: isUncommonMatte
+                  ? `inset 0 0 0 ${px(1.5)}px rgba(255,255,255,0.52), inset 0 0 0 ${px(3)}px rgba(15,23,42,0.18)`
+                  : undefined
               }}
             >
+              {/* Full Art / Full-Bleed / Gold edge-to-edge character artwork layer (3D Parallax for gold-star tiers) */}
+              {isFullArt && (
+                <div aria-hidden="true" className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                  {/* Layer 0: Deep background (shifts opposite to tilt for true spatial depth) */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      transform: isGoldStar
+                        ? `translate3d(${(-normX * 14 * s).toFixed(1)}px, ${(-normY * 10 * s).toFixed(1)}px, 0) scale(${STATIC_TCG_CARD_ART[species.id] ? 1.14 : 1.12})`
+                        : undefined,
+                      transition: isGoldStar ? parallaxTransition : undefined,
+                      willChange: isGoldStar ? 'transform' : undefined
+                    }}
+                  >
+                    {STATIC_TCG_CARD_ART[species.id] ? (
+                      <img
+                        src={STATIC_TCG_CARD_ART[species.id]}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        className="w-full h-full object-cover object-top"
+                        style={{
+                          transform: isGoldStar ? undefined : 'scale(1.06)',
+                          filter: artFilter
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full"
+                        style={{
+                          background: isGoldCard
+                            ? 'radial-gradient(circle at 50% 30%, #fffbe0 0%, #f7d66b 36%, #c8961c 70%, #85580c 100%)'
+                            : isSir
+                            ? `radial-gradient(circle at 28% 22%, rgba(244,114,182,0.58) 0%, rgba(139,92,246,0.48) 38%, rgba(15,23,42,0.92) 82%), ${theme.surfaceBg}`
+                            : `radial-gradient(circle at 50% 36%, rgba(255,251,235,0.72) 0%, rgba(56,189,248,0.34) 54%, rgba(15,23,42,0.38) 100%), ${theme.surfaceBg}`
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Layer 1: Midground sunburst rays & luminous depth halo between background and Csövimon */}
+                  <div
+                    className="absolute inset-0 opacity-38"
+                    style={{
+                      backgroundImage: isGoldCard
+                        ? 'repeating-conic-gradient(from 0deg at 50% 38%, rgba(255,251,235,0.6) 0deg 10deg, transparent 10deg 22deg)'
+                        : 'repeating-conic-gradient(from 0deg at 50% 38%, rgba(255,255,255,0.36) 0deg 10deg, transparent 10deg 22deg)',
+                      transform: isGoldStar
+                        ? `translate3d(${(-normX * 6 * s).toFixed(1)}px, ${(-normY * 4 * s).toFixed(1)}px, 0) scale(1.12)`
+                        : undefined,
+                      transition: isGoldStar ? parallaxTransition : undefined,
+                      willChange: isGoldStar ? 'transform' : undefined
+                    }}
+                  />
+                  {isGoldStar && (
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background: isGoldCard
+                          ? 'radial-gradient(circle at 50% 40%, rgba(254,240,138,0.34) 0%, rgba(245,158,11,0.12) 38%, transparent 70%)'
+                          : isSir
+                          ? 'radial-gradient(circle at 50% 40%, rgba(244,114,182,0.28) 0%, rgba(56,189,248,0.14) 38%, transparent 68%)'
+                          : 'radial-gradient(circle at 50% 40%, rgba(255,255,255,0.3) 0%, rgba(56,189,248,0.12) 38%, transparent 68%)',
+                        transform: `translate3d(${(-normX * 5 * s).toFixed(1)}px, ${(-normY * 3.5 * s).toFixed(1)}px, 0)`,
+                        transition: parallaxTransition
+                      }}
+                    />
+                  )}
+
+                  {/* Layer 2: Foreground Csövimon character (pops forward toward viewer!) */}
+                  {STATIC_TCG_CARD_ART[species.id] ? (
+                    isGoldStar && (
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          transform: `translate3d(${(normX * 7 * s).toFixed(1)}px, ${(normY * 5 * s).toFixed(1)}px, 0) scale(${(1.14 + 0.025 * parallaxScale).toFixed(3)})`,
+                          WebkitMaskImage:
+                            'radial-gradient(ellipse 32% 46% at 50% 42%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 56%, transparent 92%)',
+                          maskImage:
+                            'radial-gradient(ellipse 32% 46% at 50% 42%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 56%, transparent 92%)',
+                          transition: parallaxTransition,
+                          willChange: 'transform',
+                          filter: fgFilter
+                        }}
+                      >
+                        <img
+                          src={STATIC_TCG_CARD_ART[species.id]}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          draggable={false}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
+                    )
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center pb-[26%]"
+                      style={{
+                        transform: isGoldStar
+                          ? `translate3d(${(normX * 12 * s).toFixed(1)}px, ${(normY * 9 * s).toFixed(1)}px, 0) scale(${(1 + 0.04 * parallaxScale).toFixed(3)})`
+                          : undefined,
+                        transition: isGoldStar ? parallaxTransition : undefined,
+                        willChange: isGoldStar ? 'transform' : undefined,
+                        filter: isGoldStar ? fgDropShadow : undefined
+                      }}
+                    >
+                      {useStarterArt ? (
+                        <div
+                          className="flex items-center justify-center w-full h-[80%]"
+                          style={artFilter ? { filter: artFilter } : undefined}
+                        >
+                          <DetailedStarterSprite
+                            speciesId={species.id}
+                            size={Math.min(340, Math.round((isLarge ? 320 : 270) * s))}
+                            isShiny={isShiny}
+                            highlighted={selected}
+                            animState={selected ? 'happy' : 'idle'}
+                            className="!h-[96%] !w-auto max-w-full aspect-square"
+                          />
+                        </div>
+                      ) : (
+                        <CreatureSprite
+                          speciesId={species.id}
+                          isShiny={isShiny}
+                          rarity={resolvedRarity}
+                          isReverseHolo={false}
+                          size={Math.min(340, Math.round((isLarge ? 310 : 256) * s))}
+                          rimTheme={species.isLegendary ? 'mystic' : 'urban'}
+                          staticFrame={staticFrame}
+                          className="!h-[78%] !w-auto max-w-[96%] object-contain"
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Layer 3: Subtle floating glossy parallax light-ribbon in front of character */}
+                  {isGoldStar && (
+                    <div
+                      className="absolute inset-[-10%] pointer-events-none"
+                      style={{
+                        background:
+                          'linear-gradient(124deg, transparent 36%, rgba(255,255,255,0.22) 45%, rgba(255,255,255,0.06) 52%, transparent 60%)',
+                        transform: `translate3d(${(normX * 18 * s).toFixed(1)}px, ${(normY * 12 * s).toFixed(1)}px, 0)`,
+                        opacity: parallaxActive ? 0.85 : 0.25,
+                        mixBlendMode: 'screen',
+                        transition: parallaxTransition
+                      }}
+                    />
+                  )}
+
+                  {/* Subtle legibility vignette at bottom of Full Art cards */}
+                  <div
+                    className="absolute inset-x-0 bottom-0"
+                    style={{
+                      height: '46%',
+                      background: isSir
+                        ? 'linear-gradient(180deg, transparent 0%, rgba(10,14,26,0.72) 55%, rgba(10,14,26,0.88) 100%)'
+                        : isGoldCard
+                        ? 'linear-gradient(180deg, transparent 0%, rgba(161,108,12,0.22) 58%, rgba(113,63,18,0.42) 100%)'
+                        : 'linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.25) 60%, rgba(255,255,255,0.42) 100%)'
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Reverse Holo sparkling background + hidden Csövi-emblems (strictly BEHIND art box & text!) */}
+              {showReverseHolo && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="tcg-reverse-holo-surface absolute inset-0 z-[1]"
+                    style={{
+                      ...foilStyleBase,
+                      opacity: 0.88 * foilBoost
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="tcg-reverse-holo-emblems absolute inset-0 z-[2]"
+                    style={{
+                      backgroundImage: foilIsMoving
+                        ? `radial-gradient(circle at ${foilX.toFixed(1)}% ${foilY.toFixed(1)}%, rgba(255,255,255,0.85) 0%, rgba(56,189,248,0.78) 24%, rgba(244,114,182,0.72) 48%, rgba(253,224,71,0.7) 70%, transparent 90%)`
+                        : undefined,
+                      backgroundSize: foilIsMoving ? '100% 100%' : undefined,
+                      backgroundPosition: foilIsMoving ? '0 0' : '38% 32%',
+                      WebkitMaskSize: `${Math.round((isLarge ? 144 : 132) * s)}px ${Math.round((isLarge ? 96 : 88) * s)}px`,
+                      maskSize: `${Math.round((isLarge ? 144 : 132) * s)}px ${Math.round((isLarge ? 96 : 88) * s)}px`,
+                      opacity: foilIsMoving ? 0.62 : 0.16,
+                      transition: dragState.dragging ? 'opacity 0.12s ease-out' : 'opacity 0.25s ease-out'
+                    }}
+                  />
+                </>
+              )}
+
               {/* Subtle cardstock grain band */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 opacity-25"
-                style={{
-                  height: px(56),
-                  background: `linear-gradient(180deg, #ffffff 0%, transparent 100%)`
-                }}
-              />
+              {!isFullArt && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 opacity-25 z-[2]"
+                  style={{
+                    height: px(56),
+                    background: `linear-gradient(180deg, #ffffff 0%, transparent 100%)`
+                  }}
+                />
+              )}
 
               {/* Top Name / Stage / HP Bar */}
               <div
-                className="relative z-10 flex items-center justify-between"
-                style={{ gap: px(8), paddingBottom: px(6) }}
+                className={`relative z-10 flex items-center justify-between ${
+                  isFullArt ? 'backdrop-blur-[3px]' : ''
+                }`}
+                style={{
+                  gap: px(8),
+                  paddingBottom: px(isFullArt ? 5 : 6),
+                  paddingTop: isFullArt ? px(4) : undefined,
+                  paddingLeft: isFullArt ? px(7) : undefined,
+                  paddingRight: isFullArt ? px(7) : undefined,
+                  borderRadius: isFullArt ? px(6) : undefined,
+                  background: isGoldCard
+                    ? 'linear-gradient(180deg, rgba(255,248,208,0.95) 0%, rgba(224,174,42,0.92) 100%)'
+                    : isSir
+                    ? 'rgba(15, 23, 42, 0.62)'
+                    : isIr
+                    ? 'rgba(255, 255, 255, 0.72)'
+                    : isFullArt
+                    ? 'rgba(255, 255, 255, 0.58)'
+                    : undefined,
+                  border: isFullArt
+                    ? `${Math.max(1, px(1))}px solid ${
+                        isSir
+                          ? 'rgba(255,255,255,0.28)'
+                          : isGoldCard
+                          ? 'rgba(120,74,8,0.48)'
+                          : 'rgba(15,23,42,0.18)'
+                      }`
+                    : undefined,
+                  boxShadow: isGoldCard
+                    ? 'inset 0 1px 0 rgba(255,253,230,0.62)'
+                    : undefined
+                }}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center" style={{ gap: px(6) }}>
                     <span
-                      className="font-comic-condensed font-extrabold tracking-wider opacity-80 shrink-0"
+                      className="font-comic-condensed font-extrabold tracking-wider opacity-85 shrink-0"
                       style={{ fontSize: px(isLarge ? 11 : 10), lineHeight: 1 }}
                     >
                       {getStageLabel(species)}
@@ -841,23 +1426,37 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                       ·
                     </span>
                     <span
-                      className="font-mono-num font-bold opacity-75 truncate"
+                      className="font-mono-num font-bold opacity-80 truncate"
                       style={{ fontSize: px(isLarge ? 11 : 10), lineHeight: 1 }}
                     >
                       #{String(species.dexNumber).padStart(3, '0')}
                     </span>
                   </div>
-                  <h3
-                    className="font-comic-display font-extrabold truncate"
-                    style={{
-                      fontSize: px(isLarge ? 23 : 19),
-                      marginTop: px(2),
-                      lineHeight: 1.04,
-                      color: theme.inkDark
-                    }}
-                  >
-                    {species.name}
-                  </h3>
+                  <div className="flex items-center min-w-0" style={{ gap: px(5), marginTop: px(2) }}>
+                    <h3
+                      className="font-comic-display font-extrabold truncate"
+                      style={{
+                        fontSize: px(isLarge ? (isExCard ? 21 : 23) : isExCard ? 17.5 : 19),
+                        lineHeight: 1.04,
+                        color: theme.inkDark
+                      }}
+                    >
+                      {species.name}
+                    </h3>
+                    {isExCard && (
+                      <span
+                        className="tcg-ex-badge font-comic-display font-black shrink-0"
+                        style={{
+                          fontSize: px(isLarge ? 12 : 10.5),
+                          padding: `${px(1)}px ${px(5)}px`,
+                          borderRadius: px(4),
+                          lineHeight: 1.1
+                        }}
+                      >
+                        ex
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center shrink-0" style={{ gap: px(6) }}>
@@ -879,83 +1478,156 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                 </div>
               </div>
 
-              {/* Art Illustration Window */}
-              <div
-                className="relative z-10 w-full flex items-center justify-center overflow-hidden shrink-0"
-                style={{
-                  aspectRatio: '16 / 9.4',
-                  background: theme.artBg,
-                  border: `${px(2.5)}px solid #231c12`,
-                  boxShadow:
-                    'inset 0 2px 10px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.45)',
-                  borderRadius: px(4)
-                }}
-              >
-                {/* Radial burst behind character */}
+              {/* Art Illustration Window (classic/rare/RH/double_rare) OR transparent full-art showcase */}
+              {isFullArt ? (
+                <div className="relative z-10 flex-1 min-h-0" />
+              ) : (
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-25"
+                  className="relative z-10 w-full flex items-center justify-center shrink-0"
                   style={{
-                    backgroundImage:
-                      'repeating-conic-gradient(from 0deg at 50% 58%, rgba(255,255,255,0.22) 0deg 10deg, transparent 10deg 22deg)'
+                    aspectRatio: '16 / 9.4',
+                    background: theme.artBg,
+                    border: `${px(2.5)}px solid ${isDoubleRare ? '#e2e8f0' : '#231c12'}`,
+                    boxShadow: isDoubleRare
+                      ? 'inset 0 2px 12px rgba(0,0,0,0.52), 0 0 12px rgba(196,181,253,0.48)'
+                      : 'inset 0 2px 10px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.45)',
+                    borderRadius: px(4),
+                    overflow: isDoubleRare ? 'visible' : 'hidden'
                   }}
-                />
-                {STATIC_TCG_CARD_ART[species.id] ? (
-                  <img
-                    src={STATIC_TCG_CARD_ART[species.id]}
-                    alt={species.name}
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    className="relative z-10 w-full h-full object-cover object-top pointer-events-none select-none"
-                    style={
-                      isShiny
-                        ? { filter: 'hue-rotate(38deg) saturate(1.25) brightness(1.06)' }
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <div className="relative z-10 flex items-center justify-center w-full h-full overflow-hidden">
-                    {useStarterArt ? (
-                      <DetailedStarterSprite
-                        speciesId={species.id}
-                        size={Math.min(320, Math.round((isLarge ? 280 : 220) * s))}
-                        isShiny={isShiny}
-                        highlighted={selected}
-                        animState={selected ? 'happy' : 'idle'}
-                        className="!h-[98%] !w-auto max-w-full aspect-square"
-                      />
-                    ) : (
-                      <CreatureSprite
-                        speciesId={species.id}
-                        isShiny={isShiny}
-                        size={Math.min(320, Math.round((isLarge ? 240 : 186) * s))}
-                        rimTheme={species.isLegendary ? 'mystic' : 'urban'}
-                        staticFrame={staticFrame}
-                        className="!h-[94%] !w-auto max-w-full object-contain"
+                >
+                  {/* Clipped background burst & foil so Double Rare pop-out breaks the frame cleanly */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden"
+                    style={{ borderRadius: px(2) }}
+                  >
+                    <div
+                      className="absolute inset-0 opacity-28"
+                      style={{
+                        backgroundImage:
+                          'repeating-conic-gradient(from 0deg at 50% 58%, rgba(255,255,255,0.26) 0deg 10deg, transparent 10deg 22deg)'
+                      }}
+                    />
+                    {/* Rare sprite cards: holo sits STRICTLY behind the character so 0% touches the character */}
+                    {!STATIC_TCG_CARD_ART[species.id] && isRareOnlyArtHolo && showArtFoil && (
+                      <div
+                        className="tcg-rare-art-holo tcg-rare-art-holo-bg absolute inset-0 pointer-events-none"
+                        style={{
+                          ...foilStyleBase,
+                          opacity: 0.88 * foilBoost
+                        }}
                       />
                     )}
                   </div>
-                )}
+                  {STATIC_TCG_CARD_ART[species.id] ? (
+                    <img
+                      src={STATIC_TCG_CARD_ART[species.id]}
+                      alt={species.name}
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      className={`relative z-10 w-full h-full object-cover object-top pointer-events-none select-none ${
+                        isDoubleRare ? 'scale-[1.03]' : ''
+                      }`}
+                      style={{
+                        borderRadius: px(2),
+                        ...(artFilter ? { filter: artFilter } : {})
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className={`relative z-10 flex items-center justify-center w-full h-full ${
+                        isDoubleRare ? 'scale-[1.12] -translate-y-[4%]' : 'overflow-hidden'
+                      }`}
+                    >
+                      {useStarterArt ? (
+                        <div
+                          className="flex items-center justify-center w-full h-full"
+                          style={
+                            resolvedRarity
+                              ? { filter: getRaritySpriteFilter(resolvedRarity, showReverseHolo) }
+                              : undefined
+                          }
+                        >
+                          <DetailedStarterSprite
+                            speciesId={species.id}
+                            size={Math.min(320, Math.round((isLarge ? 280 : 220) * s))}
+                            isShiny={isShiny}
+                            highlighted={selected}
+                            animState={selected ? 'happy' : 'idle'}
+                            className="!h-[98%] !w-auto max-w-full aspect-square"
+                          />
+                        </div>
+                      ) : (
+                        <CreatureSprite
+                          speciesId={species.id}
+                          isShiny={isShiny}
+                          rarity={resolvedRarity}
+                          isReverseHolo={showReverseHolo}
+                          size={Math.min(320, Math.round((isLarge ? 240 : 186) * s))}
+                          rimTheme={species.isLegendary ? 'mystic' : 'urban'}
+                          staticFrame={staticFrame}
+                          className="!h-[94%] !w-auto max-w-full object-contain"
+                        />
+                      )}
+                    </div>
+                  )}
 
-                {/* Shiny / Legendary foil sparkle inside art box */}
-                {theme.foil && (
-                  <div
-                    className="tcg-holo-overlay tcg-holo-animated absolute inset-0"
-                    style={{ opacity: isShiny ? 0.65 : 0.34 }}
-                  />
-                )}
-              </div>
+                  {/* Rare (only around character: behind sprites, center-masked on painted art) / Double Rare / Shiny foil; Reverse Holo stays MATTE! */}
+                  {showArtFoil && (!isRareOnlyArtHolo || STATIC_TCG_CARD_ART[species.id]) && (
+                    <div
+                      className={`${
+                        isDoubleRare
+                          ? 'tcg-ex-star-foil'
+                          : isRareOnlyArtHolo
+                          ? 'tcg-rare-art-holo'
+                          : 'tcg-holo-overlay'
+                      } absolute inset-0 z-20 pointer-events-none`}
+                      style={{
+                        borderRadius: px(2),
+                        ...foilStyleBase,
+                        opacity:
+                          (isDoubleRare
+                            ? 0.72
+                            : isRareOnlyArtHolo
+                            ? 0.9
+                            : isShiny
+                            ? 0.65
+                            : 0.42) * foilBoost
+                      }}
+                    />
+                  )}
+                </div>
+              )}
 
               {/* Thin Printed Caption Strip beneath Art Window */}
               <div
-                className="relative z-10 flex items-center justify-between shrink-0"
+                className={`relative z-10 flex items-center justify-between shrink-0 ${
+                  isFullArt ? 'backdrop-blur-[3px]' : ''
+                }`}
                 style={{
                   marginTop: px(4),
                   padding: `${px(2)}px ${px(8)}px`,
                   gap: px(8),
-                  background: 'rgba(20, 16, 10, 0.14)',
-                  borderRadius: px(2),
-                  border: `${Math.max(1, px(1))}px solid rgba(20, 16, 10, 0.18)`,
+                  background: isGoldCard
+                    ? 'linear-gradient(180deg, rgba(255,248,208,0.95) 0%, rgba(224,174,42,0.92) 100%)'
+                    : isSir
+                    ? 'rgba(15, 23, 42, 0.65)'
+                    : isIr
+                    ? 'rgba(255, 255, 255, 0.72)'
+                    : isFullArt
+                    ? 'rgba(255, 255, 255, 0.56)'
+                    : 'rgba(20, 16, 10, 0.14)',
+                  borderRadius: px(isFullArt ? 4 : 2),
+                  border: `${Math.max(1, px(1))}px solid ${
+                    isSir
+                      ? 'rgba(255,255,255,0.24)'
+                      : isGoldCard
+                      ? 'rgba(120,74,8,0.45)'
+                      : 'rgba(20, 16, 10, 0.18)'
+                  }`,
+                  boxShadow: isGoldCard
+                    ? 'inset 0 1px 0 rgba(255,253,230,0.56)'
+                    : undefined,
                   fontSize: px(isLarge ? 11 : 10),
                   lineHeight: 1.2
                 }}
@@ -968,11 +1640,15 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
 
               {/* Classic TCG Moves Grid (2×2 = 2 rows × 2 cols, space reserved for 4 moves) */}
               <div
-                className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden"
+                className={`relative z-10 ${
+                  isFullArt ? 'shrink-0' : 'flex-1 min-h-0'
+                } flex flex-col overflow-hidden`}
                 style={{ paddingTop: px(6), paddingBottom: px(4) }}
               >
                 <div
-                  className="grid grid-cols-2 grid-rows-2 flex-1 min-h-0"
+                  className={`grid grid-cols-2 grid-rows-2 ${
+                    isFullArt ? '' : 'flex-1 min-h-0'
+                  }`}
                   style={{ gap: px(5) }}
                 >
                   {[0, 1, 2, 3].map((slotIdx) => {
@@ -984,13 +1660,32 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                     return (
                       <div
                         key={mv.id}
-                        className="flex flex-col min-w-0 min-h-0 overflow-hidden"
+                        className={`flex flex-col min-w-0 min-h-0 overflow-hidden ${
+                          isFullArt ? 'backdrop-blur-[3px]' : ''
+                        }`}
                         style={{
                           padding: `${px(4.5)}px ${px(6)}px`,
                           gap: px(2),
                           borderRadius: px(5),
-                          background: 'rgba(20, 16, 10, 0.08)',
-                          border: `${Math.max(1, px(1))}px solid rgba(20, 16, 10, 0.16)`
+                          background: isGoldCard
+                            ? 'linear-gradient(180deg, rgba(255,248,208,0.95) 0%, rgba(224,174,42,0.92) 100%)'
+                            : isSir
+                            ? 'rgba(15, 23, 42, 0.66)'
+                            : isIr
+                            ? 'rgba(255, 255, 255, 0.74)'
+                            : isFullArt
+                            ? 'rgba(255, 255, 255, 0.56)'
+                            : 'rgba(20, 16, 10, 0.08)',
+                          border: `${Math.max(1, px(1))}px solid ${
+                            isSir
+                              ? 'rgba(255,255,255,0.22)'
+                              : isGoldCard
+                              ? 'rgba(120,74,8,0.42)'
+                              : 'rgba(20, 16, 10, 0.16)'
+                          }`,
+                          boxShadow: isGoldCard
+                            ? 'inset 0 1px 0 rgba(255,253,230,0.52)'
+                            : undefined
                         }}
                         title={`${mv.name} — ${CAT_SHORT[cat]} · ${mv.accuracy}% · PP ${mv.maxPp} — ${mv.description}`}
                       >
@@ -1026,7 +1721,7 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                             fontSize: px(isLarge ? 8.8 : 7.9),
                             lineHeight: 1.18,
                             display: '-webkit-box',
-                            WebkitLineClamp: 3,
+                            WebkitLineClamp: isFullArt ? 2 : 3,
                             WebkitBoxOrient: 'vertical'
                           }}
                         >
@@ -1048,11 +1743,24 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
 
               {/* Weakness / Resistance / Flip Footer */}
               <div
-                className="relative z-10 mt-auto flex items-center justify-between shrink-0"
+                className={`relative z-10 mt-auto flex items-center justify-between shrink-0 ${
+                  isFullArt ? 'px-2 py-1 rounded backdrop-blur-[3px]' : ''
+                }`}
                 style={{
-                  paddingTop: px(6),
+                  paddingTop: px(isFullArt ? 4 : 6),
                   gap: px(6),
-                  borderTop: `${px(2)}px solid rgba(0,0,0,0.2)`,
+                  background: isGoldCard
+                    ? 'linear-gradient(180deg, rgba(255,248,208,0.95) 0%, rgba(224,174,42,0.92) 100%)'
+                    : isSir
+                    ? 'rgba(15, 23, 42, 0.72)'
+                    : isIr
+                    ? 'rgba(255, 255, 255, 0.76)'
+                    : isFullArt
+                    ? 'rgba(255, 255, 255, 0.6)'
+                    : undefined,
+                  borderTop: `${px(isFullArt ? 1 : 2)}px solid ${
+                    isSir ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.2)'
+                  }`,
                   fontSize: px(isLarge ? 10.5 : 9.5),
                   lineHeight: 1
                 }}
@@ -1077,8 +1785,21 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                 </div>
 
                 <div className="flex items-center shrink-0" style={{ gap: px(6) }}>
-                  <span className="font-mono-num font-bold">
-                    {species.dexNumber}/151 {getRarityGlyph(species, isShiny)}
+                  <span className="font-mono-num font-bold inline-flex items-center" style={{ gap: px(4) }}>
+                    <span>
+                      {resolvedRarity
+                        ? formatTcgCardNumber(species, resolvedRarity)
+                        : `${species.dexNumber}/151`}
+                    </span>
+                    {resolvedRarity ? (
+                      <RaritySymbol
+                        rarity={resolvedRarity}
+                        isReverseHolo={showReverseHolo}
+                        size="xs"
+                      />
+                    ) : (
+                      <span>{getRarityGlyph(species, isShiny)}</span>
+                    )}
                   </span>
                   {showFlipControl && (
                     <button
@@ -1102,11 +1823,48 @@ export const CsovimonTcgCard: React.FC<CsovimonTcgCardProps> = ({
                 </div>
               </div>
 
-              {/* Dynamic Pointer Specular Glint */}
+              {/* Full-card holographic / prism / gold sweep strictly BEHIND moves & UI panels (tilt-reactive, NO auto-animation) */}
+              {(rarityMeta?.fullCardFoil || (!rarityMeta && theme.foil)) && (
+                <div
+                  aria-hidden="true"
+                  className={`${fullFoilClass} absolute inset-0 z-[5]`}
+                  style={{
+                    ...foilStyleBase,
+                    opacity:
+                      (isGoldCard
+                        ? 0.88
+                        : isSir
+                        ? 0.62
+                        : isIr
+                        ? 0.56
+                        : isDoubleRare
+                        ? 0.34
+                        : 0.42) * foilBoost
+                  }}
+                />
+              )}
+
+              {/* Embossed texture ONLY for Ultra Rare / SIR / Hyper Rare strictly BEHIND moves & UI panels */}
+              {rarityMeta?.etchedTexture && (
+                <div
+                  aria-hidden="true"
+                  className={`${etchedClass} absolute inset-0 z-[6] opacity-72`}
+                  style={
+                    isGoldStar
+                      ? {
+                          transform: `translate3d(${(-normX * 3 * s).toFixed(1)}px, ${(-normY * 2 * s).toFixed(1)}px, 0) scale(1.04)`,
+                          transition: parallaxTransition
+                        }
+                      : undefined
+                  }
+                />
+              )}
+
+              {/* Dynamic Pointer Specular Glint strictly BEHIND moves & UI panels */}
               {interactiveTilt && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
+                  className="pointer-events-none absolute inset-0 z-[7] transition-opacity duration-200"
                   style={{
                     opacity: tilt.active ? 0.55 : 0,
                     background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.68) 0%, rgba(253,224,71,0.18) 28%, transparent 58%)`,

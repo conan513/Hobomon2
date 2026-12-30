@@ -3,7 +3,9 @@ import { CREATURES } from '../data/creatures';
 import { CreatureInstance } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { setSpritePoseKey } from '../utils/spriteCache';
+import { getEffectiveTcgRarity } from '../data/tcgRarity';
 import { CreatureSprite } from './PixelSprites';
+import { RaritySymbol } from './RarityBadge';
 import { DualTypeBadges } from './TypeBadge';
 
 function drawRect(
@@ -1157,6 +1159,8 @@ export const PigeonPcModal: React.FC<PigeonPcModalProps> = ({
                         <CreatureSprite
                           speciesId={mon.speciesId}
                           isShiny={mon.isShiny}
+                          rarity={getEffectiveTcgRarity(mon, sp)}
+                          isReverseHolo={mon.isReverseHolo}
                           size={44}
                         />
                       </div>
@@ -1166,6 +1170,11 @@ export const PigeonPcModal: React.FC<PigeonPcModalProps> = ({
                             {mon.isShiny ? '★ ' : ''}
                             {sp.name}
                           </span>
+                          <RaritySymbol
+                            rarity={getEffectiveTcgRarity(mon, sp)}
+                            isReverseHolo={mon.isReverseHolo}
+                            size="xs"
+                          />
                           <span className="text-[10px] font-mono-num text-amber-200">
                             Lv.{mon.level}
                           </span>
@@ -1264,6 +1273,8 @@ export const PigeonPcModal: React.FC<PigeonPcModalProps> = ({
                           <CreatureSprite
                             speciesId={mon.speciesId}
                             isShiny={mon.isShiny}
+                            rarity={getEffectiveTcgRarity(mon, sp)}
+                            isReverseHolo={mon.isReverseHolo}
                             size={44}
                           />
                         </div>
@@ -1273,6 +1284,11 @@ export const PigeonPcModal: React.FC<PigeonPcModalProps> = ({
                               {mon.isShiny ? '★ ' : ''}
                               {sp.name}
                             </span>
+                            <RaritySymbol
+                              rarity={getEffectiveTcgRarity(mon, sp)}
+                              isReverseHolo={mon.isReverseHolo}
+                              size="xs"
+                            />
                             <span className="text-[10px] font-mono-num text-slate-300">
                               Lv.{mon.level}
                             </span>
