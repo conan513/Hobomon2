@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   Circle,
   Clock,
+  CloudRain,
+  CloudSun,
   Compass,
   Delete,
   FileSearch,
@@ -43,6 +45,7 @@ import {
   Volume2,
   VolumeX,
   Wifi,
+  Wind,
   X
 } from 'lucide-react';
 import { ZONE_ORDER, ZONES } from '../data/maps';
@@ -76,6 +79,14 @@ import {
   getTimeOfDayLighting
 } from '../utils/timeOfDay';
 import {
+  WEATHER_META_MAP,
+  getThreeDayForecast,
+  getTodayWeatherBlocks,
+  type BattleWeatherId,
+  type WeatherIconKey,
+  type WorldWeatherState
+} from '../utils/weather';
+import {
   HR_CONTACT_ID,
   buildPhoneContacts,
   resolvePhoneCall
@@ -108,6 +119,7 @@ export type PhoneScreen =
   | 'home'
   | 'travel'
   | 'clock'
+  | 'weather'
   | 'profile'
   | 'quests'
   | 'sms'
@@ -139,6 +151,7 @@ interface GamePhoneDrawerProps {
   gameMinutes: number;
   gameDay?: number;
   season?: SeasonId;
+  weather?: WorldWeatherState;
   timePaused: boolean;
   dailyEvent?: DailyDistrictEvent;
   encounterStreak?: number;
@@ -183,6 +196,9 @@ interface GamePhoneDrawerProps {
   onToggleLegend: () => void;
   onToggleMute: () => void;
   onGoToTitle: () => void;
+  onOpenMultiplayer?: () => void;
+  mpConnected?: boolean;
+  hasMpInvite?: boolean;
 }
 
 const PhaseIcon: React.FC<{ phaseId: string; className?: string }> = ({
@@ -203,6 +219,17 @@ const SeasonIcon: React.FC<{ season: SeasonId; className?: string }> = ({
   if (season === 'summer') return <Sun className={className} />;
   if (season === 'autumn') return <Leaf className={className} />;
   return <Snowflake className={className} />;
+};
+
+const WeatherBadgeIcon: React.FC<{ icon: WeatherIconKey; className?: string }> = ({
+  icon,
+  className = 'w-4 h-4'
+}) => {
+  if (icon === 'sun') return <Sun className={`${className} text-amber-300`} />;
+  if (icon === 'rain') return <CloudRain className={`${className} text-sky-300`} />;
+  if (icon === 'sand') return <Wind className={`${className} text-yellow-300`} />;
+  if (icon === 'snow') return <Snowflake className={`${className} text-cyan-200`} />;
+  return null;
 };
 
 /** Classic mid-range Android horizontal battery icon with charge fill. */
@@ -226,13 +253,17 @@ export const GamePhoneButton: React.FC<{
   open: boolean;
   gameMinutes: number;
   season?: SeasonId;
+  weather?: WorldWeatherState;
   unreadSmsCount?: number;
+  inline?: boolean;
   onClick: () => void;
 }> = ({
   open,
   gameMinutes,
   season = DEFAULT_SEASON,
+  weather,
   unreadSmsCount = 0,
+  inline = false,
   onClick
 }) => {
   const tod = getTimeOfDayLighting(gameMinutes, season);
@@ -248,39 +279,34 @@ export const GamePhoneButton: React.FC<{
             }`
       }
       title={open ? 'Bezárás (Esc / P)' : `Telefon · ${tod.clockText} (P / B / Tab)`}
-      className={`fixed bottom-5 right-5 z-[3200] w-20 h-24 flex flex-col items-center justify-center rounded-2xl border-[3px] transition-colors cursor-pointer select-none ${
+      className={`${inline ? 'relative' : 'fixed bottom-4 right-4 z-[3200]'} h-14 rounded-xl border flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
         open
-          ? 'bg-amber-400 text-slate-950 border-amber-100 shadow-[0_0_26px_rgba(251,191,36,0.65)] scale-95'
-          : 'bg-[#0e1422]/92 hover:bg-[#172136]/95 text-slate-100 border-amber-400/85 hover:border-amber-200 shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:scale-105'
+          ? 'w-14 bg-amber-400 text-slate-950 border-amber-200'
+          : 'pl-3 pr-2 gap-2.5 bg-[#0e1422]/88 hover:bg-[#162036]/95 text-slate-100 border-amber-400/50 hover:border-amber-300/90'
       }`}
     >
       {!open && unreadSmsCount > 0 && (
-        <span className="absolute -top-2.5 -right-2.5 min-w-[30px] h-[30px] px-1.5 rounded-full border-2 border-[#080c14] bg-red-600 shadow-[0_0_12px_rgba(239,68,68,0.85)] text-white font-mono-num text-xs font-bold flex items-center justify-center animate-pulse">
+        <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full border-2 border-[#0e1422] bg-red-600 text-white font-mono-num text-[12px] font-bold leading-none flex items-center justify-center">
           {unreadSmsCount}
         </span>
       )}
       {open ? (
-        <X className="w-9 h-9 stroke-[2.5]" />
+        <X className="w-6 h-6 stroke-[2.5]" />
       ) : (
         <>
-          <div
-            className="w-12 h-14 rounded-[10px] border-2 border-slate-500/90 flex flex-col items-center justify-between py-1.5 px-1 shadow-inner relative"
+          <span className="flex items-center gap-1.5 font-mono-num text-[14px] font-semibold leading-none text-slate-100">
+            {weather && weather.outsideId !== 'clear' && (
+              <WeatherBadgeIcon icon={weather.outsideMeta.icon} className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{tod.clockText}</span>
+          </span>
+          <span
+            className="w-9 h-9 rounded-lg border border-white/20 flex items-center justify-center shadow-inner"
             style={{
-              background: `linear-gradient(160deg, ${tod.phoneSkyFrom}, ${tod.phoneSkyTo})`
+              background: `linear-gradient(155deg, ${tod.phoneSkyFrom}, ${tod.phoneSkyTo})`
             }}
           >
-            {/* Tiny punch-hole camera dot */}
-            <span
-              aria-hidden="true"
-              className="w-1.5 h-1.5 rounded-full bg-black/90"
-            />
-            <Smartphone className="w-3 h-3 text-amber-200/85" />
-            <span className="font-mono-num text-[8.5px] font-bold leading-none text-white drop-shadow">
-              {tod.clockText}
-            </span>
-          </div>
-          <span className="font-pixel text-[7px] leading-none mt-1 tracking-wider text-amber-300">
-            TELO
+            <Smartphone className="w-5 h-5 text-white drop-shadow" />
           </span>
         </>
       )}
@@ -295,6 +321,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   gameMinutes,
   gameDay = 1,
   season = DEFAULT_SEASON,
+  weather,
   timePaused,
   dailyEvent,
   encounterStreak = 0,
@@ -338,7 +365,10 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   onToggleDpad,
   onToggleLegend,
   onToggleMute,
-  onGoToTitle
+  onGoToTitle,
+  onOpenMultiplayer,
+  mpConnected = false,
+  hasMpInvite = false
 }) => {
   const [screen, setScreen] = useState<PhoneScreen>('home');
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -347,6 +377,7 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
   const [questViewMode, setQuestViewMode] = useState<'list' | 'dossier'>('list');
   const [travelViewMode, setTravelViewMode] = useState<'travel' | 'routes'>('travel');
   const [inspectedRouteZone, setInspectedRouteZone] = useState<ZoneId>(zoneId);
+  const [selectedWeatherGuide, setSelectedWeatherGuide] = useState<BattleWeatherId>('sunnyday');
   const [dialValue, setDialValue] = useState<string>('');
   const [activeCall, setActiveCall] = useState<{
     name: string;
@@ -589,6 +620,18 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
       onClick: () => setScreen('clock')
     },
     {
+      id: 'weather',
+      label: 'Időjárás',
+      icon: <CloudSun className="w-[21px] h-[21px]" />,
+      gradient: 'from-sky-400 to-cyan-700',
+      onClick: () => {
+        if (weather && weather.outsideId !== 'clear') {
+          setSelectedWeatherGuide(weather.outsideId);
+        }
+        setScreen('weather');
+      }
+    },
+    {
       id: 'ctx',
       label: contextAction.label,
       icon: contextAction.icon,
@@ -615,6 +658,27 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
         onClose();
       }
     },
+    ...(onOpenMultiplayer
+      ? [
+          {
+            id: 'online',
+            label: 'Online',
+            icon: mpConnected ? (
+              <Wifi className="w-[21px] h-[21px]" />
+            ) : (
+              <Users className="w-[21px] h-[21px]" />
+            ),
+            gradient: mpConnected
+              ? 'from-emerald-400 to-teal-700'
+              : 'from-sky-500 to-indigo-700',
+            badge: hasMpInvite ? 1 : undefined,
+            onClick: () => {
+              onClose();
+              onOpenMultiplayer();
+            }
+          }
+        ]
+      : []),
     {
       id: 'guide',
       label: 'Súgó',
@@ -839,6 +903,36 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                         </span>
                       </div>
                     </button>
+
+                    {weather && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (weather.outsideId !== 'clear') {
+                            setSelectedWeatherGuide(weather.outsideId);
+                          }
+                          setScreen('weather');
+                        }}
+                        className="w-full px-3 py-1.5 rounded-2xl bg-black/28 hover:bg-black/42 border border-white/12 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {weather.outsideId !== 'clear' ? (
+                            <WeatherBadgeIcon icon={weather.outsideMeta.icon} className="w-4 h-4 shrink-0" />
+                          ) : (
+                            <CloudSun className="w-4 h-4 shrink-0 text-slate-300" />
+                          )}
+                          <span className="text-[11px] font-medium text-white truncate">
+                            {weather.outsideMeta.label}
+                          </span>
+                          <span className="text-[10px] text-white/55 shrink-0">
+                            · ~{weather.nextShiftHours}ó
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-sky-200/90 shrink-0">
+                          Időjárás ›
+                        </span>
+                      </button>
+                    )}
 
                     {/* Android-style Notification Card for unread SMS */}
                     {unreadThreads.length > 0 && (
@@ -1307,6 +1401,38 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                     </p>
                   </div>
 
+                  {weather && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (weather.outsideId !== 'clear') {
+                          setSelectedWeatherGuide(weather.outsideId);
+                        }
+                        setScreen('weather');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-[18px] bg-[#181f2e] hover:bg-[#1f293d] border border-white/10 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {weather.outsideId !== 'clear' ? (
+                          <WeatherBadgeIcon icon={weather.outsideMeta.icon} className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <CloudSun className="w-4 h-4 shrink-0 text-sky-300" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-white truncate">
+                            {weather.outsideMeta.label} · {weather.isOutdoor ? 'Kültér' : 'Beltér'}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            Következő: {weather.nextLabel} (~{weather.nextShiftHours}ó)
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[10.5px] font-semibold text-sky-300 shrink-0">
+                        Megnyit ›
+                      </span>
+                    </button>
+                  )}
+
                   {onSetSeason && (
                     <div className="grid grid-cols-4 gap-1.5">
                       {SEASON_ORDER.map((sid) => {
@@ -1375,6 +1501,199 @@ export const GamePhoneDrawer: React.FC<GamePhoneDrawerProps> = ({
                   </div>
                 </div>
               )}
+
+              {screen === 'weather' && weather && (() => {
+                const todayBlocks = getTodayWeatherBlocks(gameDay, gameMinutes, season, zoneId);
+                const forecast3d = getThreeDayForecast(gameDay, season, zoneId);
+                const guideIds: BattleWeatherId[] = ['sunnyday', 'raindance', 'sandstorm', 'snowscape'];
+                const guideMeta = WEATHER_META_MAP[selectedWeatherGuide] || WEATHER_META_MAP.sunnyday;
+                const heroGradient =
+                  weather.outsideId === 'sunnyday'
+                    ? 'linear-gradient(155deg, #4b2d0c 0%, #2a1f16 60%, #151b28 100%)'
+                    : weather.outsideId === 'raindance'
+                    ? 'linear-gradient(155deg, #0d2b45 0%, #132238 60%, #121724 100%)'
+                    : weather.outsideId === 'sandstorm'
+                    ? 'linear-gradient(155deg, #423112 0%, #2a2118 60%, #161822 100%)'
+                    : weather.outsideId === 'snowscape'
+                    ? 'linear-gradient(155deg, #16334a 0%, #1b283a 60%, #121724 100%)'
+                    : 'linear-gradient(155deg, #1a243d 0%, #151c2e 60%, #101420 100%)';
+
+                return (
+                  <div className="p-3.5 space-y-3">
+                    <div className="flex items-center gap-2 pb-1.5 border-b border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setScreen('home')}
+                        className="p-1 rounded-full hover:bg-white/10 text-slate-200 cursor-pointer"
+                        aria-label="Vissza"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <CloudSun className="w-4 h-4 text-sky-300" />
+                      <span className="text-sm font-semibold text-white">Időjárás</span>
+                      <span className="ml-auto text-[10px] font-mono-num text-slate-400">
+                        {SHORT_ZONE_LABELS[zoneId]}
+                      </span>
+                    </div>
+
+                    {/* Hero Current Conditions */}
+                    <div
+                      className="p-3.5 rounded-[22px] border border-white/12 space-y-2 shadow-lg"
+                      style={{ background: heroGradient }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider text-white/65">
+                            {weather.isOutdoor ? 'Kültéri állapot' : 'Beltéri zóna (kinti idő)'}
+                          </div>
+                          <div className="text-xl font-bold text-white leading-tight mt-0.5">
+                            {weather.outsideMeta.label}
+                          </div>
+                          <div className="text-[10.5px] text-white/75 mt-0.5">
+                            {gameDay}. nap · {tod.clockText} · {seasonCfg.label}
+                          </div>
+                        </div>
+                        <div className="w-12 h-12 rounded-2xl bg-black/25 border border-white/15 flex items-center justify-center shrink-0">
+                          {weather.outsideId !== 'clear' ? (
+                            <WeatherBadgeIcon icon={weather.outsideMeta.icon} className="w-7 h-7" />
+                          ) : (
+                            <CloudSun className="w-7 h-7 text-slate-200" />
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-[10.5px] text-white/85 pt-2 border-t border-white/12 flex items-center justify-between gap-2">
+                        <span>Következő váltás: ~{weather.nextShiftHours} óra</span>
+                        <span className="font-semibold text-amber-200">{weather.nextLabel}</span>
+                      </div>
+                      {!weather.isOutdoor && (
+                        <div className="text-[10px] text-slate-300/90 bg-black/25 rounded-lg px-2 py-1">
+                          Beltéren a harcban tiszta idő van — kilépve érvényesül a kinti időjárás.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Today's 24h (6 x 4h) Timeline */}
+                    <div className="p-3 rounded-[20px] bg-[#181f2e] border border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Mai 24 órás idősáv
+                        </span>
+                        <span className="text-[9.5px] text-slate-500">4–24 órás frontok</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {todayBlocks.map((b) => (
+                          <div
+                            key={b.blockIndex}
+                            className={`px-2 py-1.5 rounded-xl border text-center transition-colors ${
+                              b.isCurrent
+                                ? 'bg-sky-500/18 border-sky-400/75 text-white'
+                                : 'bg-black/20 border-white/6 text-slate-300'
+                            }`}
+                          >
+                            <div className="text-[9.5px] font-mono-num text-slate-400 leading-none">
+                              {b.label}
+                            </div>
+                            <div className="flex items-center justify-center gap-1 mt-1">
+                              {b.weatherId !== 'clear' ? (
+                                <WeatherBadgeIcon icon={b.meta.icon} className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <Sun className="w-3 h-3 shrink-0 text-slate-500" />
+                              )}
+                              <span className="text-[10px] font-semibold truncate">
+                                {b.meta.shortLabel}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 3-Day Forecast */}
+                    <div className="p-3 rounded-[20px] bg-[#181f2e] border border-white/10 space-y-2">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        3 napos előrejelzés
+                      </div>
+                      <div className="space-y-1.5">
+                        {forecast3d.map((day) => {
+                          const totalHours = day.windows.reduce(
+                            (sum, w) => sum + (w.toHour - w.fromHour),
+                            0
+                          );
+                          return (
+                            <div
+                              key={day.gameDay}
+                              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-black/22 border border-white/6"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
+                                  {day.hasWeather ? (
+                                    <WeatherBadgeIcon
+                                      icon={day.dominantMeta.icon}
+                                      className="w-4 h-4"
+                                    />
+                                  ) : (
+                                    <Sun className="w-4 h-4 text-slate-500" />
+                                  )}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-[11.5px] font-semibold text-white leading-tight">
+                                    {day.label}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 truncate leading-tight mt-0.5">
+                                    {day.hasWeather
+                                      ? `${day.windowSummary} (${totalHours} óra)`
+                                      : 'Egész nap tiszta'}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-semibold shrink-0 px-2 py-0.5 rounded-md border ${
+                                  day.hasWeather
+                                    ? day.dominantMeta.badgeClass
+                                    : 'border-slate-600/60 bg-slate-900/70 text-slate-400'
+                                }`}
+                              >
+                                {day.hasWeather ? 'Várható' : 'Nem várható'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Interactive Gen 9 Battle Effects Reference */}
+                    <div className="p-3 rounded-[20px] bg-[#181f2e] border border-white/10 space-y-2">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Gen 9 harci hatások
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {guideIds.map((gid) => {
+                          const gm = WEATHER_META_MAP[gid];
+                          const active = selectedWeatherGuide === gid;
+                          return (
+                            <button
+                              key={gid}
+                              type="button"
+                              onClick={() => setSelectedWeatherGuide(gid)}
+                              className={`py-1.5 px-1 rounded-xl border flex flex-col items-center gap-0.5 text-[9.5px] font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? gm.badgeClass
+                                  : 'bg-black/20 border-white/8 text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              <WeatherBadgeIcon icon={gm.icon} className="w-3.5 h-3.5" />
+                              <span className="truncate w-full text-center">{gm.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[10.5px] text-slate-300 leading-snug bg-black/20 rounded-xl p-2.5 border border-white/6">
+                        {guideMeta.description}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {screen === 'profile' && playerBackstory && (
                 <div className="p-3.5 space-y-3">

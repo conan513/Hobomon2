@@ -3,6 +3,11 @@ import kobanyaBattle from '../assets/images/kobanya_arena_hd2d_1798122501338.jpg
 import hortobagyBattle from '../assets/images/hortobagy_hd2d_battle_1798120738998.jpg';
 import matraBalatonBattle from '../assets/images/matra_balaton_hd2d_battle_1798120737494.jpg';
 import panelBattle from '../assets/images/panel_battle_hd2d_1798141535564.jpg';
+import panelCourtyardBattle from '../assets/images/battle_panel_courtyard_1798635019499.jpg';
+import panelParkingBattle from '../assets/images/battle_panel_parking_1798635019878.jpg';
+import panelGaragesBattle from '../assets/images/battle_panel_garages_1798635020455.jpg';
+import panelPlaygroundBattle from '../assets/images/battle_panel_playground_1798635020827.jpg';
+import panelStorageBattle from '../assets/images/battle_panel_storage_1798635020677.jpg';
 import panelBathroom from '../assets/images/panel_bathroom_wc_1798197375439.jpg';
 import panelBedroomNight from '../assets/images/panel_bedroom_clean_1798152240670.jpg';
 import bedroomWindowDay from '../assets/images/bedroom_window_day_1798152862758.jpg';
@@ -89,6 +94,28 @@ export const BATTLE_BACKDROPS: Record<
   steppe: hortobagyBattle,
   mystic: matraBalatonBattle
 };
+
+export const ZONE_BATTLE_BACKDROPS: Partial<Record<ZoneId, string>> = {
+  panel_courtyard: panelCourtyardBattle,
+  panel_parking: panelParkingBattle,
+  panel_garages: panelGaragesBattle,
+  panel_playground: panelPlaygroundBattle,
+  panel_storage: panelStorageBattle,
+  blaha: blahaBattle,
+  kobanya: kobanyaBattle,
+  hortobagy: hortobagyBattle,
+  matra_balaton: matraBalatonBattle
+};
+
+export function getBattleBackdrop(
+  zoneId: ZoneId | undefined,
+  ambientTheme: 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic'
+): string {
+  if (zoneId && ZONE_BATTLE_BACKDROPS[zoneId]) {
+    return ZONE_BATTLE_BACKDROPS[zoneId]!;
+  }
+  return BATTLE_BACKDROPS[ambientTheme];
+}
 
 export const OVERWORLD_BACKDROPS: Record<ZoneId, string> = {
   room: panelBedroomNight,

@@ -310,13 +310,17 @@ function buildSpotDetails(
   gameDay: number,
   slotIdx: 0 | 1,
   id: string,
-  visitSeed: number
+  visitSeed: number,
+  contentRollSeed: number = 0
 ): Pick<
   DailyPanelBeggar,
   'propType' | 'outcome' | 'bottleCount' | 'forintReward' | 'bonusItemId' | 'cueLabel' | 'title' | 'clearKey'
 > {
   const clearKey = `panel_spot:${zoneId}:${id}`;
+  // Position/appearance stays daily (keyed by gameDay + slotIdx + visitSeed)
   const h = hashSpot(`${zoneId}:${gameDay}:${slotIdx}:${visitSeed}`);
+  // Contents re-randomize whenever contentRollSeed changes (after each 1-minute cooldown refresh)
+  const hc = hashSpot(`${zoneId}:${gameDay}:${slotIdx}:content:${contentRollSeed}`);
 
   const types: PanelSpotPropType[] = [
     'lomtalanitas_pile',
@@ -326,29 +330,24 @@ function buildSpotDetails(
     'cardboard_box'
   ];
 
-  let propType: PanelSpotPropType;
+  const propType: PanelSpotPropType = types[h % types.length];
   let outcome: 'battle' | 'bottles';
 
-  if (gameDay <= 1 && visitSeed === 0) {
-    // Clean default mix on first frame: one battle pile + one bottle-loot pile
-    if (slotIdx === 0) {
-      propType = zoneId === 'panel_f3' ? 'trash_bags' : zoneId === 'panel_lift' ? 'bottle_bag' : 'lomtalanitas_pile';
-      outcome = zoneId === 'panel_lift' ? 'bottles' : 'battle';
-    } else {
-      propType = zoneId === 'panel_f3' ? 'box_stack' : zoneId === 'panel_lift' ? 'lomtalanitas_pile' : 'bottle_bag';
-      outcome = zoneId === 'panel_f3' ? 'battle' : zoneId === 'panel_lift' ? 'battle' : 'bottles';
-    }
+  if (gameDay <= 1 && contentRollSeed === 0) {
+    // Balanced initial mix on Day 1: one battle pile + one bottle-loot pile per zone
+    outcome = (slotIdx === 0) !== (zoneId === 'panel_lift' || zoneId === 'panel_f3')
+      ? 'battle'
+      : 'bottles';
   } else {
-    propType = types[h % types.length];
-    const roll = ((h >>> 8) % 100) / 100;
-    // Discarded bottle bags often contain real 50 Ft PET bottles; giant junk/box heaps lean toward Route wild encounters
-    const bottleChance = propType === 'bottle_bag' ? 0.65 : propType === 'lomtalanitas_pile' ? 0.28 : 0.22;
+    const roll = ((hc >>> 8) % 100) / 100;
+    // Discarded bottle bags lean toward 50 Ft PET bottles; giant junk/box heaps lean toward wild encounters
+    const bottleChance = propType === 'bottle_bag' ? 0.65 : propType === 'lomtalanitas_pile' ? 0.35 : 0.3;
     outcome = roll < bottleChance ? 'bottles' : 'battle';
   }
 
-  const bottleCount = 2 + ((h >>> 16) % 4); // 2..5 db 50 Ft-os palack
+  const bottleCount = 2 + ((hc >>> 16) % 4); // 2..5 db 50 Ft-os palack
   const forintReward = bottleCount * 50;
-  const bonusRoll = (h >>> 20) % 100;
+  const bonusRoll = (hc >>> 20) % 100;
   const bonusItemId: 'toltott_cigi' | 'apropenz' | undefined =
     outcome === 'bottles'
       ? bonusRoll < 18
@@ -383,7 +382,8 @@ export function getDailyPanelBeggars(
   _clearedEncounters: Record<string, boolean> = {},
   spotCooldowns: Record<string, number> = {},
   nowMs: number = Date.now(),
-  visitSeed: number = 0
+  visitSeed: number = 0,
+  spotRollSeeds: Record<string, number> = {}
 ): DailyPanelBeggar[] {
   const cfg = ZONE_EDGE_POOLS[zone.id];
   if (!cfg) return [];
@@ -411,7 +411,8 @@ export function getDailyPanelBeggars(
   const spotA = poolAOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist, minPortalDist));
   if (spotA) {
     const id = `${cfg.idPrefix}_0`;
-    const details = buildSpotDetails(zone.id, gameDay, 0, id, visitSeed);
+    const clearKeyA = `panel_spot:${zone.id}:${id}`;
+    const details = buildSpotDetails(zone.id, gameDay, 0, id, visitSeed, spotRollSeeds[clearKeyA] ?? 0);
     result.push({
       id,
       x: spotA.x,
@@ -426,7 +427,8 @@ export function getDailyPanelBeggars(
   const spotB = poolBOrder.find((pt) => isSafePanelBeggarTile(zone, pt.x, pt.y, result, minDist, minPortalDist));
   if (spotB) {
     const id = `${cfg.idPrefix}_1`;
-    const details = buildSpotDetails(zone.id, gameDay, 1, id, visitSeed);
+    const clearKeyB = `panel_spot:${zone.id}:${id}`;
+    const details = buildSpotDetails(zone.id, gameDay, 1, id, visitSeed, spotRollSeeds[clearKeyB] ?? 0);
     result.push({
       id,
       x: spotB.x,

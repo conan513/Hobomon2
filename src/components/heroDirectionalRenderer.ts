@@ -2294,14 +2294,17 @@ function sampleWarpRow(
   const waistY = (lm.shoulderY + lm.hemY) * 0.54;
   const hemY = lm.hemY;
   const kneeY = lm.shoeTopY - 0.14;
+  const pelvisY = Math.min(kneeY - 0.03, hemY + 0.065);
 
   const headTop = damp(sp.headTopW);
   const headMid = damp(sp.headW);
   const headJaw = damp(sp.headJawW);
   const shSx = damp(sp.shoulderW);
   const waistSx = damp(sp.waistW);
-  const hipSx = damp(sp.hipW);
+  const rawHipSx = damp(sp.hipW);
   const legSx = damp(sp.legW);
+  // Prevent a sharp pinch right below a wider belly by keeping the hip transition smooth into the thighs
+  const hipSx = waistSx > rawHipSx ? Math.max(rawHipSx, lerpSmooth(legSx, waistSx, 0.42)) : rawHipSx;
   const neckSx = lerpSmooth(headJaw, shSx, 0.32);
 
   let sx = 1;
@@ -2315,10 +2318,10 @@ function sampleWarpRow(
     sx = lerpSmooth(neckSx, shSx, (ny - neckY) / Math.max(0.01, shY - neckY));
   } else if (ny <= waistY) {
     sx = lerpSmooth(shSx, waistSx, (ny - shY) / Math.max(0.01, waistY - shY));
-  } else if (ny <= hemY) {
-    sx = lerpSmooth(waistSx, hipSx, (ny - waistY) / Math.max(0.01, hemY - waistY));
+  } else if (ny <= pelvisY) {
+    sx = lerpSmooth(waistSx, hipSx, (ny - waistY) / Math.max(0.01, pelvisY - waistY));
   } else if (ny <= kneeY) {
-    sx = lerpSmooth(hipSx, legSx, (ny - hemY) / Math.max(0.01, kneeY - hemY));
+    sx = lerpSmooth(hipSx, legSx, (ny - pelvisY) / Math.max(0.01, kneeY - pelvisY));
   } else {
     sx = legSx;
   }
@@ -2362,16 +2365,15 @@ function warpPartCanvas(
     const srcRow = y * w;
     const outRow = y * outW;
 
-    // On side view (east), keep the back/spine sleek instead of ballooning behind the shoulder blade
-    // on apple/pear/hourglass/chubby/heavy builds (belly/front still keeps natural depth!).
+    // On side view (east), keep the back/spine sleek and carry the SAME smooth front/back ratio
+    // continuously past hemY down through the hips and legs so heavy/chubby/apple bellies NEVER create
+    // a horizontal break or kink where the legs begin!
     let backWeight = 0;
-    if (view === 'east' && ny > lm.shoulderY - 0.01 && ny < lm.hemY + 0.06) {
-      const rampIn = lerpSmooth(0, 1, (ny - (lm.shoulderY - 0.01)) / 0.05);
-      const rampOut = lerpSmooth(1, 0, (ny - lm.hemY) / 0.06);
-      backWeight = Math.min(rampIn, rampOut);
+    if (view === 'east' && ny > lm.shoulderY - 0.02) {
+      backWeight = lerpSmooth(0, 1, (ny - (lm.shoulderY - 0.02)) / 0.07);
     }
-    const backSafeSx = Math.max(0.92, Math.min(1.04, 1 + (sx - 1) * 0.14));
-    const frontSafeSx = Math.max(0.84, Math.min(1.24, 1 + (sx - 1) * 0.65));
+    const backSafeSx = Math.max(0.9, Math.min(1.08, 1 + (sx - 1) * 0.18));
+    const frontSafeSx = Math.max(0.84, Math.min(1.26, 1 + (sx - 1) * 0.68));
     const invSxBack = 1 / lerpSmooth(sx, backSafeSx, backWeight);
     const invSxFront = 1 / lerpSmooth(sx, frontSafeSx, backWeight);
 
@@ -2727,7 +2729,20 @@ function getRiggedParts(
       const [li, lictx] = makeCanvas(w, h);
       const ly0 = Math.floor(h * lm.hemY);
       lictx.drawImage(body, 0, ly0, w, h - ly0, 0, ly0, w, h - ly0);
-      const pantsPatchSample = sampleLimbColor(body, w * 0.42, h * (lm.hemY + 0.05), app.pantsColor);
+      // Sample pants well below the hanging hand (never pick up hand skin tone!)
+      const rawPantsSample = sampleLimbColor(body, w * 0.46, h * 0.78, app.pantsColor);
+      const pantsMatch = rawPantsSample.match(/\d+/g);
+      const [skR, skG, skB] = parseHex(app.skinTone);
+      const [paR, paG, paB] = parseHex(app.pantsColor);
+      let pantsPatchSample = rawPantsSample;
+      if (pantsMatch && pantsMatch.length >= 3) {
+        const sr = Number(pantsMatch[0]);
+        const sg = Number(pantsMatch[1]);
+        const sb = Number(pantsMatch[2]);
+        const dSkin = Math.hypot(sr - skR, sg - skG, sb - skB);
+        const dPants = Math.hypot(sr - paR, sg - paG, sb - paB);
+        if (dSkin < dPants) pantsPatchSample = app.pantsColor;
+      }
       lictx.save();
       lictx.globalCompositeOperation = 'source-atop';
       lictx.fillStyle = pantsPatchSample;
@@ -2735,14 +2750,29 @@ function getRiggedParts(
       lictx.restore();
       legsIdle = li;
 
+      // Tuck a clean rounded upper-pelvis bridge behind the boy side torso so swinging legs never leave a flat waist gap
+      const btctx = torso.getContext('2d')!;
+      btctx.save();
+      btctx.globalCompositeOperation = 'destination-over';
+      btctx.fillStyle = pantsPatchSample;
+      btctx.beginPath();
+      btctx.ellipse(w * 0.45, h * (lm.hemY + 0.008), w * 0.23, h * 0.042, 0, 0, Math.PI * 2);
+      btctx.fill();
+      btctx.strokeStyle = INK;
+      btctx.lineWidth = lw * 0.9;
+      btctx.beginPath();
+      btctx.arc(w * 0.45, h * (lm.hemY + 0.008), w * 0.23, 0.12 * Math.PI, 0.88 * Math.PI);
+      btctx.stroke();
+      btctx.restore();
+
       const frontLegPoly: Pt[] = [
-        [0.2, legTopY - 0.01],
-        [0.63, legTopY - 0.01],
-        [0.59, 0.91],
+        [0.19, legTopY - 0.015],
+        [0.66, legTopY - 0.015],
+        [0.6, 0.91],
         [0.68, 0.93],
         [0.78, 0.956],
         [0.79, 1.0],
-        [0.2, 1.0]
+        [0.19, 1.0]
       ];
       legLPivot = [0.43, legTopY + 0.008];
       kneeLPivot = [0.42, 0.785];
@@ -2751,18 +2781,18 @@ function getRiggedParts(
       legL = cropClipped(legsIdle, frontLegPoly, 0);
       legR = cropClipped(legsIdle, frontLegPoly, 0.25);
 
-      const capCol = sampleLimbColor(legsIdle, w * legLPivot[0], h * (legTopY + 0.05), app.pantsColor);
+      const capCol = pantsPatchSample;
       for (const lg of [legL, legR]) {
         const lctx = lg.getContext('2d')!;
         lctx.save();
         lctx.globalCompositeOperation = 'destination-over';
         lctx.beginPath();
-        lctx.ellipse(w * legLPivot[0], h * legTopY, w * 0.19, h * 0.018, 0, 0, Math.PI * 2);
+        lctx.ellipse(w * legLPivot[0], h * legTopY, w * 0.21, h * 0.028, 0, 0, Math.PI * 2);
         if (lg === legR) {
-          lctx.fillStyle = 'rgba(14,10,20,0.28)';
-          lctx.fill();
+          lctx.fillStyle = shadeHex(app.pantsColor, 0.75);
+        } else {
+          lctx.fillStyle = capCol;
         }
-        lctx.fillStyle = capCol;
         lctx.fill();
         lctx.restore();
       }
@@ -3770,11 +3800,17 @@ function drawHeadFrontAccessories(
     }
 
     if (app.hasBeard) {
+      const isOpenMouth = expr === 'surprised' || expr === 'happy';
+      const beardTopOff = isOpenMouth ? 0.022 : -0.008;
+      const beardInnerOff = isOpenMouth ? 0.032 : 0.018;
+      const stacheYOff = expr === 'surprised' ? -0.019 : -0.011;
       if (view === 'south') {
+        // Lower chin/jaw beard (leaves mouth & teeth completely unobstructed)
         ctx.beginPath();
-        ctx.moveTo(w * (lm.faceL + 0.015), h * (lm.mouthY - 0.012));
-        ctx.quadraticCurveTo(w * lm.headCx, h * (lm.chinY + 0.024), w * (lm.faceR - 0.015), h * (lm.mouthY - 0.012));
-        ctx.quadraticCurveTo(w * lm.headCx, h * (lm.mouthY + 0.022), w * (lm.faceL + 0.015), h * (lm.mouthY - 0.012));
+        ctx.moveTo(w * (lm.faceL + 0.018), h * (lm.mouthY + 0.002));
+        ctx.quadraticCurveTo(w * lm.headCx, h * (lm.chinY + 0.024), w * (lm.faceR - 0.018), h * (lm.mouthY + 0.002));
+        ctx.quadraticCurveTo(w * (lm.faceR - 0.055), h * (lm.mouthY + beardTopOff), w * lm.headCx, h * (lm.mouthY + beardInnerOff));
+        ctx.quadraticCurveTo(w * (lm.faceL + 0.055), h * (lm.mouthY + beardTopOff), w * (lm.faceL + 0.018), h * (lm.mouthY + 0.002));
         ctx.closePath();
         ctx.fillStyle = hairSh;
         ctx.globalAlpha = 0.88;
@@ -3783,14 +3819,18 @@ function drawHeadFrontAccessories(
         ctx.strokeStyle = INK;
         ctx.lineWidth = lw * 0.78;
         ctx.stroke();
+        // Mustache arch neatly above upper lip
         ctx.beginPath();
-        ctx.ellipse(w * lm.mouthX, h * (lm.mouthY - 0.01), w * 0.145, h * 0.011, 0, Math.PI * 0.9, Math.PI * 2.1);
-        inkFill(ctx, hair, lw * 0.8);
+        ctx.moveTo(w * (lm.mouthX - 0.135), h * (lm.mouthY + stacheYOff + 0.012));
+        ctx.quadraticCurveTo(w * lm.mouthX, h * (lm.mouthY + stacheYOff - 0.018), w * (lm.mouthX + 0.135), h * (lm.mouthY + stacheYOff + 0.012));
+        ctx.quadraticCurveTo(w * lm.mouthX, h * (lm.mouthY + stacheYOff + 0.002), w * (lm.mouthX - 0.135), h * (lm.mouthY + stacheYOff + 0.012));
+        ctx.closePath();
+        inkFill(ctx, hair, lw * 0.75);
       } else {
         ctx.beginPath();
-        ctx.moveTo(w * (lm.earLX + 0.08), h * (lm.mouthY - 0.008));
-        ctx.quadraticCurveTo(w * (lm.mouthX + 0.05), h * (lm.chinY + 0.02), w * (lm.mouthX + 0.09), h * (lm.mouthY - 0.01));
-        ctx.lineTo(w * (lm.earLX + 0.14), h * (lm.mouthY + 0.014));
+        ctx.moveTo(w * (lm.earLX + 0.08), h * (lm.mouthY + 0.002));
+        ctx.quadraticCurveTo(w * (lm.mouthX + 0.045), h * (lm.chinY + 0.02), w * (lm.mouthX + 0.085), h * (lm.mouthY + beardTopOff));
+        ctx.quadraticCurveTo(w * (lm.mouthX + 0.02), h * (lm.mouthY + beardInnerOff), w * (lm.earLX + 0.14), h * (lm.mouthY + 0.016));
         ctx.closePath();
         ctx.fillStyle = hairSh;
         ctx.globalAlpha = 0.88;
@@ -3800,8 +3840,11 @@ function drawHeadFrontAccessories(
         ctx.lineWidth = lw * 0.78;
         ctx.stroke();
         ctx.beginPath();
-        ctx.ellipse(w * (lm.mouthX + 0.055), h * (lm.mouthY - 0.011), w * 0.095, h * 0.01, 0.08, 0, Math.PI * 2);
-        inkFill(ctx, hair, lw * 0.8);
+        ctx.moveTo(w * (lm.mouthX - 0.03), h * (lm.mouthY + stacheYOff + 0.009));
+        ctx.quadraticCurveTo(w * (lm.mouthX + 0.055), h * (lm.mouthY + stacheYOff - 0.015), w * (lm.mouthX + 0.125), h * (lm.mouthY + stacheYOff + 0.007));
+        ctx.quadraticCurveTo(w * (lm.mouthX + 0.05), h * (lm.mouthY + stacheYOff + 0.001), w * (lm.mouthX - 0.03), h * (lm.mouthY + stacheYOff + 0.009));
+        ctx.closePath();
+        inkFill(ctx, hair, lw * 0.75);
       }
     }
 

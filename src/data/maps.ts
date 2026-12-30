@@ -107,13 +107,13 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '################',
-      '......H.....W..E',
-      '................',
-      '................'
+      '......H.........',
+      '...............E',
+      '............D...'
     ],
     wildTable: [],
     portals: [
-      { direction: 'west', targetZone: 'bathroom', targetX: 11, targetY: 9, label: 'Fürdőszoba' },
+      { direction: 'south', targetZone: 'bathroom', targetX: 10, targetY: 9, label: 'Fürdőszoba' },
       { direction: 'east', targetZone: 'panel', targetX: 2, targetY: 9, label: '4. emelet' }
     ],
     npcs: []
@@ -121,7 +121,7 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
   bathroom: {
     id: 'bathroom',
     name: 'Fürdőszoba',
-    subtitle: 'Csap, tükör és kezdő döntés',
+    subtitle: 'Tükör és kijárat a szobába',
     recommendedLevels: 'Biztonságos',
     ambientTheme: 'panel',
     grid: [
@@ -133,28 +133,15 @@ export const ZONES: Record<ZoneId, ZoneMap> = {
       '################',
       '################',
       '################',
-      '####..H........E',
+      '####.......E....',
       '................',
       '................'
     ],
     wildTable: [],
     portals: [
-      { direction: 'east', targetZone: 'room', targetX: 10, targetY: 9, label: 'Saját szoba' }
+      { direction: 'east', targetZone: 'room', targetX: 12, targetY: 9, label: 'Saját szoba' }
     ],
-    npcs: [
-      {
-        id: 'bathroom_prof',
-        name: 'Tükörbéli Öreg',
-        role: 'Kezdő Mentor',
-        x: 6,
-        y: 8,
-        spriteVariant: 'prof',
-        dialogue: [
-          'Reggel van, a gázszámla az asztalon, a munkából meg kirúgtak…',
-          'Válassz egy hűséges Csövimont, és nézz szét a lépcsőházban!'
-        ]
-      }
-    ]
+    npcs: []
   },
   panel: {
     id: 'panel',

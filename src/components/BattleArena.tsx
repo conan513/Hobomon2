@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CloudRain, Layers, Snowflake, Sparkles, Sun, Wind } from 'lucide-react';
 import { getAbility } from '../data/abilities';
 import { CREATURES } from '../data/creatures';
 import { ITEMS } from '../data/items';
@@ -23,21 +24,32 @@ import {
   BattleContext,
   BattleStatStages,
   CreatureInstance,
-  CsovidexRecord
+  CsovidexRecord,
+  ZoneId
 } from '../types/game';
-import { BATTLE_BACKDROPS } from '../utils/hdAssets';
+import { getBattleBackdrop } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
 import { AtmosphericLightingCanvas } from './AtmosphericLightingCanvas';
 import { BaitItemSprite, CreatureSprite } from './PixelSprites';
 import { DualTypeBadges, TypeBadge } from './TypeBadge';
 import { DEFAULT_SEASON, SEASONS, SeasonId, START_GAME_MINUTES } from '../utils/timeOfDay';
+import { getMoveWeatherImpact, getWeatherMeta, isOutdoorZone } from '../utils/weather';
+import {
+  getMoveFieldEffectImpact,
+  getPseudoWeatherMeta,
+  getSideConditionMeta,
+  getTerrainMeta
+} from '../utils/fieldEffects';
 import { TypeChartView } from './TypeChartView';
+import { WeatherOverlay } from './WeatherOverlay';
 
 interface BattleArenaProps {
   battle: BattleContext;
   ambientTheme: 'panel' | 'urban' | 'industrial' | 'steppe' | 'mystic';
+  zoneId?: ZoneId;
   gameMinutes?: number;
   season?: SeasonId;
+  initialWeather?: string | null;
   party: CreatureInstance[];
   inventory: Record<string, number>;
   csovidex: Record<string, CsovidexRecord>;
@@ -53,8 +65,10 @@ type MenuMode = 'root' | 'fight' | 'bag_capture' | 'bag_heal' | 'party' | 'busy'
 export const BattleArena: React.FC<BattleArenaProps> = ({
   battle,
   ambientTheme,
+  zoneId,
   gameMinutes = START_GAME_MINUTES,
   season = DEFAULT_SEASON,
+  initialWeather = null,
   party,
   inventory,
   csovidex,
@@ -78,7 +92,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       party,
       battle.enemyTeam,
       firstAliveIdx,
-      battle.enemyIndex
+      battle.enemyIndex,
+      initialWeather
     );
   }
   const [simSnap, setSimSnap] = useState<ShowdownSnapshot>(() => simRef.current!.getSnapshot());
@@ -412,6 +427,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           setEnemyAnim('idle');
         }
 
+        if (ev.hpUpdate) {
+          const { side, origIndex, hp } = ev.hpUpdate;
+          if (side === 'enemy') {
+            setEnemyTeam((prev) =>
+              prev.map((e, idx) =>
+                idx === origIndex ? { ...e, currentHp: Math.max(0, Math.min(e.maxHp, hp)) } : e
+              )
+            );
+          } else {
+            const nextPartyStep = partyRef.current.map((c, idx) =>
+              idx === origIndex ? { ...c, currentHp: Math.max(0, Math.min(c.maxHp, hp)) } : c
+            );
+            partyRef.current = nextPartyStep;
+            onUpdateParty(nextPartyStep);
+          }
+        }
+
         if (ev.burst) {
           triggerBurst(
             ev.burst.side === 'player' ? 0.24 : 0.75,
@@ -437,7 +469,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const finishTurnResult = (result: TurnExecutionResult) => {
     const prevEnemyIdx = enemyIdx;
     const prevTurnNum = simSnap.turn;
-    const { nextParty, nextEnemies } = syncSnapshotToReact(result.snapshot);
     const prevEnemyWasShiny = enemyTeamRef.current[result.snapshot.enemy.activePartyIndex]?.isShiny;
 
     setRawProtocolLog((prev) => [...prev, ...result.rawLog]);
@@ -456,6 +487,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     ]);
 
     playEventsSequentially(result.events, () => {
+      const { nextParty, nextEnemies } = syncSnapshotToReact(result.snapshot);
       let workingParty = nextParty;
       const notes: string[] = [];
 
@@ -741,12 +773,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {/* High-Resolution Generated HD-2D Pixel-Art Arena Backdrop */}
         {!bgFailed && (
           <img
-            src={BATTLE_BACKDROPS[ambientTheme]}
+            src={getBattleBackdrop(zoneId, ambientTheme)}
             alt="HD-2D harci helyszín"
             referrerPolicy="no-referrer"
             onError={() => setBgFailed(true)}
             style={
-              ambientTheme !== 'panel'
+              (zoneId ? isOutdoorZone(zoneId) : ambientTheme !== 'panel')
                 ? { filter: SEASONS[season].outdoorCssFilter }
                 : undefined
             }
@@ -768,37 +800,151 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           className="absolute inset-0 w-full h-full z-20"
         />
 
-        {/* Active Field Effects (Weather, Terrain, Trick Room, Side Conditions) */}
+        {/* Live Gen 9 Weather Visual Layer */}
+        <WeatherOverlay
+          weather={simSnap.weather}
+          className="absolute inset-0 w-full h-full z-[24]"
+        />
+
+        {/* Subtle Live Gen 9 Terrain / Room Arena Tint */}
+        {simSnap.terrain && (() => {
+          const tMeta = getTerrainMeta(simSnap.terrain);
+          if (!tMeta?.arenaTint) return null;
+          return (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none z-[18]"
+              style={{ background: tMeta.arenaTint }}
+            />
+          );
+        })()}
+        {simSnap.pseudoWeathers.some((pw) => pw.id === 'trickroom' || pw.id === 'magicroom' || pw.id === 'wonderroom') && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none z-[19]"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 50%, transparent 46%, rgba(126, 34, 206, 0.24) 100%)'
+            }}
+          />
+        )}
+
+        {/* Active Field Effects (Weather, Terrain, Rooms/Gravity/Sports, Side Conditions) */}
         {(simSnap.weatherLabel ||
           simSnap.terrainLabel ||
-          simSnap.trickRoom ||
-          simSnap.enemy.sideConditions.length > 0 ||
-          simSnap.player.sideConditions.length > 0) && (
-          <div className="absolute right-3 sm:right-5 top-3 sm:top-5 z-30 flex flex-col items-end gap-1">
-            {simSnap.weatherLabel && (
-              <div className="bg-slate-950/85 border border-amber-400/70 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-lg">
-                Időjárás: {simSnap.weatherLabel}
-                {simSnap.weatherTurns > 0 ? ` (${simSnap.weatherTurns} kör)` : ''}
+          simSnap.pseudoWeathers.length > 0 ||
+          simSnap.enemy.sideConditionItems.length > 0 ||
+          simSnap.player.sideConditionItems.length > 0) && (
+          <div className="absolute right-3 sm:right-5 top-3 sm:top-5 z-30 flex flex-col items-end gap-1 max-w-[300px]">
+            {simSnap.weatherLabel && (() => {
+              const wMeta = getWeatherMeta(simSnap.weather);
+              const WeatherIcon =
+                wMeta.icon === 'sun'
+                  ? Sun
+                  : wMeta.icon === 'rain'
+                  ? CloudRain
+                  : wMeta.icon === 'sand'
+                  ? Wind
+                  : Snowflake;
+              return (
+                <div
+                  title={wMeta.description}
+                  className={`border px-2.5 py-1.5 shadow-lg backdrop-blur-sm text-right ${wMeta.badgeClass}`}
+                >
+                  <div className="flex items-center justify-end gap-1.5 text-[12px] font-bold leading-tight">
+                    <WeatherIcon className="w-4 h-4 shrink-0" />
+                    <span>{simSnap.weatherLabel}</span>
+                    <span className="font-mono-num text-[11px] font-normal opacity-85">
+                      {simSnap.weatherTurns > 0 ? `(${simSnap.weatherTurns} kör)` : '(Állandó)'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] leading-tight opacity-85 mt-0.5">
+                    {wMeta.shortEffects}
+                  </div>
+                </div>
+              );
+            })()}
+            {simSnap.terrainLabel && (() => {
+              const tMeta = getTerrainMeta(simSnap.terrain);
+              return (
+                <div
+                  title={tMeta?.description}
+                  className={`border px-2.5 py-1 shadow-lg backdrop-blur-sm text-right ${
+                    tMeta?.badgeClass || 'bg-slate-950/85 border-emerald-400/70 text-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-end gap-1.5 text-[11px] font-bold leading-tight">
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tMeta?.label || simSnap.terrainLabel}</span>
+                    {simSnap.terrainTurns > 0 && (
+                      <span className="font-mono-num text-[10px] font-normal opacity-85">
+                        ({simSnap.terrainTurns} kör)
+                      </span>
+                    )}
+                  </div>
+                  {tMeta?.shortEffects && (
+                    <div className="text-[9.5px] leading-tight opacity-85 mt-0.5">
+                      {tMeta.shortEffects}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            {simSnap.pseudoWeathers.map((pw) => {
+              const pwMeta = getPseudoWeatherMeta(pw.id);
+              return (
+                <div
+                  key={pw.id}
+                  title={pwMeta?.description}
+                  className={`border px-2.5 py-1 shadow-lg backdrop-blur-sm text-right ${
+                    pwMeta?.badgeClass || 'bg-slate-950/85 border-purple-400/70 text-purple-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-end gap-1.5 text-[11px] font-bold leading-tight">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>{pwMeta?.label || pw.label}</span>
+                    {pw.turns > 0 && (
+                      <span className="font-mono-num text-[10px] font-normal opacity-85">
+                        ({pw.turns} kör)
+                      </span>
+                    )}
+                  </div>
+                  {pwMeta?.shortEffects && (
+                    <div className="text-[9.5px] leading-tight opacity-85 mt-0.5">
+                      {pwMeta.shortEffects}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {simSnap.enemy.sideConditionItems.length > 0 && (
+              <div className="bg-slate-950/88 border border-rose-400/65 px-2 py-1 text-[10px] font-medium text-rose-200 shadow text-right flex flex-wrap justify-end gap-x-1.5 gap-y-0.5">
+                <span className="text-rose-300/80 font-semibold">Ellenfél:</span>
+                {simSnap.enemy.sideConditionItems.map((sc) => {
+                  const scMeta = getSideConditionMeta(sc.id);
+                  return (
+                    <span key={sc.id} title={scMeta?.description}>
+                      {sc.label}
+                      {sc.layers > 1 ? ` ×${sc.layers}` : ''}
+                      {sc.turns > 0 ? ` (${sc.turns}k)` : ''}
+                    </span>
+                  );
+                })}
               </div>
             )}
-            {simSnap.terrainLabel && (
-              <div className="bg-slate-950/85 border border-emerald-400/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 shadow-lg">
-                Terep: {simSnap.terrainLabel}
-              </div>
-            )}
-            {simSnap.trickRoom && (
-              <div className="bg-slate-950/85 border border-purple-400/70 px-2.5 py-1 text-[11px] font-semibold text-purple-200 shadow-lg">
-                Csavaros Tér aktív
-              </div>
-            )}
-            {simSnap.enemy.sideConditions.length > 0 && (
-              <div className="bg-slate-950/85 border border-rose-400/60 px-2 py-0.5 text-[10px] font-medium text-rose-200 shadow">
-                Ellenfél oldal: {simSnap.enemy.sideConditions.join(' · ')}
-              </div>
-            )}
-            {simSnap.player.sideConditions.length > 0 && (
-              <div className="bg-slate-950/85 border border-sky-400/60 px-2 py-0.5 text-[10px] font-medium text-sky-200 shadow">
-                Csapat oldal: {simSnap.player.sideConditions.join(' · ')}
+            {simSnap.player.sideConditionItems.length > 0 && (
+              <div className="bg-slate-950/88 border border-sky-400/65 px-2 py-1 text-[10px] font-medium text-sky-200 shadow text-right flex flex-wrap justify-end gap-x-1.5 gap-y-0.5">
+                <span className="text-sky-300/80 font-semibold">Csapat:</span>
+                {simSnap.player.sideConditionItems.map((sc) => {
+                  const scMeta = getSideConditionMeta(sc.id);
+                  return (
+                    <span key={sc.id} title={scMeta?.description}>
+                      {sc.label}
+                      {sc.layers > 1 ? ` ×${sc.layers}` : ''}
+                      {sc.turns > 0 ? ` (${sc.turns}k)` : ''}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1305,10 +1451,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {simSnap.moveOptions.map((opt) => {
                   const move = MOVES[opt.moveId];
-                  const eff =
-                    opt.power > 0
-                      ? getTypeEffectiveness(
+                  const weatherImpact =
+                    opt.isRecharge || opt.isStruggle
+                      ? null
+                      : getMoveWeatherImpact(
+                          opt.sdMoveId,
+                          simSnap.weather,
                           opt.type,
+                          opt.category,
+                          opt.power
+                        );
+                  const fieldImpact =
+                    opt.isRecharge || opt.isStruggle
+                      ? null
+                      : getMoveFieldEffectImpact(
+                          opt.sdMoveId,
+                          simSnap.terrain,
+                          simSnap.pseudoWeathers.map((pw) => pw.id),
+                          opt.type,
+                          opt.category,
+                          opt.power
+                        );
+                  const effectiveType =
+                    weatherImpact?.dynamicType ?? fieldImpact?.dynamicType ?? opt.type;
+                  const effectivePower =
+                    weatherImpact?.dynamicPower ?? fieldImpact?.dynamicPower ?? opt.power;
+                  const effectiveAcc =
+                    weatherImpact?.dynamicAccuracy !== undefined
+                      ? weatherImpact.dynamicAccuracy
+                      : opt.accuracy;
+                  const eff =
+                    effectivePower > 0
+                      ? getTypeEffectiveness(
+                          effectiveType,
                           enemySpecies.type,
                           enemySpecies.secondaryType
                         )
@@ -1331,26 +1506,40 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         </span>
                       </div>
                       <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-400 mt-1">
-                        <TypeBadge type={opt.type} size="xs" />
+                        <TypeBadge type={effectiveType} size="xs" />
                         {opt.isRecharge ? (
                           <span className="text-amber-300">1 kör újratöltés</span>
                         ) : opt.isStruggle ? (
                           <span className="text-rose-300">Nincs PP — kényszercsapás</span>
                         ) : (
                           <>
-                            <span className="text-slate-300">
+                            <span
+                              className={
+                                weatherImpact?.dynamicPower || fieldImpact?.dynamicPower
+                                  ? 'text-emerald-300 font-semibold'
+                                  : 'text-slate-300'
+                              }
+                            >
                               {opt.category === 'status'
                                 ? 'Státusz'
                                 : opt.category === 'special'
-                                ? `Spec ${opt.power}`
-                                : opt.power > 0
-                                ? `Fiz ${opt.power}`
+                                ? `Spec ${effectivePower}`
+                                : effectivePower > 0
+                                ? `Fiz ${effectivePower}`
                                 : 'Gyógyít'}
                             </span>
-                            <span className="font-mono-num text-[10px] text-slate-400">
-                              {opt.accuracy === true ? '—' : `${opt.accuracy}%`}
+                            <span
+                              className={`font-mono-num text-[10px] ${
+                                weatherImpact?.dynamicAccuracy === true
+                                  ? 'text-emerald-300 font-bold'
+                                  : weatherImpact?.dynamicAccuracy === 50
+                                  ? 'text-rose-300 font-bold'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              {effectiveAcc === true ? '100%' : `${effectiveAcc}%`}
                             </span>
-                            {opt.power > 0 && eff !== 1 && (
+                            {effectivePower > 0 && eff !== 1 && (
                               <span
                                 className={`font-mono-num font-bold ${
                                   eff === 0
@@ -1366,6 +1555,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           </>
                         )}
                       </div>
+                      {(weatherImpact || fieldImpact) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {weatherImpact && (
+                            <span
+                              title={weatherImpact.tooltip}
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 border ${
+                                weatherImpact.tone === 'buff'
+                                  ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                                  : weatherImpact.tone === 'nerf'
+                                  ? 'bg-rose-950/80 border-rose-400/60 text-rose-200'
+                                  : weatherImpact.tone === 'setter'
+                                  ? 'bg-amber-950/80 border-amber-400/60 text-amber-200'
+                                  : 'bg-sky-950/80 border-sky-400/60 text-sky-200'
+                              }`}
+                            >
+                              {weatherImpact.shortTag}
+                            </span>
+                          )}
+                          {fieldImpact && (
+                            <span
+                              title={fieldImpact.tooltip}
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 border ${
+                                fieldImpact.tone === 'buff'
+                                  ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                                  : fieldImpact.tone === 'nerf'
+                                  ? 'bg-rose-950/80 border-rose-400/60 text-rose-200'
+                                  : fieldImpact.tone === 'setter'
+                                  ? 'bg-purple-950/80 border-purple-400/60 text-purple-200'
+                                  : 'bg-sky-950/80 border-sky-400/60 text-sky-200'
+                              }`}
+                            >
+                              {fieldImpact.shortTag}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {move && (
                         <p className="mt-1 text-[11px] leading-snug text-slate-300/90 line-clamp-2">
                           {move.description}

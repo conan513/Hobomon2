@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Flower2, Leaf, Snowflake, Sun } from 'lucide-react';
+import { ChevronRight, Compass, Flower2, Leaf, Snowflake, Sun } from 'lucide-react';
 import { HEAL_CHECKPOINT_LABELS, ZONES, charToTile, isTileWalkable } from '../data/maps';
 import {
   PANEL_SECRET_REWARDS,
@@ -78,6 +78,8 @@ import {
 import { AtmosphericLightingCanvas, flushCharacterLighting } from './AtmosphericLightingCanvas';
 import { AshtraySmokeCanvas } from './AshtraySmokeCanvas';
 import { OccluderSeasonLayer, OutdoorSeasonCanvas } from './OutdoorSeasonCanvas';
+import { WeatherOverlay } from './WeatherOverlay';
+import type { WorldWeatherState } from '../utils/weather';
 import {
   ELEVATOR_CONFIGS,
   ElevatorDoorOverlay,
@@ -147,6 +149,7 @@ interface OverworldMapProps {
   knockedOutBeggars?: Record<string, number>;
   clearedEncounters?: Record<string, boolean>;
   panelSpotCooldowns?: Record<string, number>;
+  panelSpotRollSeeds?: Record<string, number>;
   encounterStreak?: number;
   dailyEvent?: DailyDistrictEvent;
   onStartWorldEncounterBattle?: (enc: ActiveWorldEncounter) => void;
@@ -165,6 +168,7 @@ interface OverworldMapProps {
   onSetGameMinutes?: (next: number) => void;
   onAdvanceDay?: () => void;
   season?: SeasonId;
+  weather?: WorldWeatherState;
   onSetSeason?: (next: SeasonId) => void;
   timePaused?: boolean;
   onToggleTimePaused?: () => void;
@@ -279,7 +283,10 @@ const ROOM_FLOOR_POLY: [number, number][] = [
 
 const BATHROOM_FLOOR_POLY: [number, number][] = [
   [3.1, 9.0], // Back-left baseboard corner
-  [12.02, 9.0], // Right doorway corner just left of toilet
+  [10.95, 9.0], // Left jamb of bathroom doorway
+  [11.02, 8.78], // Inside doorway threshold left
+  [12.02, 8.78], // Inside doorway threshold right (clears toilet)
+  [12.02, 9.15], // Right doorway corner just left of toilet
   [11.95, 9.55], // Left side of toilet rim
   [11.95, 10.3], // Front-left corner clearing toilet base
   [14.72, 10.52], // Front edge clearing WC brush holder
@@ -526,6 +533,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   knockedOutBeggars = {},
   clearedEncounters = {},
   panelSpotCooldowns = {},
+  panelSpotRollSeeds = {},
   encounterStreak = 0,
   dailyEvent,
   onStartWorldEncounterBattle,
@@ -540,6 +548,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
   onSetGameMinutes,
   onAdvanceDay,
   season = DEFAULT_SEASON,
+  weather,
   onSetSeason,
   timePaused = false,
   onToggleTimePaused,
@@ -652,17 +661,6 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     };
   }, []);
 
-  const zoneVisitSeedMapRef = React.useRef<Record<string, number>>({});
-  const zoneVisitSeed = useMemo(() => {
-    const prev = zoneVisitSeedMapRef.current[zoneId] ?? 0;
-    const next =
-      prev === 0
-        ? 1 + Math.floor(Math.random() * 99999)
-        : prev + 1 + Math.floor(Math.random() * 997);
-    zoneVisitSeedMapRef.current[zoneId] = next;
-    return next;
-  }, [zoneId]);
-
   const panelSpots = useMemo(
     () =>
       hasRouteTrashSpots
@@ -673,7 +671,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             clearedEncounters,
             panelSpotCooldowns,
             Date.now(),
-            zoneVisitSeed
+            0,
+            panelSpotRollSeeds
           )
         : [],
     [
@@ -683,8 +682,8 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
       knockedOutBeggars,
       clearedEncounters,
       panelSpotCooldowns,
-      spotCooldownTick,
-      zoneVisitSeed
+      panelSpotRollSeeds,
+      spotCooldownTick
     ]
   );
   const panelSpotsRef = React.useRef<{
@@ -1858,6 +1857,38 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
     } else if (s.zoneId === 'bathroom' && fx <= 4.0) {
       soundFx.playSelect();
       setShowMirrorEditor((v) => !v);
+    } else if (
+      s.zoneId === 'bathroom' &&
+      fx + 0.5 >= 10.6 &&
+      fx + 0.5 <= 12.8 &&
+      fy + INTERIOR_FEET_OFFSET_Y <= 9.85
+    ) {
+      const roomPortal = s.zone.portals.find((p) => p.targetZone === 'room');
+      if (roomPortal) {
+        soundFx.playDoorOpen();
+        s.onMovePlayer(roomPortal.targetX, roomPortal.targetY, roomPortal.targetZone);
+      }
+    } else if (
+      s.zoneId === 'room' &&
+      fx + 0.5 >= 13.7 &&
+      fy + INTERIOR_FEET_OFFSET_Y <= 9.95
+    ) {
+      const hallPortal = s.zone.portals.find((p) => p.targetZone === 'panel');
+      if (hallPortal) {
+        soundFx.playDoorOpen();
+        s.onMovePlayer(hallPortal.targetX, hallPortal.targetY, hallPortal.targetZone);
+      }
+    } else if (
+      s.zoneId === 'room' &&
+      fx + 0.5 >= 10.8 &&
+      fx + 0.5 <= 13.8 &&
+      fy + INTERIOR_FEET_OFFSET_Y >= 10.05
+    ) {
+      const bathPortal = s.zone.portals.find((p) => p.targetZone === 'bathroom');
+      if (bathPortal) {
+        soundFx.playDoorOpen();
+        s.onMovePlayer(bathPortal.targetX, bathPortal.targetY, bathPortal.targetZone);
+      }
     } else if (s.zoneId === 'panel_trafik' && fx >= 7.2 && fx <= 10.8 && fy <= 8.95) {
       const trafikos = s.zone.npcs.find((n) => n.id === 'trafik_shopkeeper');
       if (trafikos) {
@@ -2115,6 +2146,71 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             setShowElevatorPanel(true);
             rafId = window.requestAnimationFrame(tick);
             return;
+          }
+
+          // Walk straight into the real right bedroom door to enter the 4th-floor hallway
+          if (
+            s.zoneId === 'room' &&
+            !portalLockRef.current &&
+            nx + 0.5 >= 14.52 &&
+            ny + INTERIOR_FEET_OFFSET_Y <= 9.65
+          ) {
+            const hallPortal = s.zone.portals.find((p) => p.targetZone === 'panel');
+            if (hallPortal) {
+              portalLockRef.current = true;
+              clickTargetRef.current = null;
+              heldStackRef.current = [];
+              isMovingRef.current = false;
+              setIsMoving(false);
+              soundFx.playDoorOpen();
+              s.onMovePlayer(hallPortal.targetX, hallPortal.targetY, hallPortal.targetZone);
+              rafId = window.requestAnimationFrame(tick);
+              return;
+            }
+          }
+
+          // Walk down to the bottom-edge bathroom exit in the bedroom (matches IntroStoryScene)
+          if (
+            s.zoneId === 'room' &&
+            !portalLockRef.current &&
+            nx + 0.5 >= 11.15 &&
+            nx + 0.5 <= 13.75 &&
+            ny + INTERIOR_FEET_OFFSET_Y >= 10.42
+          ) {
+            const bathPortal = s.zone.portals.find((p) => p.targetZone === 'bathroom');
+            if (bathPortal) {
+              portalLockRef.current = true;
+              clickTargetRef.current = null;
+              heldStackRef.current = [];
+              isMovingRef.current = false;
+              setIsMoving(false);
+              soundFx.playDoorOpen();
+              s.onMovePlayer(bathPortal.targetX, bathPortal.targetY, bathPortal.targetZone);
+              rafId = window.requestAnimationFrame(tick);
+              return;
+            }
+          }
+
+          // Walk straight into the real brown bathroom doorway to return to the bedroom
+          if (
+            s.zoneId === 'bathroom' &&
+            !portalLockRef.current &&
+            nx + 0.5 >= 11.02 &&
+            nx + 0.5 <= 12.18 &&
+            ny + INTERIOR_FEET_OFFSET_Y <= 9.02
+          ) {
+            const roomPortal = s.zone.portals.find((p) => p.targetZone === 'room');
+            if (roomPortal) {
+              portalLockRef.current = true;
+              clickTargetRef.current = null;
+              heldStackRef.current = [];
+              isMovingRef.current = false;
+              setIsMoving(false);
+              soundFx.playDoorOpen();
+              s.onMovePlayer(roomPortal.targetX, roomPortal.targetY, roomPortal.targetZone);
+              rafId = window.requestAnimationFrame(tick);
+              return;
+            }
           }
 
           const gw = s.zone.grid[0]?.length ?? GRID_W;
@@ -2465,6 +2561,13 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             className="absolute inset-0 w-full h-full z-[4]"
           />
         )}
+        {/* Outdoor Pokémon Gen 9 weather visual layer (rain, sandstorm, snowscape, sun glare) */}
+        {weather && weather.isOutdoor && weather.id !== 'clear' && (
+          <WeatherOverlay
+            weather={weather.id}
+            className="absolute inset-0 w-full h-full z-[1195]"
+          />
+        )}
 
         {/* 3D Back Volumetric Light Shafts, Perspective Floor Patches & Carved Cast Shadows (indoor zones only!) */}
         {(isPanelFloorZone(zoneId) || isInteriorZone(zoneId)) && (
@@ -2648,6 +2751,100 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </>
         )}
 
+        {/* Accurate Clickable Bedroom Exits: right door to Hallway & bottom-edge path to Bathroom */}
+        {zoneId === 'room' && (
+          <>
+            {/* Right wooden hallway door (FOLYOSÓ ▶) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (activeDialogue) {
+                  onAdvanceDialogue();
+                  return;
+                }
+                const fx = posRef.current.x + 0.5;
+                const fy = posRef.current.y + INTERIOR_FEET_OFFSET_Y;
+                if (fx >= 13.5 && fy <= 9.95) {
+                  const hallPortal = zone.portals.find((p) => p.targetZone === 'panel');
+                  if (hallPortal) {
+                    soundFx.playDoorOpen();
+                    onMovePlayer(hallPortal.targetX, hallPortal.targetY, hallPortal.targetZone);
+                  }
+                } else {
+                  soundFx.playSelect();
+                  clickTargetRef.current = { x: 14.1, y: 8.1 };
+                }
+              }}
+              aria-label="Kilépés a 4. emeleti folyosóra"
+              className="group absolute z-30 cursor-pointer flex flex-col items-center justify-end pb-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              style={{
+                left: '91.0%',
+                top: '21.5%',
+                width: '7.5%',
+                height: '62%'
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 transition-opacity duration-200 opacity-50 group-hover:opacity-100 pointer-events-none"
+                style={{
+                  background:
+                    'linear-gradient(270deg, rgba(251,191,36,0.28) 0%, rgba(251,191,36,0.08) 70%, transparent 100%)',
+                  borderRight: '2px solid rgba(252,211,77,0.85)'
+                }}
+              />
+              <span className="relative z-10 font-pixel text-[10px] sm:text-xs leading-none px-1.5 py-1 bg-amber-300 group-hover:bg-amber-200 text-slate-950 font-bold border border-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.85)] whitespace-nowrap transition-transform group-hover:translate-x-0.5">
+                FOLYOSÓ ▶
+              </span>
+            </button>
+
+            {/* Bottom-edge exit path to Bathroom (matches IntroStoryScene position!) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (activeDialogue) {
+                  onAdvanceDialogue();
+                  return;
+                }
+                const fx = posRef.current.x + 0.5;
+                const fy = posRef.current.y + INTERIOR_FEET_OFFSET_Y;
+                if (fx >= 10.6 && fx <= 13.8 && fy >= 9.9) {
+                  const bathPortal = zone.portals.find((p) => p.targetZone === 'bathroom');
+                  if (bathPortal) {
+                    soundFx.playDoorOpen();
+                    onMovePlayer(bathPortal.targetX, bathPortal.targetY, bathPortal.targetZone);
+                  }
+                } else {
+                  soundFx.playSelect();
+                  clickTargetRef.current = { x: 12.0, y: 9.6 };
+                }
+              }}
+              aria-label="Belépés a fürdőszobába"
+              className="group absolute z-30 cursor-pointer flex flex-col items-center justify-end pb-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              style={{
+                left: '78.1%',
+                bottom: '0%',
+                width: '15%',
+                height: '9%',
+                transform: 'translateX(-50%)'
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-full transition-opacity duration-200 opacity-55 group-hover:opacity-100 pointer-events-none"
+                style={{
+                  background:
+                    'linear-gradient(0deg, rgba(251,191,36,0.34) 0%, rgba(251,191,36,0.08) 70%, transparent 100%)',
+                  borderBottom: '3px solid rgba(252,211,77,0.9)'
+                }}
+              />
+              <span className="relative z-10 font-pixel text-[10px] sm:text-xs leading-none px-2 py-1 bg-amber-300 group-hover:bg-amber-200 text-slate-950 font-bold border border-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.85)] whitespace-nowrap transition-transform group-hover:translate-y-0.5">
+                FÜRDŐ ▼
+              </span>
+            </button>
+          </>
+        )}
+
         {/* Clickable Live Mirror Reflection inside the playable Bathroom */}
         {zoneId === 'bathroom' && (
           <>
@@ -2706,6 +2903,50 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
             >
               TÜKÖR
             </span>
+
+            {/* Clickable Exit Doorway back to the Bedroom aligned to the real wooden frame */}
+            <button
+              type="button"
+              onClick={() => {
+                if (activeDialogue) {
+                  onAdvanceDialogue();
+                  return;
+                }
+                const fx = posRef.current.x + 0.5;
+                const fy = posRef.current.y + INTERIOR_FEET_OFFSET_Y;
+                if (fx >= 10.3 && fx <= 13.0 && fy <= 9.95) {
+                  const roomPortal = zone.portals.find((p) => p.targetZone === 'room');
+                  if (roomPortal) {
+                    soundFx.playDoorOpen();
+                    onMovePlayer(roomPortal.targetX, roomPortal.targetY, roomPortal.targetZone);
+                  }
+                } else {
+                  soundFx.playSelect();
+                  clickTargetRef.current = { x: 11.0, y: 7.95 };
+                }
+              }}
+              aria-label="Kilépés a saját szobába"
+              className="group absolute z-30 cursor-pointer flex flex-col items-center justify-end pb-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              style={{
+                left: '69.3%',
+                top: '29.2%',
+                width: '9.4%',
+                height: '52.6%'
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 transition-opacity duration-200 opacity-55 group-hover:opacity-100 pointer-events-none"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(251,191,36,0.04) 0%, rgba(251,191,36,0.14) 72%, rgba(251,191,36,0.34) 100%)',
+                  borderBottom: '2px solid rgba(252,211,77,0.85)'
+                }}
+              />
+              <span className="relative z-10 font-pixel text-[10px] sm:text-xs leading-none px-2 py-1 mb-1 bg-amber-300 group-hover:bg-amber-200 text-slate-950 font-bold border border-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.85)] whitespace-nowrap transition-transform group-hover:-translate-y-0.5">
+                SZOBA ▲
+              </span>
+            </button>
           </>
         )}
 
@@ -2888,6 +3129,11 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                     tile === 'portal_east' ||
                     tile === 'portal_west') &&
                     !(zoneId === 'panel_lift' && tile === 'portal_east') &&
+                    !(zoneId === 'bathroom' && tile === 'portal_east') &&
+                    !(
+                      zoneId === 'room' &&
+                      (tile === 'portal_east' || tile === 'portal_south' || tile === 'portal_west')
+                    ) &&
                     !(zoneId === 'panel_courtyard' && y === 7 && tile === 'portal_west' && x !== 2) &&
                     !(zoneId === 'panel_garages' && tile === 'portal_east' && !isGarage4Open) &&
                     !(zoneId === 'panel_parking' && tile === 'portal_east' && !isTrafikOpen) &&
@@ -4174,7 +4420,7 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
           </div>
         )}
 
-        {/* Compact Floating Story Direction Compass (top-left, clickable -> opens Phone › Történet) */}
+        {/* Single-Line Guiding Instruction Bar (top-left, clickable -> opens Phone › Történet) */}
         {trackedQuest &&
           !pendingAmbush &&
           !activeDialogue &&
@@ -4190,20 +4436,16 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
                 soundFx.playSelect();
                 onOpenQuests?.();
               }}
-              title="Történet és jelenlegi irány megnyitása"
-              className="fixed top-3 left-3 z-[1520] max-w-[min(300px,calc(100vw-24px))] px-3 py-2 rounded-xl border-2 text-left transition-colors cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-sm bg-[#0e1422]/88 hover:bg-[#172136]/95 border-amber-400/55 text-slate-100"
+              title="Küldetések megnyitása"
+              className="group fixed top-4 left-4 z-[1520] max-w-[min(560px,calc(100vw-32px))] h-11 pl-3 pr-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer flex items-center gap-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md bg-[#0e1422]/85 hover:bg-[#162036]/95 border-amber-400/40 hover:border-amber-300/80 text-slate-100"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-pixel text-[10px] tracking-wide text-amber-300 truncate">
-                  ◆ {trackedQuest.def.shortTitle}
-                </span>
-                <span className="font-mono-num text-[9.5px] text-sky-300 shrink-0">
-                  {trackedQuest.doneCount}/{trackedQuest.totalCount}
-                </span>
-              </div>
-              <div className="text-[10.5px] text-slate-100/95 leading-snug truncate mt-0.5">
-                {trackedQuest.objectives.find((o) => !o.done)?.label || trackedQuest.def.title}
-              </div>
+              <Compass className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="text-[14px] sm:text-[15px] font-medium leading-none tracking-[0.01em] text-slate-100 whitespace-nowrap truncate">
+                {trackedQuest.def.hudHint ||
+                  trackedQuest.objectives.find((o) => !o.done)?.label ||
+                  trackedQuest.def.title}
+              </span>
+              <ChevronRight className="w-4 h-4 text-amber-300/65 group-hover:text-amber-300 transition-colors shrink-0" />
             </button>
           )}
 
@@ -4211,15 +4453,15 @@ export const OverworldMap: React.FC<OverworldMapProps> = ({
         {toastText && !pendingAmbush && !activeDialogue && !showElevatorPanel && !showClockModal && !isBagOpen && (
           <div
             aria-live="polite"
-            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-130px)] px-3.5 py-1.5 bg-slate-950/94 border border-amber-400/70 text-amber-100 text-xs font-medium shadow-xl truncate animate-thought-pop"
+            className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none max-w-[calc(100vw-160px)] px-4 py-2 rounded-xl bg-[#0e1422]/94 border border-amber-400/50 text-amber-100 text-[14px] font-medium shadow-xl truncate animate-thought-pop"
           >
             {toastText}
           </div>
         )}
 
-        {/* Optional Floating Touch D-Pad (Bottom-Left inside viewport, toggled from Bag) */}
+        {/* Optional Floating Touch D-Pad (Bottom-Left inside viewport, toggled from Phone) */}
         {showDpad && (
-          <div className="absolute bottom-3 left-3 z-[1500] bg-slate-950/92 border border-slate-600/80 p-2 shadow-xl">
+          <div className="absolute bottom-4 left-4 z-[1500] bg-[#0e1422]/92 border border-slate-600/80 rounded-xl p-2 shadow-xl backdrop-blur-md">
             <div className="grid grid-cols-3 gap-1 w-28">
               <div />
               <button

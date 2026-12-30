@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Users, Wifi } from 'lucide-react';
+import { Backpack, Users, Wifi } from 'lucide-react';
 import { BattleArena } from './components/BattleArena';
 import { MultiplayerPanel } from './components/MultiplayerPanel';
 import { PvpBattleModal } from './components/PvpBattleModal';
@@ -105,6 +105,7 @@ import {
 import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from './utils/hdAssets';
 import { MusicTrackId, getZoneMusicTrack, musicPlayer } from './utils/music';
 import { soundFx } from './utils/sound';
+import { getWorldWeather } from './utils/weather';
 import {
   getZoneTransitionMeta,
   isZoneCached,
@@ -237,12 +238,22 @@ function loadSavedGame(): SavedGameData | null {
   }
 }
 
+const INTRO_SEEN_STORAGE_KEY = 'csovimon_intro_seen_v1';
+
+function loadHasSeenIntro(): boolean {
+  try {
+    return window.localStorage.getItem(INTRO_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const existingSave = loadSavedGame();
 
   const [screenMode, setScreenMode] = useState<'title' | 'intro' | 'game'>('title');
-  const [hasSeenMenuSplash, setHasSeenMenuSplash] = useState<boolean>(false);
-  const [isTitleIntroPlaying, setIsTitleIntroPlaying] = useState<boolean>(true);
+  const [hasSeenMenuSplash, setHasSeenMenuSplash] = useState<boolean>(() => loadHasSeenIntro());
+  const [isTitleIntroPlaying, setIsTitleIntroPlaying] = useState<boolean>(() => !loadHasSeenIntro());
 
   // ── Full Online Multiplayer State (SQLite + WebSocket + @pkmn/sim PvP) ──
   const [mpOpen, setMpOpen] = useState<boolean>(false);
@@ -300,6 +311,7 @@ export function App() {
     existingSave?.clearedEncounters || {}
   );
   const [panelSpotCooldowns, setPanelSpotCooldowns] = useState<Record<string, number>>({});
+  const [panelSpotRollSeeds, setPanelSpotRollSeeds] = useState<Record<string, number>>({});
   const [encounterStreak, setEncounterStreak] = useState<number>(
     existingSave?.encounterStreak || 0
   );
@@ -2267,10 +2279,14 @@ export function App() {
     if (cd && cd.zoneId === zoneId && cd.x === spot.x && cd.y === spot.y && now < cd.until) {
       return;
     }
-    // Exhaust this pile for 1 minute while player searches it
+    // Exhaust this pile for 1 minute while player searches it, and re-roll its next contents!
     setPanelSpotCooldowns((prev) => ({
       ...prev,
       [spot.clearKey]: now + PANEL_SPOT_COOLDOWN_MS
+    }));
+    setPanelSpotRollSeeds((prev) => ({
+      ...prev,
+      [spot.clearKey]: Math.floor(Math.random() * 1_000_000_000) + 1
     }));
     if (spot.outcome === 'bottles') {
       const loot = rollBottleLoot();
@@ -3291,6 +3307,11 @@ export function App() {
           skipSplash={hasSeenMenuSplash}
           onToggleMute={toggleMute}
           onSplashComplete={() => {
+            try {
+              window.localStorage.setItem(INTRO_SEEN_STORAGE_KEY, '1');
+            } catch {
+              // ignore storage errors
+            }
             setHasSeenMenuSplash(true);
             setIsTitleIntroPlaying(false);
           }}
@@ -3335,6 +3356,7 @@ export function App() {
     (inventory.tokaji_aszu || 0);
 
   const isFullMap = activeTab === 'map' && !activeBattle;
+  const currentWorldWeather = getWorldWeather(gameDay, gameMinutes, season, zoneId);
 
   return (
     <div
@@ -3360,8 +3382,10 @@ export function App() {
           <BattleArena
             battle={activeBattle}
             ambientTheme={ZONES[zoneId].ambientTheme}
+            zoneId={zoneId}
             gameMinutes={gameMinutes}
             season={season}
+            initialWeather={currentWorldWeather.isOutdoor ? currentWorldWeather.id : null}
             party={party}
             inventory={inventory}
             csovidex={csovidex}
@@ -3429,6 +3453,7 @@ export function App() {
                 knockedOutBeggars={knockedOutBeggars}
                 clearedEncounters={clearedEncounters}
                 panelSpotCooldowns={panelSpotCooldowns}
+                panelSpotRollSeeds={panelSpotRollSeeds}
                 encounterStreak={encounterStreak}
                 dailyEvent={dailyEvent}
                 onStartWorldEncounterBattle={handleStartWorldEncounterBattle}
@@ -3460,6 +3485,7 @@ export function App() {
                   );
                 }}
                 season={season}
+                weather={currentWorldWeather}
                 onSetSeason={(next) => {
                   setSeason(next);
                   setStatusBanner(`Évszak átállítva: ${SEASONS[next].label} (${SEASONS[next].monthLabel}).`);
@@ -3618,64 +3644,11 @@ export function App() {
         )}
       </main>
 
-      {/* Compact persistent quick-access HUD badge for Equipment, Tarkov backpack & dual held szatyrok */}
-      {!activeBattle && activeTab === 'map' && !activeDialogue && (() => {
-        const leftBag = inventoryState.leftHandBag;
-        const rightBag = inventoryState.rightHandBag;
-        const bagCount = (leftBag ? 1 : 0) + (rightBag ? 1 : 0);
-        const primaryBag = rightBag || leftBag;
-        const heldG = getHeldBagWeightG(inventoryState);
-        const maxG = getHeldBagMaxWeightG(inventoryState);
-        const ratio = maxG > 0 ? heldG / maxG : 0;
-        const pendingCount = inventoryState.pendingLoot.length;
-        const bottleTotal = getRepontTotalCount(repontBag);
-        return (
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playSelect();
-              setBagOpen(false);
-              openInventoryWithNearbyGround();
-            }}
-            title="Felszerelés, hátizsák és kézi szatyrok megnyitása [K]"
-            className={`fixed bottom-4 left-4 z-[3180] flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#0e1422]/92 hover:bg-[#162036] border-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-colors cursor-pointer ${
-              pendingCount > 0 || ratio >= 0.9
-                ? 'border-amber-400'
-                : 'border-slate-700 hover:border-amber-400/70'
-            }`}
-          >
-            <div className="flex items-center -space-x-2">
-              {rightBag && <BaitItemSprite itemId={rightBag.bagItemId} size={24} />}
-              {leftBag && <BaitItemSprite itemId={leftBag.bagItemId} size={24} />}
-              {!primaryBag && <BaitItemSprite itemId="szatyor_nejlon" size={24} />}
-            </div>
-            <div className="text-left leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="font-pixel text-xs text-amber-300">Táska · K</span>
-                {pendingCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[9px] font-bold font-mono-num">
-                    +{pendingCount}
-                  </span>
-                )}
-              </div>
-              <div className="text-[10px] font-mono-num text-slate-300">
-                {bagCount === 2
-                  ? `2 szatyor · ${formatWeightKg(heldG)}`
-                  : primaryBag
-                  ? `${formatWeightKg(heldG)} / ${formatWeightKg(maxG)}`
-                  : 'Nincs szatyor kézben'}
-                {bottleTotal > 0 ? ` · ${bottleTotal} pal.` : ''}
-              </div>
-            </div>
-          </button>
-        );
-      })()}
-
-      {/* Single persistent UI element: bottom-right Phone button + smartphone app launcher */}
+      {/* Bottom-right persistent icon pair: Bag [K] + Phone side by side */}
       {!activeBattle && (
         <>
           {smsToast && !bagOpen && (
-            <div className="fixed bottom-23 right-4 z-[3190] w-[min(300px,calc(100vw-2rem))] rounded-2xl bg-[#0e1422]/96 border-2 border-red-400/80 shadow-[0_14px_40px_rgba(0,0,0,0.88),0_0_20px_rgba(239,68,68,0.28)] p-3 text-left animate-thought-pop">
+            <div className="fixed bottom-22 right-4 z-[3190] w-[min(300px,calc(100vw-2rem))] rounded-xl bg-[#0e1422]/95 border border-red-400/75 shadow-[0_14px_40px_rgba(0,0,0,0.8)] backdrop-blur-md p-3 text-left animate-thought-pop">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
@@ -3689,25 +3662,22 @@ export function App() {
                   className="flex-1 min-w-0 text-left cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-pixel text-[11px] text-red-300 truncate">
-                      Új SMS · {smsToast.sender}
+                    <span className="text-[14px] font-semibold text-red-300 truncate">
+                      {smsToast.sender}
                     </span>
-                    <span className="font-mono-num text-[9px] text-slate-300 shrink-0">
+                    <span className="font-mono-num text-[12px] text-slate-300 shrink-0">
                       {smsToast.timeText}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-100/95 leading-snug mt-1 line-clamp-2">
+                  <p className="text-[13px] text-slate-100/95 leading-snug mt-1 line-clamp-2">
                     {smsToast.preview}
                   </p>
-                  <span className="inline-block text-[10px] font-semibold text-amber-300 mt-1">
-                    Megnyitás ›
-                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSmsToast(null)}
                   aria-label="Értesítés bezárása"
-                  className="text-slate-400 hover:text-white text-xs font-bold px-1 cursor-pointer"
+                  className="text-slate-400 hover:text-white text-sm font-bold px-1 cursor-pointer"
                 >
                   ×
                 </button>
@@ -3715,46 +3685,102 @@ export function App() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playSelect();
-              setMpOpen(true);
-            }}
-            className="fixed bottom-5 left-5 z-[950] inline-flex items-center gap-2.5 min-h-[56px] px-5 py-3 bg-[#1b242e]/95 hover:bg-[#f5b942] text-[#f2e8cf] hover:text-[#11151b] border-[3px] border-[#11151b] text-sm font-extrabold cursor-pointer transition-colors"
-            style={{ boxShadow: '4px 4px 0 #11151b' }}
-          >
-            {mpSocketStatus === 'connected' ? (
-              <Wifi className="w-6 h-6 text-emerald-400" />
-            ) : (
-              <Users className="w-6 h-6" />
-            )}
-            <span>
-              {mpUser
-                ? `${mpUser.username} (${mpOnlinePlayers.length})`
-                : 'Online / PvP'}
-            </span>
-            {mpIncomingInvite && (
-              <span className="px-2 py-0.5 text-xs bg-[#b53e32] text-white border border-[#11151b]">
-                !
-              </span>
-            )}
-          </button>
+          <div className="fixed bottom-4 right-4 z-[3200] flex items-center gap-2.5">
+            {activeTab === 'map' && !activeDialogue && !bagOpen && (() => {
+              const leftBag = inventoryState.leftHandBag;
+              const rightBag = inventoryState.rightHandBag;
+              const bagCount = (leftBag ? 1 : 0) + (rightBag ? 1 : 0);
+              const primaryBag = rightBag || leftBag;
+              const heldG = getHeldBagWeightG(inventoryState);
+              const maxG = getHeldBagMaxWeightG(inventoryState);
+              const ratio = maxG > 0 ? Math.min(1, heldG / maxG) : 0;
+              const pendingCount = inventoryState.pendingLoot.length;
+              const bottleTotal = getRepontTotalCount(repontBag);
+              const bagTooltip = [
+                'Táska [K]',
+                bagCount === 2
+                  ? `2 szatyor · ${formatWeightKg(heldG)}`
+                  : primaryBag
+                  ? `${formatWeightKg(heldG)} / ${formatWeightKg(maxG)}`
+                  : 'Nincs szatyor kézben',
+                bottleTotal > 0 ? `${bottleTotal} pal.` : ''
+              ]
+                .filter(Boolean)
+                .join(' · ');
 
-          <GamePhoneButton
-            open={bagOpen}
-            gameMinutes={gameMinutes}
-            season={season}
-            unreadSmsCount={smsThreads.filter((t) => t.unread).length}
-            onClick={() => {
-              soundFx.playSelect();
-              if (!bagOpen) {
-                setPhoneInitialScreen(undefined);
-                setPhoneInitialThreadId(null);
-              }
-              setBagOpen((v) => !v);
-            }}
-          />
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setBagOpen(false);
+                    openInventoryWithNearbyGround();
+                  }}
+                  aria-label={bagTooltip}
+                  title={bagTooltip}
+                  className={`relative w-14 h-14 rounded-xl flex items-center justify-center bg-[#0e1422]/88 hover:bg-[#162036]/95 border shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    pendingCount > 0 || ratio >= 0.9
+                      ? 'border-amber-400/90 text-amber-200'
+                      : 'border-slate-600/65 hover:border-amber-400/80 text-amber-300'
+                  }`}
+                >
+                  {primaryBag ? (
+                    <div className="flex items-center -space-x-2">
+                      {rightBag && <BaitItemSprite itemId={rightBag.bagItemId} size={26} />}
+                      {leftBag && <BaitItemSprite itemId={leftBag.bagItemId} size={26} />}
+                    </div>
+                  ) : (
+                    <Backpack className="w-6 h-6" />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-1 right-1.5 text-[11px] font-mono-num font-bold leading-none text-slate-300/90"
+                  >
+                    K
+                  </span>
+                  {primaryBag && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-2 right-2 h-[3px] rounded-full bg-slate-700/80 overflow-hidden"
+                    >
+                      <span
+                        className={`block h-full transition-transform origin-left ${
+                          ratio >= 0.9
+                            ? 'bg-red-400'
+                            : ratio >= 0.65
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
+                        }`}
+                        style={{ transform: `scaleX(${Math.max(0.06, ratio)})` }}
+                      />
+                    </span>
+                  )}
+                  {pendingCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-amber-400 border-2 border-[#0e1422] text-slate-950 text-[12px] font-bold font-mono-num leading-none flex items-center justify-center">
+                      +{pendingCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
+
+            <GamePhoneButton
+              inline
+              open={bagOpen}
+              gameMinutes={gameMinutes}
+              season={season}
+              weather={currentWorldWeather}
+              unreadSmsCount={smsThreads.filter((t) => t.unread).length}
+              onClick={() => {
+                soundFx.playSelect();
+                if (!bagOpen) {
+                  setPhoneInitialScreen(undefined);
+                  setPhoneInitialThreadId(null);
+                }
+                setBagOpen((v) => !v);
+              }}
+            />
+          </div>
           <GamePhoneDrawer
             open={bagOpen}
             activeTab={activeTab}
@@ -3762,6 +3788,7 @@ export function App() {
             gameMinutes={gameMinutes}
             gameDay={gameDay}
             season={season}
+            weather={currentWorldWeather}
             dailyEvent={dailyEvent}
             encounterStreak={encounterStreak}
             timePaused={timePaused}
@@ -3796,6 +3823,12 @@ export function App() {
               setPhoneInitialScreen(undefined);
               setPhoneInitialThreadId(null);
             }}
+            onOpenMultiplayer={() => {
+              soundFx.playSelect();
+              setMpOpen(true);
+            }}
+            mpConnected={mpSocketStatus === 'connected'}
+            hasMpInvite={Boolean(mpIncomingInvite)}
             onSelectTab={(tab) => {
               soundFx.playSelect();
               setActiveTab(tab);

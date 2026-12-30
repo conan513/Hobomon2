@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CREATURES, STARTER_IDS } from '../data/creatures';
-import { getSpeciesBaseStats, getTotalStats } from '../data/statsAndNatures';
+import { getStarterOrWildMovesAtLevel } from '../data/learnsets';
+import { MOVES } from '../data/moves';
+import {
+  getSpeciesBaseStats,
+  getStatBarColor,
+  getTotalStats
+} from '../data/statsAndNatures';
 import {
   DEFAULT_FEMALE_APPEARANCE,
   DEFAULT_PLAYER_APPEARANCE,
@@ -23,7 +29,7 @@ import {
 import type { HeroArmPose } from './heroDirectionalRenderer';
 import { BaitItemSprite } from './PixelSprites';
 import { StarterInspectModal } from './StarterInspectModal';
-import { DualTypeBadges } from './TypeBadge';
+import { DualTypeBadges, TypeBadge } from './TypeBadge';
 import { ThoughtBubble } from './ThoughtBubble';
 import { BirthYearPicker, normalizeBirthYear } from './BirthYearPicker';
 import {
@@ -2211,23 +2217,6 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
                       </div>
                     );
                   }
-                  if (isChoosingStarter && isSelected && !inspectedStarterId) {
-                    return (
-                      <div
-                        key={`label-${slot.id}`}
-                        className="absolute z-[1350] pointer-events-none flex justify-center"
-                        style={{
-                          left: slot.stageLeftPct,
-                          bottom: '54%',
-                          transform: 'translateX(-50%)'
-                        }}
-                      >
-                        <span className="px-2 py-0.5 bg-amber-400 text-slate-950 font-pixel text-[10px] sm:text-xs font-bold border border-amber-100 shadow-lg whitespace-nowrap animate-intro-float">
-                          ▼ {sp.name}
-                        </span>
-                      </div>
-                    );
-                  }
                   return null;
                 }
 
@@ -2522,63 +2511,224 @@ export const IntroStoryScene: React.FC<IntroStorySceneProps> = ({
           />
         )}
 
-        {/* Compact Top Prompt Banner & Bottom Starter Cards — NO bottom narration box during choice! */}
+        {/* Polished Starter Selection Showcase Menu */}
         {isChoosingStarter && !inspectedStarterId && (
-          <>
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1980] pointer-events-none px-4 py-1.5 bg-[#0d1320]/96 border border-amber-400/80 shadow-xl text-center animate-intro-pop">
-              <div className="font-pixel text-lg sm:text-xl leading-none text-amber-300">
-                Válassz kezdő Csövimont!
+          <div
+            className="absolute inset-0 z-[1980] bg-slate-950/76 backdrop-blur-[2px] flex flex-col justify-between p-3 sm:p-6 overflow-y-auto animate-intro-pop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Kezdő Csövimon kiválasztása"
+          >
+            {/* Header */}
+            <div className="w-full max-w-5xl mx-auto flex flex-col items-center text-center pt-1 pb-3">
+              <div className="text-[11px] font-medium text-amber-300/90 tracking-wide mb-1">
+                Kezdő társ · Lv.5 · Egy választás
               </div>
-              <div className="text-[11px] text-slate-300 mt-0.5">
-                Kattints egy társra a kádban vagy az alábbi kártyákra a részletes adatokhoz
-              </div>
+              <h2 className="font-pixel text-3xl sm:text-4xl leading-none text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                Válassz első Csövimont
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-xl">
+                Hasonlítsd össze az alapértékeket, a típusokat és a kezdő mozdulatokat. A részletek gombra kattintva a fejlődési láncot is megnézheted.
+              </p>
             </div>
 
-            <div className="absolute bottom-3 sm:bottom-5 left-3 sm:left-8 right-3 sm:right-8 z-[1980] grid grid-cols-1 md:grid-cols-3 gap-2.5 max-w-5xl mx-auto animate-intro-pop">
-              {STARTER_IDS.map((id) => {
+            {/* 3 Elaborate Showcase Cards */}
+            <div className="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 items-stretch my-auto">
+              {STARTER_IDS.map((id, idx) => {
                 const sp = CREATURES[id];
                 const active = selectedStarter === id;
                 const bs = getSpeciesBaseStats(sp);
                 const bst = getTotalStats(bs);
+                const moveIds = getStarterOrWildMovesAtLevel(sp, 5);
+                const moves = moveIds
+                  .map((mId) => MOVES[mId])
+                  .filter((m): m is NonNullable<typeof m> => Boolean(m))
+                  .slice(0, 4);
+                const roleLabel =
+                  idx === 0
+                    ? 'Speciális tank · mérgező'
+                    : idx === 1
+                    ? 'Gyors támadó · lángoló'
+                    : 'Fizikai/Spec. bástya · fröccsös';
+                const statEntries = [
+                  { label: 'HP', val: bs.hp },
+                  { label: 'Tám', val: bs.atk },
+                  { label: 'Véd', val: bs.def },
+                  { label: 'SpT', val: bs.spAtk },
+                  { label: 'SpV', val: bs.spDef },
+                  { label: 'Seb', val: bs.spd }
+                ];
+
                 return (
-                  <button
+                  <div
                     key={id}
-                    type="button"
                     onMouseEnter={() => setSelectedStarter(id)}
-                    onClick={() => handleInspectStarter(id)}
-                    className={`p-3 border-2 text-left transition-colors flex flex-col gap-1 cursor-pointer ${
+                    onClick={() => setSelectedStarter(id)}
+                    className={`rounded-xl border transition-all duration-200 flex flex-col overflow-hidden cursor-pointer ${
                       active
-                        ? 'bg-[#1a2436]/95 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.34)] -translate-y-0.5'
-                        : 'bg-[#0e1420]/90 hover:bg-[#162030]/95 border-slate-700/90 hover:border-amber-400/70'
+                        ? 'bg-[#121a28]/96 border-amber-400 shadow-[0_18px_40px_rgba(0,0,0,0.65),0_0_0_1px_rgba(251,191,36,0.4)] md:-translate-y-1'
+                        : 'bg-[#0b1019]/92 hover:bg-[#101724]/95 border-slate-700/80 hover:border-slate-500'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-pixel text-lg sm:text-xl leading-none text-white">
-                        {sp.name}
-                      </span>
-                      <DualTypeBadges
-                        primary={sp.type}
-                        secondary={sp.secondaryType}
-                        size="xs"
-                      />
+                    {/* Live Animated Sprite Spotlight */}
+                    <div
+                      className="relative h-36 sm:h-40 flex items-end justify-center overflow-hidden border-b border-slate-800/80"
+                      style={{
+                        background: active
+                          ? 'radial-gradient(ellipse at 50% 68%, rgba(251,191,36,0.28) 0%, rgba(18,26,40,0.92) 68%)'
+                          : 'radial-gradient(ellipse at 50% 68%, rgba(148,163,184,0.14) 0%, rgba(11,16,25,0.96) 72%)'
+                      }}
+                    >
+                      <div className="mb-0.5 transition-transform duration-200">
+                        <DetailedStarterSprite
+                          speciesId={sp.id}
+                          size={136}
+                          highlighted={active}
+                          animState={active ? 'happy' : 'idle'}
+                        />
+                      </div>
+                      <div className="absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                        <span className="text-[11px] font-mono-num text-slate-300">
+                          BST {bst}
+                        </span>
+                        <DualTypeBadges
+                          primary={sp.type}
+                          secondary={sp.secondaryType}
+                          size="xs"
+                        />
+                      </div>
                     </div>
-                    <div className="text-[11px] text-amber-300">{sp.title}</div>
-                    <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 hidden sm:block">
-                      {sp.lore}
-                    </p>
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num text-slate-400 pt-1.5 mt-auto border-t border-slate-800/90">
-                      <span className="leading-tight">
-                        <span className="text-amber-200/90">BST {bst}</span> · HP {bs.hp} · Tám {bs.atk} · Véd {bs.def} · SpT {bs.spAtk} · SpV {bs.spDef} · Seb {bs.spd}
-                      </span>
-                      <span className="font-pixel text-sm text-amber-300 whitespace-nowrap shrink-0">
-                        Adatok ▶
-                      </span>
+
+                    {/* Card Body */}
+                    <div className="p-3.5 sm:p-4 flex-1 flex flex-col gap-2.5">
+                      <div>
+                        <h3 className="font-pixel text-2xl leading-none text-white">
+                          {sp.name}
+                        </h3>
+                        <div className="text-xs text-amber-300 mt-1">
+                          {sp.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {roleLabel}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-300 leading-snug line-clamp-3">
+                        {sp.lore}
+                      </p>
+
+                      {/* 2x3 Visual Stat Bars */}
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-slate-800/80">
+                        {statEntries.map((st) => {
+                          const pct = Math.min(100, Math.round((st.val / 75) * 100));
+                          return (
+                            <div key={st.label} className="flex items-center gap-1.5">
+                              <span className="w-7 text-[11px] text-slate-400 shrink-0">
+                                {st.label}
+                              </span>
+                              <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: getStatBarColor(st.val, 90)
+                                  }}
+                                />
+                              </div>
+                              <span className="w-6 text-right font-mono-num text-[11px] text-slate-100 shrink-0">
+                                {st.val}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Starting Lv.5 Moves Preview */}
+                      <div className="pt-2 border-t border-slate-800/80">
+                        <div className="text-[11px] text-slate-400 mb-1.5">
+                          Kezdő mozdulatok (Lv.5)
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {moves.map((m) => (
+                            <div
+                              key={m.id}
+                              className="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-slate-900/90 border border-slate-800"
+                            >
+                              <span className="text-[11px] text-slate-200 truncate">
+                                {m.name}
+                              </span>
+                              <TypeBadge type={m.type} size="xs" short />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="grid grid-cols-2 gap-2 pt-2.5 mt-auto">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleInspectStarter(id);
+                          }}
+                          className="px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-100 font-pixel text-sm border border-slate-600/80 transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          Részletek
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedStarter(id);
+                            handleConfirmStarter(id);
+                          }}
+                          className={`px-3 py-2 rounded-lg font-pixel text-sm border transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-200 font-bold'
+                              : 'bg-amber-500/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border-amber-400/50'
+                          }`}
+                        >
+                          Választás
+                        </button>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
-          </>
+
+            {/* Bottom Focus / Confirm Strip */}
+            <div className="w-full max-w-5xl mx-auto pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-800/80 mt-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+                <span>
+                  Kijelölve:{' '}
+                  <strong className="text-amber-300 font-pixel text-base font-normal">
+                    {CREATURES[selectedStarter].name}
+                  </strong>
+                </span>
+                <span className="text-slate-500 hidden sm:inline">·</span>
+                <span className="text-slate-400 hidden sm:inline">
+                  Nyilak: váltás · Enter: részletek
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleInspectStarter(selectedStarter)}
+                  className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-pixel text-sm border border-slate-600 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Adatlap megnyitása
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmStarter(selectedStarter)}
+                  className="px-5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-pixel text-base font-bold border border-amber-100 shadow-[0_6px_20px_rgba(251,191,36,0.3)] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Őt választom: {CREATURES[selectedStarter].name} ▶
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Dynamic Head-Anchored Thought / Speech Bubble replacing the static bottom narration box */}

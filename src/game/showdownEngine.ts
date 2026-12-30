@@ -15,6 +15,11 @@ import {
   validateIvs
 } from '../data/statsAndNatures';
 import { BattleStatStages, CreatureInstance, CreatureType } from '../types/game';
+import {
+  PSEUDO_WEATHER_META_MAP,
+  SIDE_CONDITION_META_MAP,
+  TERRAIN_META_MAP
+} from '../utils/fieldEffects';
 
 export type ShowdownStatusId = 'brn' | 'psn' | 'tox' | 'par' | 'slp' | 'frz' | '';
 
@@ -48,6 +53,7 @@ export interface ShowdownSideSnapshot {
   boosts: BattleStatStages & { accuracy: number; evasion: number };
   volatiles: string[];
   sideConditions: string[];
+  sideConditionItems: Array<{ id: string; label: string; turns: number; layers: number }>;
   trapped: boolean;
   substituteHp: number;
   teamHp: Array<{ origIndex: number; hp: number; maxHp: number; fainted: boolean; status: ShowdownStatusId }>;
@@ -61,6 +67,8 @@ export interface ShowdownSnapshot {
   weatherTurns: number;
   terrain: string | null;
   terrainLabel: string | null;
+  terrainTurns: number;
+  pseudoWeathers: Array<{ id: string; label: string; turns: number }>;
   trickRoom: boolean;
   player: ShowdownSideSnapshot;
   enemy: ShowdownSideSnapshot;
@@ -94,6 +102,7 @@ export interface BattleStepEvent {
     | 'none';
   sound?: 'hit_super' | 'hit_normal' | 'hit_weak' | 'heal' | 'escape' | 'status' | 'faint' | 'select';
   burst?: { side: 'player' | 'enemy'; color: string };
+  hpUpdate?: { side: 'player' | 'enemy'; origIndex: number; hp: number; maxHp: number };
   delayMs: number;
 }
 
@@ -278,18 +287,9 @@ const TERRAIN_LABELS: Record<string, string> = {
   psychicterrain: 'Pszichikus terep'
 };
 
-const SIDE_COND_LABELS: Record<string, string> = {
-  reflect: 'Védőfal',
-  lightscreen: 'Fényfal',
-  auroraveil: 'Sarki Fátyol',
-  tailwind: 'Hátszél',
-  stealthrock: 'Szikla-csapda',
-  spikes: 'Tüskék',
-  toxicspikes: 'Mérges tüske',
-  stickyweb: 'Ragadós háló',
-  safeguard: 'Védelmi zóna',
-  mist: 'Köd'
-};
+const SIDE_COND_LABELS: Record<string, string> = Object.fromEntries(
+  Object.entries(SIDE_CONDITION_META_MAP).map(([k, v]) => [k, v.label])
+);
 
 const VOLATILE_LABELS: Record<string, string> = {
   confusion: 'Zavarodott',
@@ -332,7 +332,8 @@ function formatReasonHu(rawFrom?: string): string {
   if (low === 'recoil') return 'a visszarúgástól';
   if (low === 'leech seed') return 'az Elszívó magtól';
   if (low === 'sandstorm') return 'a homokvihartól';
-  if (low === 'hail' || low === 'snow') return 'a jégesőtől';
+  if (low === 'hail') return 'a jégesőtől';
+  if (low === 'snow' || low === 'snowscape') return '';
   if (low === 'stealth rock') return 'a szikla-csapdától';
   if (low === 'spikes') return 'a tüskéktől';
   if (low === 'curse') return 'az átoktól';
@@ -417,7 +418,8 @@ export class CsovimonShowdownBattle {
     playerParty: CreatureInstance[],
     enemyTeam: CreatureInstance[],
     startPlayerIdx: number,
-    startEnemyIdx: number
+    startEnemyIdx: number,
+    initialWeather?: string | null
   ) {
     this.activePlayerStartIdx = startPlayerIdx;
     this.activeEnemyStartIdx = startEnemyIdx;
@@ -444,6 +446,25 @@ export class CsovimonShowdownBattle {
     // Sync exact pre-battle HP, fainted flags, and PP from player party & enemy team
     this.syncTeamInitialState(0, playerParty);
     this.syncTeamInitialState(1, enemyTeam);
+
+    // Seed outdoor overworld weather if no stronger ability weather is already active
+    const normInitWeather = toID(initialWeather || '');
+    if (
+      normInitWeather &&
+      normInitWeather !== 'clear' &&
+      normInitWeather !== 'none' &&
+      !this.battle.field.weather &&
+      WEATHER_LABELS[normInitWeather]
+    ) {
+      const weatherSource = this.battle.sides[0].active[0] || this.battle.sides[1].active[0];
+      if (weatherSource) {
+        this.battle.field.setWeather(normInitWeather, weatherSource);
+        if (this.battle.field.weatherState && 'duration' in this.battle.field.weatherState) {
+          // Natural outdoor weather stays active until overridden by a move/ability
+          this.battle.field.weatherState.duration = 0;
+        }
+      }
+    }
 
     // Record baseline HP map for exact damage/heal delta reporting
     for (const sideIdx of [0, 1] as const) {
@@ -956,6 +977,12 @@ export class CsovimonShowdownBattle {
               side: info.side,
               color: reason ? '#c084fc' : this.lastMoveTypeHex
             },
+            hpUpdate: {
+              side: info.side,
+              origIndex: info.origIndex,
+              hp: Math.max(0, Math.round(hpParsed.hp)),
+              maxHp: Math.max(1, Math.round(hpParsed.maxHp))
+            },
             delayMs: 460
           });
           break;
@@ -977,6 +1004,12 @@ export class CsovimonShowdownBattle {
             anim: info.side === 'player' ? 'heal_player' : 'heal_enemy',
             sound: 'heal',
             burst: { side: info.side, color: '#34d399' },
+            hpUpdate: {
+              side: info.side,
+              origIndex: info.origIndex,
+              hp: Math.max(0, Math.round(hpParsed.hp)),
+              maxHp: Math.max(1, Math.round(hpParsed.maxHp))
+            },
             delayMs: 420
           });
           break;
@@ -1104,7 +1137,13 @@ export class CsovimonShowdownBattle {
         case '-fieldstart': {
           const raw = (parts[1] || '').replace(/^move:\s*/i, '');
           const id = toID(raw);
-          const label = id === 'trickroom' ? 'Csavaros Tér (fordított sebesség!)' : TERRAIN_LABELS[id] || raw;
+          const pwMeta = PSEUDO_WEATHER_META_MAP[id];
+          const tMeta = TERRAIN_META_MAP[id];
+          const label = pwMeta
+            ? `${pwMeta.label} (${pwMeta.shortEffects})`
+            : tMeta
+            ? `${tMeta.label} (${tMeta.shortEffects})`
+            : TERRAIN_LABELS[id] || raw;
           events.push({ text: `Pálya hatás aktív: ${label}!`, actor: 'field', anim: 'field', delayMs: 400 });
           break;
         }
@@ -1112,7 +1151,11 @@ export class CsovimonShowdownBattle {
         case '-fieldend': {
           const raw = (parts[1] || '').replace(/^move:\s*/i, '');
           const id = toID(raw);
-          const label = id === 'trickroom' ? 'Csavaros Tér' : TERRAIN_LABELS[id] || raw;
+          const label =
+            PSEUDO_WEATHER_META_MAP[id]?.label ||
+            TERRAIN_META_MAP[id]?.label ||
+            TERRAIN_LABELS[id] ||
+            raw;
           events.push({ text: `A(z) ${label} elmúlt.`, actor: 'field', anim: 'field', delayMs: 320 });
           break;
         }
@@ -1237,6 +1280,12 @@ export class CsovimonShowdownBattle {
             actor: info.side,
             anim: info.side === 'player' ? 'faint_player' : 'faint_enemy',
             sound: 'faint',
+            hpUpdate: {
+              side: info.side,
+              origIndex: info.origIndex,
+              hp: 0,
+              maxHp: 1
+            },
             delayMs: 560
           });
           break;
@@ -1319,9 +1368,18 @@ export class CsovimonShowdownBattle {
       }
     }
 
-    const sideConditions = Object.keys(side.sideConditions)
-      .map((k) => SIDE_COND_LABELS[k])
-      .filter(Boolean);
+    const sideConditionItems: Array<{ id: string; label: string; turns: number; layers: number }> = [];
+    const sideConditions: string[] = [];
+    for (const [k, state] of Object.entries(side.sideConditions)) {
+      const label = SIDE_COND_LABELS[k];
+      if (!label) continue;
+      const st = state as { duration?: number; layers?: number } | undefined;
+      const turns = st && typeof st.duration === 'number' ? Math.max(0, st.duration) : 0;
+      const layers = st && typeof st.layers === 'number' ? Math.max(1, st.layers) : 1;
+      sideConditionItems.push({ id: k, label, turns, layers });
+      const suffix = layers > 1 ? ` ×${layers}` : turns > 0 ? ` (${turns}k)` : '';
+      sideConditions.push(`${label}${suffix}`);
+    }
 
     const fallbackIdx = sideIdx === 0 ? this.activePlayerStartIdx : this.activeEnemyStartIdx;
 
@@ -1342,6 +1400,7 @@ export class CsovimonShowdownBattle {
       },
       volatiles,
       sideConditions,
+      sideConditionItems,
       trapped: Boolean(req?.active?.[0]?.trapped),
       substituteHp,
       teamHp,
@@ -1444,6 +1503,21 @@ export class CsovimonShowdownBattle {
         ? Number(this.battle.field.weatherState.duration || 0)
         : 0;
     const terrainId = this.battle.field.terrain || '';
+    const terrainTurns =
+      terrainId && this.battle.field.terrainState && 'duration' in this.battle.field.terrainState
+        ? Number(this.battle.field.terrainState.duration || 0)
+        : 0;
+    const pseudoWeathers = Object.entries(this.battle.field.pseudoWeather)
+      .map(([id, state]) => {
+        const st = state as { duration?: number } | undefined;
+        const turns = st && typeof st.duration === 'number' ? Math.max(0, st.duration) : 0;
+        const meta = PSEUDO_WEATHER_META_MAP[id];
+        return {
+          id,
+          label: meta?.label || id,
+          turns
+        };
+      });
     const trickRoom = Boolean(this.battle.field.pseudoWeather['trickroom']);
 
     let winner: 'player' | 'enemy' | 'draw' | null = null;
@@ -1462,6 +1536,8 @@ export class CsovimonShowdownBattle {
       weatherTurns,
       terrain: terrainId || null,
       terrainLabel: terrainId ? TERRAIN_LABELS[terrainId] || terrainId : null,
+      terrainTurns,
+      pseudoWeathers,
       trickRoom,
       player,
       enemy,

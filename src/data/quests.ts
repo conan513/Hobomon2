@@ -48,6 +48,7 @@ export interface QuestDef {
   chapterLabel: string;
   title: string;
   shortTitle: string;
+  hudHint: string;
   summary: string;
   completionToast: string;
   isExpansionPreview?: boolean;
@@ -88,6 +89,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '1. feladat',
     title: 'Indulás a panelből',
     shortTitle: 'Indulás',
+    hudHint: 'Lépj ki a folyosóra a jobb oldali ajtón',
     summary: 'Lépj ki a saját szobádból a 4. emeleti folyosóra!',
     completionToast: 'Küldetés teljesítve: Indulás a panelből!'
   },
@@ -97,6 +99,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '2. feladat',
     title: 'Őrmester Pista a 2.-on',
     shortTitle: 'Pista (2. em.)',
+    hudHint: 'Győzd le Őrmester Pistát a 2. emeleten',
     summary: 'Győzd le Őrmester Pistát a 2. emeleti lifttérben, hogy lemehess a földszintre.',
     completionToast: 'Küldetés teljesítve: A lift most már szabad!'
   },
@@ -106,6 +109,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '3. feladat',
     title: 'A „K.” sörösalátét',
     shortTitle: '„K.” nyom',
+    hudHint: 'Vedd fel a „K.” alátétet a földszinten',
     summary: 'Vizsgáld meg a földszinten talált szakadt sörösalátétet a postaládák mellett.',
     completionToast: 'Új nyom került a dossziédba: „K.” sörösalátét!'
   },
@@ -115,6 +119,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '4. feladat',
     title: 'Pincei Zugkocsma',
     shortTitle: 'Zugkocsma',
+    hudHint: 'Keresd Tetkós Karcsit a Zugkocsmában',
     summary: 'Keress információt Tetkós Karcsinál a tároló alatti Zugkocsmában (05–10, 14–24).',
     completionToast: 'Megtudtad, hogy a Trafikos tudja a következő nyomot!'
   },
@@ -124,6 +129,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '5. feladat',
     title: 'Zálogcédula a Trafikból',
     shortTitle: 'Trafik',
+    hudHint: 'Szerezd meg a cédulát Trafikos Pityutól',
     summary: 'Beszélj és küzdj meg Trafikos Pityuval (06–12, 13–19) a 4-es garázs cédulájáért.',
     completionToast: 'Megszerezted a 4-es garázs zálogcéduláját!'
   },
@@ -133,6 +139,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '6. feladat',
     title: 'Éjszakai látogatás',
     shortTitle: '4-es garázs',
+    hudHint: 'Menj a 4-es garázsba éjjel (22–05)',
     summary: 'Lépj be a 4-es garázsba éjjel (22:00–05:00) és válts szót Zacis Gyulával!',
     completionToast: 'Gyula elárulta, hogy „K.” futárja a játszótéren vár!'
   },
@@ -142,6 +149,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: '7. feladat',
     title: 'Átjáró a Blahára',
     shortTitle: 'Játszótér',
+    hudHint: 'Győzd le „K.” futárját a játszótéren',
     summary: 'Győzd le „K.” futárját a játszótéren és nyisd meg a VIII. kerületi kaput!',
     completionToast: 'I. Fejezet kész! Megnyílt az út a Blaha Lujza térre!'
   },
@@ -151,6 +159,7 @@ const QUEST_DEFS: QuestDef[] = [
     chapterLabel: 'II. Fejezet',
     title: 'Blaha Lujza tér',
     shortTitle: 'Blaha tér',
+    hudHint: 'Fedezd fel a Blaha Lujza teret',
     summary: 'Fedezd fel a Blaha Lujza teret, Kőbányát, a Hortobágyot és a Mátrát!',
     completionToast: 'Megérkeztél a Blaha Lujza térre!',
     isExpansionPreview: true
