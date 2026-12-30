@@ -55,9 +55,55 @@ import tcgArtBagoUrgeBerci from '../assets/images/tcg_art_fulelos_berci_v4_17986
 import tcgArtSzerszamosVakondVince from '../assets/images/tcg_art_vince_v6_1798657988556.jpg';
 import tcgArtBakonyiVadkan from '../assets/images/tcg_art_vadkan_v6_1798657988543.jpg';
 import tcgArtLangosTunderLotti from '../assets/images/tcg_art_lotti_v5_1798652505996.jpg';
-import tcgArtLangoslovagLajos from '../assets/images/tcg_art_lajos_v5_1798657799647.jpg';
+import tcgArtLangoslovagLajos from '../assets/images/tcg_art_langoslovag_v8_1798659116754.jpg';
 import tcgArtParazsRokaPisti from '../assets/images/tcg_art_parazs_pisti_v5_1798652507101.jpg';
+import tcgArtKilencfarkuSzabi from '../assets/images/tcg_art_szalonna_szabi_1798658593246.jpg';
 import tcgArtHarmonikasHuba from '../assets/images/tcg_art_harmonikas_huba_v5_1798652508318.jpg';
+import tcgArtNepdalOriasNandor from '../assets/images/tcg_art_diszno_denes_1798658594884.jpg';
+import tcgArtAlagutDeneverFeri from '../assets/images/tcg_art_szarka_szilvi_1798658595491.jpg';
+import tcgArtEjszakaiVampirVendel from '../assets/images/tcg_art_drakula_v2_1798659116166.jpg';
+import tcgArtPadalatti from '../assets/images/tcg_art_padalatti_43_1798659245498.jpg';
+import tcgArtBudoske from '../assets/images/tcg_art_budoske_44_1798659246178.jpg';
+import tcgArtPollenfelho from '../assets/images/tcg_art_pollenfelho_45_1798659247891.jpg';
+import tcgArtPincegomba from '../assets/images/tcg_art_pincegomba_46_1798659249492.jpg';
+import tcgArtSporasapka from '../assets/images/tcg_art_sporasapka_47_1798659249585.jpg';
+import tcgArtPapaszem from '../assets/images/tcg_art_papaszem_48_1798659384472.jpg';
+import tcgArtPormoly from '../assets/images/tcg_art_pormoly_49_human_1798660025548.jpg';
+import tcgArtHunyor from '../assets/images/tcg_art_hunyor_50_1798659386950.jpg';
+import tcgArtUtbontoTrio from '../assets/images/tcg_art_utbonto_trio_51_1798659389166.jpg';
+import tcgArtSzazas from '../assets/images/tcg_art_szazas_52_human_1798660020978.jpg';
+import tcgArtBarsonytalp from '../assets/images/tcg_art_barsonytalp_53_1798659390461.jpg';
+import tcgArtMasnapos from '../assets/images/tcg_art_masnapos_54_csovi_1798661006203.jpg';
+import tcgArtNagyfroccs from '../assets/images/tcg_art_nagyfroccs_55_csovi_1798661005325.jpg';
+import tcgArtTuske from '../assets/images/tcg_art_tuske_56_csovi_1798661006952.jpg';
+import tcgArtKorsos from '../assets/images/tcg_art_korsos_57_csovi_1798661008999.jpg';
+import tcgArtMorgos from '../assets/images/tcg_art_morgos_58_csovi_1798661010380.jpg';
+import tcgArtLangsoreny from '../assets/images/tcg_art_langsoreny_59_csovi_1798661009955.jpg';
+import tcgArtOrveny from '../assets/images/tcg_art_orveny_60_csovi_1798660476678.jpg';
+import tcgArtBambas from '../assets/images/tcg_art_bambas_61_csovi_1798660477874.jpg';
+import tcgArtBekakiraly from '../assets/images/tcg_art_bekakiraly_62_csovi_1798660479559.jpg';
+import tcgArtAluszekony from '../assets/images/tcg_art_aluszekony_63_csovi_1798660480772.jpg';
+import tcgArtHarompeldanyos from '../assets/images/tcg_art_harompeldanyos_64_csovi_1798660482659.jpg';
+import tcgArtBlahaBaroja from '../assets/images/tcg_art_blaha_baroja_65_csovi_1798660483417.jpg';
+import tcgArtGyuros from '../assets/images/tcg_art_gyuros_66_csovi_1798660352695.jpg';
+import tcgArtOvcsatos from '../assets/images/tcg_art_ovcsatos_67_csovi_1798660355451.jpg';
+import tcgArtFanyuvo from '../assets/images/tcg_art_fanyuvo_68_csovi_1798660357209.jpg';
+import tcgArtNadszal from '../assets/images/tcg_art_nadszal_69_csovi_1798660358661.jpg';
+import tcgArtBajolgo from '../assets/images/tcg_art_bajolgo_70_csovi_1798660360235.jpg';
+import tcgArtBelpoklos from '../assets/images/tcg_art_belpoklos_71_csovi_1798660361932.jpg';
+import tcgArtSavanyu from '../assets/images/tcg_art_savanyu_72_csovi_1798660600793.jpg';
+import tcgArtNyolckaru from '../assets/images/tcg_art_nyolckaru_73_csovi_1798660602927.jpg';
+import tcgArtJardaszegely from '../assets/images/tcg_art_jardaszegely_74_csovi_1798660603758.jpg';
+import tcgArtGurulo from '../assets/images/tcg_art_gurulo_75_csovi_1798660606476.jpg';
+import tcgArtTizemeletes from '../assets/images/tcg_art_tizemeletes_76_csovi_1798660605728.jpg';
+import tcgArtSzikras from '../assets/images/tcg_art_szikras_77_csovi_1798661273989.jpg';
+import tcgArtTaltos from '../assets/images/tcg_art_taltos_78_csovi_1798661301871.jpg';
+import tcgArtKesos from '../assets/images/tcg_art_kesos_79_csovi_1798661279138.jpg';
+import tcgArtFoellenor from '../assets/images/tcg_art_foellenor_80_csovi_1798661303343.jpg';
+import tcgArtMagnes from '../assets/images/tcg_art_magnes_81_csovi_1798661277789.jpg';
+import tcgArtRepontGep from '../assets/images/tcg_art_repont_gep_82_csovi_1798661304385.jpg';
+import tcgArtPores from '../assets/images/tcg_art_pores_83_csovi_1798662106287.jpg';
+import tcgArtKetfeju from '../assets/images/tcg_art_ketfeju_84_csovi_1798662107359.jpg';
 
 const STATIC_TCG_CARD_ART: Record<string, string> = {
   szotyis_sanyi: tcgArtSzotyisSanyi,
@@ -97,7 +143,53 @@ const STATIC_TCG_CARD_ART: Record<string, string> = {
   pereces_pali: tcgArtLangosTunderLotti,
   langoslovag_lajos: tcgArtLangoslovagLajos,
   parazs_pisti: tcgArtParazsRokaPisti,
-  harmonikas_huba: tcgArtHarmonikasHuba
+  szalonna_szabi: tcgArtKilencfarkuSzabi,
+  harmonikas_huba: tcgArtHarmonikasHuba,
+  'diszno_dénes': tcgArtNepdalOriasNandor,
+  szarka_szilvi: tcgArtAlagutDeneverFeri,
+  hollo_hubert: tcgArtEjszakaiVampirVendel,
+  buksi_bogyo: tcgArtPadalatti,
+  szurike_sanyi: tcgArtBudoske,
+  hortobagyi_borz: tcgArtPollenfelho,
+  sasko_samu: tcgArtPincegomba,
+  tucsok_tibor: tcgArtSporasapka,
+  csotany_csongor: tcgArtPapaszem,
+  pest_pince: tcgArtPormoly,
+  sikator_sanyi: tcgArtHunyor,
+  alulj_andras: tcgArtUtbontoTrio,
+  betyar_bandi: tcgArtSzazas,
+  rozsa_sandor: tcgArtBarsonytalp,
+  hekk_henrik: tcgArtMasnapos,
+  langos_lali: tcgArtNagyfroccs,
+  tuske_tomi: tcgArtTuske,
+  korsos_krisz: tcgArtKorsos,
+  pirospap_peti: tcgArtMorgos,
+  halaszle_hub: tcgArtLangsoreny,
+  hosszulepes_hugi: tcgArtOrveny,
+  hazmester_hektor: tcgArtBambas,
+  vicehaz_vince: tcgArtBekakiraly,
+  pecs_pali: tcgArtAluszekony,
+  iktato_imre: tcgArtHarompeldanyos,
+  blaha_baroja: tcgArtBlahaBaroja,
+  kocsmai_krisz: tcgArtGyuros,
+  csocso_csabi: tcgArtOvcsatos,
+  fanyuvo: tcgArtFanyuvo,
+  aram_anti: tcgArtNadszal,
+  zarlatos_zoli: tcgArtBajolgo,
+  magasfesz_miklos: tcgArtBelpoklos,
+  siraly_sanyi: tcgArtSavanyu,
+  hattyu_helen: tcgArtNyolckaru,
+  kavics_karol: tcgArtJardaszegely,
+  tegla_tibor: tcgArtGurulo,
+  panel_pisti: tcgArtTizemeletes,
+  bogr_baro: tcgArtSzikras,
+  husves_huba: tcgArtTaltos,
+  ellenor_edgar: tcgArtKesos,
+  focheck_ferenc: tcgArtFoellenor,
+  palack_palko: tcgArtMagnes,
+  repont_kiraly: tcgArtRepontGep,
+  'utcazenész_ur': tcgArtPores,
+  metrog_galamb: tcgArtKetfeju
 };
 
 export interface TcgCardTheme {

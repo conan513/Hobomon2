@@ -3293,7 +3293,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "diszko_denes",
         "level": 25,
-        "label": "Magasfesz-Bandi"
+        "label": "Kétszázhúsz"
       }
     ],
     "moves": [
@@ -6201,7 +6201,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "hortobagyi_borz",
         "level": 25,
-        "label": "Bódító-Szotyivirág"
+        "label": "Pollenfelhő"
       }
     ],
     "moves": [
@@ -8667,7 +8667,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "vicehaz_vince",
         "level": 25,
-        "label": "Kőbányai Béka-Bajnok"
+        "label": "Békakirály"
       }
     ],
     "moves": [
@@ -10949,7 +10949,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "focheck_ferenc",
         "level": 37,
-        "label": "Főellenőr Ferenc"
+        "label": "Főellenőr"
       }
     ],
     "moves": [
@@ -14183,7 +14183,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "kekes_krisztal",
         "level": 25,
-        "label": "Pálma-Közjegyző Kristóf"
+        "label": "Sétáló Iroda"
       }
     ],
     "moves": [
@@ -14476,7 +14476,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "csepel_csoda",
         "level": 28,
-        "label": "Macskakő-Harcos Csaba"
+        "label": "Bumerángos"
       }
     ],
     "moves": [
@@ -15166,7 +15166,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "pipafust_pali",
         "level": 35,
-        "label": "Ikercsikis Pipa-Pali"
+        "label": "Kétkéményes"
       }
     ],
     "moves": [
@@ -18318,17 +18318,17 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       {
         "speciesId": "matra_lido",
         "level": 25,
-        "label": "Balatoni Fröccs-Róka"
+        "label": "Balatoni Rozé"
       },
       {
         "speciesId": "metrogazda_milan",
         "level": 25,
-        "label": "Metrógazda Villám-Róka"
+        "label": "Szikra"
       },
       {
         "speciesId": "kurtoskalacsos_kelemen",
         "level": 25,
-        "label": "Kürtőskalácsos Parázs-Róka"
+        "label": "Kürtős"
       }
     ],
     "moves": [
