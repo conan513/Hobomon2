@@ -1,5 +1,11 @@
-// Restored Kanto #1–#150 species stats, types, abilities, evolutions, EV yields & learnsets
-import { CreatureAbilitySlot, CreatureType, LearnsetEntry, StatBlock } from '../types/game';
+// Auto-generated from PokéAPI (authentic Kanto #1–#151 level-up learnsets, stats, types, catchRate, EV yield, abilities, evolutions, TM learnsets)
+import { BranchEvolutionOption, CreatureAbilitySlot, CreatureType, StatKey } from '../types/game';
+
+export interface KantoLearnsetEntry {
+  level: number;
+  moveId: string;
+  source: 'level' | 'evolution';
+}
 
 export interface KantoSpeciesOverride {
   pokemonId: number;
@@ -15,15 +21,15 @@ export interface KantoSpeciesOverride {
   baseExperience: number;
   catchRate: number;
   isLegendary: boolean;
-  evYield: Partial<StatBlock>;
+  evYield: Partial<Record<StatKey, number>>;
   abilities: CreatureAbilitySlot[];
   evolutionStage: 1 | 2 | 3;
   evolvesFrom?: string;
   evolvesTo?: string;
   evolveLevel?: number;
-  branchEvolutions?: { speciesId: string; level: number; label: string }[];
+  branchEvolutions?: BranchEvolutionOption[];
   moves: string[];
-  levelUpLearnset: LearnsetEntry[];
+  levelUpLearnset: KantoLearnsetEntry[];
   tmMoves: string[];
 }
 
@@ -59,49 +65,83 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "kukorica_krisz",
     "evolveLevel": 16,
     "moves": [
+      "pk_growl",
       "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_vine_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_mega_drain",
+        "level": 3,
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 6,
+        "moveId": "pk_growth",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_leech_seed",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_razor_leaf",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_poison_fang",
+        "moveId": "pk_seed_bomb",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 21,
+        "moveId": "pk_take_down",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 24,
+        "moveId": "pk_sweet_scent",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 27,
+        "moveId": "pk_synthesis",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_worry_seed",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_power_whip",
+        "source": "level"
+      },
+      {
+        "level": 36,
         "moveId": "pk_solar_beam",
         "source": "level"
       }
@@ -170,12 +210,22 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "puszta_pal",
     "evolveLevel": 32,
     "moves": [
+      "pk_growl",
+      "pk_growth",
       "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_vine_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growth",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -183,36 +233,61 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 9,
+        "moveId": "pk_leech_seed",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_razor_leaf",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 15,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 15,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_seed_bomb",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 25,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_synthesis",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_worry_seed",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_power_whip",
+        "source": "level"
+      },
+      {
+        "level": 50,
         "moveId": "pk_solar_beam",
         "source": "level"
       }
@@ -282,12 +357,32 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "kukorica_krisz",
     "moves": [
+      "pk_growth",
+      "pk_petal_dance",
       "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_vine_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_petal_blizzard",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growth",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_petal_dance",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -295,36 +390,61 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 9,
+        "moveId": "pk_leech_seed",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_razor_leaf",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 15,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 15,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_seed_bomb",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_synthesis",
         "source": "level"
       },
       {
         "level": 44,
+        "moveId": "pk_worry_seed",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_power_whip",
+        "source": "level"
+      },
+      {
+        "level": 58,
         "moveId": "pk_solar_beam",
         "source": "level"
       }
@@ -391,50 +511,69 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "pirosarany_pista",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_growl",
+      "pk_scratch",
+      "pk_ember"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_ember",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_dragon_breath",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 17,
+        "moveId": "pk_fire_fang",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 24,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 28,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 32,
+        "moveId": "pk_fire_spin",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_inferno",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -499,50 +638,65 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "erospista_uralkodo",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_ember",
+      "pk_growl",
+      "pk_scratch",
+      "pk_smokescreen"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_dragon_breath",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 19,
+        "moveId": "pk_fire_fang",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 24,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 30,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 37,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 48,
+        "moveId": "pk_inferno",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -606,50 +760,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "pirosarany_pista",
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_growl",
+      "pk_heat_wave",
+      "pk_scratch",
+      "pk_smokescreen"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_air_slash",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_dragon_claw",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_heat_wave",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_dragon_breath",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 19,
+        "moveId": "pk_fire_fang",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 24,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 30,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 39,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 46,
+        "moveId": "pk_fire_spin",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_inferno",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -717,9 +906,8 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 16,
     "moves": [
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_tail_whip",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
@@ -729,37 +917,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 3,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 6,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 18,
+        "moveId": "pk_protect",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 21,
+        "moveId": "pk_rain_dance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 24,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_iron_defense",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_wave_crash",
         "source": "level"
       }
     ],
@@ -829,9 +1047,9 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 36,
     "moves": [
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_tail_whip",
+      "pk_water_gun",
+      "pk_withdraw"
     ],
     "levelUpLearnset": [
       {
@@ -841,37 +1059,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_protect",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_rain_dance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 30,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_iron_defense",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_wave_crash",
         "source": "level"
       }
     ],
@@ -936,11 +1184,16 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesFrom": "kannas_kazmer",
     "moves": [
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_tail_whip",
+      "pk_water_gun",
+      "pk_withdraw"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_flash_cannon",
+        "source": "evolution"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -948,37 +1201,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_protect",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_rain_dance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 30,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_iron_defense",
+        "source": "level"
+      },
+      {
+        "level": 49,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_wave_crash",
         "source": "level"
       }
     ],
@@ -1042,50 +1325,23 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "patkany_peti",
     "evolveLevel": 7,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_string_shot",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_string_shot",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_signal_beam",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_leech_life",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_megahorn",
+        "level": 9,
+        "moveId": "pk_bug_bite",
         "source": "level"
       }
     ],
@@ -1145,51 +1401,13 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "szennycsatorna_szabi",
     "evolveLevel": 10,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_harden"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_signal_beam",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_leech_life",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_megahorn",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_harden",
+        "source": "evolution"
       }
     ],
     "tmMoves": [
@@ -1250,50 +1468,100 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "patkany_peti",
     "moves": [
+      "pk_harden",
+      "pk_string_shot",
       "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_gust",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_bug_bite",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_harden",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_string_shot",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
+        "level": 4,
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_confusion",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 12,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_leech_life",
+        "level": 12,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 16,
+        "moveId": "pk_psybeam",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_whirlwind",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_bug_buzz",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_tailwind",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_rage_powder",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_megahorn",
+        "moveId": "pk_quiver_dance",
         "source": "level"
       }
     ],
@@ -1360,50 +1628,23 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "sodro_sandor",
     "evolveLevel": 7,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_poison_sting",
+      "pk_string_shot"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fury_cutter",
+        "moveId": "pk_string_shot",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_poison_fang",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_leech_life",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_megahorn",
+        "level": 9,
+        "moveId": "pk_bug_bite",
         "source": "level"
       }
     ],
@@ -1464,51 +1705,13 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "fustfant_feco",
     "evolveLevel": 10,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_harden"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_poison_fang",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_leech_life",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_megahorn",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_harden",
+        "source": "evolution"
       }
     ],
     "tmMoves": [
@@ -1571,50 +1774,72 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "sodro_sandor",
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_fury_attack"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_twineedle",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_fury_cutter",
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 14,
+        "moveId": "pk_rage",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "level": 17,
+        "moveId": "pk_pursuit",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 20,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 23,
+        "moveId": "pk_venoshock",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_leech_life",
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 29,
+        "moveId": "pk_toxic_spikes",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_pin_missile",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 38,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_endeavor",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_megahorn",
+        "moveId": "pk_fell_stinger",
         "source": "level"
       }
     ],
@@ -1684,9 +1909,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 18,
     "moves": [
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_sand_attack"
     ],
     "levelUpLearnset": [
       {
@@ -1695,38 +1918,68 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_pay_day",
+        "level": 5,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 9,
+        "moveId": "pk_gust",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 13,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 17,
+        "moveId": "pk_whirlwind",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 21,
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_feather_dance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 29,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_wing_attack",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_tailwind",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_mirror_move",
+        "source": "level"
+      },
+      {
+        "level": 49,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 53,
+        "moveId": "pk_hurricane",
         "source": "level"
       }
     ],
@@ -1810,50 +2063,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "galambcsaszar_gusztav",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_gust",
+      "pk_sand_attack",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_gust",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_pay_day",
+        "level": 13,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 17,
+        "moveId": "pk_whirlwind",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 22,
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 27,
+        "moveId": "pk_feather_dance",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 32,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 37,
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 42,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 47,
+        "moveId": "pk_tailwind",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_mirror_move",
+        "source": "level"
+      },
+      {
+        "level": 57,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_hurricane",
         "source": "level"
       }
     ],
@@ -1937,50 +2219,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "postagalamb_pali",
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_hurricane",
+      "pk_quick_attack",
+      "pk_sand_attack",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_gust",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hurricane",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_pay_day",
+        "level": 17,
+        "moveId": "pk_whirlwind",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 22,
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 27,
+        "moveId": "pk_feather_dance",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 32,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 38,
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_tailwind",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_mirror_move",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_air_slash",
         "source": "level"
       }
     ],
@@ -2061,9 +2373,8 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 20,
     "moves": [
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_tail_whip",
+      "pk_quick_attack"
     ],
     "levelUpLearnset": [
       {
@@ -2073,37 +2384,62 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 4,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
         "level": 7,
-        "moveId": "pk_struggle",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 10,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 13,
+        "moveId": "pk_pursuit",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
-        "source": "level"
-      },
-      {
-        "level": 34,
+        "level": 16,
         "moveId": "pk_hyper_fang",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 19,
+        "moveId": "pk_assurance",
+        "source": "level"
+      },
+      {
+        "level": 22,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_super_fang",
+        "source": "level"
+      },
+      {
+        "level": 31,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 34,
+        "moveId": "pk_endeavor",
         "source": "level"
       }
     ],
@@ -2179,12 +2515,32 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "gyufas_gyuri",
     "moves": [
+      "pk_quick_attack",
+      "pk_swords_dance",
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_scary_face",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -2192,37 +2548,52 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 10,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 13,
+        "moveId": "pk_pursuit",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_crush_claw",
-        "source": "level"
-      },
-      {
-        "level": 34,
+        "level": 16,
         "moveId": "pk_hyper_fang",
         "source": "level"
       },
       {
+        "level": 19,
+        "moveId": "pk_assurance",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 34,
+        "moveId": "pk_super_fang",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_endeavor",
         "source": "level"
       }
     ],
@@ -2299,50 +2670,69 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "dron_dénes",
     "evolveLevel": 20,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_growl",
+      "pk_peck",
+      "pk_leer"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 8,
+        "moveId": "pk_pursuit",
+        "source": "level"
+      },
+      {
+        "level": 11,
+        "moveId": "pk_fury_attack",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_aerial_ace",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_air_cutter",
+        "moveId": "pk_mirror_move",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 22,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 29,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_drill_peck",
         "source": "level"
       }
     ],
@@ -2420,50 +2810,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "vereb_viki",
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_leer",
+      "pk_peck",
+      "pk_pluck",
+      "pk_pursuit"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_drill_run",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 1,
+        "moveId": "pk_peck",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pluck",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pursuit",
+        "source": "level"
+      },
+      {
+        "level": 11,
+        "moveId": "pk_fury_attack",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_aerial_ace",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_air_cutter",
+        "moveId": "pk_mirror_move",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 23,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 27,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 32,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_drill_peck",
         "source": "level"
       }
     ],
@@ -2547,50 +2967,94 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "cefre_cézár",
     "evolveLevel": 22,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_leer",
+      "pk_wrap",
+      "pk_poison_sting"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
         "level": 12,
+        "moveId": "pk_glare",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 20,
         "moveId": "pk_acid",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 25,
+        "moveId": "pk_spit_up",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 25,
+        "moveId": "pk_stockpile",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_swallow",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_acid_spray",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_sludge_bomb",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_gastro_acid",
+        "source": "level"
+      },
+      {
+        "level": 38,
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_haze",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "moveId": "pk_coil",
+        "source": "level"
+      },
+      {
+        "level": 49,
+        "moveId": "pk_gunk_shot",
         "source": "level"
       }
     ],
@@ -2655,50 +3119,115 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "feles_feri",
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_leer",
+      "pk_poison_sting",
+      "pk_thunder_fang",
+      "pk_wrap"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_crunch",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_fire_fang",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_ice_fang",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_thunder_fang",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
         "level": 12,
+        "moveId": "pk_glare",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 20,
         "moveId": "pk_acid",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 27,
+        "moveId": "pk_spit_up",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 27,
+        "moveId": "pk_stockpile",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 27,
+        "moveId": "pk_swallow",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_acid_spray",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_sludge_bomb",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "moveId": "pk_gastro_acid",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_coil",
+        "source": "level"
+      },
+      {
+        "level": 63,
+        "moveId": "pk_gunk_shot",
         "source": "level"
       }
     ],
@@ -2768,15 +3297,50 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
-      "pk_tackle",
+      "pk_sweet_kiss",
+      "pk_tail_whip",
       "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_thunder_wave"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_nasty_plot",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_nuzzle",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_play_nice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
@@ -2785,33 +3349,58 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_thunder_wave",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_double_team",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_shock_wave",
+        "moveId": "pk_electro_ball",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_thunder_punch",
+        "level": 16,
+        "moveId": "pk_feint",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
+        "moveId": "pk_spark",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_iron_tail",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 36,
         "moveId": "pk_thunderbolt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 40,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_volt_tackle",
+        "moveId": "pk_thunder",
         "source": "level"
       }
     ],
@@ -2875,15 +3464,100 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "hangszoro_h",
     "moves": [
-      "pk_tackle",
+      "pk_thunder",
       "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_thunder_wave",
+      "pk_thunderbolt"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_thunder_punch",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_double_team",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_electro_ball",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_feint",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_iron_tail",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_nasty_plot",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_nuzzle",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_play_nice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_spark",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_thunder",
         "source": "level"
       },
       {
@@ -2892,33 +3566,13 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_shock_wave",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_thunder_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
+        "level": 5,
         "moveId": "pk_thunderbolt",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
         "source": "level"
       }
     ],
@@ -2983,49 +3637,93 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "csarda_csaba",
     "evolveLevel": 22,
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_defense_curl",
+      "pk_scratch",
+      "pk_poison_sting"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 3,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 6,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_rollout",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_bonemerang",
+        "moveId": "pk_fury_cutter",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_hidden_power_ground",
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
+        "level": 21,
+        "moveId": "pk_swift",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 27,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_dig",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_sandstorm",
+        "source": "level"
+      },
+      {
+        "level": 45,
         "moveId": "pk_earthquake",
         "source": "level"
       }
@@ -3091,49 +3789,99 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "dulo_dori",
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_defense_curl",
+      "pk_poison_sting",
+      "pk_sand_attack",
+      "pk_scratch"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_crush_claw",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_rollout",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_bonemerang",
+        "moveId": "pk_fury_cutter",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_hidden_power_ground",
+        "moveId": "pk_bulldoze",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_swift",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_bone_club",
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 31,
+        "moveId": "pk_sand_tomb",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 36,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_dig",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_sandstorm",
+        "source": "level"
+      },
+      {
+        "level": 61,
         "moveId": "pk_earthquake",
         "source": "level"
       }
@@ -3201,50 +3949,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "kakas_kálmán",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_growl",
+      "pk_poison_sting",
+      "pk_scratch"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 10,
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 15,
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 30,
+        "moveId": "pk_bite",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_flatter",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_earth_power",
         "source": "level"
       }
     ],
@@ -3312,50 +4084,75 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "turul_tamas",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_growl",
+      "pk_poison_sting",
+      "pk_scratch",
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 1,
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 15,
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 22,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 29,
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 36,
+        "moveId": "pk_bite",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 57,
+        "moveId": "pk_flatter",
+        "source": "level"
+      },
+      {
+        "level": 64,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 71,
+        "moveId": "pk_earth_power",
         "source": "level"
       }
     ],
@@ -3422,50 +4219,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "kakas_kálmán",
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_scratch",
+      "pk_tail_whip",
+      "pk_toxic",
+      "pk_toxic_spikes"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_superpower",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_crunch",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 1,
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_mud_shot",
+        "level": 1,
+        "moveId": "pk_earth_power",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 1,
+        "moveId": "pk_flatter",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bone_club",
+        "level": 1,
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       }
     ],
@@ -3535,50 +4362,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "vakond_vince",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_leer",
+      "pk_poison_sting",
+      "pk_peck"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 10,
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 15,
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 30,
+        "moveId": "pk_horn_attack",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_flatter",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_earth_power",
         "source": "level"
       }
     ],
@@ -3648,50 +4499,75 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "bakonyi_vadkan",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_focus_energy",
+      "pk_leer",
+      "pk_peck",
+      "pk_poison_sting"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 1,
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 15,
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 22,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 29,
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 36,
+        "moveId": "pk_horn_attack",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 57,
+        "moveId": "pk_flatter",
+        "source": "level"
+      },
+      {
+        "level": 64,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 71,
+        "moveId": "pk_earth_power",
         "source": "level"
       }
     ],
@@ -3757,50 +4633,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "vakond_vince",
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_poison_jab",
+      "pk_poison_sting",
+      "pk_toxic",
+      "pk_toxic_spikes"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_megahorn",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_earth_power",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 1,
+        "moveId": "pk_flatter",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_mud_shot",
+        "level": 1,
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 1,
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bone_club",
+        "level": 1,
+        "moveId": "pk_helping_hand",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 1,
+        "moveId": "pk_horn_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_peck",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_sting",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       }
     ],
@@ -3870,40 +4776,115 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "langoslovag_lajos",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_draining_kiss",
-      "pk_struggle",
-      "pk_dazzling_gleam"
+      "pk_sing",
+      "pk_splash",
+      "pk_sweet_kiss",
+      "pk_stored_power"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_draining_kiss",
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dazzling_gleam",
+        "level": 1,
+        "moveId": "pk_disarming_voice",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sing",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_splash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 4,
+        "moveId": "pk_stored_power",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_encore",
+        "source": "level"
+      },
+      {
+        "level": 12,
+        "moveId": "pk_after_you",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_life_dew",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_metronome",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_moonlight",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_gravity",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_meteor_mash",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_follow_me",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_cosmic_power",
         "source": "level"
       },
       {
         "level": 44,
         "moveId": "pk_moonblast",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_healing_wish",
         "source": "level"
       }
     ],
@@ -3970,40 +4951,115 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "pereces_pali",
     "moves": [
-      "pk_tackle",
-      "pk_draining_kiss",
-      "pk_struggle",
-      "pk_dazzling_gleam"
+      "pk_life_dew",
+      "pk_meteor_mash",
+      "pk_metronome",
+      "pk_moonblast"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_after_you",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_draining_kiss",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dazzling_gleam",
+        "level": 1,
+        "moveId": "pk_cosmic_power",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 1,
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 1,
+        "moveId": "pk_disarming_voice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_encore",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_follow_me",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_gravity",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_healing_wish",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_life_dew",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_meteor_mash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_metronome",
+        "source": "level"
+      },
+      {
+        "level": 1,
         "moveId": "pk_moonblast",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_moonlight",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sing",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_splash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_stored_power",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
         "source": "level"
       }
     ],
@@ -4068,49 +5124,83 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "szalonna_szabi",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_ember",
+      "pk_tail_whip",
+      "pk_disable"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_spite",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 16,
+        "moveId": "pk_incinerate",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_will_o_wisp",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_extrasensory",
+        "source": "level"
+      },
+      {
+        "level": 32,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 36,
+        "moveId": "pk_imprison",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_fire_spin",
         "source": "level"
       },
       {
         "level": 44,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_inferno",
+        "source": "level"
+      },
+      {
+        "level": 52,
         "moveId": "pk_fire_blast",
         "source": "level"
       }
@@ -4176,15 +5266,34 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "parazs_pisti",
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_flamethrower",
+      "pk_quick_attack",
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_ember",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_extrasensory",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_fire_blast",
         "source": "level"
       },
       {
@@ -4193,33 +5302,53 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_fire_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
+        "level": 1,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 1,
+        "moveId": "pk_imprison",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 1,
+        "moveId": "pk_incinerate",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_inferno",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_nasty_plot",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_spite",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_will_o_wisp",
         "source": "level"
       }
     ],
@@ -4286,50 +5415,110 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "diszno_dénes",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_pound",
+      "pk_sing",
+      "pk_sweet_kiss",
+      "pk_echoed_voice"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disarming_voice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sing",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 4,
+        "moveId": "pk_echoed_voice",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_covet",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_spit_up",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dazzling_gleam",
+        "level": 12,
+        "moveId": "pk_stockpile",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 12,
+        "moveId": "pk_swallow",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_moonblast",
+        "level": 16,
+        "moveId": "pk_round",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_rest",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_body_slam",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_mimic",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_hyper_voice",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -4409,50 +5598,115 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "harmonikas_huba",
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_stockpile",
+      "pk_swallow",
+      "pk_sweet_kiss",
+      "pk_play_rough"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_body_slam",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 1,
+        "moveId": "pk_covet",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dazzling_gleam",
+        "level": 1,
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 1,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_moonblast",
+        "level": 1,
+        "moveId": "pk_disarming_voice",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 1,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_echoed_voice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hyper_voice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_mimic",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rest",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_round",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sing",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_spit_up",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_stockpile",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swallow",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 5,
+        "moveId": "pk_play_rough",
         "source": "level"
       }
     ],
@@ -4531,50 +5785,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "hollo_hubert",
     "evolveLevel": 22,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_absorb",
+      "pk_supersonic",
+      "pk_astonish"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_astonish",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 10,
+        "moveId": "pk_mean_look",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
+        "moveId": "pk_poison_fang",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_quick_guard",
+        "source": "level"
+      },
+      {
+        "level": 25,
         "moveId": "pk_air_cutter",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 30,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 35,
+        "moveId": "pk_haze",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 40,
+        "moveId": "pk_venoshock",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_leech_life",
         "source": "level"
       }
     ],
@@ -4640,50 +5918,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "szarka_szilvi",
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_astonish",
+      "pk_mean_look",
+      "pk_screech",
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_astonish",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_mean_look",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_acid",
+        "level": 1,
+        "moveId": "pk_screech",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 1,
+        "moveId": "pk_supersonic",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_poison_fang",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_quick_guard",
+        "source": "level"
+      },
+      {
+        "level": 27,
         "moveId": "pk_air_cutter",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
-        "source": "level"
-      },
-      {
         "level": 34,
-        "moveId": "pk_bounce",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "level": 41,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_venoshock",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 69,
+        "moveId": "pk_leech_life",
         "source": "level"
       }
     ],
@@ -4750,50 +6058,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "szurike_sanyi",
     "evolveLevel": 21,
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_absorb",
+      "pk_growth",
+      "pk_acid"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_acid",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_sweet_scent",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_mega_drain",
+        "source": "level"
+      },
+      {
+        "level": 14,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_poison_fang",
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
         "moveId": "pk_giga_drain",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 24,
+        "moveId": "pk_toxic",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_solar_beam",
+        "level": 28,
+        "moveId": "pk_moonblast",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_grassy_terrain",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_moonlight",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_petal_dance",
         "source": "level"
       }
     ],
@@ -4868,50 +6205,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_absorb",
+      "pk_acid",
+      "pk_growth",
+      "pk_sweet_scent"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_acid",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_growth",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_scent",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_mega_drain",
+        "source": "level"
+      },
+      {
+        "level": 14,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_poison_fang",
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
         "moveId": "pk_giga_drain",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 26,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_moonblast",
+        "source": "level"
+      },
+      {
+        "level": 38,
+        "moveId": "pk_grassy_terrain",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_solar_beam",
+        "moveId": "pk_moonlight",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_petal_dance",
         "source": "level"
       }
     ],
@@ -4977,15 +6344,40 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "szurike_sanyi",
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_sleep_powder",
+      "pk_stun_spore",
+      "pk_sweet_scent",
+      "pk_toxic"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_petal_blizzard",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_acid",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_giga_drain",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_grassy_terrain",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
@@ -4994,33 +6386,43 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_moonblast",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 1,
+        "moveId": "pk_moonlight",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 1,
+        "moveId": "pk_petal_dance",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 1,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 1,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_solar_beam",
+        "level": 1,
+        "moveId": "pk_stun_spore",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_toxic",
         "source": "level"
       }
     ],
@@ -5091,50 +6493,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "tucsok_tibor",
     "evolveLevel": 24,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_scratch"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 6,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 6,
+        "moveId": "pk_stun_spore",
+        "source": "level"
+      },
+      {
+        "level": 11,
+        "moveId": "pk_absorb",
+        "source": "level"
+      },
+      {
+        "level": 17,
         "moveId": "pk_fury_cutter",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 22,
+        "moveId": "pk_spore",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "level": 27,
+        "moveId": "pk_slash",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_grass",
+        "level": 33,
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_leech_life",
+        "level": 38,
+        "moveId": "pk_giga_drain",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_leaf_blade",
+        "level": 43,
+        "moveId": "pk_aromatherapy",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_megahorn",
+        "level": 49,
+        "moveId": "pk_rage_powder",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_x_scissor",
         "source": "level"
       }
     ],
@@ -5202,50 +6621,75 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "sasko_samu",
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_cross_poison",
+      "pk_poison_powder",
+      "pk_scratch",
+      "pk_stun_spore"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_cross_poison",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_stun_spore",
+        "source": "level"
+      },
+      {
+        "level": 17,
         "moveId": "pk_fury_cutter",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 22,
+        "moveId": "pk_spore",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "level": 29,
+        "moveId": "pk_slash",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_grass",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_leech_life",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_leaf_blade",
+        "level": 37,
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_megahorn",
+        "moveId": "pk_giga_drain",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_aromatherapy",
+        "source": "level"
+      },
+      {
+        "level": 59,
+        "moveId": "pk_rage_powder",
+        "source": "level"
+      },
+      {
+        "level": 66,
+        "moveId": "pk_x_scissor",
         "source": "level"
       }
     ],
@@ -5319,50 +6763,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "pest_pince",
     "evolveLevel": 31,
     "moves": [
+      "pk_disable",
       "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
+        "level": 5,
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 11,
+        "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "level": 13,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 17,
+        "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 23,
+        "moveId": "pk_stun_spore",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_bug_buzz",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_sleep_powder",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_leech_life",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 37,
+        "moveId": "pk_zen_headbutt",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_megahorn",
+        "level": 41,
+        "moveId": "pk_poison_fang",
+        "source": "level"
+      },
+      {
+        "level": 47,
+        "moveId": "pk_psychic",
         "source": "level"
       }
     ],
@@ -5429,50 +6897,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "csotany_csongor",
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_disable",
+      "pk_quiver_dance",
+      "pk_supersonic",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_air_slash",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quiver_dance",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_supersonic",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_fury_cutter",
+        "level": 11,
+        "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 13,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "level": 17,
+        "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 23,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 25,
+        "moveId": "pk_bug_buzz",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_sleep_powder",
+        "source": "level"
+      },
+      {
+        "level": 37,
         "moveId": "pk_leech_life",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 41,
+        "moveId": "pk_zen_headbutt",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_megahorn",
+        "level": 47,
+        "moveId": "pk_poison_fang",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_psychic",
         "source": "level"
       }
     ],
@@ -5540,50 +7043,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "alulj_andras",
     "evolveLevel": 26,
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_sand_attack",
+      "pk_scratch",
+      "pk_growl"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_astonish",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_bonemerang",
+        "moveId": "pk_mud_slap",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_ground",
+        "level": 16,
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
+        "level": 20,
+        "moveId": "pk_sucker_punch",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_sandstorm",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_dig",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_earth_power",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_earthquake",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_earthquake",
+        "moveId": "pk_fissure",
         "source": "level"
       }
     ],
@@ -5650,50 +7177,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "sikator_sanyi",
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_night_slash",
+      "pk_sand_attack",
+      "pk_scratch",
+      "pk_tri_attack"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
+        "level": 0,
         "moveId": "pk_sand_tomb",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_astonish",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_night_slash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tri_attack",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_bonemerang",
+        "moveId": "pk_mud_slap",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_ground",
+        "level": 16,
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
+        "level": 20,
+        "moveId": "pk_sucker_punch",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_slash",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 30,
+        "moveId": "pk_sandstorm",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_dig",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_earth_power",
+        "source": "level"
+      },
+      {
+        "level": 48,
         "moveId": "pk_earthquake",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_fissure",
         "source": "level"
       }
     ],
@@ -5761,50 +7328,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "rozsa_sandor",
     "evolveLevel": 28,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_fake_out",
+      "pk_growl",
+      "pk_feint"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_fake_out",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_feint",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_pay_day",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 16,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_taunt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_assurance",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_fury_swipes",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_nasty_plot",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_play_rough",
         "source": "level"
       }
     ],
@@ -5886,50 +7477,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "betyar_bandi",
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_feint",
+      "pk_growl",
+      "pk_scratch",
+      "pk_switcheroo"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_power_gem",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_fake_out",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_feint",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_switcheroo",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_pay_day",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 16,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_taunt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 31,
+        "moveId": "pk_fury_swipes",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_nasty_plot",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_play_rough",
         "source": "level"
       }
     ],
@@ -6006,50 +7632,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "langos_lali",
     "evolveLevel": 33,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_scratch",
+      "pk_tail_whip",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 3,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 6,
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_fury_swipes",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 15,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 18,
+        "moveId": "pk_zen_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_soak",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_psych_up",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_hyper_fang",
+        "moveId": "pk_amnesia",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 39,
+        "moveId": "pk_wonder_room",
         "source": "level"
       }
     ],
@@ -6116,50 +7771,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "hekk_henrik",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_confusion",
+      "pk_scratch",
+      "pk_tail_whip",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_clamp",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
         "moveId": "pk_aqua_jet",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 1,
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_fury_swipes",
+        "source": "level"
+      },
+      {
+        "level": 12,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 15,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 18,
+        "moveId": "pk_zen_headbutt",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 21,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_soak",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_psych_up",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_wonder_room",
         "source": "level"
       }
     ],
@@ -6229,50 +7924,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "korsos_krisz",
     "evolveLevel": 28,
     "moves": [
-      "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_focus_energy",
+      "pk_leer",
+      "pk_scratch",
+      "pk_fury_swipes"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_covet",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_double_kick",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_scratch",
+        "source": "level"
+      },
+      {
+        "level": 5,
+        "moveId": "pk_fury_swipes",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_low_kick",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_seismic_toss",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 17,
+        "moveId": "pk_swagger",
+        "source": "level"
+      },
+      {
+        "level": 22,
+        "moveId": "pk_cross_chop",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_brick_break",
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 29,
+        "moveId": "pk_thrash",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_close_combat",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_stomping_tantrum",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_jump_kick",
+        "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_final_gambit",
         "source": "level"
       }
     ],
@@ -6340,50 +8075,95 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "tuske_tomi",
     "moves": [
-      "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_focus_energy",
+      "pk_leer",
+      "pk_scratch",
+      "pk_fury_swipes"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_fling",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_double_kick",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_karate_chop",
+        "level": 1,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 5,
+        "moveId": "pk_fury_swipes",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_low_kick",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_seismic_toss",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_swagger",
+        "source": "level"
+      },
+      {
+        "level": 22,
+        "moveId": "pk_cross_chop",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_brick_break",
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 30,
+        "moveId": "pk_thrash",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_rage_fist",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_close_combat",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_jump_kick",
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_stomping_tantrum",
+        "source": "level"
+      },
+      {
+        "level": 53,
+        "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 57,
+        "moveId": "pk_final_gambit",
         "source": "level"
       }
     ],
@@ -6454,50 +8234,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "halaszle_hub",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_ember",
+      "pk_leer",
+      "pk_howl"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_howl",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_flame_wheel",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 16,
+        "moveId": "pk_helping_hand",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_fire_fang",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_retaliate",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 40,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 44,
+        "moveId": "pk_roar",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 48,
+        "moveId": "pk_play_rough",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_reversal",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -6562,50 +8381,95 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "pirospap_peti",
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_reversal",
+      "pk_roar",
+      "pk_take_down",
+      "pk_flamethrower"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_extreme_speed",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "level": 1,
+        "moveId": "pk_crunch",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 1,
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 1,
+        "moveId": "pk_fire_fang",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_flame_wheel",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_flare_blitz",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_howl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_play_rough",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_retaliate",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_reversal",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_roar",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_flamethrower",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_fire_blast",
         "source": "level"
       }
     ],
@@ -6673,50 +8537,63 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "hazmester_hektor",
     "evolveLevel": 25,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_hypnosis",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 6,
+        "moveId": "pk_pound",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_water_pulse",
+        "moveId": "pk_bubble_beam",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 24,
+        "moveId": "pk_rain_dance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 30,
+        "moveId": "pk_body_slam",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 36,
+        "moveId": "pk_earth_power",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_belly_drum",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -6794,50 +8671,65 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_hypnosis",
+      "pk_mud_shot",
+      "pk_pound",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_pound",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 1,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_water_pulse",
+        "moveId": "pk_bubble_beam",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 24,
+        "moveId": "pk_rain_dance",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 32,
+        "moveId": "pk_body_slam",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 40,
+        "moveId": "pk_earth_power",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_belly_drum",
+        "source": "level"
+      },
+      {
+        "level": 66,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -6895,50 +8787,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "hazmester_hektor",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_body_slam",
+      "pk_bubble_beam",
+      "pk_hypnosis"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_dynamic_punch",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_belly_drum",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_body_slam",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 1,
+        "moveId": "pk_bubble_beam",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_fighting",
+        "level": 1,
+        "moveId": "pk_circle_throw",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 1,
+        "moveId": "pk_double_edge",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_submission",
+        "level": 1,
+        "moveId": "pk_earth_power",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 1,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hypnosis",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_mud_shot",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_water_gun",
         "source": "level"
       }
     ],
@@ -7001,50 +8917,12 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "iktato_imre",
     "evolveLevel": 16,
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
-      "pk_psybeam"
+      "pk_teleport"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_confusion",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_psybeam",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_psychic",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_luster_purge",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "moveId": "pk_teleport",
         "source": "level"
       }
     ],
@@ -7101,50 +8979,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "blaha_baroja",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
+      "pk_disable",
+      "pk_kinesis",
+      "pk_teleport",
       "pk_psybeam"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
+        "level": 0,
         "moveId": "pk_confusion",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_kinesis",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 1,
+        "moveId": "pk_teleport",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 10,
+        "moveId": "pk_reflect",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_ally_switch",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_psycho_cut",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_psyshock",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 40,
+        "moveId": "pk_role_play",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 45,
+        "moveId": "pk_future_sight",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "level": 50,
+        "moveId": "pk_calm_mind",
         "source": "level"
       }
     ],
@@ -7201,50 +9109,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "iktato_imre",
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
+      "pk_disable",
+      "pk_kinesis",
+      "pk_teleport",
       "pk_psybeam"
     ],
     "levelUpLearnset": [
-      {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
       {
         "level": 1,
         "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 1,
+        "moveId": "pk_kinesis",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_teleport",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 10,
+        "moveId": "pk_reflect",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_ally_switch",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_psycho_cut",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_psyshock",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 40,
+        "moveId": "pk_role_play",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 45,
+        "moveId": "pk_future_sight",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "level": 50,
+        "moveId": "pk_calm_mind",
         "source": "level"
       }
     ],
@@ -7303,50 +9241,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "csocso_csabi",
     "evolveLevel": 28,
     "moves": [
-      "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_leer",
+      "pk_low_kick",
+      "pk_focus_energy"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_double_kick",
+        "moveId": "pk_low_kick",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_revenge",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_low_sweep",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 16,
+        "moveId": "pk_knock_off",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_brick_break",
+        "level": 20,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_vital_throw",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_strength",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_dual_chop",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_bulk_up",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_seismic_toss",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_jump_kick",
+        "moveId": "pk_dynamic_punch",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_cross_chop",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -7404,50 +9376,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "fanyuvo",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_focus_energy",
+      "pk_leer",
+      "pk_low_kick",
+      "pk_revenge"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_double_kick",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_low_kick",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_revenge",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_low_sweep",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 16,
+        "moveId": "pk_knock_off",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_brick_break",
+        "level": 20,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_vital_throw",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_jump_kick",
+        "level": 31,
+        "moveId": "pk_strength",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_dual_chop",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_bulk_up",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_seismic_toss",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_dynamic_punch",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_cross_chop",
+        "source": "level"
+      },
+      {
+        "level": 66,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -7505,50 +9512,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "csocso_csabi",
     "moves": [
-      "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_leer",
+      "pk_low_kick",
+      "pk_revenge",
+      "pk_wide_guard"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_double_kick",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_low_kick",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_revenge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wide_guard",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_low_sweep",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 16,
+        "moveId": "pk_knock_off",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_brick_break",
+        "level": 20,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_vital_throw",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_jump_kick",
+        "level": 31,
+        "moveId": "pk_strength",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_dual_chop",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_bulk_up",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_seismic_toss",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_dynamic_punch",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_cross_chop",
+        "source": "level"
+      },
+      {
+        "level": 66,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -7601,50 +9648,77 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "zarlatos_zoli",
     "evolveLevel": 21,
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_vine_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
         "level": 7,
-        "moveId": "pk_struggle",
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 11,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 13,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 15,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 17,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_solar_beam",
+        "level": 23,
+        "moveId": "pk_acid",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_knock_off",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_gastro_acid",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_razor_leaf",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 47,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_power_whip",
         "source": "level"
       }
     ],
@@ -7700,50 +9774,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "magasfesz_miklos",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_growth",
+      "pk_vine_whip",
+      "pk_wrap"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 13,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 15,
+        "moveId": "pk_poison_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 17,
+        "moveId": "pk_stun_spore",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 24,
+        "moveId": "pk_acid",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_knock_off",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_gastro_acid",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_solar_beam",
+        "moveId": "pk_razor_leaf",
+        "source": "level"
+      },
+      {
+        "level": 47,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_power_whip",
         "source": "level"
       }
     ],
@@ -7797,50 +9900,65 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "zarlatos_zoli",
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_razor_leaf",
+      "pk_sleep_powder",
+      "pk_sweet_scent",
+      "pk_vine_whip"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_leaf_storm",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_gastro_acid",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_power_whip",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 1,
+        "moveId": "pk_razor_leaf",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 1,
+        "moveId": "pk_sleep_powder",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
+        "level": 1,
+        "moveId": "pk_spit_up",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 1,
+        "moveId": "pk_stockpile",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swallow",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_scent",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_solar_beam",
+        "moveId": "pk_leaf_blade",
         "source": "level"
       }
     ],
@@ -7899,50 +10017,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "hattyu_helen",
     "evolveLevel": 30,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_poison_sting",
+      "pk_water_gun",
+      "pk_acid"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_acid",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 16,
+        "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_screech",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 24,
+        "moveId": "pk_bubble_beam",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_hex",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_acid_armor",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_surf",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_sludge_wave",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -8003,50 +10150,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "siraly_sanyi",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_poison_sting",
+      "pk_reflect_type",
+      "pk_water_gun",
+      "pk_wrap"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_acid",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_poison_sting",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_reflect_type",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 16,
+        "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_bubble_beam",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_hex",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "moveId": "pk_acid_armor",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 40,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_sludge_wave",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -8106,49 +10288,77 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "tegla_tibor",
     "evolveLevel": 25,
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_defense_curl",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 6,
+        "moveId": "pk_rock_polish",
+        "source": "level"
+      },
+      {
+        "level": 10,
         "moveId": "pk_rollout",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 12,
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 16,
         "moveId": "pk_rock_throw",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_mud_shot",
+        "moveId": "pk_smack_down",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 24,
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_stealth_rock",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_rock_blast",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_bone_club",
+        "moveId": "pk_earthquake",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 36,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 42,
         "moveId": "pk_stone_edge",
         "source": "level"
       }
@@ -8209,49 +10419,78 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "panel_pisti",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_defense_curl",
+      "pk_rock_polish",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rock_polish",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 10,
         "moveId": "pk_rollout",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 12,
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 16,
         "moveId": "pk_rock_throw",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_mud_shot",
+        "moveId": "pk_smack_down",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 24,
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_stealth_rock",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_bone_club",
+        "moveId": "pk_rock_blast",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_earthquake",
         "source": "level"
       },
       {
         "level": 44,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 54,
         "moveId": "pk_stone_edge",
         "source": "level"
       }
@@ -8309,49 +10548,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "tegla_tibor",
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_defense_curl",
+      "pk_heavy_slam",
+      "pk_rock_polish",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_heavy_slam",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rock_polish",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_rollout",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
+        "level": 16,
         "moveId": "pk_rock_throw",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_mud_shot",
+        "moveId": "pk_smack_down",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 22,
+        "moveId": "pk_bulldoze",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_stealth_rock",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_bone_club",
+        "moveId": "pk_rock_blast",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_earthquake",
         "source": "level"
       },
       {
         "level": 44,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 54,
         "moveId": "pk_stone_edge",
         "source": "level"
       }
@@ -8410,50 +10679,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "husves_huba",
     "evolveLevel": 40,
     "moves": [
+      "pk_growl",
       "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 5,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 10,
+        "moveId": "pk_ember",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_flame_charge",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_flame_wheel",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_stomp",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_fire_spin",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 41,
+        "moveId": "pk_take_down",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "level": 45,
+        "moveId": "pk_inferno",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_flamethrower",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
+        "level": 50,
         "moveId": "pk_fire_blast",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -8510,12 +10803,42 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "bogr_baro",
     "moves": [
+      "pk_poison_jab",
+      "pk_quick_attack",
       "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_smart_strike",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_ember",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_megahorn",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_jab",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -8523,37 +10846,52 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_flame_charge",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_flame_wheel",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_stomp",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_fire_spin",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 43,
+        "moveId": "pk_take_down",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "level": 49,
+        "moveId": "pk_inferno",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_flamethrower",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
+        "level": 56,
         "moveId": "pk_fire_blast",
+        "source": "level"
+      },
+      {
+        "level": 63,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       }
     ],
@@ -8615,50 +10953,94 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
+      "pk_curse",
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_growl"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_curse",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_clamp",
+        "level": 3,
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 6,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_yawn",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_extrasensory",
+        "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 21,
+        "moveId": "pk_headbutt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_mist_ball",
+        "level": 24,
+        "moveId": "pk_zen_headbutt",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 27,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_slack_off",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_psychic",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_psych_up",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_heal_pulse",
         "source": "level"
       }
     ],
@@ -8719,12 +11101,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "ellenor_edgar",
     "moves": [
+      "pk_growl",
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_water_gun",
+      "pk_withdraw"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_curse",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_future_sight",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -8732,37 +11129,77 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 9,
+        "moveId": "pk_yawn",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_extrasensory",
+        "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 21,
+        "moveId": "pk_headbutt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_mist_ball",
+        "level": 24,
+        "moveId": "pk_zen_headbutt",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 27,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_slack_off",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_psychic",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_psych_up",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_heal_pulse",
         "source": "level"
       }
     ],
@@ -8828,8 +11265,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "moves": [
       "pk_tackle",
       "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
       {
@@ -8843,33 +11279,68 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_supersonic",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_shock_wave",
+        "moveId": "pk_electro_ball",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_steel_wing",
+        "level": 16,
+        "moveId": "pk_gyro_ball",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_thunderbolt",
+        "level": 20,
+        "moveId": "pk_spark",
         "source": "level"
       },
       {
-        "level": 34,
+        "level": 24,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_magnet_rise",
+        "source": "level"
+      },
+      {
+        "level": 32,
         "moveId": "pk_flash_cannon",
         "source": "level"
       },
       {
+        "level": 36,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_metal_sound",
+        "source": "level"
+      },
+      {
         "level": 44,
-        "moveId": "pk_volt_tackle",
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_lock_on",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_zap_cannon",
         "source": "level"
       }
     ],
@@ -8928,12 +11399,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "palack_palko",
     "moves": [
+      "pk_supersonic",
       "pk_tackle",
       "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_thunder_wave"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_tri_attack",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_electric_terrain",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_supersonic",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -8945,23 +11431,33 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_shock_wave",
+        "moveId": "pk_electro_ball",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_steel_wing",
+        "level": 16,
+        "moveId": "pk_gyro_ball",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_thunderbolt",
+        "level": 20,
+        "moveId": "pk_spark",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_magnet_rise",
         "source": "level"
       },
       {
@@ -8970,8 +11466,28 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 40,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_metal_sound",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_lock_on",
+        "source": "level"
+      },
+      {
+        "level": 64,
+        "moveId": "pk_zap_cannon",
         "source": "level"
       }
     ],
@@ -9031,50 +11547,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_peck",
+      "pk_sand_attack",
+      "pk_leer"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 10,
+        "moveId": "pk_fury_cutter",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
+        "moveId": "pk_cut",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_aerial_ace",
+        "source": "level"
+      },
+      {
+        "level": 25,
         "moveId": "pk_air_cutter",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 30,
+        "moveId": "pk_knock_off",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 35,
+        "moveId": "pk_false_swipe",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 40,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_leaf_blade",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_brave_bird",
         "source": "level"
       }
     ],
@@ -9143,50 +11693,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "ho_bagoly",
     "evolveLevel": 31,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_growl",
+      "pk_peck",
+      "pk_quick_attack"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 9,
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 14,
+        "moveId": "pk_pluck",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 19,
+        "moveId": "pk_double_hit",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 23,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 27,
         "moveId": "pk_uproar",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_acupressure",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_drill_peck",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_endeavor",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_thrash",
         "source": "level"
       }
     ],
@@ -9254,50 +11828,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "metrog_galamb",
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_growl",
+      "pk_peck",
+      "pk_quick_attack"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_tri_attack",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_fury_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 15,
+        "moveId": "pk_pluck",
+        "source": "level"
+      },
+      {
+        "level": 19,
+        "moveId": "pk_double_hit",
+        "source": "level"
+      },
+      {
+        "level": 23,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_crush_claw",
+        "moveId": "pk_uproar",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_acupressure",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_bounce",
+        "moveId": "pk_swords_dance",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 38,
+        "moveId": "pk_drill_peck",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_endeavor",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_thrash",
         "source": "level"
       }
     ],
@@ -9368,50 +11971,93 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "bálaton_jég",
     "evolveLevel": 34,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_headbutt",
+      "pk_growl"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_headbutt",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_clamp",
+        "level": 3,
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 7,
-        "moveId": "pk_struggle",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 11,
+        "moveId": "pk_icy_wind",
+        "source": "level"
+      },
+      {
+        "level": 13,
+        "moveId": "pk_encore",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_ice_shard",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_rest",
+        "source": "level"
+      },
+      {
+        "level": 23,
+        "moveId": "pk_aqua_ring",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_aurora_beam",
+        "source": "level"
+      },
+      {
+        "level": 31,
         "moveId": "pk_aqua_jet",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_water_pulse",
+        "level": 33,
+        "moveId": "pk_brine",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 37,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 41,
         "moveId": "pk_dive",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 43,
+        "moveId": "pk_aqua_tail",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 47,
+        "moveId": "pk_ice_beam",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 53,
+        "moveId": "pk_snowscape",
         "source": "level"
       }
     ],
@@ -9469,50 +12115,94 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "jég_jeno",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_growl",
+      "pk_headbutt",
+      "pk_icy_wind"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_sheer_cold",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_headbutt",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
+        "level": 1,
         "moveId": "pk_icy_wind",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 13,
+        "moveId": "pk_encore",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_ice_shard",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_rest",
+        "source": "level"
+      },
+      {
+        "level": 23,
+        "moveId": "pk_aqua_ring",
+        "source": "level"
+      },
+      {
+        "level": 27,
+        "moveId": "pk_aurora_beam",
+        "source": "level"
+      },
+      {
+        "level": 31,
+        "moveId": "pk_aqua_jet",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 45,
         "moveId": "pk_dive",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_ice_punch",
+        "level": 49,
+        "moveId": "pk_aqua_tail",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 55,
+        "moveId": "pk_ice_beam",
+        "source": "level"
+      },
+      {
+        "level": 61,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_snowscape",
         "source": "level"
       }
     ],
@@ -9573,50 +12263,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "pipa_pali",
     "evolveLevel": 38,
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_poison_gas",
+      "pk_pound",
+      "pk_harden"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_poison_gas",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 4,
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
         "level": 7,
-        "moveId": "pk_struggle",
+        "moveId": "pk_mud_slap",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_acid",
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_sludge",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_poison_tail",
+        "moveId": "pk_mud_shot",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_minimize",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "moveId": "pk_toxic",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
+        "level": 29,
         "moveId": "pk_sludge_bomb",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sludge_wave",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_gunk_shot",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_acid_armor",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_memento",
         "source": "level"
       }
     ],
@@ -9669,50 +12398,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "hamu_huba",
     "moves": [
-      "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_harden",
+      "pk_mud_slap",
+      "pk_poison_gas",
+      "pk_pound"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_smog",
+        "moveId": "pk_mud_slap",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_poison_gas",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_acid",
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_sludge",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_poison_tail",
+        "moveId": "pk_mud_shot",
+        "source": "level"
+      },
+      {
+        "level": 21,
+        "moveId": "pk_minimize",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "moveId": "pk_toxic",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
+        "level": 29,
         "moveId": "pk_sludge_bomb",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sludge_wave",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_gunk_shot",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_acid_armor",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 57,
+        "moveId": "pk_memento",
         "source": "level"
       }
     ],
@@ -9768,9 +12537,8 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 16,
     "moves": [
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_water_gun",
+      "pk_withdraw"
     ],
     "levelUpLearnset": [
       {
@@ -9780,37 +12548,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_ice_shard",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_water_pulse",
+        "level": 16,
+        "moveId": "pk_whirlpool",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_aurora_beam",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_razor_shell",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_iron_defense",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_ice_beam",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -9868,12 +12666,72 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "zuzmara_zsuzsi",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_water_gun",
+      "pk_whirlpool",
+      "pk_withdraw",
+      "pk_razor_shell"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_icicle_spear",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_aurora_beam",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_ice_beam",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_ice_shard",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_icicle_crash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_iron_defense",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_spikes",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_supersonic",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -9881,37 +12739,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_toxic_spikes",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 1,
+        "moveId": "pk_whirlpool",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_icy_wind",
+        "level": 1,
+        "moveId": "pk_withdraw",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_ice_punch",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 5,
+        "moveId": "pk_razor_shell",
         "source": "level"
       }
     ],
@@ -9964,50 +12812,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "kísértet_kati",
     "evolveLevel": 25,
     "moves": [
-      "pk_tackle",
-      "pk_astonish",
-      "pk_struggle",
-      "pk_lick"
+      "pk_confuse_ray",
+      "pk_lick",
+      "pk_hypnosis"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_confuse_ray",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_astonish",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
         "moveId": "pk_lick",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 4,
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_shadow_punch",
+        "level": 8,
+        "moveId": "pk_mean_look",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 12,
+        "moveId": "pk_payback",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_spite",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_curse",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_hex",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_night_shade",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_dark_pulse",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_shadow_ball",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_shadow_ball",
+        "moveId": "pk_destiny_bond",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_dream_eater",
         "source": "level"
       }
     ],
@@ -10059,50 +12936,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "kobanyai_szopofantom",
     "evolveLevel": 36,
     "moves": [
-      "pk_tackle",
-      "pk_astonish",
-      "pk_struggle",
-      "pk_lick"
+      "pk_confuse_ray",
+      "pk_hypnosis",
+      "pk_lick",
+      "pk_mean_look"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_shadow_punch",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_astonish",
+        "moveId": "pk_confuse_ray",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 1,
         "moveId": "pk_lick",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 1,
+        "moveId": "pk_mean_look",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_shadow_punch",
+        "level": 12,
+        "moveId": "pk_payback",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 16,
+        "moveId": "pk_spite",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 20,
+        "moveId": "pk_curse",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_hex",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_night_shade",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_dark_pulse",
+        "source": "level"
+      },
+      {
+        "level": 48,
         "moveId": "pk_shadow_ball",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_destiny_bond",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_dream_eater",
         "source": "level"
       }
     ],
@@ -10149,50 +13061,95 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "kísértet_kati",
     "moves": [
-      "pk_tackle",
-      "pk_astonish",
-      "pk_struggle",
-      "pk_lick"
+      "pk_mean_look",
+      "pk_perish_song",
+      "pk_reflect_type",
+      "pk_shadow_punch"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_confuse_ray",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_astonish",
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
+        "level": 1,
         "moveId": "pk_lick",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_fang",
+        "level": 1,
+        "moveId": "pk_mean_look",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 1,
+        "moveId": "pk_perish_song",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_reflect_type",
+        "source": "level"
+      },
+      {
+        "level": 1,
         "moveId": "pk_shadow_punch",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hidden_power_poison",
+        "level": 12,
+        "moveId": "pk_payback",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 16,
+        "moveId": "pk_spite",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_curse",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_hex",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_night_shade",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_dark_pulse",
+        "source": "level"
+      },
+      {
+        "level": 48,
         "moveId": "pk_shadow_ball",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_destiny_bond",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_dream_eater",
         "source": "level"
       }
     ],
@@ -10247,50 +13204,100 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
+      "pk_harden",
+      "pk_rock_throw",
       "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_smack_down"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_bind",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_harden",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rock_throw",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_rollout",
+        "level": 4,
+        "moveId": "pk_smack_down",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_rock_polish",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_rock_throw",
+        "moveId": "pk_dragon_breath",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_mud_shot",
+        "level": 16,
+        "moveId": "pk_curse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 20,
+        "moveId": "pk_rock_slide",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bone_club",
+        "level": 24,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_sand_tomb",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_stealth_rock",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_sandstorm",
         "source": "level"
       },
       {
         "level": 44,
+        "moveId": "pk_dig",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_iron_tail",
+        "source": "level"
+      },
+      {
+        "level": 52,
         "moveId": "pk_stone_edge",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -10347,50 +13354,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "hivatal_hub",
     "evolveLevel": 26,
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
-      "pk_psybeam"
+      "pk_hypnosis",
+      "pk_pound",
+      "pk_disable"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_hypnosis",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 5,
+        "moveId": "pk_disable",
+        "source": "level"
+      },
+      {
+        "level": 9,
         "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 13,
+        "moveId": "pk_headbutt",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 17,
+        "moveId": "pk_poison_gas",
+        "source": "level"
+      },
+      {
+        "level": 21,
         "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 25,
+        "moveId": "pk_psych_up",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_zen_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 33,
+        "moveId": "pk_swagger",
+        "source": "level"
+      },
+      {
+        "level": 37,
         "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 41,
+        "moveId": "pk_nasty_plot",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 45,
+        "moveId": "pk_psyshock",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "level": 49,
+        "moveId": "pk_future_sight",
         "source": "level"
       }
     ],
@@ -10448,50 +13484,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "postas_palko",
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
-      "pk_psybeam"
+      "pk_disable",
+      "pk_hypnosis",
+      "pk_pound",
+      "pk_switcheroo"
     ],
     "levelUpLearnset": [
-      {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
       {
         "level": 1,
         "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 1,
+        "moveId": "pk_hypnosis",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_switcheroo",
+        "source": "level"
+      },
+      {
+        "level": 13,
+        "moveId": "pk_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 17,
+        "moveId": "pk_poison_gas",
+        "source": "level"
+      },
+      {
+        "level": 21,
         "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 25,
+        "moveId": "pk_psych_up",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_zen_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_swagger",
+        "source": "level"
+      },
+      {
+        "level": 42,
         "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 47,
+        "moveId": "pk_nasty_plot",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 51,
+        "moveId": "pk_psyshock",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "level": 56,
+        "moveId": "pk_future_sight",
         "source": "level"
       }
     ],
@@ -10552,50 +13623,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "balaton_bela",
     "evolveLevel": 28,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_leer",
+      "pk_water_gun",
+      "pk_harden"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_harden",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_metal_claw",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_water_pulse",
+        "level": 16,
+        "moveId": "pk_protect",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_bubble_beam",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_stomp",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_razor_shell",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_swords_dance",
         "source": "level"
       },
       {
         "level": 44,
         "moveId": "pk_crabhammer",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_guillotine",
         "source": "level"
       }
     ],
@@ -10651,50 +13751,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "siofok_szilvi",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_leer",
+      "pk_metal_claw",
+      "pk_water_gun",
+      "pk_wide_guard"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_hammer_arm",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_metal_claw",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_water_gun",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wide_guard",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_water_pulse",
+        "level": 16,
+        "moveId": "pk_protect",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_bubble_beam",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_stomp",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 31,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_razor_shell",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_swords_dance",
+        "source": "level"
+      },
+      {
+        "level": 54,
         "moveId": "pk_crabhammer",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_guillotine",
         "source": "level"
       }
     ],
@@ -10750,50 +13890,94 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "ejszakai_erwin",
     "evolveLevel": 30,
     "moves": [
+      "pk_charge",
       "pk_tackle",
-      "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_thunder_shock"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_charge",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 4,
         "moveId": "pk_thunder_shock",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 6,
+        "moveId": "pk_eerie_impulse",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_shock_wave",
+        "level": 9,
+        "moveId": "pk_spark",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_thunder_punch",
+        "level": 11,
+        "moveId": "pk_rollout",
+        "source": "level"
+      },
+      {
+        "level": 13,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_charge_beam",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
+      {
+        "level": 22,
+        "moveId": "pk_electro_ball",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_thunderbolt",
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_hyper_fang",
+        "moveId": "pk_magnet_rise",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 37,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_mirror_coat",
         "source": "level"
       }
     ],
@@ -10849,12 +14033,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "potlo_peti",
     "moves": [
+      "pk_eerie_impulse",
+      "pk_magnetic_flux",
       "pk_tackle",
-      "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_thunder_shock"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_charge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_eerie_impulse",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_magnetic_flux",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -10866,33 +14065,68 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 9,
+        "moveId": "pk_spark",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_shock_wave",
+        "level": 11,
+        "moveId": "pk_rollout",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_thunder_punch",
+        "level": 13,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_charge_beam",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
+      {
+        "level": 22,
+        "moveId": "pk_electro_ball",
         "source": "level"
       },
       {
         "level": 26,
-        "moveId": "pk_thunderbolt",
+        "moveId": "pk_self_destruct",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 29,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 36,
+        "moveId": "pk_magnet_rise",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 47,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_gyro_ball",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_mirror_coat",
         "source": "level"
       }
     ],
@@ -10953,49 +14187,73 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_absorb",
+      "pk_hypnosis",
+      "pk_reflect"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_hypnosis",
+        "source": "level"
+      },
+      {
+        "level": 5,
+        "moveId": "pk_reflect",
+        "source": "level"
+      },
+      {
+        "level": 10,
+        "moveId": "pk_leech_seed",
+        "source": "level"
+      },
+      {
+        "level": 15,
         "moveId": "pk_mega_drain",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 20,
+        "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 25,
+        "moveId": "pk_synthesis",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_extrasensory",
+        "level": 30,
+        "moveId": "pk_bullet_seed",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 35,
         "moveId": "pk_giga_drain",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_mist_ball",
+        "level": 40,
+        "moveId": "pk_extrasensory",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 45,
+        "moveId": "pk_uproar",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_worry_seed",
+        "source": "level"
+      },
+      {
+        "level": 55,
         "moveId": "pk_solar_beam",
         "source": "level"
       }
@@ -11057,15 +14315,60 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "kozjegyzo_kálman",
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_synthesis",
+      "pk_uproar",
+      "pk_wood_hammer",
+      "pk_worry_seed"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_stomp",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_bullet_seed",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_extrasensory",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_giga_drain",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growth",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hypnosis",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leaf_storm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leech_seed",
         "source": "level"
       },
       {
@@ -11074,33 +14377,43 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_psyshock",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "level": 1,
+        "moveId": "pk_reflect",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_extrasensory",
+        "level": 1,
+        "moveId": "pk_seed_bomb",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_giga_drain",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_mist_ball",
-        "source": "level"
-      },
-      {
-        "level": 44,
+        "level": 1,
         "moveId": "pk_solar_beam",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_synthesis",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_uproar",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wood_hammer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_worry_seed",
         "source": "level"
       }
     ],
@@ -11167,50 +14480,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_growl",
+      "pk_mud_slap",
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_mud_slap",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_false_swipe",
         "source": "level"
       },
       {
         "level": 12,
+        "moveId": "pk_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_retaliate",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_fling",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_stomping_tantrum",
+        "source": "level"
+      },
+      {
+        "level": 29,
+        "moveId": "pk_bone_rush",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_endeavor",
+        "source": "level"
+      },
+      {
+        "level": 40,
         "moveId": "pk_bonemerang",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_ground",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_bone_club",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
         "level": 44,
-        "moveId": "pk_earthquake",
+        "moveId": "pk_thrash",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -11265,50 +14607,80 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "kerek_krisz",
     "moves": [
-      "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_false_swipe",
+      "pk_growl",
+      "pk_mud_slap",
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_false_swipe",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_mud_slap",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
         "level": 12,
+        "moveId": "pk_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_retaliate",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_fling",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_stomping_tantrum",
+        "source": "level"
+      },
+      {
+        "level": 31,
+        "moveId": "pk_bone_rush",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_endeavor",
+        "source": "level"
+      },
+      {
+        "level": 48,
         "moveId": "pk_bonemerang",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_ground",
+        "level": 54,
+        "moveId": "pk_thrash",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_earthquake",
+        "level": 60,
+        "moveId": "pk_double_edge",
         "source": "level"
       }
     ],
@@ -11362,50 +14734,100 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
+      "pk_helping_hand",
+      "pk_low_sweep",
       "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_double_kick"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_brick_break",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_fake_out",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_low_sweep",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 4,
         "moveId": "pk_double_kick",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_low_kick",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_endure",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 16,
+        "moveId": "pk_sucker_punch",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_brick_break",
+        "level": 21,
+        "moveId": "pk_wide_guard",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_blaze_kick",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_feint",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_mega_kick",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_close_combat",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_reversal",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_jump_kick",
+        "moveId": "pk_high_jump_kick",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_axe_kick",
         "source": "level"
       }
     ],
@@ -11460,50 +14882,105 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
+      "pk_focus_energy",
+      "pk_helping_hand",
       "pk_tackle",
-      "pk_double_kick",
-      "pk_struggle",
-      "pk_karate_chop"
+      "pk_mach_punch"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_drain_punch",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_fake_out",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_feint",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_double_kick",
+        "level": 4,
+        "moveId": "pk_mach_punch",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_vacuum_wave",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_karate_chop",
+        "moveId": "pk_detect",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_rolling_kick",
+        "level": 16,
+        "moveId": "pk_bullet_punch",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_brick_break",
+        "level": 21,
+        "moveId": "pk_quick_guard",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_fire_punch",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_ice_punch",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_thunder_punch",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_mega_punch",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_close_combat",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_counter",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_jump_kick",
+        "moveId": "pk_focus_punch",
         "source": "level"
       }
     ],
@@ -11560,50 +15037,68 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_defense_curl",
+      "pk_lick"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_defense_curl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_lick",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 6,
+        "moveId": "pk_rollout",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
         "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 24,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 30,
+        "moveId": "pk_stomp",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 36,
+        "moveId": "pk_knock_off",
+        "source": "level"
+      },
+      {
+        "level": 42,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_slam",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_power_whip",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_belly_drum",
         "source": "level"
       }
     ],
@@ -11675,50 +15170,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
+      "pk_poison_gas",
       "pk_tackle",
-      "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_smog"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_poison_gas",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
+        "level": 4,
         "moveId": "pk_smog",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_acid",
+        "moveId": "pk_clear_smog",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 16,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_sludge",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sludge_bomb",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_toxic",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_belch",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_memento",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_destiny_bond",
         "source": "level"
       }
     ],
@@ -11772,15 +15301,25 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "toltottcigis_toni",
     "moves": [
-      "pk_tackle",
+      "pk_poison_gas",
       "pk_smog",
-      "pk_struggle",
-      "pk_acid"
+      "pk_smokescreen",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_double_hit",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_heat_wave",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_poison_gas",
         "source": "level"
       },
       {
@@ -11789,33 +15328,68 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_smokescreen",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_tackle",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_acid",
+        "moveId": "pk_clear_smog",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_poison_tail",
+        "level": 16,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_hidden_power_poison",
+        "level": 20,
+        "moveId": "pk_sludge",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_self_destruct",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_sludge_bomb",
+        "source": "level"
+      },
+      {
+        "level": 38,
+        "moveId": "pk_toxic",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_sludge_bomb",
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_explosion",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_memento",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_destiny_bond",
         "source": "level"
       }
     ],
@@ -11872,9 +15446,8 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolveLevel": 42,
     "moves": [
       "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_tail_whip",
+      "pk_smack_down"
     ],
     "levelUpLearnset": [
       {
@@ -11884,37 +15457,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_smack_down",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_bonemerang",
+        "level": 10,
+        "moveId": "pk_bulldoze",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_ancient_power",
+        "level": 15,
+        "moveId": "pk_horn_attack",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
+        "level": 20,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_rock_tomb",
+        "level": 25,
+        "moveId": "pk_stomp",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 30,
+        "moveId": "pk_rock_blast",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_drill_run",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 45,
         "moveId": "pk_earthquake",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_stone_edge",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_megahorn",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_horn_drill",
         "source": "level"
       }
     ],
@@ -11972,12 +15575,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "cement_cecil",
     "moves": [
+      "pk_bulldoze",
+      "pk_smack_down",
       "pk_tackle",
-      "pk_sand_tomb",
-      "pk_struggle",
-      "pk_bonemerang"
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_hammer_arm",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_bulldoze",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_smack_down",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -11985,37 +15603,57 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_sand_tomb",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 15,
+        "moveId": "pk_horn_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_bonemerang",
+        "level": 20,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_ancient_power",
+        "level": 25,
+        "moveId": "pk_stomp",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_bone_club",
+        "level": 30,
+        "moveId": "pk_rock_blast",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_rock_tomb",
+        "level": 35,
+        "moveId": "pk_drill_run",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 40,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 47,
         "moveId": "pk_earthquake",
+        "source": "level"
+      },
+      {
+        "level": 54,
+        "moveId": "pk_stone_edge",
+        "source": "level"
+      },
+      {
+        "level": 61,
+        "moveId": "pk_megahorn",
+        "source": "level"
+      },
+      {
+        "level": 68,
+        "moveId": "pk_horn_drill",
         "source": "level"
       }
     ],
@@ -12072,50 +15710,110 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_disarming_voice",
+      "pk_pound",
+      "pk_sweet_kiss",
+      "pk_tail_whip"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_charm",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_disarming_voice",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
+        "source": "level"
+      },
+      {
+        "level": 4,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_echoed_voice",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_life_dew",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 16,
+        "moveId": "pk_sing",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_fling",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_heal_pulse",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_double_edge",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_soft_boiled",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_last_resort",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_healing_wish",
         "source": "level"
       }
     ],
@@ -12178,50 +15876,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_mega_drain",
-      "pk_struggle",
-      "pk_hidden_power_grass"
+      "pk_absorb",
+      "pk_bind",
+      "pk_stun_spore"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_mega_drain",
+        "moveId": "pk_bind",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_stun_spore",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_growth",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_grass",
+        "moveId": "pk_mega_drain",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_magical_leaf",
+        "level": 16,
+        "moveId": "pk_vine_whip",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 20,
+        "moveId": "pk_poison_powder",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_knock_off",
+        "source": "level"
+      },
+      {
+        "level": 32,
         "moveId": "pk_giga_drain",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 36,
+        "moveId": "pk_sleep_powder",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_slam",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_solar_beam",
+        "moveId": "pk_tickle",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_power_whip",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_ingrain",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_grassy_terrain",
         "source": "level"
       }
     ],
@@ -12275,50 +16012,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_pound",
+      "pk_tail_whip",
+      "pk_growl"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_pound",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_fake_out",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 16,
+        "moveId": "pk_stomp",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_focus_energy",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_sucker_punch",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_double_hit",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_endure",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_reversal",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_last_resort",
         "source": "level"
       }
     ],
@@ -12386,50 +16157,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "éji_harc",
     "evolveLevel": 32,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_leer",
+      "pk_water_gun",
+      "pk_smokescreen"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 10,
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_dragon_breath",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_bubble_beam",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 40,
+        "moveId": "pk_dragon_pulse",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 45,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 50,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_rain_dance",
         "source": "level"
       }
     ],
@@ -12486,50 +16281,75 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "stég_sanyi",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_leer",
+      "pk_smokescreen",
+      "pk_twister",
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 1,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 15,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_dragon_breath",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_bubble_beam",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 37,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_dragon_pulse",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_rain_dance",
         "source": "level"
       }
     ],
@@ -12589,50 +16409,69 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "femgyujto_ferenc",
     "evolveLevel": 33,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_peck",
+      "pk_tail_whip",
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
+        "level": 10,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 15,
+        "moveId": "pk_horn_attack",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 25,
+        "moveId": "pk_aqua_ring",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_waterfall",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_soak",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_megahorn",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_horn_drill",
         "source": "level"
       }
     ],
@@ -12688,50 +16527,70 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "doboz_dani",
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_peck",
+      "pk_supersonic",
+      "pk_tail_whip",
+      "pk_water_pulse"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
+        "level": 1,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 15,
+        "moveId": "pk_horn_attack",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 20,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_aqua_ring",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 37,
+        "moveId": "pk_waterfall",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_soak",
+        "source": "level"
+      },
+      {
+        "level": 51,
+        "moveId": "pk_megahorn",
+        "source": "level"
+      },
+      {
+        "level": 58,
+        "moveId": "pk_horn_drill",
         "source": "level"
       }
     ],
@@ -12787,50 +16646,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "teli_tamas",
     "evolveLevel": 16,
     "moves": [
+      "pk_harden",
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_harden",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_clamp",
+        "level": 4,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_confuse_ray",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_rapid_spin",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_water_pulse",
+        "level": 16,
+        "moveId": "pk_minimize",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_swift",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_psybeam",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_power_gem",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_psychic",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_cosmic_power",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -12888,12 +16786,82 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "szanko_szabi",
     "moves": [
+      "pk_surf",
+      "pk_swift",
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_water_gun"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_cosmic_power",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_harden",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_light_screen",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_minimize",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_power_gem",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_psybeam",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_psychic",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_rapid_spin",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -12901,37 +16869,7 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_extrasensory",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_dive",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_mist_ball",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_water_gun",
         "source": "level"
       }
     ],
@@ -12993,50 +16931,115 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_confusion",
-      "pk_struggle",
-      "pk_psybeam"
+      "pk_pound",
+      "pk_power_swap",
+      "pk_quick_guard",
+      "pk_wide_guard"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_baton_pass",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_confusion",
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_encore",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_guard_swap",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_power_swap",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_guard",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_wide_guard",
         "source": "level"
       },
       {
         "level": 12,
+        "moveId": "pk_confusion",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_role_play",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_recycle",
+        "source": "level"
+      },
+      {
+        "level": 28,
         "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dazzling_gleam",
+        "level": 32,
+        "moveId": "pk_mimic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 36,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_moonblast",
+        "level": 36,
+        "moveId": "pk_reflect",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_sucker_punch",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_dream_eater",
+        "moveId": "pk_dazzling_gleam",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_psychic",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_teeter_dance",
         "source": "level"
       }
     ],
@@ -13099,50 +17102,74 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 1,
     "branchEvolutions": [],
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_leer",
+      "pk_quick_attack",
+      "pk_fury_cutter"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 4,
         "moveId": "pk_fury_cutter",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 8,
+        "moveId": "pk_false_swipe",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 16,
+        "moveId": "pk_double_team",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_leech_life",
+        "level": 20,
+        "moveId": "pk_double_hit",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 24,
+        "moveId": "pk_slash",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_x_scissor",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_megahorn",
+        "moveId": "pk_swords_dance",
         "source": "level"
       }
     ],
@@ -13197,49 +17224,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_ice_ball",
-      "pk_struggle",
-      "pk_icy_wind"
+      "pk_lick",
+      "pk_pound",
+      "pk_powder_snow",
+      "pk_sweet_kiss"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_copycat",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_ice_ball",
+        "moveId": "pk_lick",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_powder_snow",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_sweet_kiss",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_icy_wind",
+        "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_extrasensory",
+        "level": 16,
+        "moveId": "pk_covet",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_aurora_beam",
+        "level": 20,
+        "moveId": "pk_sing",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_fake_tears",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_ice_punch",
         "source": "level"
       },
       {
         "level": 34,
-        "moveId": "pk_mist_ball",
+        "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 40,
+        "moveId": "pk_lovely_kiss",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_mean_look",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_perish_song",
+        "source": "level"
+      },
+      {
+        "level": 58,
         "moveId": "pk_blizzard",
         "source": "level"
       }
@@ -13294,15 +17356,25 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_charge",
+      "pk_leer",
+      "pk_quick_attack",
+      "pk_thunder_shock"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_charge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
@@ -13311,33 +17383,58 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 12,
+        "moveId": "pk_swift",
         "source": "level"
       },
       {
-        "level": 12,
+        "level": 16,
         "moveId": "pk_shock_wave",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 20,
+        "moveId": "pk_thunder_wave",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 28,
         "moveId": "pk_thunder_punch",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 34,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_low_kick",
+        "source": "level"
+      },
+      {
+        "level": 46,
         "moveId": "pk_thunderbolt",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 52,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 58,
+        "moveId": "pk_thunder",
+        "source": "level"
+      },
+      {
+        "level": 64,
+        "moveId": "pk_giga_impact",
         "source": "level"
       }
     ],
@@ -13388,50 +17485,85 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_ember",
+      "pk_leer",
+      "pk_smog",
+      "pk_smokescreen"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_smog",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_smokescreen",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "moveId": "pk_clear_smog",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 16,
+        "moveId": "pk_flame_wheel",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_confuse_ray",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_scary_face",
+        "source": "level"
+      },
+      {
+        "level": 28,
         "moveId": "pk_fire_punch",
         "source": "level"
       },
       {
-        "level": 26,
+        "level": 34,
+        "moveId": "pk_lava_plume",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_low_kick",
+        "source": "level"
+      },
+      {
+        "level": 46,
         "moveId": "pk_flamethrower",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 52,
+        "moveId": "pk_sunny_day",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 58,
         "moveId": "pk_fire_blast",
+        "source": "level"
+      },
+      {
+        "level": 64,
+        "moveId": "pk_hyper_beam",
         "source": "level"
       }
     ],
@@ -13486,50 +17618,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_fury_cutter",
-      "pk_struggle",
-      "pk_hidden_power_bug"
+      "pk_harden",
+      "pk_vice_grip",
+      "pk_focus_energy"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fury_cutter",
+        "moveId": "pk_vice_grip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_focus_energy",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_bind",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_hidden_power_bug",
+        "moveId": "pk_seismic_toss",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_signal_beam",
+        "level": 16,
+        "moveId": "pk_bug_bite",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_leech_life",
+        "level": 20,
+        "moveId": "pk_storm_throw",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 24,
+        "moveId": "pk_double_hit",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_vital_throw",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_x_scissor",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_strength",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_swords_dance",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_megahorn",
+        "moveId": "pk_submission",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_guillotine",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_superpower",
         "source": "level"
       }
     ],
@@ -13585,9 +17751,8 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 1,
     "moves": [
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_tail_whip",
+      "pk_work_up"
     ],
     "levelUpLearnset": [
       {
@@ -13597,37 +17762,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_work_up",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 10,
+        "moveId": "pk_payback",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 15,
+        "moveId": "pk_assurance",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_horn_attack",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 30,
+        "moveId": "pk_zen_headbutt",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_raging_bull",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_rest",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_swagger",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_thrash",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_giga_impact",
         "source": "level"
       }
     ],
@@ -13688,50 +17883,22 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "balatoni_harcsaszorny",
     "evolveLevel": 20,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_splash"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
+        "moveId": "pk_splash",
+        "source": "level"
+      },
+      {
+        "level": 15,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_clamp",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_water_pulse",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_dive",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 25,
+        "moveId": "pk_flail",
         "source": "level"
       }
     ],
@@ -13783,12 +17950,32 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "kód_krisz",
     "moves": [
+      "pk_splash",
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_twister",
+      "pk_whirlpool"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_bite",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_splash",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -13796,37 +17983,72 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 4,
+        "moveId": "pk_whirlpool",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_ice_fang",
         "source": "level"
       },
       {
         "level": 12,
-        "moveId": "pk_aqua_jet",
+        "moveId": "pk_brine",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 16,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 21,
+        "moveId": "pk_waterfall",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 24,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_crabhammer",
+        "moveId": "pk_hurricane",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_thrash",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_hyper_beam",
         "source": "level"
       }
     ],
@@ -13886,50 +18108,84 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_growl",
+      "pk_water_gun",
+      "pk_sing"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_growl",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_sing",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 10,
+        "moveId": "pk_mist",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_icy_wind",
+        "level": 15,
+        "moveId": "pk_life_dew",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 20,
+        "moveId": "pk_ice_shard",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_ice_punch",
+        "level": 25,
+        "moveId": "pk_confuse_ray",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 30,
+        "moveId": "pk_water_pulse",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_body_slam",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_ice_beam",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_perish_song",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_sheer_cold",
         "source": "level"
       }
     ],
@@ -13983,50 +18239,12 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_transform"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
-      {
-        "level": 1,
-        "moveId": "pk_pay_day",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
-        "level": 12,
-        "moveId": "pk_weather_ball",
-        "source": "level"
-      },
-      {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
-        "source": "level"
-      },
-      {
-        "level": 26,
-        "moveId": "pk_crush_claw",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_transform",
         "source": "level"
       }
     ],
@@ -14114,12 +18332,27 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       }
     ],
     "moves": [
+      "pk_helping_hand",
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_tail_whip",
+      "pk_sand_attack"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -14127,37 +18360,62 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_pay_day",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 10,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 15,
+        "moveId": "pk_baby_doll_eyes",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_swift",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 25,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 30,
+        "moveId": "pk_copycat",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_baton_pass",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_last_resort",
         "source": "level"
       }
     ],
@@ -14218,11 +18476,61 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesFrom": "pad_pali",
     "moves": [
       "pk_tackle",
-      "pk_clamp",
-      "pk_struggle",
-      "pk_aqua_jet"
+      "pk_tail_whip",
+      "pk_take_down",
+      "pk_sand_attack"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_water_gun",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_baton_pass",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_bite",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_copycat",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -14230,37 +18538,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_clamp",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_take_down",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_aqua_jet",
+        "level": 5,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 10,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_baby_doll_eyes",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 25,
         "moveId": "pk_water_pulse",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dive",
+        "level": 30,
+        "moveId": "pk_aurora_beam",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 35,
+        "moveId": "pk_aqua_ring",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_crabhammer",
+        "level": 40,
+        "moveId": "pk_muddy_water",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_acid_armor",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_hydro_pump",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_last_resort",
         "source": "level"
       }
     ],
@@ -14312,11 +18650,61 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesFrom": "pad_pali",
     "moves": [
       "pk_tackle",
-      "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_tail_whip",
+      "pk_take_down",
+      "pk_sand_attack"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_thunder_shock",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_baton_pass",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_bite",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_copycat",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -14324,37 +18712,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
-        "moveId": "pk_thunder_shock",
+        "moveId": "pk_tail_whip",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_take_down",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_shock_wave",
+        "level": 5,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_thunder_punch",
+        "level": 10,
+        "moveId": "pk_quick_attack",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_thunderbolt",
+        "level": 15,
+        "moveId": "pk_baby_doll_eyes",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 20,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 25,
+        "moveId": "pk_double_kick",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_thunder_fang",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_pin_missile",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_thunder",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_last_resort",
         "source": "level"
       }
     ],
@@ -14407,11 +18825,56 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesFrom": "pad_pali",
     "moves": [
       "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_tail_whip",
+      "pk_take_down",
+      "pk_sand_attack"
     ],
     "levelUpLearnset": [
+      {
+        "level": 0,
+        "moveId": "pk_ember",
+        "source": "evolution"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_baton_pass",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_charm",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_copycat",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_growl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_helping_hand",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
@@ -14419,37 +18882,67 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       },
       {
         "level": 1,
+        "moveId": "pk_tail_whip",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 5,
+        "moveId": "pk_sand_attack",
+        "source": "level"
+      },
+      {
+        "level": 10,
+        "moveId": "pk_quick_attack",
+        "source": "level"
+      },
+      {
+        "level": 15,
+        "moveId": "pk_baby_doll_eyes",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_smog",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_bite",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_fire_fang",
+        "source": "level"
+      },
+      {
+        "level": 35,
         "moveId": "pk_fire_spin",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 40,
+        "moveId": "pk_lava_plume",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "level": 45,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_fire_punch",
+        "level": 50,
+        "moveId": "pk_flare_blitz",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_flamethrower",
-        "source": "level"
-      },
-      {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
-        "source": "level"
-      },
-      {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 55,
+        "moveId": "pk_last_resort",
         "source": "level"
       }
     ],
@@ -14504,50 +18997,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
+      "pk_conversion",
       "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_recycle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_conversion",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_pay_day",
+        "level": 5,
+        "moveId": "pk_recycle",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 10,
+        "moveId": "pk_magnet_rise",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_weather_ball",
+        "level": 15,
+        "moveId": "pk_thunder_shock",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 20,
+        "moveId": "pk_psybeam",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 25,
+        "moveId": "pk_conversion_2",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 30,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_uproar",
+        "level": 35,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_tri_attack",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_double_edge",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_lock_on",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_zap_cannon",
         "source": "level"
       }
     ],
@@ -14619,50 +19141,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "fal_ferenc",
     "evolveLevel": 40,
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_bind",
+      "pk_withdraw",
+      "pk_rollout"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_bind",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_withdraw",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_rollout",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 10,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_rock_throw",
+        "level": 15,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_water",
+        "level": 20,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 25,
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_waterfall",
+        "level": 30,
+        "moveId": "pk_ancient_power",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_stone_edge",
+        "level": 35,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_rock_blast",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -14721,15 +19272,20 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "vasgyuro_vikt",
     "moves": [
-      "pk_tackle",
+      "pk_bind",
       "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_sand_attack",
+      "pk_withdraw"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_crunch",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_bind",
         "source": "level"
       },
       {
@@ -14738,33 +19294,63 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_rock_throw",
+        "level": 1,
+        "moveId": "pk_withdraw",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_water",
+        "level": 15,
+        "moveId": "pk_water_gun",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 20,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_waterfall",
+        "level": 25,
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_stone_edge",
+        "level": 30,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 49,
+        "moveId": "pk_rock_blast",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_surf",
+        "source": "level"
+      },
+      {
+        "level": 63,
+        "moveId": "pk_shell_smash",
+        "source": "level"
+      },
+      {
+        "level": 70,
+        "moveId": "pk_hydro_pump",
         "source": "level"
       }
     ],
@@ -14823,49 +19409,78 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "hordo_henrik",
     "evolveLevel": 40,
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_absorb",
+      "pk_harden",
+      "pk_scratch"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_rollout",
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_rock_throw",
+        "level": 10,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_water",
+        "level": 15,
+        "moveId": "pk_aqua_jet",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 20,
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_waterfall",
+        "level": 25,
+        "moveId": "pk_mud_shot",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 30,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 41,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_leech_life",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_liquidation",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_metal_sound",
+        "source": "level"
+      },
+      {
+        "level": 60,
         "moveId": "pk_stone_edge",
         "source": "level"
       }
@@ -14925,49 +19540,94 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 2,
     "evolvesFrom": "gepes_gergo",
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_harden",
+      "pk_night_slash",
+      "pk_sand_attack",
+      "pk_scratch"
     ],
     "levelUpLearnset": [
       {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
+        "level": 0,
+        "moveId": "pk_slash",
+        "source": "evolution"
       },
       {
         "level": 1,
-        "moveId": "pk_rollout",
+        "moveId": "pk_absorb",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_feint",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_rock_throw",
+        "level": 1,
+        "moveId": "pk_harden",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_water",
+        "level": 1,
+        "moveId": "pk_night_slash",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 1,
+        "moveId": "pk_sand_attack",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_waterfall",
+        "level": 1,
+        "moveId": "pk_scratch",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 15,
+        "moveId": "pk_aqua_jet",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 25,
+        "moveId": "pk_mud_shot",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_brine",
+        "source": "level"
+      },
+      {
+        "level": 43,
+        "moveId": "pk_protect",
+        "source": "level"
+      },
+      {
+        "level": 49,
+        "moveId": "pk_leech_life",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_liquidation",
+        "source": "level"
+      },
+      {
+        "level": 63,
+        "moveId": "pk_metal_sound",
+        "source": "level"
+      },
+      {
+        "level": 70,
         "moveId": "pk_stone_edge",
         "source": "level"
       }
@@ -15027,50 +19687,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_rollout",
-      "pk_struggle",
-      "pk_rock_throw"
+      "pk_ancient_power",
+      "pk_bite",
+      "pk_supersonic"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_ancient_power",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_rollout",
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_supersonic",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_rock_throw",
+        "level": 10,
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 15,
+        "moveId": "pk_scary_face",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_rock_tomb",
+        "level": 20,
+        "moveId": "pk_rock_slide",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_roar",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 30,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_iron_head",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_take_down",
+        "source": "level"
+      },
+      {
+        "level": 45,
         "moveId": "pk_stone_edge",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_agility",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_hyper_beam",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_giga_impact",
         "source": "level"
       }
     ],
@@ -15126,50 +19815,145 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_pay_day",
-      "pk_struggle",
-      "pk_weather_ball"
+      "pk_screech",
+      "pk_stockpile",
+      "pk_swallow",
+      "pk_tackle"
     ],
     "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_block",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_covet",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_defense_curl",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_flail",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_fling",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_last_resort",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_lick",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_metronome",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_recycle",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_screech",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_stockpile",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_swallow",
+        "source": "level"
+      },
       {
         "level": 1,
         "moveId": "pk_tackle",
         "source": "level"
       },
       {
-        "level": 1,
-        "moveId": "pk_pay_day",
-        "source": "level"
-      },
-      {
-        "level": 7,
-        "moveId": "pk_struggle",
-        "source": "level"
-      },
-      {
         "level": 12,
-        "moveId": "pk_weather_ball",
+        "moveId": "pk_yawn",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_dizzy_punch",
+        "level": 16,
+        "moveId": "pk_bite",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_crush_claw",
+        "level": 20,
+        "moveId": "pk_rest",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 20,
+        "moveId": "pk_sleep_talk",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_snore",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_crunch",
+        "source": "level"
+      },
+      {
+        "level": 28,
+        "moveId": "pk_body_slam",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_heavy_slam",
+        "source": "level"
+      },
+      {
+        "level": 36,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_high_horsepower",
         "source": "level"
       },
       {
         "level": 44,
-        "moveId": "pk_uproar",
+        "moveId": "pk_hammer_arm",
+        "source": "level"
+      },
+      {
+        "level": 48,
+        "moveId": "pk_belly_drum",
+        "source": "level"
+      },
+      {
+        "level": 52,
+        "moveId": "pk_belch",
+        "source": "level"
+      },
+      {
+        "level": 56,
+        "moveId": "pk_giga_impact",
         "source": "level"
       }
     ],
@@ -15229,50 +20013,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_ice_ball",
-      "pk_struggle",
-      "pk_icy_wind"
+      "pk_gust",
+      "pk_mist",
+      "pk_powder_snow"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_gust",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_ice_ball",
+        "moveId": "pk_mist",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_powder_snow",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_icy_wind",
+        "level": 10,
+        "moveId": "pk_reflect",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 15,
+        "moveId": "pk_ice_shard",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_aurora_beam",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_ancient_power",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 30,
+        "moveId": "pk_tailwind",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_freeze_dry",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_ice_beam",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_snowscape",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_hurricane",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_haze",
+        "source": "level"
+      },
+      {
+        "level": 65,
         "moveId": "pk_blizzard",
+        "source": "level"
+      },
+      {
+        "level": 70,
+        "moveId": "pk_sheer_cold",
         "source": "level"
       }
     ],
@@ -15325,50 +20148,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_thunder_shock",
-      "pk_struggle",
-      "pk_shock_wave"
+      "pk_peck",
+      "pk_thunder_wave",
+      "pk_thunder_shock"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_peck",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_thunder_wave",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_thunder_shock",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 10,
+        "moveId": "pk_light_screen",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_shock_wave",
+        "level": 15,
+        "moveId": "pk_pluck",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_thunderbolt",
+        "level": 25,
+        "moveId": "pk_ancient_power",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 30,
+        "moveId": "pk_charge",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_volt_tackle",
+        "level": 35,
+        "moveId": "pk_drill_peck",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_discharge",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_thunder",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_detect",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_magnetic_flux",
+        "source": "level"
+      },
+      {
+        "level": 70,
+        "moveId": "pk_zap_cannon",
         "source": "level"
       }
     ],
@@ -15423,50 +20285,89 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
-      "pk_fire_spin",
-      "pk_struggle",
-      "pk_hidden_power_fire"
+      "pk_gust",
+      "pk_leer",
+      "pk_ember"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_gust",
         "source": "level"
       },
       {
         "level": 1,
-        "moveId": "pk_fire_spin",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 5,
+        "moveId": "pk_ember",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_hidden_power_fire",
+        "level": 10,
+        "moveId": "pk_safeguard",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 15,
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_flamethrower",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_ancient_power",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_fire_blast",
+        "level": 30,
+        "moveId": "pk_incinerate",
+        "source": "level"
+      },
+      {
+        "level": 35,
+        "moveId": "pk_air_slash",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_heat_wave",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_sunny_day",
+        "source": "level"
+      },
+      {
+        "level": 55,
+        "moveId": "pk_hurricane",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_endure",
+        "source": "level"
+      },
+      {
+        "level": 65,
+        "moveId": "pk_overheat",
+        "source": "level"
+      },
+      {
+        "level": 70,
+        "moveId": "pk_sky_attack",
         "source": "level"
       }
     ],
@@ -15521,50 +20422,79 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "sarkany_saci",
     "evolveLevel": 30,
     "moves": [
-      "pk_tackle",
-      "pk_twister",
-      "pk_struggle",
-      "pk_dragon_breath"
+      "pk_leer",
+      "pk_wrap",
+      "pk_twister"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
         "source": "level"
       },
       {
         "level": 1,
+        "moveId": "pk_wrap",
+        "source": "level"
+      },
+      {
+        "level": 5,
         "moveId": "pk_twister",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 10,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_dragon_breath",
+        "level": 15,
+        "moveId": "pk_dragon_tail",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_dragon",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dragon_claw",
+        "level": 25,
+        "moveId": "pk_slam",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 31,
+        "moveId": "pk_aqua_tail",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 35,
+        "moveId": "pk_dragon_rush",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 45,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 55,
         "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_hyper_beam",
         "source": "level"
       }
     ],
@@ -15617,15 +20547,20 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolvesTo": "csodaszarvas",
     "evolveLevel": 55,
     "moves": [
-      "pk_tackle",
+      "pk_leer",
+      "pk_thunder_wave",
       "pk_twister",
-      "pk_struggle",
-      "pk_dragon_breath"
+      "pk_wrap"
     ],
     "levelUpLearnset": [
       {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
@@ -15634,33 +20569,58 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_dragon_breath",
+        "level": 15,
+        "moveId": "pk_dragon_tail",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_hidden_power_dragon",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dragon_claw",
+        "level": 25,
+        "moveId": "pk_slam",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 33,
+        "moveId": "pk_aqua_tail",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 39,
+        "moveId": "pk_dragon_rush",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 53,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 67,
         "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 74,
+        "moveId": "pk_hyper_beam",
         "source": "level"
       }
     ],
@@ -15709,15 +20669,45 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     "evolutionStage": 3,
     "evolvesFrom": "sarkany_saci",
     "moves": [
-      "pk_tackle",
+      "pk_thunder_wave",
       "pk_twister",
-      "pk_struggle",
-      "pk_dragon_breath"
+      "pk_wing_attack",
+      "pk_wrap"
     ],
     "levelUpLearnset": [
       {
+        "level": 0,
+        "moveId": "pk_hurricane",
+        "source": "evolution"
+      },
+      {
         "level": 1,
-        "moveId": "pk_tackle",
+        "moveId": "pk_extreme_speed",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_fire_punch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_leer",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_roost",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_thunder_punch",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_thunder_wave",
         "source": "level"
       },
       {
@@ -15726,33 +20716,63 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_wing_attack",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_dragon_breath",
+        "level": 1,
+        "moveId": "pk_wrap",
         "source": "level"
       },
       {
-        "level": 18,
-        "moveId": "pk_air_cutter",
+        "level": 15,
+        "moveId": "pk_dragon_tail",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_dragon_claw",
+        "level": 20,
+        "moveId": "pk_agility",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_bounce",
+        "level": 25,
+        "moveId": "pk_slam",
         "source": "level"
       },
       {
-        "level": 44,
+        "level": 33,
+        "moveId": "pk_aqua_tail",
+        "source": "level"
+      },
+      {
+        "level": 39,
+        "moveId": "pk_dragon_rush",
+        "source": "level"
+      },
+      {
+        "level": 41,
         "moveId": "pk_outrage",
+        "source": "level"
+      },
+      {
+        "level": 46,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 53,
+        "moveId": "pk_rain_dance",
+        "source": "level"
+      },
+      {
+        "level": 62,
+        "moveId": "pk_dragon_dance",
+        "source": "level"
+      },
+      {
+        "level": 80,
+        "moveId": "pk_hyper_beam",
         "source": "level"
       }
     ],
@@ -15803,50 +20823,90 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
     ],
     "evolutionStage": 1,
     "moves": [
-      "pk_tackle",
       "pk_confusion",
-      "pk_struggle",
-      "pk_psybeam"
+      "pk_disable",
+      "pk_life_dew",
+      "pk_swift"
     ],
     "levelUpLearnset": [
-      {
-        "level": 1,
-        "moveId": "pk_tackle",
-        "source": "level"
-      },
       {
         "level": 1,
         "moveId": "pk_confusion",
         "source": "level"
       },
       {
-        "level": 7,
-        "moveId": "pk_struggle",
+        "level": 1,
+        "moveId": "pk_disable",
         "source": "level"
       },
       {
-        "level": 12,
-        "moveId": "pk_psybeam",
+        "level": 1,
+        "moveId": "pk_life_dew",
         "source": "level"
       },
       {
-        "level": 18,
+        "level": 1,
+        "moveId": "pk_swift",
+        "source": "level"
+      },
+      {
+        "level": 8,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 16,
+        "moveId": "pk_psycho_cut",
+        "source": "level"
+      },
+      {
+        "level": 24,
+        "moveId": "pk_safeguard",
+        "source": "level"
+      },
+      {
+        "level": 32,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_aura_sphere",
+        "source": "level"
+      },
+      {
+        "level": 48,
         "moveId": "pk_psychic",
         "source": "level"
       },
       {
-        "level": 26,
-        "moveId": "pk_luster_purge",
+        "level": 56,
+        "moveId": "pk_guard_swap",
         "source": "level"
       },
       {
-        "level": 34,
-        "moveId": "pk_hyper_fang",
+        "level": 56,
+        "moveId": "pk_power_swap",
         "source": "level"
       },
       {
-        "level": 44,
-        "moveId": "pk_dream_eater",
+        "level": 64,
+        "moveId": "pk_mist",
+        "source": "level"
+      },
+      {
+        "level": 72,
+        "moveId": "pk_psystrike",
+        "source": "level"
+      },
+      {
+        "level": 80,
+        "moveId": "pk_recover",
+        "source": "level"
+      },
+      {
+        "level": 88,
+        "moveId": "pk_future_sight",
         "source": "level"
       }
     ],
@@ -15868,6 +20928,174 @@ export const KANTO_SPECIES_DATA: Record<string, KantoSpeciesOverride> = {
       "pk_iron_head",
       "pk_power_up_punch",
       "pk_moonblast",
+      "pk_stone_edge"
+    ]
+  },
+  "foldalatti_mici": {
+    "pokemonId": 151,
+    "dexNumber": 151,
+    "type": "Büro",
+    "baseHp": 100,
+    "baseAtk": 100,
+    "baseDef": 100,
+    "baseSpAtk": 100,
+    "baseSpDef": 100,
+    "baseSpd": 100,
+    "baseExperience": 300,
+    "catchRate": 45,
+    "isLegendary": true,
+    "evYield": {
+      "hp": 3
+    },
+    "abilities": [
+      {
+        "id": "synchronize",
+        "isHidden": false
+      }
+    ],
+    "evolutionStage": 1,
+    "moves": [
+      "pk_pound",
+      "pk_reflect_type"
+    ],
+    "levelUpLearnset": [
+      {
+        "level": 1,
+        "moveId": "pk_pound",
+        "source": "level"
+      },
+      {
+        "level": 1,
+        "moveId": "pk_reflect_type",
+        "source": "level"
+      },
+      {
+        "level": 10,
+        "moveId": "pk_amnesia",
+        "source": "level"
+      },
+      {
+        "level": 20,
+        "moveId": "pk_baton_pass",
+        "source": "level"
+      },
+      {
+        "level": 30,
+        "moveId": "pk_ancient_power",
+        "source": "level"
+      },
+      {
+        "level": 40,
+        "moveId": "pk_life_dew",
+        "source": "level"
+      },
+      {
+        "level": 50,
+        "moveId": "pk_nasty_plot",
+        "source": "level"
+      },
+      {
+        "level": 60,
+        "moveId": "pk_metronome",
+        "source": "level"
+      },
+      {
+        "level": 70,
+        "moveId": "pk_imprison",
+        "source": "level"
+      },
+      {
+        "level": 80,
+        "moveId": "pk_transform",
+        "source": "level"
+      },
+      {
+        "level": 90,
+        "moveId": "pk_aura_sphere",
+        "source": "level"
+      },
+      {
+        "level": 100,
+        "moveId": "pk_psychic",
+        "source": "level"
+      }
+    ],
+    "tmMoves": [
+      "pk_mega_punch",
+      "pk_razor_wind",
+      "pk_swords_dance",
+      "pk_whirlwind",
+      "pk_mega_kick",
+      "pk_toxic",
+      "pk_horn_drill",
+      "pk_body_slam",
+      "pk_take_down",
+      "pk_double_edge",
+      "pk_bubble_beam",
+      "pk_water_gun",
+      "pk_ice_beam",
+      "pk_blizzard",
+      "pk_hyper_beam",
+      "pk_pay_day",
+      "pk_submission",
+      "pk_counter",
+      "pk_seismic_toss",
+      "pk_rage",
+      "pk_mega_drain",
+      "pk_solar_beam",
+      "pk_dragon_rage",
+      "pk_thunderbolt",
+      "pk_thunder",
+      "pk_earthquake",
+      "pk_fissure",
+      "pk_dig",
+      "pk_psychic",
+      "pk_teleport",
+      "pk_mimic",
+      "pk_double_team",
+      "pk_reflect",
+      "pk_bide",
+      "pk_metronome",
+      "pk_self_destruct",
+      "pk_egg_bomb",
+      "pk_fire_blast",
+      "pk_swift",
+      "pk_skull_bash",
+      "pk_soft_boiled",
+      "pk_dream_eater",
+      "pk_sky_attack",
+      "pk_rest",
+      "pk_thunder_wave",
+      "pk_psywave",
+      "pk_explosion",
+      "pk_rock_slide",
+      "pk_tri_attack",
+      "pk_substitute",
+      "pk_cut",
+      "pk_fly",
+      "pk_surf",
+      "pk_strength",
+      "pk_flash",
+      "pk_flamethrower",
+      "pk_shadow_ball",
+      "pk_sludge_bomb",
+      "pk_protect",
+      "pk_giga_drain",
+      "pk_iron_head",
+      "pk_dark_pulse",
+      "pk_dazzling_gleam",
+      "pk_draining_kiss",
+      "pk_aqua_jet",
+      "pk_power_up_punch",
+      "pk_x_scissor",
+      "pk_hurricane",
+      "pk_flare_blitz",
+      "pk_hydro_pump",
+      "pk_moonblast",
+      "pk_wood_hammer",
+      "pk_knock_off",
+      "pk_flash_cannon",
+      "pk_brick_break",
       "pk_stone_edge"
     ]
   }

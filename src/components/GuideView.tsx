@@ -51,10 +51,10 @@ export const GuideView: React.FC<GuideViewProps> = ({ onResetGame }) => {
 
         <section className="bg-[#18202c] border-2 border-slate-700 p-5 space-y-2.5">
           <h3 className="font-pixel text-base text-amber-300">
-            02. Legendás Kriptidek &amp; 150 Kanto-Csövimon
+            02. Legendás Kriptidek &amp; 151 Kanto-Csövimon
           </h3>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Mind a <strong>150 Csövimon</strong> 1:1 arányban a Kanto #001–#150 fajokra, típusokra és evolúciós láncokra épül. A négy ősi szentélyen a következő erős lények várnak:
+            Mind a <strong>151 Csövimon</strong> 1:1 arányban a Kanto #001–#151 fajokra, típusokra és evolúciós láncokra épül. A négy ősi szentélyen a következő erős lények várnak:
           </p>
           <ul className="text-xs text-slate-300 space-y-1.5 pt-1">
             <li>

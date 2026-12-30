@@ -839,5 +839,39 @@ export const UNIQUE_SPRITES_A: Record<string, UniqueSpriteDrawer> = {
     px(ctx, 11, 9 + bob, 4, 2, '#22d3ee');
     px(ctx, 17, 9 + bob, 4, 2, '#22d3ee');
     if (Math.sin(t * 8) > 0) drawSparkle(ctx, 27, 4 + bob, 2, '#22d3ee');
+  },
+
+  foldalatti_mici: (ctx, rig, t) => {
+    const hover = Math.round(Math.sin(t * 3.4) * 1.6);
+    const tailWag = Math.round(Math.sin(t * 4.2) * 1.2);
+    // Soft luminous M1 yellow-gold & psychic pink aura
+    drawAura(ctx, 16, 15 + hover, 15, 'rgba(244,114,182,0.48)');
+    drawShadow(ctx, 9, 28, 14);
+    // Long graceful curling pink tail curving behind and up
+    px(ctx, 20, 18 + hover, 4, 2, '#db2777');
+    px(ctx, 23, 14 + hover + tailWag, 3, 5, '#f472b6');
+    px(ctx, 25, 9 + hover + tailWag, 3, 6, '#f9a8d4');
+    outlineRect(ctx, 23, 5 + hover + tailWag, 5, 4, '#fbcfe8', rig.out, '#ffffff', '#db2777');
+    // Small floating torso + tucked legs
+    outlineRect(ctx, 11, 14 + hover, 10, 9, '#f472b6', rig.out, '#fbcfe8', '#be185d');
+    outlineRect(ctx, 9, 20 + hover, 5, 5, '#ec4899', rig.out, '#f9a8d4');
+    outlineRect(ctx, 17, 21 + hover, 4, 5, '#ec4899', rig.out, '#f9a8d4');
+    // Tiny arms reaching playfully forward
+    px(ctx, 8, 16 + hover, 3, 2, '#f9a8d4');
+    px(ctx, 19, 15 + hover, 3, 2, '#f9a8d4');
+    // Rounded expressive head + pointed ears
+    outlineRect(ctx, 10, 5 + hover, 11, 10, '#f9a8d4', rig.out, '#ffffff', '#be185d');
+    px(ctx, 9, 3 + hover, 3, 3, '#f472b6');
+    px(ctx, 18, 3 + hover, 3, 3, '#f472b6');
+    px(ctx, 10, 4 + hover, 1, 2, '#fce7f3');
+    px(ctx, 19, 4 + hover, 1, 2, '#fce7f3');
+    // Bright curious cyan psychic eyes
+    px(ctx, 12, 9 + hover, 2, 3, '#0284c7');
+    px(ctx, 12, 9 + hover, 1, 1, '#e0f2fe');
+    px(ctx, 17, 9 + hover, 2, 3, '#0284c7');
+    px(ctx, 17, 9 + hover, 1, 1, '#e0f2fe');
+    // Twinkling mythic sparkles
+    if (Math.sin(t * 7) > -0.1) drawSparkle(ctx, 6, 8 + hover, 2, '#fef08a');
+    if (Math.cos(t * 6) > 0.1) drawSparkle(ctx, 26, 17 + hover, 2, '#67e8f9');
   }
 };

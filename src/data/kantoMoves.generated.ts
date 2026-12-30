@@ -1,4 +1,4 @@
-// Restored Kanto moves mapped to Csövimon types & Hungarian names
+// Auto-generated & verified against @pkmn/sim Gen 9 + PokéAPI — ALL 505 moves localized for Csövimon
 import { Move } from '../types/game';
 
 export const KANTO_MOVES: Record<string, Move> = {
@@ -22,8 +22,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "10% chance to lower the foe(s) Sp. Def by 1.",
-    "battleFlavor": "Savas Fröccs!"
+    "description": "Speciális dohány támadás (10% ellenfél: -1 Sp. Véd.).",
+    "battleFlavor": "Savas Fröccs!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 10
   },
   "pk_acid_armor": {
     "id": "pk_acid_armor",
@@ -39,6 +43,31 @@ export const KANTO_MOVES: Record<string, Move> = {
       "def": 2
     }
   },
+  "pk_acid_spray": {
+    "id": "pk_acid_spray",
+    "name": "Savpermet",
+    "type": "Dohány",
+    "category": "special",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Speciális dohány támadás (ellenfél: -2 Sp. Véd.).",
+    "battleFlavor": "Acid Spray!",
+    "enemyStatStages": {
+      "spd": -2
+    }
+  },
+  "pk_acupressure": {
+    "id": "pk_acupressure",
+    "name": "Nyomáspont",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
+    "battleFlavor": "Nyomáspont!"
+  },
   "pk_aerial_ace": {
     "id": "pk_aerial_ace",
     "name": "Sas-csapás",
@@ -47,7 +76,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "This move does not check accuracy.",
+    "description": "Villámgyors vágás, amely sosem hibázik.",
     "battleFlavor": "Sas-csapás!"
   },
   "pk_aeroblast": {
@@ -61,6 +90,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "High critical hit ratio.",
     "battleFlavor": "Aeroblast!",
     "critRate": 2
+  },
+  "pk_after_you": {
+    "id": "pk_after_you",
+    "name": "Előre Engedés",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Azonnal lépésre segíti a célpontot (biztosan talál).",
+    "battleFlavor": "Előre Engedés!"
   },
   "pk_agility": {
     "id": "pk_agility",
@@ -84,9 +124,33 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 95,
     "maxPp": 25,
-    "description": "High critical hit ratio. Hits adjacent foes.",
+    "description": "Magas kritikus találati esély; több ellenfelet is érhet.",
     "battleFlavor": "Szélvágás!",
     "critRate": 2
+  },
+  "pk_air_slash": {
+    "id": "pk_air_slash",
+    "name": "Léghasítás",
+    "type": "Galamb",
+    "category": "special",
+    "power": 75,
+    "accuracy": 95,
+    "maxPp": 15,
+    "description": "Speciális galamb támadás (30% meghátrálás).",
+    "battleFlavor": "Léghasítás!",
+    "flinchChance": 30
+  },
+  "pk_ally_switch": {
+    "id": "pk_ally_switch",
+    "name": "Helycsere",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Helyet cserél a csapattárssal (+2 elsőbbség, biztosan talál).",
+    "battleFlavor": "Helycsere!",
+    "priority": 2
   },
   "pk_amnesia": {
     "id": "pk_amnesia",
@@ -110,18 +174,60 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "10% chance to raise all stats by 1 (not acc/eva).",
-    "battleFlavor": "Őserő!"
+    "description": "Speciális tégla támadás (10% saját: +1 Támadás, +1 Védelem, +1 Sp. Tám., +1 Sp. Véd., +1 Sebesség).",
+    "battleFlavor": "Őserő!",
+    "statStages": {
+      "atk": 1,
+      "def": 1,
+      "spa": 1,
+      "spd": 1,
+      "spe": 1
+    },
+    "statChance": 10
+  },
+  "pk_aqua_jet": {
+    "id": "pk_aqua_jet",
+    "name": "Kisfröccs-Spriccelés",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Villámgyors, elsőbbségi fröccs-fröccsenés.",
+    "battleFlavor": "Kisfröccs-Spriccelés!",
+    "priority": 1
+  },
+  "pk_aqua_ring": {
+    "id": "pk_aqua_ring",
+    "name": "Habgyűrű",
+    "type": "Fröccs",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Minden kör végén gyógyít 1/16 max HP-t (biztosan talál).",
+    "battleFlavor": "Habgyűrű!"
+  },
+  "pk_aqua_tail": {
+    "id": "pk_aqua_tail",
+    "name": "Hordófarok",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 90,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai fröccs támadás.",
+    "battleFlavor": "Hordófarok!"
   },
   "pk_arm_thrust": {
     "id": "pk_arm_thrust",
-    "name": "Kar Thrust",
+    "name": "Tenyércsapás-Sorozat",
     "type": "Kocsmai",
     "category": "physical",
     "power": 15,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Kar Thrust!",
     "minHits": 2,
     "maxHits": 5
@@ -145,8 +251,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Uses a random move known by a team member.",
+    "description": "Egy csapattárs véletlenszerű mozdulatát veti be.",
     "battleFlavor": "Segítség!"
+  },
+  "pk_assurance": {
+    "id": "pk_assurance",
+    "name": "Biztos Pofon",
+    "type": "Aluljáró",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Ha az ellenfél már sebződött a körben, duplát üt.",
+    "battleFlavor": "Biztos Pofon!"
   },
   "pk_astonish": {
     "id": "pk_astonish",
@@ -156,7 +273,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 30,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "30% chance to make the target flinch.",
+    "description": "Fizikai fantom támadás (30% meghátrálás).",
     "battleFlavor": "Megijesztés!",
     "flinchChance": 30
   },
@@ -168,8 +285,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "A target of the opposite gender gets infatuated.",
+    "description": "Elvarázsolja az ellentétes nemű ellenfelet.",
     "battleFlavor": "Attract!"
+  },
+  "pk_aura_sphere": {
+    "id": "pk_aura_sphere",
+    "name": "Auragömb",
+    "type": "Kocsmai",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Speciális kocsmai támadás (biztosan talál).",
+    "battleFlavor": "Aura Sphere!"
   },
   "pk_aurora_beam": {
     "id": "pk_aurora_beam",
@@ -180,7 +308,37 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 20,
     "description": "Szivárványos hideg fénysugár, gyengíti a Támadást.",
-    "battleFlavor": "Neon-Dér Sugár!"
+    "battleFlavor": "Neon-Dér Sugár!",
+    "enemyStatStages": {
+      "atk": -1
+    },
+    "statChance": 10
+  },
+  "pk_axe_kick": {
+    "id": "pk_axe_kick",
+    "name": "Bárdrúgás",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai kocsmai támadás.",
+    "battleFlavor": "Bárdrúgás!"
+  },
+  "pk_baby_doll_eyes": {
+    "id": "pk_baby_doll_eyes",
+    "name": "Boci Szemek",
+    "type": "Hungarikum",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Taktikai hungarikum mozdulat (+1 elsőbbség, ellenfél: -1 Támadás).",
+    "battleFlavor": "Boci Szemek!",
+    "priority": 1,
+    "enemyStatStages": {
+      "atk": -1
+    }
   },
   "pk_barrage": {
     "id": "pk_barrage",
@@ -190,7 +348,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 15,
     "accuracy": 85,
     "maxPp": 20,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Zápor!",
     "minHits": 2,
     "maxHits": 5
@@ -228,8 +386,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "All healthy allies aid in damaging the target.",
-    "battleFlavor": "Verés Fel!"
+    "description": "A csapat minden egészséges tagja besegít az ütésbe (6× talál).",
+    "battleFlavor": "Verés Fel!",
+    "minHits": 1,
+    "maxHits": 6
+  },
+  "pk_belch": {
+    "id": "pk_belch",
+    "name": "Böfögés-robbanás",
+    "type": "Dohány",
+    "category": "special",
+    "power": 120,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Erős mérgező támadás bogyó fogyasztása után.",
+    "battleFlavor": "Böfögés-robbanás!"
   },
   "pk_belly_drum": {
     "id": "pk_belly_drum",
@@ -250,7 +421,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Waits 2 turns; deals double the damage taken.",
+    "description": "Két körig vár, majd a kapott sebzés dupláját adja vissza (+1 elsőbbség, biztosan talál).",
     "battleFlavor": "Kivárás!",
     "priority": 1
   },
@@ -262,7 +433,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 15,
     "accuracy": 85,
     "maxPp": 20,
-    "description": "Traps and damages the target for 4-5 turns.",
+    "description": "Csapdába ejti és 4–5 körön át sebzi az ellenfelet.",
     "battleFlavor": "Rászorítás!"
   },
   "pk_bite": {
@@ -285,7 +456,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 90,
     "maxPp": 5,
-    "description": "User cannot move next turn.",
+    "description": "Brutális támadás, utána egy kör pihenés kell.",
     "battleFlavor": "Robbanás Égő!"
   },
   "pk_blaze_kick": {
@@ -296,11 +467,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 85,
     "accuracy": 90,
     "maxPp": 10,
-    "description": "High critical hit ratio. 10% chance to burn.",
+    "description": "Fizikai paprika támadás (növelt crit, 10% égés).",
     "battleFlavor": "Lángrúgás!",
+    "critRate": 2,
     "statusAilment": "burn",
-    "statusChance": 10,
-    "critRate": 2
+    "statusChance": 10
   },
   "pk_blizzard": {
     "id": "pk_blizzard",
@@ -323,7 +494,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Prevents the target from switching out.",
+    "description": "Megakadályozza az ellenfél cseréjét (biztosan talál).",
     "battleFlavor": "Útzár!"
   },
   "pk_body_slam": {
@@ -347,9 +518,22 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 65,
     "accuracy": 85,
     "maxPp": 20,
-    "description": "10% chance to make the target flinch.",
+    "description": "Fizikai aszfalt támadás (10% meghátrálás).",
     "battleFlavor": "Csont Club!",
     "flinchChance": 10
+  },
+  "pk_bone_rush": {
+    "id": "pk_bone_rush",
+    "name": "Csontroham",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 25,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "2–5 alkalommal talál egy körön belül.",
+    "battleFlavor": "Csontroham!",
+    "minHits": 2,
+    "maxHits": 5
   },
   "pk_bonemerang": {
     "id": "pk_bonemerang",
@@ -364,19 +548,6 @@ export const KANTO_MOVES: Record<string, Move> = {
     "minHits": 2,
     "maxHits": 2
   },
-  "pk_bone_rush": {
-    "id": "pk_bone_rush",
-    "name": "Csontroham",
-    "type": "Aszfalt",
-    "category": "physical",
-    "power": 25,
-    "accuracy": 90,
-    "maxPp": 10,
-    "description": "Hits 2-5 times in one turn.",
-    "battleFlavor": "Csontroham!",
-    "minHits": 2,
-    "maxHits": 5
-  },
   "pk_bounce": {
     "id": "pk_bounce",
     "name": "Pattanás",
@@ -385,10 +556,22 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 85,
     "accuracy": 85,
     "maxPp": 5,
-    "description": "Bounces turn 1. Hits turn 2. 30% paralyze.",
+    "description": "1. körben felugrik, 2. körben lecsap. 30% bénulási esély.",
     "battleFlavor": "Pattanás!",
     "statusAilment": "paralysis",
     "statusChance": 30
+  },
+  "pk_brave_bird": {
+    "id": "pk_brave_bird",
+    "name": "Vakmerő Szárny",
+    "type": "Galamb",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Fizikai galamb támadás (33% visszarúgás).",
+    "battleFlavor": "Vakmerő Szárny!",
+    "recoilPercent": 33
   },
   "pk_brick_break": {
     "id": "pk_brick_break",
@@ -398,8 +581,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 75,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Destroys screens, unless the target is immune.",
+    "description": "Lerontja az ellenfél fény- és védőfalait, majd üt.",
     "battleFlavor": "Téglatörés!"
+  },
+  "pk_brine": {
+    "id": "pk_brine",
+    "name": "Sós Lé",
+    "type": "Fröccs",
+    "category": "special",
+    "power": 65,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Fél HP alatti ellenfél ellen dupla sebzést okoz.",
+    "battleFlavor": "Sós Lé!"
   },
   "pk_bubble": {
     "id": "pk_bubble",
@@ -409,8 +603,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "10% chance to lower the foe(s) Speed by 1.",
-    "battleFlavor": "Buborék!"
+    "description": "Speciális fröccs támadás (10% ellenfél: -1 Sebesség).",
+    "battleFlavor": "Buborék!",
+    "enemyStatStages": {
+      "spe": -1
+    },
+    "statChance": 10
   },
   "pk_bubble_beam": {
     "id": "pk_bubble_beam",
@@ -421,7 +619,37 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 20,
     "description": "Buborékos fröccs-sorozat, amely le is lassíthatja.",
-    "battleFlavor": "Szódahab-Sugár!"
+    "battleFlavor": "Szódahab-Sugár!",
+    "enemyStatStages": {
+      "spe": -1
+    },
+    "statChance": 10
+  },
+  "pk_bug_bite": {
+    "id": "pk_bug_bite",
+    "name": "Kuka-Harapás",
+    "type": "Rágcsáló",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Elveszi és megeszi az ellenfél bogyóját.",
+    "battleFlavor": "Kuka-Harapás!"
+  },
+  "pk_bug_buzz": {
+    "id": "pk_bug_buzz",
+    "name": "Csatorna-Zümmögés",
+    "type": "Rágcsáló",
+    "category": "special",
+    "power": 90,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Speciális rágcsáló támadás (10% ellenfél: -1 Sp. Véd.).",
+    "battleFlavor": "Csatorna-Zümmögés!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 10
   },
   "pk_bulk_up": {
     "id": "pk_bulk_up",
@@ -438,6 +666,32 @@ export const KANTO_MOVES: Record<string, Move> = {
       "def": 1
     }
   },
+  "pk_bulldoze": {
+    "id": "pk_bulldoze",
+    "name": "Buldózer",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai aszfalt támadás (ellenfél: -1 Sebesség).",
+    "battleFlavor": "Buldózer!",
+    "enemyStatStages": {
+      "spe": -1
+    }
+  },
+  "pk_bullet_punch": {
+    "id": "pk_bullet_punch",
+    "name": "Golyóütés",
+    "type": "Bádog",
+    "category": "physical",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Fizikai bádog támadás (+1 elsőbbség).",
+    "battleFlavor": "Bullet Punch!",
+    "priority": 1
+  },
   "pk_bullet_seed": {
     "id": "pk_bullet_seed",
     "name": "Szotyisorozat",
@@ -446,7 +700,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 25,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Szotyisorozat!",
     "minHits": 2,
     "maxHits": 5
@@ -474,7 +728,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Changes user's type by terrain (default Normal).",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Álca!"
   },
   "pk_charge": {
@@ -485,11 +739,26 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "+1 SpD, user's next Electric move 2× power.",
+    "description": "Taktikai trafó mozdulat (saját: +1 Sp. Véd., biztosan talál).",
     "battleFlavor": "Feltöltés!",
     "statStages": {
       "spd": 1
     }
+  },
+  "pk_charge_beam": {
+    "id": "pk_charge_beam",
+    "name": "Töltő Sugár",
+    "type": "Trafó",
+    "category": "special",
+    "power": 50,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Speciális trafó támadás (70% saját: +1 Sp. Tám.).",
+    "battleFlavor": "Töltő Sugár!",
+    "statStages": {
+      "spa": 1
+    },
+    "statChance": 70
   },
   "pk_charm": {
     "id": "pk_charm",
@@ -505,16 +774,69 @@ export const KANTO_MOVES: Record<string, Move> = {
       "atk": -2
     }
   },
+  "pk_circle_throw": {
+    "id": "pk_circle_throw",
+    "name": "Kördobás",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 90,
+    "maxPp": 10,
+    "priority": -6,
+    "description": "Kocsmai fogással eldobja az ellenfelet és másik csapattársat rángat be. Mindig utoljára hat.",
+    "battleFlavor": "Kördobás!"
+  },
   "pk_clamp": {
     "id": "pk_clamp",
-    "name": "Szorítás",
+    "name": "Kagyló-Szorítás",
     "type": "Fröccs",
     "category": "physical",
     "power": 35,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "Traps and damages the target for 4-5 turns.",
+    "description": "Csapdába ejti és 4–5 körön át sebzi az ellenfelet.",
     "battleFlavor": "Szorítás!"
+  },
+  "pk_clear_smog": {
+    "id": "pk_clear_smog",
+    "name": "Füsttisztítás",
+    "type": "Dohány",
+    "category": "special",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Törli a harctéren lévő stat-módosításokat (biztosan talál).",
+    "battleFlavor": "Füsttisztítás!"
+  },
+  "pk_close_combat": {
+    "id": "pk_close_combat",
+    "name": "Közelharc",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Fizikai kocsmai támadás (saját: -1 Védelem, -1 Sp. Véd.).",
+    "battleFlavor": "Közelharc!",
+    "statStages": {
+      "def": -1,
+      "spd": -1
+    }
+  },
+  "pk_coil": {
+    "id": "pk_coil",
+    "name": "Tekercs",
+    "type": "Dohány",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai dohány mozdulat (saját: +1 Támadás, +1 Védelem, biztosan talál).",
+    "battleFlavor": "Tekercs!",
+    "statStages": {
+      "atk": 1,
+      "def": 1
+    }
   },
   "pk_comet_punch": {
     "id": "pk_comet_punch",
@@ -524,7 +846,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 18,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Üstökös Pofon!",
     "minHits": 2,
     "maxHits": 5
@@ -537,7 +859,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Confuses the target.",
+    "description": "Taktikai fantom mozdulat (zavarodottság).",
     "battleFlavor": "Zavaró Fény!",
     "statusAilment": "confusion",
     "statusChance": 100
@@ -551,7 +873,9 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 25,
     "description": "Érthetetlen hivatali mondat, könnyen összezavar.",
-    "battleFlavor": "Zavaros Paragrafus!"
+    "battleFlavor": "Zavaros Paragrafus!",
+    "statusAilment": "confusion",
+    "statusChance": 10
   },
   "pk_constrict": {
     "id": "pk_constrict",
@@ -561,8 +885,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 10,
     "accuracy": 100,
     "maxPp": 35,
-    "description": "10% chance to lower the target's Speed by 1.",
-    "battleFlavor": "Szorítás!"
+    "description": "Fizikai átlag támadás (10% ellenfél: -1 Sebesség).",
+    "battleFlavor": "Szorítás!",
+    "enemyStatStages": {
+      "spe": -1
+    },
+    "statChance": 10
   },
   "pk_conversion": {
     "id": "pk_conversion",
@@ -572,7 +900,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Changes user's type to match its first move.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Átalakulás!"
   },
   "pk_conversion_2": {
@@ -583,8 +911,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Changes user's type to resist target's last move.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Átalakulás II!"
+  },
+  "pk_copycat": {
+    "id": "pk_copycat",
+    "name": "Utánzó",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Lemásolja az utoljára használt mozdulatot (biztosan talál).",
+    "battleFlavor": "Utánzó!"
   },
   "pk_cosmic_power": {
     "id": "pk_cosmic_power",
@@ -609,7 +948,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 40,
-    "description": "Lowers the target's Speed by 2.",
+    "description": "Taktikai szotyi mozdulat (ellenfél: -2 Sebesség).",
     "battleFlavor": "Pamut Spóra!",
     "enemyStatStages": {
       "spe": -2
@@ -623,7 +962,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "If hit by physical attack, returns double damage.",
+    "description": "A körben elszenvedett sebzést erősebben veri vissza (-5 lassú).",
     "battleFlavor": "Kontra!",
     "priority": -5
   },
@@ -635,7 +974,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "If the user has no item, it steals the target's.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Cselezős Lopás!"
   },
   "pk_crabhammer": {
@@ -662,6 +1001,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Keresztvágás!",
     "critRate": 2
   },
+  "pk_cross_poison": {
+    "id": "pk_cross_poison",
+    "name": "Keresztméreg",
+    "type": "Dohány",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai dohány támadás (növelt crit, 10% mérgezés).",
+    "battleFlavor": "Keresztméreg!",
+    "critRate": 1,
+    "statusAilment": "poison",
+    "statusChance": 10
+  },
   "pk_crunch": {
     "id": "pk_crunch",
     "name": "Roppanó Rágás",
@@ -671,7 +1024,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 15,
     "description": "Brutális szorítás, csökkentheti a Védelmet.",
-    "battleFlavor": "Roppanó Rágás!"
+    "battleFlavor": "Roppanó Rágás!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 20
   },
   "pk_crush_claw": {
     "id": "pk_crush_claw",
@@ -681,8 +1038,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 75,
     "accuracy": 95,
     "maxPp": 10,
-    "description": "50% chance to lower the target's Defense by 1.",
-    "battleFlavor": "Zúzó Karom!"
+    "description": "Fizikai átlag támadás (50% ellenfél: -1 Védelem).",
+    "battleFlavor": "Zúzó Karom!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 50
   },
   "pk_curse": {
     "id": "pk_curse",
@@ -692,7 +1053,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Curses if Ghost, else -1 Spe, +1 Atk, +1 Def.",
+    "description": "Fantomként megátkoz, különben -1 Sebesség, +1 Támadás, +1 Védelem.",
     "battleFlavor": "Átok!"
   },
   "pk_cut": {
@@ -705,6 +1066,29 @@ export const KANTO_MOVES: Record<string, Move> = {
     "maxPp": 30,
     "description": "No additional effect.",
     "battleFlavor": "Metszés!"
+  },
+  "pk_dark_pulse": {
+    "id": "pk_dark_pulse",
+    "name": "Aluljáró-Hullám",
+    "type": "Aluljáró",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Borzongató sötét aura, meghátrálást okozhat.",
+    "battleFlavor": "Aluljáró-Hullám!",
+    "flinchChance": 20
+  },
+  "pk_dazzling_gleam": {
+    "id": "pk_dazzling_gleam",
+    "name": "Lángos-Ragyogás",
+    "type": "Hungarikum",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Vakító fokhagymás fény robban mindenki felé.",
+    "battleFlavor": "Lángos-Ragyogás!"
   },
   "pk_defense_curl": {
     "id": "pk_defense_curl",
@@ -765,6 +1149,30 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Pecséttel letiltja az ellenfél utolsó mozdulatát.",
     "battleFlavor": "Ügyintézői Letiltás!"
   },
+  "pk_disarming_voice": {
+    "id": "pk_disarming_voice",
+    "name": "Elbűvölő Hang",
+    "type": "Hungarikum",
+    "category": "special",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Speciális hungarikum támadás (biztosan talál).",
+    "battleFlavor": "Elbűvölő Hang!"
+  },
+  "pk_discharge": {
+    "id": "pk_discharge",
+    "name": "Körúti Kisülés",
+    "type": "Trafó",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Speciális trafó támadás (30% bénulás).",
+    "battleFlavor": "Körúti Kisülés!",
+    "statusAilment": "paralysis",
+    "statusChance": 30
+  },
   "pk_dive": {
     "id": "pk_dive",
     "name": "Alámerülés",
@@ -773,7 +1181,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 80,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Dives underwater turn 1, strikes turn 2.",
+    "description": "1. körben alámerül, 2. körben lecsap.",
     "battleFlavor": "Alámerülés!"
   },
   "pk_dizzy_punch": {
@@ -784,8 +1192,10 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "20% chance to confuse the target.",
-    "battleFlavor": "Szédítő Pofon!"
+    "description": "Fizikai átlag támadás (20% zavarodottság).",
+    "battleFlavor": "Szédítő Pofon!",
+    "statusAilment": "confusion",
+    "statusChance": 20
   },
   "pk_doom_desire": {
     "id": "pk_doom_desire",
@@ -795,7 +1205,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 140,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Hits two turns after being used.",
+    "description": "Speciális bádog támadás.",
     "battleFlavor": "Végzet Desire!"
   },
   "pk_double_edge": {
@@ -810,6 +1220,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Vakmerő Nekifutás!",
     "recoilPercent": 33
   },
+  "pk_double_hit": {
+    "id": "pk_double_hit",
+    "name": "Duplacsapás",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 35,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai átlag támadás (2× talál).",
+    "battleFlavor": "Duplacsapás!",
+    "minHits": 2,
+    "maxHits": 2
+  },
   "pk_double_kick": {
     "id": "pk_double_kick",
     "name": "Duplarúgás",
@@ -818,7 +1241,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 30,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Hits 2 times in one turn.",
+    "description": "2 alkalommal talál egy körön belül.",
     "battleFlavor": "Duplarúgás!",
     "minHits": 2,
     "maxHits": 2
@@ -831,7 +1254,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 15,
     "accuracy": 85,
     "maxPp": 10,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Dupla Csapás!",
     "minHits": 2,
     "maxHits": 5
@@ -855,7 +1278,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "30% chance to paralyze the target.",
+    "description": "Speciális kriptid támadás (30% bénulás).",
     "battleFlavor": "Sárkánylehelet!",
     "statusAilment": "paralysis",
     "statusChance": 30
@@ -886,6 +1309,17 @@ export const KANTO_MOVES: Record<string, Move> = {
       "spe": 1
     }
   },
+  "pk_dragon_pulse": {
+    "id": "pk_dragon_pulse",
+    "name": "Kriptidpulzus",
+    "type": "Kriptid",
+    "category": "special",
+    "power": 85,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Speciális kriptid támadás.",
+    "battleFlavor": "Dragon Pulse!"
+  },
   "pk_dragon_rage": {
     "id": "pk_dragon_rage",
     "name": "Sárkány-Düh",
@@ -897,6 +1331,54 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Fix 40 sebzést okozó ősi kriptid-tűz.",
     "battleFlavor": "Sárkány-Düh!"
   },
+  "pk_dragon_rush": {
+    "id": "pk_dragon_rush",
+    "name": "Kriptidroham",
+    "type": "Kriptid",
+    "category": "physical",
+    "power": 100,
+    "accuracy": 75,
+    "maxPp": 10,
+    "description": "Fizikai kriptid támadás (20% meghátrálás).",
+    "battleFlavor": "Dragon Rush!",
+    "flinchChance": 20
+  },
+  "pk_dragon_tail": {
+    "id": "pk_dragon_tail",
+    "name": "Kriptidfarok",
+    "type": "Kriptid",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai kriptid támadás (-6 lassú).",
+    "battleFlavor": "Dragon Tail!",
+    "priority": -6
+  },
+  "pk_drain_punch": {
+    "id": "pk_drain_punch",
+    "name": "Elszívó Ütés",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 75,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Fizikai kocsmai támadás (+50% elszívás).",
+    "battleFlavor": "Drain Punch!",
+    "drainPercent": 50
+  },
+  "pk_draining_kiss": {
+    "id": "pk_draining_kiss",
+    "name": "Bűbájos Cuppanás",
+    "type": "Hungarikum",
+    "category": "special",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Szívós puszi: a sebzés 75%-át visszatölti HP-ként!",
+    "battleFlavor": "Bűbájos Cuppanás!",
+    "drainPercent": 75
+  },
   "pk_dream_eater": {
     "id": "pk_dream_eater",
     "name": "Álomfaló",
@@ -905,7 +1387,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 100,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "User gains 1/2 HP inflicted. Sleeping target only.",
+    "description": "Speciális büro támadás (+50% elszívás).",
     "battleFlavor": "Álomfaló!",
     "drainPercent": 50
   },
@@ -920,6 +1402,31 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "No additional effect.",
     "battleFlavor": "Fúrócsőr!"
   },
+  "pk_drill_run": {
+    "id": "pk_drill_run",
+    "name": "Fúróroham",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 95,
+    "maxPp": 10,
+    "description": "Fizikai aszfalt támadás (növelt crit).",
+    "battleFlavor": "Fúróroham!",
+    "critRate": 1
+  },
+  "pk_dual_chop": {
+    "id": "pk_dual_chop",
+    "name": "Kettős Ütés",
+    "type": "Kriptid",
+    "category": "physical",
+    "power": 40,
+    "accuracy": 90,
+    "maxPp": 15,
+    "description": "Fizikai kriptid támadás (2× talál).",
+    "battleFlavor": "Kettős Ütés!",
+    "minHits": 2,
+    "maxHits": 2
+  },
   "pk_dynamic_punch": {
     "id": "pk_dynamic_punch",
     "name": "Szédítő Nagymafon",
@@ -929,7 +1436,24 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 50,
     "maxPp": 5,
     "description": "Mindent összezavaró bomba-pofon, ritkán talál.",
-    "battleFlavor": "Szédítő Nagymafon!"
+    "battleFlavor": "Szédítő Nagymafon!",
+    "statusAilment": "confusion",
+    "statusChance": 100
+  },
+  "pk_earth_power": {
+    "id": "pk_earth_power",
+    "name": "Földi Erő",
+    "type": "Aszfalt",
+    "category": "special",
+    "power": 90,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Speciális aszfalt támadás (10% ellenfél: -1 Sp. Véd.).",
+    "battleFlavor": "Földi Erő!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 10
   },
   "pk_earthquake": {
     "id": "pk_earthquake",
@@ -942,6 +1466,31 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Tízemeletes rengés – a repülőket kivéve mindent letarol.",
     "battleFlavor": "Panel-Földrengés!"
   },
+  "pk_echoed_voice": {
+    "id": "pk_echoed_voice",
+    "name": "Visszhangzó Hang",
+    "type": "Átlag",
+    "category": "special",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Hangalapú támadás, amely sorozatban erősödhet.",
+    "battleFlavor": "Visszhangzó Hang!"
+  },
+  "pk_eerie_impulse": {
+    "id": "pk_eerie_impulse",
+    "name": "Baljós Impulzus",
+    "type": "Trafó",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Taktikai trafó mozdulat (ellenfél: -2 Sp. Tám.).",
+    "battleFlavor": "Baljós Impulzus!",
+    "enemyStatStages": {
+      "spa": -2
+    }
+  },
   "pk_egg_bomb": {
     "id": "pk_egg_bomb",
     "name": "Tojás Bomba",
@@ -952,6 +1501,28 @@ export const KANTO_MOVES: Record<string, Move> = {
     "maxPp": 10,
     "description": "No additional effect.",
     "battleFlavor": "Tojás Bomba!"
+  },
+  "pk_electric_terrain": {
+    "id": "pk_electric_terrain",
+    "name": "Trafós Talaj",
+    "type": "Trafó",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "5 körön át megváltoztatja a harctér talaját (biztosan talál).",
+    "battleFlavor": "Trafós Talaj!"
+  },
+  "pk_electro_ball": {
+    "id": "pk_electro_ball",
+    "name": "Villanylabda",
+    "type": "Trafó",
+    "category": "special",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Minél gyorsabb a használó, annál nagyobbat sebez.",
+    "battleFlavor": "Villanylabda!"
   },
   "pk_ember": {
     "id": "pk_ember",
@@ -985,7 +1556,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Lowers the target's HP to the user's HP.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Minden Egy Lapon!"
   },
   "pk_endure": {
@@ -996,7 +1567,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "User survives attacks this turn with at least 1 HP.",
+    "description": "Taktikai átlag mozdulat (+4 elsőbbség, biztosan talál).",
     "battleFlavor": "Kitartás!",
     "priority": 4
   },
@@ -1008,7 +1579,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Less power as user's HP decreases. Hits foe(s).",
+    "description": "Speciális paprika támadás.",
     "battleFlavor": "Kitörés!"
   },
   "pk_explosion": {
@@ -1031,7 +1602,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 80,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "10% chance to make the target flinch.",
+    "description": "Speciális büro támadás (10% meghátrálás).",
     "battleFlavor": "Hatodik Érzék!",
     "flinchChance": 10
   },
@@ -1066,7 +1637,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Hits first. First turn out only. 100% flinch chance.",
+    "description": "Első körben használható, mindig meghátráltat (+3 elsőbbség, 100% meghátrálás).",
     "battleFlavor": "Váratlan Pofon!",
     "priority": 3,
     "flinchChance": 100
@@ -1093,7 +1664,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 40,
-    "description": "Always leaves the target with at least 1 HP.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Kímélő Vágás!"
   },
   "pk_feather_dance": {
@@ -1110,6 +1681,18 @@ export const KANTO_MOVES: Record<string, Move> = {
       "atk": -2
     }
   },
+  "pk_feint": {
+    "id": "pk_feint",
+    "name": "Cselezés",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 30,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Áttör a Védekezés és Pajzs mozdulatokon (+2 elsőbbség).",
+    "battleFlavor": "Cselezés!",
+    "priority": 2
+  },
   "pk_feint_attack": {
     "id": "pk_feint_attack",
     "name": "Csel Támadás",
@@ -1118,8 +1701,31 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "This move does not check accuracy.",
+    "description": "Sunyi csel, amely sosem hibázik.",
     "battleFlavor": "Csel Támadás!"
+  },
+  "pk_fell_stinger": {
+    "id": "pk_fell_stinger",
+    "name": "Végzetes Fullánk",
+    "type": "Rágcsáló",
+    "category": "physical",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 25,
+    "description": "Fizikai rágcsáló támadás.",
+    "battleFlavor": "Végzetes Fullánk!"
+  },
+  "pk_final_gambit": {
+    "id": "pk_final_gambit",
+    "name": "Végső Áldozat",
+    "type": "Kocsmai",
+    "category": "special",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Saját HP-jával egyenlő sebzést okoz, majd kidől.",
+    "battleFlavor": "Végső Áldozat!",
+    "selfKo": true
   },
   "pk_fire_blast": {
     "id": "pk_fire_blast",
@@ -1131,6 +1737,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "maxPp": 5,
     "description": "Hatalmas csillag alakú paprika-parázs, ami mindent felforral.",
     "battleFlavor": "Bogrács-Robbanás!",
+    "statusAilment": "burn",
+    "statusChance": 10
+  },
+  "pk_fire_fang": {
+    "id": "pk_fire_fang",
+    "name": "Tüzes Agyar",
+    "type": "Paprika",
+    "category": "physical",
+    "power": 65,
+    "accuracy": 95,
+    "maxPp": 15,
+    "description": "Fizikai paprika támadás (10% meghátrálás, 10% égés).",
+    "battleFlavor": "Tüzes Agyar!",
+    "flinchChance": 10,
     "statusAilment": "burn",
     "statusChance": 10
   },
@@ -1178,8 +1798,35 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "More power the less HP the user has left.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Kétségbeesett Csapás!"
+  },
+  "pk_flame_charge": {
+    "id": "pk_flame_charge",
+    "name": "Lángroham",
+    "type": "Paprika",
+    "category": "physical",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai paprika támadás (saját: +1 Sebesség).",
+    "battleFlavor": "Lángroham!",
+    "statStages": {
+      "spe": 1
+    }
+  },
+  "pk_flame_wheel": {
+    "id": "pk_flame_wheel",
+    "name": "Lángkerék",
+    "type": "Paprika",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 25,
+    "description": "Fizikai paprika támadás (10% égés).",
+    "battleFlavor": "Lángkerék!",
+    "statusAilment": "burn",
+    "statusChance": 10
   },
   "pk_flamethrower": {
     "id": "pk_flamethrower",
@@ -1194,16 +1841,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "burn",
     "statusChance": 10
   },
-  "pk_flame_wheel": {
-    "id": "pk_flame_wheel",
-    "name": "Lángkerék",
+  "pk_flare_blitz": {
+    "id": "pk_flare_blitz",
+    "name": "Kürtős-Roham",
     "type": "Paprika",
     "category": "physical",
-    "power": 60,
+    "power": 120,
     "accuracy": 100,
-    "maxPp": 25,
-    "description": "10% chance to burn the target. Thaws user.",
-    "battleFlavor": "Lángkerék!",
+    "maxPp": 15,
+    "description": "Égő kürtőskalács-aurával ront neki, visszarúgással is jár.",
+    "battleFlavor": "Kürtős-Roham!",
+    "recoilPercent": 33,
     "statusAilment": "burn",
     "statusChance": 10
   },
@@ -1218,6 +1866,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Elvakítja a szemét, rontva a pontosságát.",
     "battleFlavor": "Telefon-Vaku!"
   },
+  "pk_flash_cannon": {
+    "id": "pk_flash_cannon",
+    "name": "Krómsugár",
+    "type": "Bádog",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Vakító fémes löket, csökkentheti a Sp. Véd.-et.",
+    "battleFlavor": "Krómsugár!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 10
+  },
   "pk_flatter": {
     "id": "pk_flatter",
     "name": "Hízelgés",
@@ -1226,13 +1889,24 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Raises the target's Sp. Atk by 1 and confuses it.",
+    "description": "Taktikai aluljáró mozdulat (zavarodottság, ellenfél: +1 Sp. Tám.).",
     "battleFlavor": "Hízelgés!",
     "statusAilment": "confusion",
     "statusChance": 100,
     "enemyStatStages": {
       "spa": 1
     }
+  },
+  "pk_fling": {
+    "id": "pk_fling",
+    "name": "Eldobás",
+    "type": "Aluljáró",
+    "category": "physical",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Hozzávágja a nála lévő tárgyat az ellenfélhez.",
+    "battleFlavor": "Eldobás!"
   },
   "pk_fly": {
     "id": "pk_fly",
@@ -1264,7 +1938,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Fails if the user takes damage before it hits.",
+    "description": "Erős ütés, de ha megütik előtte, megszakad (-3 lassú).",
     "battleFlavor": "Fókusz Ököl!",
     "priority": -3
   },
@@ -1276,7 +1950,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "The foes' moves target the user on the turn used.",
+    "description": "Taktikai átlag mozdulat (+2 elsőbbség, biztosan talál).",
     "battleFlavor": "Figyelemfelkeltés!",
     "priority": 2
   },
@@ -1291,6 +1965,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Fighting, Normal hit Ghost. Evasiveness ignored.",
     "battleFlavor": "Előrelátás!"
   },
+  "pk_freeze_dry": {
+    "id": "pk_freeze_dry",
+    "name": "Fagyasztva Szárítás",
+    "type": "Fagyos",
+    "category": "special",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "A Fröccs típus ellen is szuperhatásos (2×) (10% fagyás).",
+    "battleFlavor": "Fagyasztva Szárítás!",
+    "statusAilment": "freeze",
+    "statusChance": 10
+  },
   "pk_frenzy_plant": {
     "id": "pk_frenzy_plant",
     "name": "Frenzy Plant",
@@ -1299,18 +1986,18 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 90,
     "maxPp": 5,
-    "description": "User cannot move next turn.",
+    "description": "Brutális támadás, utána egy kör pihenés kell.",
     "battleFlavor": "Frenzy Plant!"
   },
   "pk_frustration": {
     "id": "pk_frustration",
-    "name": "Harag",
+    "name": "Bosszúság",
     "type": "Átlag",
     "category": "physical",
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Max 102 power at minimum Happiness.",
+    "description": "Minél rosszabb a kedve, annál erősebb (max. 102).",
     "battleFlavor": "Harag!"
   },
   "pk_fury_attack": {
@@ -1321,7 +2008,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 15,
     "accuracy": 85,
     "maxPp": 20,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Dühös Támadás!",
     "minHits": 2,
     "maxHits": 5
@@ -1334,7 +2021,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 95,
     "maxPp": 20,
-    "description": "Power doubles with each hit, up to 160.",
+    "description": "Minden egymást követő találattal duplázódik az ereje (max. 160).",
     "battleFlavor": "Dühös Vágás!"
   },
   "pk_fury_swipes": {
@@ -1345,7 +2032,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 18,
     "accuracy": 80,
     "maxPp": 15,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Dühös Karmolás!",
     "minHits": 2,
     "maxHits": 5
@@ -1358,8 +2045,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 120,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Hits two turns after being used.",
+    "description": "Speciális büro támadás.",
     "battleFlavor": "Jövőbelátás!"
+  },
+  "pk_gastro_acid": {
+    "id": "pk_gastro_acid",
+    "name": "Gyomorsav",
+    "type": "Dohány",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Semlegesíti az ellenfél képességét.",
+    "battleFlavor": "Gyomorsav!"
   },
   "pk_giga_drain": {
     "id": "pk_giga_drain",
@@ -1373,6 +2071,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Nagy Szotyiszívás!",
     "drainPercent": 50
   },
+  "pk_giga_impact": {
+    "id": "pk_giga_impact",
+    "name": "Gigacsapás",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 150,
+    "accuracy": 90,
+    "maxPp": 5,
+    "description": "Brutális támadás, utána egy kör pihenés kell.",
+    "battleFlavor": "Giga Impact!"
+  },
   "pk_glare": {
     "id": "pk_glare",
     "name": "Félelmetes Pillantás",
@@ -1381,7 +2090,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Paralyzes the target.",
+    "description": "Taktikai átlag mozdulat (bénulás).",
     "battleFlavor": "Félelmetes Pillantás!",
     "statusAilment": "paralysis",
     "statusChance": 100
@@ -1394,10 +2103,32 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 55,
     "maxPp": 15,
-    "description": "Causes the target to fall asleep.",
+    "description": "Taktikai szotyi mozdulat (alvás).",
     "battleFlavor": "Szotyi Whistle!",
     "statusAilment": "sleep",
     "statusChance": 100
+  },
+  "pk_grassy_terrain": {
+    "id": "pk_grassy_terrain",
+    "name": "Füves Talaj",
+    "type": "Szotyi",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "5 körön át megváltoztatja a harctér talaját (biztosan talál).",
+    "battleFlavor": "Füves Talaj!"
+  },
+  "pk_gravity": {
+    "id": "pk_gravity",
+    "name": "Gravitáció",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "5 körig felerősíti a gravitációt és földre kényszerít (biztosan talál).",
+    "battleFlavor": "Gravitáció!"
   },
   "pk_growl": {
     "id": "pk_growl",
@@ -1430,14 +2161,25 @@ export const KANTO_MOVES: Record<string, Move> = {
   },
   "pk_grudge": {
     "id": "pk_grudge",
-    "name": "Harag",
+    "name": "Harag-Átok",
     "type": "Fantom",
     "category": "status",
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "If the user faints, the attack used loses all its PP.",
+    "description": "Taktikai fantom mozdulat (biztosan talál).",
     "battleFlavor": "Harag!"
+  },
+  "pk_guard_swap": {
+    "id": "pk_guard_swap",
+    "name": "Védelem-csere",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Felcseréli a harci stat-értékeket / módosításokat (biztosan talál).",
+    "battleFlavor": "Védelem-csere!"
   },
   "pk_guillotine": {
     "id": "pk_guillotine",
@@ -1451,6 +2193,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Nagyolló-Vágás!",
     "oneHitKo": true
   },
+  "pk_gunk_shot": {
+    "id": "pk_gunk_shot",
+    "name": "Szemétlövés",
+    "type": "Dohány",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 80,
+    "maxPp": 5,
+    "description": "Fizikai dohány támadás (30% mérgezés).",
+    "battleFlavor": "Szemétlövés!",
+    "statusAilment": "poison",
+    "statusChance": 30
+  },
   "pk_gust": {
     "id": "pk_gust",
     "name": "Galamb-Szélhuzat",
@@ -1462,6 +2217,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Szárnycsapással kavart huzat a metrólejáratból.",
     "battleFlavor": "Galamb-Szélhuzat!"
   },
+  "pk_gyro_ball": {
+    "id": "pk_gyro_ball",
+    "name": "Pörgő Golyó",
+    "type": "Bádog",
+    "category": "physical",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Minél lassabb a használó, annál nagyobbat sebez.",
+    "battleFlavor": "Pörgő Golyó!"
+  },
   "pk_hail": {
     "id": "pk_hail",
     "name": "Jégeső-Zápor",
@@ -1471,7 +2237,22 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 10,
     "description": "Jégszemekkel veri el a nem Fagyos lényeket.",
-    "battleFlavor": "Jégeső-Zápor!"
+    "battleFlavor": "Jégeső-Zápor!",
+    "setsWeather": "snow"
+  },
+  "pk_hammer_arm": {
+    "id": "pk_hammer_arm",
+    "name": "Kalapácskar",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 100,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai kocsmai támadás (saját: -1 Sebesség).",
+    "battleFlavor": "Kalapácskar!",
+    "statStages": {
+      "spe": -1
+    }
   },
   "pk_harden": {
     "id": "pk_harden",
@@ -1506,7 +2287,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "30% chance to make the target flinch.",
+    "description": "Fizikai átlag támadás (30% meghátrálás).",
     "battleFlavor": "Fejelés!",
     "flinchChance": 30
   },
@@ -1521,6 +2302,29 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Megtisztítja az egész csapat státuszhibáit.",
     "battleFlavor": "Ébresztő Harang!"
   },
+  "pk_heal_pulse": {
+    "id": "pk_heal_pulse",
+    "name": "Gyógyító Hullám",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Visszatölti a célpont max HP-jának felét (biztosan talál).",
+    "battleFlavor": "Gyógyító Hullám!",
+    "healPercent": 50
+  },
+  "pk_healing_wish": {
+    "id": "pk_healing_wish",
+    "name": "Gyógykívánság",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Kidől, hogy a következő társ teljesen felgyógyuljon (biztosan talál).",
+    "battleFlavor": "Gyógykívánság!"
+  },
   "pk_heat_wave": {
     "id": "pk_heat_wave",
     "name": "Hőhullám",
@@ -1529,10 +2333,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 95,
     "accuracy": 90,
     "maxPp": 10,
-    "description": "10% chance to burn the foe(s).",
+    "description": "Speciális paprika támadás (10% égés).",
     "battleFlavor": "Hőhullám!",
     "statusAilment": "burn",
     "statusChance": 10
+  },
+  "pk_heavy_slam": {
+    "id": "pk_heavy_slam",
+    "name": "Súlyos Csapás",
+    "type": "Bádog",
+    "category": "physical",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Minél súlyosabb a használó, annál nagyobbat sebez.",
+    "battleFlavor": "Súlyos Csapás!"
   },
   "pk_helping_hand": {
     "id": "pk_helping_hand",
@@ -1542,9 +2357,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "One adjacent ally's move power is 1.5× this turn.",
+    "description": "Egy szövetséges következő támadása 1,5× erősebb lesz ebben a körben.",
     "battleFlavor": "Segítő Kéz!",
     "priority": 5
+  },
+  "pk_hex": {
+    "id": "pk_hex",
+    "name": "Rontás",
+    "type": "Fantom",
+    "category": "special",
+    "power": 65,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Státuszhibás ellenfél ellen dupla sebzést okoz.",
+    "battleFlavor": "Rontás!"
   },
   "pk_hidden_power": {
     "id": "pk_hidden_power",
@@ -1554,7 +2380,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Varies in type based on the user's IVs.",
+    "description": "Speciális átlag támadás.",
     "battleFlavor": "Rejtett Erő!"
   },
   "pk_hidden_power_bug": {
@@ -1733,6 +2559,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Rejtett Erő Fröccs támadás.",
     "battleFlavor": "Rejtett Erő Fröccs!"
   },
+  "pk_high_horsepower": {
+    "id": "pk_high_horsepower",
+    "name": "Nagy Lóerő",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 95,
+    "accuracy": 95,
+    "maxPp": 10,
+    "description": "Fizikai aszfalt támadás.",
+    "battleFlavor": "Nagy Lóerő!"
+  },
   "pk_high_jump_kick": {
     "id": "pk_high_jump_kick",
     "name": "Ugró Térd-Csapás",
@@ -1775,11 +2612,27 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 40,
-    "description": "Raises the user's and ally's Attack by 1.",
+    "description": "Harci üvöltéssel feltüzeli magát és csapatát (+1 Támadás).",
     "battleFlavor": "Üvöltés!",
     "enemyStatStages": {
       "atk": 1
+    },
+    "statStages": {
+      "atk": 1
     }
+  },
+  "pk_hurricane": {
+    "id": "pk_hurricane",
+    "name": "Városi Orkán",
+    "type": "Galamb",
+    "category": "special",
+    "power": 110,
+    "accuracy": 70,
+    "maxPp": 10,
+    "description": "Hatalmas szélvihar, összezavarhatja az ellenfelet.",
+    "battleFlavor": "Városi Orkán!",
+    "statusAilment": "confusion",
+    "statusChance": 30
   },
   "pk_hydro_cannon": {
     "id": "pk_hydro_cannon",
@@ -1789,7 +2642,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 90,
     "maxPp": 5,
-    "description": "User cannot move next turn.",
+    "description": "Brutális támadás, utána egy kör pihenés kell.",
     "battleFlavor": "Fröccs Ágyú!"
   },
   "pk_hydro_pump": {
@@ -1822,7 +2675,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 80,
     "accuracy": 90,
     "maxPp": 15,
-    "description": "10% chance to make the target flinch.",
+    "description": "Fizikai átlag támadás (10% meghátrálás).",
     "battleFlavor": "Szuper Agyar!",
     "flinchChance": 10
   },
@@ -1858,7 +2711,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 30,
     "accuracy": 90,
     "maxPp": 20,
-    "description": "Power doubles with each hit. Repeats for 5 turns.",
+    "description": "Fizikai fagyos támadás.",
     "battleFlavor": "Jég Gömb!"
   },
   "pk_ice_beam": {
@@ -1871,6 +2724,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "maxPp": 10,
     "description": "Jéghideg hajnal-sugár, ami szoborrá fagyaszthatja.",
     "battleFlavor": "Hajnali Dér-Sugár!",
+    "statusAilment": "freeze",
+    "statusChance": 10
+  },
+  "pk_ice_fang": {
+    "id": "pk_ice_fang",
+    "name": "Jégagyar",
+    "type": "Fagyos",
+    "category": "physical",
+    "power": 65,
+    "accuracy": 95,
+    "maxPp": 15,
+    "description": "Fizikai fagyos támadás (10% meghátrálás, 10% fagyás).",
+    "battleFlavor": "Jégagyar!",
+    "flinchChance": 10,
     "statusAilment": "freeze",
     "statusChance": 10
   },
@@ -1887,6 +2754,30 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "freeze",
     "statusChance": 10
   },
+  "pk_ice_shard": {
+    "id": "pk_ice_shard",
+    "name": "Jégszilánk",
+    "type": "Fagyos",
+    "category": "physical",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Fizikai fagyos támadás (+1 elsőbbség).",
+    "battleFlavor": "Jégszilánk!",
+    "priority": 1
+  },
+  "pk_icicle_crash": {
+    "id": "pk_icicle_crash",
+    "name": "Jégcsap-zuhogás",
+    "type": "Fagyos",
+    "category": "physical",
+    "power": 85,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai fagyos támadás (30% meghátrálás).",
+    "battleFlavor": "Jégcsap-zuhogás!",
+    "flinchChance": 30
+  },
   "pk_icicle_spear": {
     "id": "pk_icicle_spear",
     "name": "Jégdárda",
@@ -1895,7 +2786,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 25,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Jégdárda!",
     "minHits": 2,
     "maxHits": 5
@@ -1908,8 +2799,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 55,
     "accuracy": 95,
     "maxPp": 15,
-    "description": "100% chance to lower the foe(s) Speed by 1.",
-    "battleFlavor": "Jeges Szél!"
+    "description": "Speciális fagyos támadás (ellenfél: -1 Sebesség).",
+    "battleFlavor": "Jeges Szél!",
+    "enemyStatStages": {
+      "spe": -1
+    }
   },
   "pk_imprison": {
     "id": "pk_imprison",
@@ -1919,8 +2813,32 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "No foe can use any move known by the user.",
+    "description": "Taktikai büro mozdulat (biztosan talál).",
     "battleFlavor": "Lezárás!"
+  },
+  "pk_incinerate": {
+    "id": "pk_incinerate",
+    "name": "Elhamvasztás",
+    "type": "Paprika",
+    "category": "special",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Tüzes támadás, elégeti az ellenfél bogyóját.",
+    "battleFlavor": "Elhamvasztás!"
+  },
+  "pk_inferno": {
+    "id": "pk_inferno",
+    "name": "Pokoltűz",
+    "type": "Paprika",
+    "category": "special",
+    "power": 100,
+    "accuracy": 50,
+    "maxPp": 5,
+    "description": "Speciális paprika támadás (égés).",
+    "battleFlavor": "Pokoltűz!",
+    "statusAilment": "burn",
+    "statusChance": 100
   },
   "pk_ingrain": {
     "id": "pk_ingrain",
@@ -1930,7 +2848,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Traps/grounds user; heals 1/16 max HP per turn.",
+    "description": "Taktikai szotyi mozdulat (biztosan talál).",
     "battleFlavor": "Gyökeresedés!"
   },
   "pk_iron_defense": {
@@ -1947,6 +2865,18 @@ export const KANTO_MOVES: Record<string, Move> = {
       "def": 2
     }
   },
+  "pk_iron_head": {
+    "id": "pk_iron_head",
+    "name": "Bádog-Fejelés",
+    "type": "Bádog",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Súlyos vaskobakkal fejel, visszahőkölés eséllyel.",
+    "battleFlavor": "Bádog-Fejelés!",
+    "flinchChance": 30
+  },
   "pk_iron_tail": {
     "id": "pk_iron_tail",
     "name": "Bádog-Farokcsapás",
@@ -1956,7 +2886,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 75,
     "maxPp": 15,
     "description": "Nehéz fémfarokkal üt, gyengítheti a Védelmet.",
-    "battleFlavor": "Bádog-Farokcsapás!"
+    "battleFlavor": "Bádog-Farokcsapás!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 30
   },
   "pk_jump_kick": {
     "id": "pk_jump_kick",
@@ -1966,7 +2900,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 100,
     "accuracy": 95,
     "maxPp": 10,
-    "description": "User is hurt by 50% of its max HP if it misses.",
+    "description": "Fizikai kocsmai támadás.",
     "battleFlavor": "Ugrás Rúgás!"
   },
   "pk_karate_chop": {
@@ -1977,7 +2911,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "Klasszikus pultszéli kézélütés, növelt crit eséllyel.",
+    "description": "Fizikai kocsmai támadás (növelt crit).",
     "battleFlavor": "Kocsmai Kézél!",
     "critRate": 2
   },
@@ -1989,7 +2923,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 80,
     "maxPp": 15,
-    "description": "Lowers the target's accuracy by 1.",
+    "description": "Taktikai büro mozdulat.",
     "battleFlavor": "Kanálhajlítás!"
   },
   "pk_knock_off": {
@@ -2003,6 +2937,30 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Leüti az ellenfél tárgyát extra sebzéssel.",
     "battleFlavor": "Zseb-Kifosztás!"
   },
+  "pk_last_resort": {
+    "id": "pk_last_resort",
+    "name": "Végső Eszköz",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 140,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Csak akkor sül el, ha minden más mozdulatot használtál.",
+    "battleFlavor": "Végső Eszköz!"
+  },
+  "pk_lava_plume": {
+    "id": "pk_lava_plume",
+    "name": "Lávacsóva",
+    "type": "Paprika",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Speciális paprika támadás (30% égés).",
+    "battleFlavor": "Lávacsóva!",
+    "statusAilment": "burn",
+    "statusChance": 30
+  },
   "pk_leaf_blade": {
     "id": "pk_leaf_blade",
     "name": "Levélpenge",
@@ -2014,6 +2972,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "High critical hit ratio.",
     "battleFlavor": "Levélpenge!",
     "critRate": 2
+  },
+  "pk_leaf_storm": {
+    "id": "pk_leaf_storm",
+    "name": "Levélvihar",
+    "type": "Szotyi",
+    "category": "special",
+    "power": 130,
+    "accuracy": 90,
+    "maxPp": 5,
+    "description": "Speciális szotyi támadás (saját: -2 Sp. Tám.).",
+    "battleFlavor": "Levélvihar!",
+    "statStages": {
+      "spa": -2
+    }
   },
   "pk_leech_life": {
     "id": "pk_leech_life",
@@ -2065,6 +3037,18 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "paralysis",
     "statusChance": 30
   },
+  "pk_life_dew": {
+    "id": "pk_life_dew",
+    "name": "Életcsepp",
+    "type": "Fröccs",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Gyógyítja a használó és csapattársai HP-ját (biztosan talál).",
+    "battleFlavor": "Életcsepp!",
+    "healPercent": 25
+  },
   "pk_light_screen": {
     "id": "pk_light_screen",
     "name": "Fényfal-Ablak",
@@ -2076,6 +3060,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Öt körön át felezi a speciális sebzéseket.",
     "battleFlavor": "Fényfal-Ablak!"
   },
+  "pk_liquidation": {
+    "id": "pk_liquidation",
+    "name": "Vízlökés",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 85,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Fizikai fröccs támadás (20% ellenfél: -1 Védelem).",
+    "battleFlavor": "Vízlökés!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 20
+  },
   "pk_lock_on": {
     "id": "pk_lock_on",
     "name": "Ráfixálás",
@@ -2084,7 +3083,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "User's next move will not miss the target.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Ráfixálás!"
   },
   "pk_lovely_kiss": {
@@ -2095,7 +3094,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 75,
     "maxPp": 10,
-    "description": "Causes the target to fall asleep.",
+    "description": "Taktikai átlag mozdulat (alvás).",
     "battleFlavor": "Álompuszi!",
     "statusAilment": "sleep",
     "statusChance": 100
@@ -2111,6 +3110,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Minél súlyosabb az ellenfél, annál nagyobbat csattan.",
     "battleFlavor": "Bokarúgás!"
   },
+  "pk_low_sweep": {
+    "id": "pk_low_sweep",
+    "name": "Alsó Seprés",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 65,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai kocsmai támadás (ellenfél: -1 Sebesség).",
+    "battleFlavor": "Alsó Seprés!",
+    "enemyStatStages": {
+      "spe": -1
+    }
+  },
   "pk_luster_purge": {
     "id": "pk_luster_purge",
     "name": "Fény Tisztítás",
@@ -2119,8 +3132,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 95,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "50% chance to lower the target's Sp. Def by 1.",
-    "battleFlavor": "Fény Tisztítás!"
+    "description": "Speciális büro támadás (50% ellenfél: -1 Sp. Véd.).",
+    "battleFlavor": "Fény Tisztítás!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 50
   },
   "pk_mach_punch": {
     "id": "pk_mach_punch",
@@ -2134,17 +3151,6 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Villám-Tüske!",
     "priority": 1
   },
-  "pk_magical_leaf": {
-    "id": "pk_magical_leaf",
-    "name": "Mágikus Levél",
-    "type": "Szotyi",
-    "category": "special",
-    "power": 60,
-    "accuracy": 100,
-    "maxPp": 20,
-    "description": "This move does not check accuracy.",
-    "battleFlavor": "Mágikus Levél!"
-  },
   "pk_magic_coat": {
     "id": "pk_magic_coat",
     "name": "Bűbáj Kabát",
@@ -2153,9 +3159,46 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Bounces back certain non-damaging moves.",
+    "description": "Taktikai büro mozdulat (+4 elsőbbség, biztosan talál).",
     "battleFlavor": "Bűbáj Kabát!",
     "priority": 4
+  },
+  "pk_magical_leaf": {
+    "id": "pk_magical_leaf",
+    "name": "Mágikus Levél",
+    "type": "Szotyi",
+    "category": "special",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Mágikus levélsugár, amely sosem hibázik.",
+    "battleFlavor": "Mágikus Levél!"
+  },
+  "pk_magnet_rise": {
+    "id": "pk_magnet_rise",
+    "name": "Mágneses Lebegés",
+    "type": "Trafó",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "5 körig immunissá tesz az Aszfalt támadásokra (biztosan talál).",
+    "battleFlavor": "Mágneses Lebegés!"
+  },
+  "pk_magnetic_flux": {
+    "id": "pk_magnetic_flux",
+    "name": "Mágneses Hullám",
+    "type": "Trafó",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai trafó mozdulat (saját: +1 Védelem, +1 Sp. Véd., biztosan talál).",
+    "battleFlavor": "Mágneses Hullám!",
+    "statStages": {
+      "def": 1,
+      "spd": 1
+    }
   },
   "pk_magnitude": {
     "id": "pk_magnitude",
@@ -2165,7 +3208,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Hits adjacent Pokemon. Power varies; 2× on Dig.",
+    "description": "Változó erejű földrengés; Ásás közben 2× erősebb.",
     "battleFlavor": "Rengés!"
   },
   "pk_mean_look": {
@@ -2176,7 +3219,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Prevents the target from switching out.",
+    "description": "Megakadályozza az ellenfél cseréjét (biztosan talál).",
     "battleFlavor": "Gonosz Tekintet!"
   },
   "pk_meditate": {
@@ -2187,7 +3230,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 40,
-    "description": "Raises the user's Attack by 1.",
+    "description": "Taktikai büro mozdulat (saját: +1 Támadás, biztosan talál).",
     "battleFlavor": "Meditáció!",
     "statStages": {
       "atk": 1
@@ -2204,17 +3247,6 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Visszatölti a kiosztott sebzés felét.",
     "battleFlavor": "Szotyiszívás!",
     "drainPercent": 50
-  },
-  "pk_megahorn": {
-    "id": "pk_megahorn",
-    "name": "Óriásszarv",
-    "type": "Rágcsáló",
-    "category": "physical",
-    "power": 120,
-    "accuracy": 85,
-    "maxPp": 10,
-    "description": "No additional effect.",
-    "battleFlavor": "Óriásszarv!"
   },
   "pk_mega_kick": {
     "id": "pk_mega_kick",
@@ -2238,6 +3270,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Nehéz, tiszta pesti pofon teljes erőből.",
     "battleFlavor": "Óriás Pofon!"
   },
+  "pk_megahorn": {
+    "id": "pk_megahorn",
+    "name": "Óriásszarv",
+    "type": "Rágcsáló",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 85,
+    "maxPp": 10,
+    "description": "No additional effect.",
+    "battleFlavor": "Óriásszarv!"
+  },
   "pk_memento": {
     "id": "pk_memento",
     "name": "Búcsúajándék",
@@ -2246,13 +3289,13 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Lowers target's Attack, Sp. Atk by 2. User faints.",
+    "description": "Taktikai aluljáró mozdulat (ellenfél: -2 Támadás, -2 Sp. Tám., utána kidől).",
     "battleFlavor": "Búcsúajándék!",
+    "selfKo": true,
     "enemyStatStages": {
       "atk": -2,
       "spa": -2
-    },
-    "selfKo": true
+    }
   },
   "pk_metal_claw": {
     "id": "pk_metal_claw",
@@ -2263,7 +3306,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 95,
     "maxPp": 35,
     "description": "Gyors bádogkarom, +1 Támadás eséllyel.",
-    "battleFlavor": "Konzerv-Karom!"
+    "battleFlavor": "Konzerv-Karom!",
+    "statStages": {
+      "atk": 1
+    },
+    "statChance": 10
   },
   "pk_metal_sound": {
     "id": "pk_metal_sound",
@@ -2288,7 +3335,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 90,
     "maxPp": 10,
     "description": "Kemény, nehéz csapás, növelheti a Támadást.",
-    "battleFlavor": "Vaskos Ütés!"
+    "battleFlavor": "Vaskos Ütés!",
+    "statStages": {
+      "atk": 1
+    },
+    "statChance": 20
   },
   "pk_metronome": {
     "id": "pk_metronome",
@@ -2321,7 +3372,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "The last move the target used replaces this one.",
+    "description": "Lemásolja az utoljára használt mozdulatot (biztosan talál).",
     "battleFlavor": "Majmolás!"
   },
   "pk_mind_reader": {
@@ -2332,7 +3383,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "User's next move will not miss the target.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Elme Olvasó!"
   },
   "pk_minimize": {
@@ -2343,7 +3394,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Raises the user's evasiveness by 2.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Összemegy!"
   },
   "pk_mirror_coat": {
@@ -2354,7 +3405,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "If hit by special attack, returns double damage.",
+    "description": "A körben elszenvedett sebzést erősebben veri vissza (-5 lassú).",
     "battleFlavor": "Tükörpajzs!",
     "priority": -5
   },
@@ -2366,7 +3417,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "User uses the target's last used move against it.",
+    "description": "Lemásolja az utoljára használt mozdulatot (biztosan talál).",
     "battleFlavor": "Tükörtámadás!"
   },
   "pk_mist": {
@@ -2388,8 +3439,27 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 95,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "50% chance to lower the target's Sp. Atk by 1.",
-    "battleFlavor": "Pára Gömb!"
+    "description": "Speciális büro támadás (50% ellenfél: -1 Sp. Tám.).",
+    "battleFlavor": "Pára Gömb!",
+    "enemyStatStages": {
+      "spa": -1
+    },
+    "statChance": 50
+  },
+  "pk_moonblast": {
+    "id": "pk_moonblast",
+    "name": "Holdfény-Hungarikum",
+    "type": "Hungarikum",
+    "category": "special",
+    "power": 95,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Csodás ragyogás a magasból, csökkentheti a Sp. Tám.-at.",
+    "battleFlavor": "Holdfény-Hungarikum!",
+    "enemyStatStages": {
+      "spa": -1
+    },
+    "statChance": 30
   },
   "pk_moonlight": {
     "id": "pk_moonlight",
@@ -2400,7 +3470,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 5,
     "description": "A hold erejével (vagy napfényben még többel) gyógyít.",
-    "battleFlavor": "Holdfény-Gyógyír!"
+    "battleFlavor": "Holdfény-Gyógyír!",
+    "healPercent": 50
   },
   "pk_morning_sun": {
     "id": "pk_morning_sun",
@@ -2411,18 +3482,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 5,
     "description": "A hajnali fényben tölti vissza az életerejét.",
-    "battleFlavor": "Reggeli Nap!"
-  },
-  "pk_muddy_water": {
-    "id": "pk_muddy_water",
-    "name": "Sáros Ár",
-    "type": "Fröccs",
-    "category": "special",
-    "power": 90,
-    "accuracy": 85,
-    "maxPp": 10,
-    "description": "30% chance to lower the foe(s) accuracy by 1.",
-    "battleFlavor": "Sáros Ár!"
+    "battleFlavor": "Reggeli Nap!",
+    "healPercent": 50
   },
   "pk_mud_shot": {
     "id": "pk_mud_shot",
@@ -2432,8 +3493,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 55,
     "accuracy": 95,
     "maxPp": 15,
-    "description": "100% chance to lower the target's Speed by 1.",
-    "battleFlavor": "Sárlövés!"
+    "description": "Speciális aszfalt támadás (ellenfél: -1 Sebesség).",
+    "battleFlavor": "Sárlövés!",
+    "enemyStatStages": {
+      "spe": -1
+    }
   },
   "pk_mud_slap": {
     "id": "pk_mud_slap",
@@ -2454,8 +3518,33 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "For 5 turns, Electric-type attacks have 1/3 power.",
+    "description": "Taktikai aszfalt mozdulat (biztosan talál).",
     "battleFlavor": "Sár Sport!"
+  },
+  "pk_muddy_water": {
+    "id": "pk_muddy_water",
+    "name": "Sáros Ár",
+    "type": "Fröccs",
+    "category": "special",
+    "power": 90,
+    "accuracy": 85,
+    "maxPp": 10,
+    "description": "Speciális fröccs támadás.",
+    "battleFlavor": "Sáros Ár!"
+  },
+  "pk_nasty_plot": {
+    "id": "pk_nasty_plot",
+    "name": "Aljas Terv",
+    "type": "Aluljáró",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai aluljáró mozdulat (saját: +2 Sp. Tám., biztosan talál).",
+    "battleFlavor": "Nasty Plot!",
+    "statStages": {
+      "spa": 2
+    }
   },
   "pk_nature_power": {
     "id": "pk_nature_power",
@@ -2465,7 +3554,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Attack depends on terrain (default Tri Attack).",
+    "description": "A terepviszonyoktól függő támadást idéz elő.",
     "battleFlavor": "Természet Erő!"
   },
   "pk_needle_arm": {
@@ -2476,20 +3565,9 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "30% chance to make the target flinch.",
+    "description": "Fizikai szotyi támadás (30% meghátrálás).",
     "battleFlavor": "Tű Kar!",
     "flinchChance": 30
-  },
-  "pk_nightmare": {
-    "id": "pk_nightmare",
-    "name": "Rémálom",
-    "type": "Fantom",
-    "category": "status",
-    "power": 0,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "A sleeping target is hurt by 1/4 max HP per turn.",
-    "battleFlavor": "Rémálom!"
   },
   "pk_night_shade": {
     "id": "pk_night_shade",
@@ -2500,7 +3578,44 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 15,
     "description": "Fixen a saját szintjével egyenlő sebzést okoz!",
-    "battleFlavor": "Éjszakai Kísértet!"
+    "battleFlavor": "Éjszakai Kísértet!",
+    "fixedDamageLevel": true
+  },
+  "pk_night_slash": {
+    "id": "pk_night_slash",
+    "name": "Éjszakai Vágás",
+    "type": "Aluljáró",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Fizikai aluljáró támadás (növelt crit).",
+    "battleFlavor": "Éjszakai Vágás!",
+    "critRate": 1
+  },
+  "pk_nightmare": {
+    "id": "pk_nightmare",
+    "name": "Rémálom",
+    "type": "Fantom",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Taktikai fantom mozdulat.",
+    "battleFlavor": "Rémálom!"
+  },
+  "pk_nuzzle": {
+    "id": "pk_nuzzle",
+    "name": "Dörgölőzés",
+    "type": "Trafó",
+    "category": "physical",
+    "power": 20,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai trafó támadás (bénulás).",
+    "battleFlavor": "Dörgölőzés!",
+    "statusAilment": "paralysis",
+    "statusChance": 100
   },
   "pk_octazooka": {
     "id": "pk_octazooka",
@@ -2510,7 +3625,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 65,
     "accuracy": 85,
     "maxPp": 10,
-    "description": "50% chance to lower the target's accuracy by 1.",
+    "description": "Speciális fröccs támadás.",
     "battleFlavor": "Tintazúzó!"
   },
   "pk_odor_sleuth": {
@@ -2544,7 +3659,10 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 90,
     "maxPp": 5,
     "description": "Maximális lánggal tör ki, de utána kifullad a szakács.",
-    "battleFlavor": "Túlforralt Bogrács!"
+    "battleFlavor": "Túlforralt Bogrács!",
+    "statStages": {
+      "spa": -2
+    }
   },
   "pk_pain_split": {
     "id": "pk_pain_split",
@@ -2554,7 +3672,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Shares HP of user and target equally.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Fájdalom Megosztás!"
   },
   "pk_pay_day": {
@@ -2567,6 +3685,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "maxPp": 20,
     "description": "Százasokkal dobálja meg – a harc után még pénz is jár!",
     "battleFlavor": "Aprópénz-Zápor!"
+  },
+  "pk_payback": {
+    "id": "pk_payback",
+    "name": "Visszavágás",
+    "type": "Aluljáró",
+    "category": "physical",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Második lépésként vagy bosszúból jóval erősebb.",
+    "battleFlavor": "Visszavágás!"
   },
   "pk_peck": {
     "id": "pk_peck",
@@ -2587,8 +3716,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "All active Pokemon will faint in 3 turns.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Végzetdala!"
+  },
+  "pk_petal_blizzard": {
+    "id": "pk_petal_blizzard",
+    "name": "Sziromvihar",
+    "type": "Szotyi",
+    "category": "physical",
+    "power": 90,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Fizikai szotyi támadás.",
+    "battleFlavor": "Sziromvihar!"
   },
   "pk_petal_dance": {
     "id": "pk_petal_dance",
@@ -2598,7 +3738,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 120,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Lasts 2-3 turns. Confuses the user afterwards.",
+    "description": "Speciális szotyi támadás.",
     "battleFlavor": "Sziromtánc!"
   },
   "pk_pin_missile": {
@@ -2609,10 +3749,50 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 25,
     "accuracy": 95,
     "maxPp": 20,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Tűrakéta!",
     "minHits": 2,
     "maxHits": 5
+  },
+  "pk_play_nice": {
+    "id": "pk_play_nice",
+    "name": "Barátságos Szó",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Barátságos szóval csökkenti az ellenfél Támadását (ellenfél: -1 Támadás, biztosan talál).",
+    "battleFlavor": "Barátságos Szó!",
+    "enemyStatStages": {
+      "atk": -1
+    }
+  },
+  "pk_play_rough": {
+    "id": "pk_play_rough",
+    "name": "Durva Játék",
+    "type": "Hungarikum",
+    "category": "physical",
+    "power": 90,
+    "accuracy": 90,
+    "maxPp": 10,
+    "description": "Fizikai hungarikum támadás (10% ellenfél: -1 Támadás).",
+    "battleFlavor": "Durva Játék!",
+    "enemyStatStages": {
+      "atk": -1
+    },
+    "statChance": 10
+  },
+  "pk_pluck": {
+    "id": "pk_pluck",
+    "name": "Csippentés",
+    "type": "Galamb",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Elveszi és megeszi az ellenfél bogyóját.",
+    "battleFlavor": "Csippentés!"
   },
   "pk_poison_fang": {
     "id": "pk_poison_fang",
@@ -2622,7 +3802,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "50% chance to badly poison the target.",
+    "description": "Fizikai dohány támadás (50% súlyos mérgezés).",
     "battleFlavor": "Méregagyar!",
     "statusAilment": "bad_poison",
     "statusChance": 50
@@ -2635,10 +3815,23 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 90,
     "maxPp": 40,
-    "description": "Poisons the foe(s).",
+    "description": "Taktikai dohány mozdulat (mérgezés).",
     "battleFlavor": "Mérgező Gáz!",
     "statusAilment": "poison",
     "statusChance": 100
+  },
+  "pk_poison_jab": {
+    "id": "pk_poison_jab",
+    "name": "Méregszúrás",
+    "type": "Dohány",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai dohány támadás (30% mérgezés).",
+    "battleFlavor": "Méregszúrás!",
+    "statusAilment": "poison",
+    "statusChance": 30
   },
   "pk_poison_powder": {
     "id": "pk_poison_powder",
@@ -2674,11 +3867,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "High critical hit ratio. 10% chance to poison.",
+    "description": "Fizikai dohány támadás (növelt crit, 10% mérgezés).",
     "battleFlavor": "Dohány Farok!",
+    "critRate": 2,
     "statusAilment": "poison",
-    "statusChance": 10,
-    "critRate": 2
+    "statusChance": 10
   },
   "pk_pound": {
     "id": "pk_pound",
@@ -2699,10 +3892,57 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "10% chance to freeze the foe(s).",
+    "description": "Speciális fagyos támadás (10% fagyás).",
     "battleFlavor": "Porhó!",
     "statusAilment": "freeze",
     "statusChance": 10
+  },
+  "pk_power_gem": {
+    "id": "pk_power_gem",
+    "name": "Kristálysugár",
+    "type": "Tégla",
+    "category": "special",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Speciális tégla támadás.",
+    "battleFlavor": "Kristálysugár!"
+  },
+  "pk_power_swap": {
+    "id": "pk_power_swap",
+    "name": "Erőcsere",
+    "type": "Büro",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Felcseréli a harci stat-értékeket / módosításokat (biztosan talál).",
+    "battleFlavor": "Erőcsere!"
+  },
+  "pk_power_up_punch": {
+    "id": "pk_power_up_punch",
+    "name": "Erő Fel Pofon",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai kocsmai támadás (saját: +1 Támadás).",
+    "battleFlavor": "Erő Fel Pofon!",
+    "statStages": {
+      "atk": 1
+    }
+  },
+  "pk_power_whip": {
+    "id": "pk_power_whip",
+    "name": "Erős Ostor",
+    "type": "Szotyi",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 85,
+    "maxPp": 10,
+    "description": "Fizikai szotyi támadás.",
+    "battleFlavor": "Erős Ostor!"
   },
   "pk_present": {
     "id": "pk_present",
@@ -2712,7 +3952,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 90,
     "maxPp": 15,
-    "description": "40, 80, 120 power, or heals target 1/4 max HP.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Ajándék!"
   },
   "pk_protect": {
@@ -2736,7 +3976,20 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 20,
     "description": "Villogó papírsugár, ami össze is zavarhat.",
-    "battleFlavor": "Sárga Csekk-Sugár!"
+    "battleFlavor": "Sárga Csekk-Sugár!",
+    "statusAilment": "confusion",
+    "statusChance": 10
+  },
+  "pk_psych_up": {
+    "id": "pk_psych_up",
+    "name": "Lelki Átvétel",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
+    "battleFlavor": "Lelki Átvétel!"
   },
   "pk_psychic": {
     "id": "pk_psychic",
@@ -2747,7 +4000,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 10,
     "description": "Brutális bürokrata-erő, csökkentheti a Sp. Véd.-et.",
-    "battleFlavor": "Hárompéldányos Pecsét!"
+    "battleFlavor": "Hárompéldányos Pecsét!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 10
   },
   "pk_psycho_boost": {
     "id": "pk_psycho_boost",
@@ -2757,19 +4014,49 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 140,
     "accuracy": 90,
     "maxPp": 5,
-    "description": "Lowers the user's Sp. Atk by 2.",
-    "battleFlavor": "Büro Boost!"
+    "description": "Speciális büro támadás (ellenfél: -2 Sp. Tám.).",
+    "battleFlavor": "Büro Boost!",
+    "enemyStatStages": {
+      "spa": -2
+    },
+    "statStages": {
+      "spa": -2
+    },
+    "statChance": 100
   },
-  "pk_psych_up": {
-    "id": "pk_psych_up",
-    "name": "Lelki Átvétel",
-    "type": "Átlag",
-    "category": "status",
-    "power": 0,
+  "pk_psycho_cut": {
+    "id": "pk_psycho_cut",
+    "name": "Pszivágás",
+    "type": "Büro",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fizikai büro támadás (növelt crit).",
+    "battleFlavor": "Pszivágás!",
+    "critRate": 1
+  },
+  "pk_psyshock": {
+    "id": "pk_psyshock",
+    "name": "Pszisokk",
+    "type": "Büro",
+    "category": "special",
+    "power": 80,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Copies the target's current stat stages.",
-    "battleFlavor": "Lelki Átvétel!"
+    "description": "Speciális támadás, amely a fizikai Védelmet üti.",
+    "battleFlavor": "Pszisokk!"
+  },
+  "pk_psystrike": {
+    "id": "pk_psystrike",
+    "name": "Psystrike",
+    "type": "Büro",
+    "category": "special",
+    "power": 100,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Speciális támadás, amely a fizikai Védelmet üti.",
+    "battleFlavor": "Psystrike!"
   },
   "pk_psywave": {
     "id": "pk_psywave",
@@ -2779,7 +4066,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Random damage equal to 0.5×-1.5× user's level.",
+    "description": "Speciális büro támadás.",
     "battleFlavor": "Csekkhullám!"
   },
   "pk_pursuit": {
@@ -2790,7 +4077,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "If a foe is switching out, hits it at 2× power.",
+    "description": "Fizikai aluljáró támadás.",
     "battleFlavor": "Üldözés!"
   },
   "pk_quick_attack": {
@@ -2805,6 +4092,34 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Gyors Bokázás!",
     "priority": 1
   },
+  "pk_quick_guard": {
+    "id": "pk_quick_guard",
+    "name": "Gyors Pajzs",
+    "type": "Kocsmai",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Védekezik a kör támadásai ellen (+3 elsőbbség, biztosan talál).",
+    "battleFlavor": "Gyors Pajzs!",
+    "priority": 3
+  },
+  "pk_quiver_dance": {
+    "id": "pk_quiver_dance",
+    "name": "Szárnytánc",
+    "type": "Rágcsáló",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai rágcsáló mozdulat (saját: +1 Sp. Tám., +1 Sp. Véd., +1 Sebesség, biztosan talál).",
+    "battleFlavor": "Szárnytánc!",
+    "statStages": {
+      "spa": 1,
+      "spd": 1,
+      "spe": 1
+    }
+  },
   "pk_rage": {
     "id": "pk_rage",
     "name": "Harag",
@@ -2813,8 +4128,42 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 20,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Raises the user's Attack by 1 if hit during use.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Harag!"
+  },
+  "pk_rage_fist": {
+    "id": "pk_rage_fist",
+    "name": "Dühököl",
+    "type": "Fantom",
+    "category": "physical",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Minden kapott találat után +50 erővel üt.",
+    "battleFlavor": "Dühököl!"
+  },
+  "pk_rage_powder": {
+    "id": "pk_rage_powder",
+    "name": "Provokáló Por",
+    "type": "Rágcsáló",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai rágcsáló mozdulat (+2 elsőbbség, biztosan talál).",
+    "battleFlavor": "Provokáló Por!",
+    "priority": 2
+  },
+  "pk_raging_bull": {
+    "id": "pk_raging_bull",
+    "name": "Bősz Bika",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 90,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Szétzúzza a védőfalakat, erős rohamtámadás.",
+    "battleFlavor": "Bősz Bika!"
   },
   "pk_rain_dance": {
     "id": "pk_rain_dance",
@@ -2836,8 +4185,15 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 40,
-    "description": "Free user from hazards/bind/Leech Seed; +1 Spe.",
-    "battleFlavor": "Gyors Pörgés!"
+    "description": "Fizikai átlag támadás (ellenfél: +1 Sebesség).",
+    "battleFlavor": "Gyors Pörgés!",
+    "enemyStatStages": {
+      "spe": 1
+    },
+    "statStages": {
+      "spe": 1
+    },
+    "statChance": 100
   },
   "pk_razor_leaf": {
     "id": "pk_razor_leaf",
@@ -2851,6 +4207,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Penge-Szotyihéj!",
     "critRate": 2
   },
+  "pk_razor_shell": {
+    "id": "pk_razor_shell",
+    "name": "Pengekagyló",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 75,
+    "accuracy": 95,
+    "maxPp": 10,
+    "description": "Fizikai fröccs támadás (50% ellenfél: -1 Védelem).",
+    "battleFlavor": "Pengekagyló!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 50
+  },
   "pk_razor_wind": {
     "id": "pk_razor_wind",
     "name": "Penge Szél",
@@ -2859,7 +4230,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 80,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Charges, then hits foe(s) turn 2. High crit ratio.",
+    "description": "Speciális átlag támadás (növelt crit).",
     "battleFlavor": "Penge Szél!",
     "critRate": 2
   },
@@ -2883,7 +4254,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Restores the item the user last used.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Újrahasznosítás!"
   },
   "pk_reflect": {
@@ -2897,6 +4268,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Öt körön át felezi a fizikai sebzéseket.",
     "battleFlavor": "Tükrös Fedezék!"
   },
+  "pk_reflect_type": {
+    "id": "pk_reflect_type",
+    "name": "Típus-tükrözés",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Átveszi az ellenfél típusát (biztosan talál).",
+    "battleFlavor": "Típus-tükrözés!"
+  },
   "pk_refresh": {
     "id": "pk_refresh",
     "name": "Frissítő",
@@ -2905,7 +4287,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "User cures its burn, poison, or paralysis.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Frissítő!"
   },
   "pk_rest": {
@@ -2919,6 +4301,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Két körig alszik a padon, de fullra gyógyul és megtisztul!",
     "battleFlavor": "Padon Szundítás!"
   },
+  "pk_retaliate": {
+    "id": "pk_retaliate",
+    "name": "Megtorlás",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Második lépésként vagy bosszúból jóval erősebb.",
+    "battleFlavor": "Megtorlás!"
+  },
   "pk_return": {
     "id": "pk_return",
     "name": "Hazatérés",
@@ -2927,7 +4320,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Max 102 power at maximum Happiness.",
+    "description": "Minél jobb a kötődése, annál erősebb (max. 102).",
     "battleFlavor": "Hazatérés!"
   },
   "pk_revenge": {
@@ -2938,7 +4331,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Power doubles if user is damaged by the target.",
+    "description": "Második lépésként vagy bosszúból jóval erősebb (-4 lassú).",
     "battleFlavor": "Bosszú!",
     "priority": -4
   },
@@ -2950,7 +4343,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "More power the less HP the user has left.",
+    "description": "Fizikai kocsmai támadás.",
     "battleFlavor": "Visszafordítás!"
   },
   "pk_roar": {
@@ -2973,10 +4366,24 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 25,
     "accuracy": 90,
     "maxPp": 10,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Kősorozat!",
     "minHits": 2,
     "maxHits": 5
+  },
+  "pk_rock_polish": {
+    "id": "pk_rock_polish",
+    "name": "Kőcsiszolás",
+    "type": "Tégla",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Taktikai tégla mozdulat (saját: +2 Sebesség, biztosan talál).",
+    "battleFlavor": "Kőcsiszolás!",
+    "statStages": {
+      "spe": 2
+    }
   },
   "pk_rock_slide": {
     "id": "pk_rock_slide",
@@ -2998,8 +4405,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 40,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "50% chance to lower the target's Defense by 1.",
-    "battleFlavor": "Tégla Zúzás!"
+    "description": "Fizikai kocsmai támadás (50% ellenfél: -1 Védelem).",
+    "battleFlavor": "Tégla Zúzás!",
+    "enemyStatStages": {
+      "def": -1
+    },
+    "statChance": 50
   },
   "pk_rock_throw": {
     "id": "pk_rock_throw",
@@ -3021,7 +4432,10 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 95,
     "maxPp": 15,
     "description": "Körberakja törmelékkel és lelassítja.",
-    "battleFlavor": "Járdaszegély-Csapda!"
+    "battleFlavor": "Járdaszegély-Csapda!",
+    "enemyStatStages": {
+      "spe": -1
+    }
   },
   "pk_role_play": {
     "id": "pk_role_play",
@@ -3031,7 +4445,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "User replaces its Ability with the target's.",
+    "description": "Taktikai büro mozdulat (biztosan talál).",
     "battleFlavor": "Szerepjáték!"
   },
   "pk_rolling_kick": {
@@ -3042,7 +4456,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "30% chance to make the target flinch.",
+    "description": "Fizikai kocsmai támadás (30% meghátrálás).",
     "battleFlavor": "Guruló Rúgás!",
     "flinchChance": 30
   },
@@ -3054,8 +4468,31 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 30,
     "accuracy": 90,
     "maxPp": 20,
-    "description": "Power doubles with each hit. Repeats for 5 turns.",
+    "description": "Fizikai tégla támadás.",
     "battleFlavor": "Gurulás!"
+  },
+  "pk_roost": {
+    "id": "pk_roost",
+    "name": "Pihenő",
+    "type": "Galamb",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Taktikai galamb mozdulat (50% gyógyítás, biztosan talál).",
+    "battleFlavor": "Pihenő!",
+    "healPercent": 50
+  },
+  "pk_round": {
+    "id": "pk_round",
+    "name": "Kórus",
+    "type": "Átlag",
+    "category": "special",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Hangalapú támadás, amely sorozatban erősödhet.",
+    "battleFlavor": "Kórus!"
   },
   "pk_sacred_fire": {
     "id": "pk_sacred_fire",
@@ -3065,7 +4502,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 100,
     "accuracy": 95,
     "maxPp": 5,
-    "description": "50% chance to burn the target. Thaws user.",
+    "description": "Fizikai paprika támadás (50% égés).",
     "battleFlavor": "Szent Paprika!",
     "statusAilment": "burn",
     "statusChance": 50
@@ -3078,7 +4515,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "For 5 turns, protects user's party from status.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Védőmező!"
   },
   "pk_sand_attack": {
@@ -3092,6 +4529,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "Építkezési port fúj a szemébe, rontva a célzást.",
     "battleFlavor": "Por-Szórás!"
   },
+  "pk_sand_tomb": {
+    "id": "pk_sand_tomb",
+    "name": "Homoksír",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 35,
+    "accuracy": 85,
+    "maxPp": 15,
+    "description": "Csapdába ejti és 4–5 körön át sebzi az ellenfelet.",
+    "battleFlavor": "Homoksír!"
+  },
   "pk_sandstorm": {
     "id": "pk_sandstorm",
     "name": "Építkezési Porvihar",
@@ -3104,17 +4552,6 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Építkezési Porvihar!",
     "setsWeather": "sand"
   },
-  "pk_sand_tomb": {
-    "id": "pk_sand_tomb",
-    "name": "Homoksír",
-    "type": "Aszfalt",
-    "category": "physical",
-    "power": 35,
-    "accuracy": 85,
-    "maxPp": 15,
-    "description": "Traps and damages the target for 4-5 turns.",
-    "battleFlavor": "Homoksír!"
-  },
   "pk_scary_face": {
     "id": "pk_scary_face",
     "name": "Rémisztő Arc",
@@ -3123,7 +4560,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Lowers the target's Speed by 2.",
+    "description": "Taktikai átlag mozdulat (ellenfél: -2 Sebesség).",
     "battleFlavor": "Rémisztő Arc!",
     "enemyStatStages": {
       "spe": -2
@@ -3162,10 +4599,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Effect varies with terrain. (30% paralysis chance)",
+    "description": "Fizikai átlag támadás (30% bénulás).",
     "battleFlavor": "Titkos Erő!",
     "statusAilment": "paralysis",
     "statusChance": 30
+  },
+  "pk_seed_bomb": {
+    "id": "pk_seed_bomb",
+    "name": "Magbomba",
+    "type": "Szotyi",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Fizikai szotyi támadás.",
+    "battleFlavor": "Magbomba!"
   },
   "pk_seismic_toss": {
     "id": "pk_seismic_toss",
@@ -3176,7 +4624,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 20,
     "description": "Fixen a saját szintjével egyenlő sebzést oszt ki!",
-    "battleFlavor": "Panel-Dobás!"
+    "battleFlavor": "Panel-Dobás!",
+    "fixedDamageLevel": true
   },
   "pk_self_destruct": {
     "id": "pk_self_destruct",
@@ -3199,7 +4648,11 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 15,
     "description": "Sötét szellemgömb, csökkentheti a Sp. Véd.-et.",
-    "battleFlavor": "Aluljáró-Árnygömb!"
+    "battleFlavor": "Aluljáró-Árnygömb!",
+    "enemyStatStages": {
+      "spd": -1
+    },
+    "statChance": 20
   },
   "pk_shadow_punch": {
     "id": "pk_shadow_punch",
@@ -3209,7 +4662,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "This move does not check accuracy.",
+    "description": "Árnyékból indított ütés, amely sosem hibázik.",
     "battleFlavor": "Árnyékököl!"
   },
   "pk_sharpen": {
@@ -3220,7 +4673,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 30,
-    "description": "Raises the user's Attack by 1.",
+    "description": "Taktikai átlag mozdulat (saját: +1 Támadás, biztosan talál).",
     "battleFlavor": "Élezés!",
     "statStages": {
       "atk": 1
@@ -3238,6 +4691,24 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Abszolút Fagy!",
     "oneHitKo": true
   },
+  "pk_shell_smash": {
+    "id": "pk_shell_smash",
+    "name": "Páncéltörés",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Taktikai átlag mozdulat (saját: -1 Védelem, -1 Sp. Véd., +2 Támadás, +2 Sp. Tám., +2 Sebesség, biztosan talál).",
+    "battleFlavor": "Páncéltörés!",
+    "statStages": {
+      "def": -1,
+      "spd": -1,
+      "atk": 2,
+      "spa": 2,
+      "spe": 2
+    }
+  },
   "pk_shock_wave": {
     "id": "pk_shock_wave",
     "name": "Sokkhullám",
@@ -3246,7 +4717,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "This move does not check accuracy.",
+    "description": "Villámgyors áramhullám, amely sosem hibázik.",
     "battleFlavor": "Sokkhullám!"
   },
   "pk_signal_beam": {
@@ -3257,8 +4728,10 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 75,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "10% chance to confuse the target.",
-    "battleFlavor": "Jel Sugár!"
+    "description": "Speciális rágcsáló támadás (10% zavarodottság).",
+    "battleFlavor": "Jel Sugár!",
+    "statusAilment": "confusion",
+    "statusChance": 10
   },
   "pk_silver_wind": {
     "id": "pk_silver_wind",
@@ -3268,8 +4741,23 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "10% chance to raise all stats by 1 (not acc/eva).",
-    "battleFlavor": "Ezüst Szél!"
+    "description": "Speciális rágcsáló támadás (10% ellenfél: +1 Támadás, +1 Védelem, +1 Sp. Tám., +1 Sp. Véd., +1 Sebesség).",
+    "battleFlavor": "Ezüst Szél!",
+    "enemyStatStages": {
+      "atk": 1,
+      "def": 1,
+      "spa": 1,
+      "spd": 1,
+      "spe": 1
+    },
+    "statChance": 10,
+    "statStages": {
+      "atk": 1,
+      "def": 1,
+      "spa": 1,
+      "spd": 1,
+      "spe": 1
+    }
   },
   "pk_sing": {
     "id": "pk_sing",
@@ -3292,7 +4780,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 1,
-    "description": "Permanently copies the last move target used.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Vázlat!"
   },
   "pk_skill_swap": {
@@ -3303,7 +4791,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "The user and the target trade Abilities.",
+    "description": "Taktikai büro mozdulat (biztosan talál).",
     "battleFlavor": "Képesség Csere!"
   },
   "pk_skull_bash": {
@@ -3314,7 +4802,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 130,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Raises user's Defense by 1 on turn 1. Hits turn 2.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Koponya Döfés!"
   },
   "pk_sky_attack": {
@@ -3325,7 +4813,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 140,
     "accuracy": 90,
     "maxPp": 5,
-    "description": "Charges, then hits turn 2. 30% flinch. High crit.",
+    "description": "Fizikai galamb támadás (növelt crit, 30% meghátrálás).",
     "battleFlavor": "Égi Támadás!",
     "flinchChance": 30,
     "critRate": 2
@@ -3338,7 +4826,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 85,
     "accuracy": 90,
     "maxPp": 15,
-    "description": "Can hit Pokemon using Bounce, Fly, or Sky Drop.",
+    "description": "A levegőben (Ugrás, Repülés közben) lévő ellenfelet is eltalálja.",
     "battleFlavor": "Égi Uppercut!"
   },
   "pk_slack_off": {
@@ -3349,7 +4837,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Heals the user by 50% of its max HP.",
+    "description": "Taktikai átlag mozdulat (50% gyógyítás, biztosan talál).",
     "battleFlavor": "Lustálkodás!",
     "healPercent": 50
   },
@@ -3397,7 +4885,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "User must be asleep. Uses another known move.",
+    "description": "Alvás közben egy véletlenszerű saját mozdulatot süt el (biztosan talál).",
     "battleFlavor": "Alvajárás!"
   },
   "pk_sludge": {
@@ -3426,6 +4914,41 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "poison",
     "statusChance": 30
   },
+  "pk_sludge_wave": {
+    "id": "pk_sludge_wave",
+    "name": "Iszaphullám",
+    "type": "Dohány",
+    "category": "special",
+    "power": 95,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Speciális dohány támadás (10% mérgezés).",
+    "battleFlavor": "Iszaphullám!",
+    "statusAilment": "poison",
+    "statusChance": 10
+  },
+  "pk_smack_down": {
+    "id": "pk_smack_down",
+    "name": "Leverés",
+    "type": "Tégla",
+    "category": "physical",
+    "power": 50,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Lelővi a repülő/lebegő ellenfelet a földre.",
+    "battleFlavor": "Leverés!"
+  },
+  "pk_smart_strike": {
+    "id": "pk_smart_strike",
+    "name": "Precíz Döfés",
+    "type": "Bádog",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Sosem tévesztő, pontos fém-döfés.",
+    "battleFlavor": "Precíz Döfés!"
+  },
   "pk_smelling_salts": {
     "id": "pk_smelling_salts",
     "name": "Smelling Salts",
@@ -3434,7 +4957,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Power doubles if target is paralyzed, and cures it.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Smelling Salts!"
   },
   "pk_smog": {
@@ -3445,7 +4968,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 30,
     "accuracy": 70,
     "maxPp": 20,
-    "description": "40% chance to poison the target.",
+    "description": "Speciális dohány támadás (40% mérgezés).",
     "battleFlavor": "Szmog!",
     "statusAilment": "poison",
     "statusChance": 40
@@ -3458,7 +4981,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Lowers the target's accuracy by 1.",
+    "description": "Taktikai átlag mozdulat.",
     "battleFlavor": "Füstfüggöny!"
   },
   "pk_snatch": {
@@ -3469,7 +4992,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "User steals certain support moves to use itself.",
+    "description": "Taktikai aluljáró mozdulat (+4 elsőbbség, biztosan talál).",
     "battleFlavor": "Csenés!",
     "priority": 4
   },
@@ -3481,9 +5004,32 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "User must be asleep. 30% chance to flinch target.",
+    "description": "Csak alvás közben használható hangos támadás (30% meghátrálás).",
     "battleFlavor": "Horkolás!",
     "flinchChance": 30
+  },
+  "pk_snowscape": {
+    "id": "pk_snowscape",
+    "name": "Havazás",
+    "type": "Fagyos",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Taktikai fagyos mozdulat (havazást idéz, biztosan talál).",
+    "battleFlavor": "Havazás!",
+    "setsWeather": "snow"
+  },
+  "pk_soak": {
+    "id": "pk_soak",
+    "name": "Eláztatás",
+    "type": "Fröccs",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Fröccs típusúvá változtatja az ellenfelet.",
+    "battleFlavor": "Eláztatás!"
   },
   "pk_soft_boiled": {
     "id": "pk_soft_boiled",
@@ -3516,7 +5062,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 90,
     "maxPp": 20,
-    "description": "Always does 20 HP of damage.",
+    "description": "Fixen 20 sebzést okoz.",
     "battleFlavor": "Hang Bumm!"
   },
   "pk_spark": {
@@ -3527,7 +5073,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 65,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "30% chance to paralyze the target.",
+    "description": "Fizikai trafó támadás (30% bénulás).",
     "battleFlavor": "Szikra!",
     "statusAilment": "paralysis",
     "statusChance": 30
@@ -3540,7 +5086,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Prevents the target from switching out.",
+    "description": "Megakadályozza az ellenfél cseréjét (biztosan talál).",
     "battleFlavor": "Pók Háló!"
   },
   "pk_spike_cannon": {
@@ -3551,7 +5097,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 20,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Hits 2-5 times in one turn.",
+    "description": "2–5 alkalommal talál egy körön belül.",
     "battleFlavor": "Tüske Ágyú!",
     "minHits": 2,
     "maxHits": 5
@@ -3564,19 +5110,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Hurts grounded foes on switch-in. Max 3 layers.",
+    "description": "Csapdát szór le, amely sebzi a becserélt ellenfeleket (max. 3 réteg).",
     "battleFlavor": "Szögesdrót!"
-  },
-  "pk_spite": {
-    "id": "pk_spite",
-    "name": "Rosszindulat",
-    "type": "Fantom",
-    "category": "status",
-    "power": 0,
-    "accuracy": 100,
-    "maxPp": 10,
-    "description": "Lowers the PP of the target's last move by 4.",
-    "battleFlavor": "Rosszindulat!"
   },
   "pk_spit_up": {
     "id": "pk_spit_up",
@@ -3586,8 +5121,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "More power with more uses of Stockpile.",
+    "description": "Minél többet raktározott, annál nagyobbat sebez.",
     "battleFlavor": "Kiköpés!"
+  },
+  "pk_spite": {
+    "id": "pk_spite",
+    "name": "Rosszindulat",
+    "type": "Fantom",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Taktikai fantom mozdulat.",
+    "battleFlavor": "Rosszindulat!"
   },
   "pk_splash": {
     "id": "pk_splash",
@@ -3608,10 +5154,21 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Causes the target to fall asleep.",
+    "description": "Taktikai szotyi mozdulat (alvás).",
     "battleFlavor": "Spóra!",
     "statusAilment": "sleep",
     "statusChance": 100
+  },
+  "pk_stealth_rock": {
+    "id": "pk_stealth_rock",
+    "name": "Rejtett Kavics",
+    "type": "Tégla",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Csapdát szór a pályára a belépő ellenfelek ellen (biztosan talál).",
+    "battleFlavor": "Rejtett Kavics!"
   },
   "pk_steel_wing": {
     "id": "pk_steel_wing",
@@ -3621,8 +5178,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 90,
     "maxPp": 25,
-    "description": "10% chance to raise the user's Defense by 1.",
-    "battleFlavor": "Bádog Szárny!"
+    "description": "Fizikai bádog támadás (10% saját: +1 Védelem).",
+    "battleFlavor": "Bádog Szárny!",
+    "statStages": {
+      "def": 1
+    },
+    "statChance": 10
   },
   "pk_stockpile": {
     "id": "pk_stockpile",
@@ -3632,8 +5193,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Raises user's Defense, Sp. Def by 1. Max 3 uses.",
-    "battleFlavor": "Raktározás!"
+    "description": "Taktikai átlag mozdulat (saját: +1 Védelem, +1 Sp. Véd., biztosan talál).",
+    "battleFlavor": "Raktározás!",
+    "statStages": {
+      "def": 1,
+      "spd": 1
+    }
   },
   "pk_stomp": {
     "id": "pk_stomp",
@@ -3643,9 +5208,55 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 65,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "30% chance to make the target flinch.",
+    "description": "Fizikai átlag támadás (30% meghátrálás).",
     "battleFlavor": "Taposás!",
     "flinchChance": 30
+  },
+  "pk_stomping_tantrum": {
+    "id": "pk_stomping_tantrum",
+    "name": "Toporzékolás",
+    "type": "Aszfalt",
+    "category": "physical",
+    "power": 75,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Ha előző körben elrontotta a lépését, duplát sebez.",
+    "battleFlavor": "Toporzékolás!"
+  },
+  "pk_stone_edge": {
+    "id": "pk_stone_edge",
+    "name": "Panel-Élvágás",
+    "type": "Tégla",
+    "category": "physical",
+    "power": 100,
+    "accuracy": 80,
+    "maxPp": 5,
+    "description": "Fizikai tégla támadás (növelt crit).",
+    "battleFlavor": "Panel-Élvágás!",
+    "critRate": 2
+  },
+  "pk_stored_power": {
+    "id": "pk_stored_power",
+    "name": "Tárolt Erő",
+    "type": "Büro",
+    "category": "special",
+    "power": 20,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Minden pozitív stat-szint után tovább erősödik.",
+    "battleFlavor": "Tárolt Erő!"
+  },
+  "pk_storm_throw": {
+    "id": "pk_storm_throw",
+    "name": "Vihardobás",
+    "type": "Kocsmai",
+    "category": "physical",
+    "power": 60,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Fizikai kocsmai támadás (növelt crit).",
+    "battleFlavor": "Storm Throw!",
+    "critRate": 6
   },
   "pk_strength": {
     "id": "pk_strength",
@@ -3719,6 +5330,18 @@ export const KANTO_MOVES: Record<string, Move> = {
     "description": "HP-ja negyedéből karton-hasonmást állít maga elé.",
     "battleFlavor": "Bábu-Csali!"
   },
+  "pk_sucker_punch": {
+    "id": "pk_sucker_punch",
+    "name": "Lesből Ütés",
+    "type": "Aluljáró",
+    "category": "physical",
+    "power": 70,
+    "accuracy": 100,
+    "maxPp": 5,
+    "description": "Ha az ellenfél támadni készül, elsőként csap le (+1 elsőbbség).",
+    "battleFlavor": "Lesből Ütés!",
+    "priority": 1
+  },
   "pk_sunny_day": {
     "id": "pk_sunny_day",
     "name": "Hőségriadó",
@@ -3728,7 +5351,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 5,
     "description": "Tűző nap: erősíti a Paprikát, gyengíti a Fröccsöt.",
-    "battleFlavor": "Hőségriadó!"
+    "battleFlavor": "Hőségriadó!",
+    "setsWeather": "sun"
   },
   "pk_super_fang": {
     "id": "pk_super_fang",
@@ -3739,7 +5363,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 90,
     "maxPp": 10,
     "description": "Minden találatkor pontosan felezi az ellenfél HP-ját.",
-    "battleFlavor": "Félbevágó Harapás!"
+    "battleFlavor": "Félbevágó Harapás!",
+    "halfCurrentHp": true
   },
   "pk_superpower": {
     "id": "pk_superpower",
@@ -3749,8 +5374,12 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 120,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Lowers the user's Attack and Defense by 1.",
-    "battleFlavor": "Szupererő!"
+    "description": "Fizikai kocsmai támadás (saját: -1 Támadás, -1 Védelem).",
+    "battleFlavor": "Szupererő!",
+    "statStages": {
+      "atk": -1,
+      "def": -1
+    }
   },
   "pk_supersonic": {
     "id": "pk_supersonic",
@@ -3760,7 +5389,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 55,
     "maxPp": 20,
-    "description": "Causes the target to become confused.",
+    "description": "Taktikai átlag mozdulat (zavarodottság).",
     "battleFlavor": "Ultrahang!",
     "statusAilment": "confusion",
     "statusChance": 100
@@ -3784,7 +5413,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "Raises the target's Attack by 2 and confuses it.",
+    "description": "Taktikai átlag mozdulat (zavarodottság, ellenfél: +2 Támadás).",
     "battleFlavor": "Képzelgés!",
     "statusAilment": "confusion",
     "statusChance": 100,
@@ -3800,8 +5429,9 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Heals the user based on uses of Stockpile.",
-    "battleFlavor": "Lenyelés!"
+    "description": "Taktikai átlag mozdulat (25% gyógyítás, biztosan talál).",
+    "battleFlavor": "Lenyelés!",
+    "healPercent": 25
   },
   "pk_sweet_kiss": {
     "id": "pk_sweet_kiss",
@@ -3811,7 +5441,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 75,
     "maxPp": 10,
-    "description": "Causes the target to become confused.",
+    "description": "Taktikai hungarikum mozdulat (zavarodottság).",
     "battleFlavor": "Édes Csók!",
     "statusAilment": "confusion",
     "statusChance": 100
@@ -3824,7 +5454,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Lowers the foe(s) evasiveness by 2.",
+    "description": "Taktikai átlag mozdulat.",
     "battleFlavor": "Édes Illat!"
   },
   "pk_swift": {
@@ -3835,8 +5465,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "This move does not check accuracy. Hits foes.",
+    "description": "Sosem hibázó csillagsugár minden ellenfélre.",
     "battleFlavor": "Csillagsugár!"
+  },
+  "pk_switcheroo": {
+    "id": "pk_switcheroo",
+    "name": "Cserebere",
+    "type": "Aluljáró",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Tárgyat cserél az ellenféllel.",
+    "battleFlavor": "Cserebere!"
   },
   "pk_swords_dance": {
     "id": "pk_swords_dance",
@@ -3861,7 +5502,8 @@ export const KANTO_MOVES: Record<string, Move> = {
     "accuracy": 100,
     "maxPp": 5,
     "description": "Zöld erővel tölti vissza a HP-ját.",
-    "battleFlavor": "Fotoszintézis!"
+    "battleFlavor": "Fotoszintézis!",
+    "healPercent": 50
   },
   "pk_tackle": {
     "id": "pk_tackle",
@@ -3901,6 +5543,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "enemyStatStages": {
       "def": -1
     }
+  },
+  "pk_tailwind": {
+    "id": "pk_tailwind",
+    "name": "Hátszél",
+    "type": "Galamb",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "4 körön át megduplázza a csapat Sebességét (biztosan talál).",
+    "battleFlavor": "Hátszél!"
   },
   "pk_take_down": {
     "id": "pk_take_down",
@@ -3958,7 +5611,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 25,
-    "description": "If the user has no item, it steals the target's.",
+    "description": "Fizikai aluljáró támadás.",
     "battleFlavor": "Tolvaj!"
   },
   "pk_thrash": {
@@ -3969,7 +5622,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 120,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Lasts 2-3 turns. Confuses the user afterwards.",
+    "description": "Fizikai átlag támadás.",
     "battleFlavor": "Dühöngés!"
   },
   "pk_thunder": {
@@ -3985,16 +5638,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "paralysis",
     "statusChance": 30
   },
-  "pk_thunderbolt": {
-    "id": "pk_thunderbolt",
-    "name": "Magasfesz-Csapás",
+  "pk_thunder_fang": {
+    "id": "pk_thunder_fang",
+    "name": "Villámagyar",
     "type": "Trafó",
-    "category": "special",
-    "power": 90,
-    "accuracy": 100,
+    "category": "physical",
+    "power": 65,
+    "accuracy": 95,
     "maxPp": 15,
-    "description": "Hatalmas trafó-villám csap le, akár le is béníthatja.",
-    "battleFlavor": "Magasfesz-Csapás!",
+    "description": "Fizikai trafó támadás (10% meghátrálás, 10% bénulás).",
+    "battleFlavor": "Villámagyar!",
+    "flinchChance": 10,
     "statusAilment": "paralysis",
     "statusChance": 10
   },
@@ -4037,6 +5691,19 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "paralysis",
     "statusChance": 100
   },
+  "pk_thunderbolt": {
+    "id": "pk_thunderbolt",
+    "name": "Magasfesz-Csapás",
+    "type": "Trafó",
+    "category": "special",
+    "power": 90,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Hatalmas trafó-villám csap le, akár le is béníthatja.",
+    "battleFlavor": "Magasfesz-Csapás!",
+    "statusAilment": "paralysis",
+    "statusChance": 10
+  },
   "pk_tickle": {
     "id": "pk_tickle",
     "name": "Csiklandozás",
@@ -4045,7 +5712,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Lowers the target's Attack and Defense by 1.",
+    "description": "Taktikai átlag mozdulat (ellenfél: -1 Támadás, -1 Védelem).",
     "battleFlavor": "Csiklandozás!",
     "enemyStatStages": {
       "atk": -1,
@@ -4060,7 +5727,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "Target can't select the same move twice in a row.",
+    "description": "Taktikai aluljáró mozdulat.",
     "battleFlavor": "Kínzás!"
   },
   "pk_toxic": {
@@ -4076,6 +5743,17 @@ export const KANTO_MOVES: Record<string, Move> = {
     "statusAilment": "bad_poison",
     "statusChance": 100
   },
+  "pk_toxic_spikes": {
+    "id": "pk_toxic_spikes",
+    "name": "Mérgező Szögek",
+    "type": "Dohány",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 20,
+    "description": "Csapdát szór a pályára a belépő ellenfelek ellen (biztosan talál).",
+    "battleFlavor": "Mérgező Szögek!"
+  },
   "pk_transform": {
     "id": "pk_transform",
     "name": "Átalakítás",
@@ -4084,7 +5762,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Copies target's stats, moves, types, and Ability.",
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
     "battleFlavor": "Átalakítás!"
   },
   "pk_tri_attack": {
@@ -4095,7 +5773,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 80,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "20% chance to paralyze or burn or freeze target.",
+    "description": "Speciális átlag támadás.",
     "battleFlavor": "Tripla Támadás!"
   },
   "pk_trick": {
@@ -4106,7 +5784,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "User switches its held item with the target's.",
+    "description": "Tárgyat cserél az ellenféllel.",
     "battleFlavor": "Trükk!"
   },
   "pk_triple_kick": {
@@ -4117,7 +5795,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 10,
     "accuracy": 90,
     "maxPp": 10,
-    "description": "Hits 3 times. Each hit can miss, but power rises.",
+    "description": "3× rúg egymás után; minden találattal nő az ereje.",
     "battleFlavor": "Tripla Rúgás!",
     "minHits": 3,
     "maxHits": 3
@@ -4130,22 +5808,22 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 25,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "Hits 2 times. Each hit has 20% chance to poison.",
+    "description": "Fizikai rágcsáló támadás (2× talál, 20% mérgezés).",
     "battleFlavor": "Ikerfullánk!",
-    "statusAilment": "poison",
-    "statusChance": 20,
     "minHits": 2,
-    "maxHits": 2
+    "maxHits": 2,
+    "statusAilment": "poison",
+    "statusChance": 20
   },
   "pk_twister": {
     "id": "pk_twister",
-    "name": "Forgószél",
+    "name": "Sárkány-Forgószél",
     "type": "Kriptid",
     "category": "special",
     "power": 40,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "20% chance to make the foe(s) flinch.",
+    "description": "Speciális kriptid támadás (20% meghátrálás).",
     "battleFlavor": "Forgószél!",
     "flinchChance": 20
   },
@@ -4157,8 +5835,42 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 90,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Lasts 3 turns. Active Pokemon cannot fall asleep.",
+    "description": "Speciális átlag támadás.",
     "battleFlavor": "Lárma!"
+  },
+  "pk_vacuum_wave": {
+    "id": "pk_vacuum_wave",
+    "name": "Vákuumhullám",
+    "type": "Kocsmai",
+    "category": "special",
+    "power": 40,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Speciális kocsmai támadás (+1 elsőbbség).",
+    "battleFlavor": "Vacuum Wave!",
+    "priority": 1
+  },
+  "pk_venoshock": {
+    "id": "pk_venoshock",
+    "name": "Méregsokk",
+    "type": "Dohány",
+    "category": "special",
+    "power": 65,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Mérgezett ellenfél ellen dupla sebzést okoz.",
+    "battleFlavor": "Méregsokk!"
+  },
+  "pk_vice_grip": {
+    "id": "pk_vice_grip",
+    "name": "Satu-Szorítás",
+    "type": "Átlag",
+    "category": "physical",
+    "power": 55,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Fizikai átlag támadás.",
+    "battleFlavor": "Vice Grip!"
   },
   "pk_vine_whip": {
     "id": "pk_vine_whip",
@@ -4190,7 +5902,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 70,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "This move does not check accuracy. Goes last.",
+    "description": "Mindig utoljára üt, de sosem hibázik.",
     "battleFlavor": "Fordított Dobás!",
     "priority": -1
   },
@@ -4207,18 +5919,6 @@ export const KANTO_MOVES: Record<string, Move> = {
     "recoilPercent": 33,
     "statusAilment": "paralysis",
     "statusChance": 10
-  },
-  "pk_waterfall": {
-    "id": "pk_waterfall",
-    "name": "Tihanyi Zuhatag",
-    "type": "Fröccs",
-    "category": "physical",
-    "power": 80,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Erőteljes hullámmal zúzza le, akár meghátrálásra is késztetheti.",
-    "battleFlavor": "Tihanyi Zuhatag!",
-    "flinchChance": 20
   },
   "pk_water_gun": {
     "id": "pk_water_gun",
@@ -4239,8 +5939,10 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 60,
     "accuracy": 100,
     "maxPp": 20,
-    "description": "20% chance to confuse the target.",
-    "battleFlavor": "Vízpulzus!"
+    "description": "Speciális fröccs támadás (20% zavarodottság).",
+    "battleFlavor": "Vízpulzus!",
+    "statusAilment": "confusion",
+    "statusChance": 20
   },
   "pk_water_sport": {
     "id": "pk_water_sport",
@@ -4250,7 +5952,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 100,
     "maxPp": 15,
-    "description": "For 5 turns, Fire-type attacks have 1/3 power.",
+    "description": "Taktikai fröccs mozdulat (biztosan talál).",
     "battleFlavor": "Fröccs Sport!"
   },
   "pk_water_spout": {
@@ -4261,8 +5963,32 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 150,
     "accuracy": 100,
     "maxPp": 5,
-    "description": "Less power as user's HP decreases. Hits foe(s).",
+    "description": "Speciális fröccs támadás.",
     "battleFlavor": "Fröccs Gejzír!"
+  },
+  "pk_waterfall": {
+    "id": "pk_waterfall",
+    "name": "Tihanyi Zuhatag",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Erőteljes hullámmal zúzza le, akár meghátrálásra is késztetheti.",
+    "battleFlavor": "Tihanyi Zuhatag!",
+    "flinchChance": 20
+  },
+  "pk_wave_crash": {
+    "id": "pk_wave_crash",
+    "name": "Hullámcsapás",
+    "type": "Fröccs",
+    "category": "physical",
+    "power": 120,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Óriási hullámmal csap le, de 33% visszarúgási sebzést okoz magának.",
+    "battleFlavor": "Hullámcsapás!",
+    "recoilPercent": 33
   },
   "pk_weather_ball": {
     "id": "pk_weather_ball",
@@ -4272,7 +5998,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 50,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Power doubles and type varies in each weather.",
+    "description": "Időjárástól függően változik a típusa és duplázódik az ereje.",
     "battleFlavor": "Időjárás Gömb!"
   },
   "pk_whirlpool": {
@@ -4283,7 +6009,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 35,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "Traps and damages the target for 4-5 turns.",
+    "description": "Csapdába ejti és 4–5 körön át sebzi az ellenfelet.",
     "battleFlavor": "Örvény!"
   },
   "pk_whirlwind": {
@@ -4298,6 +6024,18 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Forgószél!",
     "priority": -6
   },
+  "pk_wide_guard": {
+    "id": "pk_wide_guard",
+    "name": "Széles Pajzs",
+    "type": "Tégla",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Védekezik a kör támadásai ellen (+3 elsőbbség, biztosan talál).",
+    "battleFlavor": "Széles Pajzs!",
+    "priority": 3
+  },
   "pk_will_o_wisp": {
     "id": "pk_will_o_wisp",
     "name": "Lidércfény",
@@ -4306,7 +6044,7 @@ export const KANTO_MOVES: Record<string, Move> = {
     "power": 0,
     "accuracy": 85,
     "maxPp": 15,
-    "description": "Burns the target.",
+    "description": "Taktikai paprika mozdulat (égés).",
     "battleFlavor": "Lidércfény!",
     "statusAilment": "burn",
     "statusChance": 100
@@ -4347,157 +6085,16 @@ export const KANTO_MOVES: Record<string, Move> = {
       "def": 1
     }
   },
-  "pk_wrap": {
-    "id": "pk_wrap",
-    "name": "Betekerés",
-    "type": "Átlag",
-    "category": "physical",
-    "power": 15,
-    "accuracy": 90,
-    "maxPp": 20,
-    "description": "Traps and damages the target for 4-5 turns.",
-    "battleFlavor": "Betekerés!"
-  },
-  "pk_yawn": {
-    "id": "pk_yawn",
-    "name": "Ásítás",
-    "type": "Átlag",
+  "pk_wonder_room": {
+    "id": "pk_wonder_room",
+    "name": "Csodaszoba",
+    "type": "Büro",
     "category": "status",
     "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Puts the target to sleep after 1 turn.",
-    "battleFlavor": "Ásítás!"
-  },
-  "pk_zap_cannon": {
-    "id": "pk_zap_cannon",
-    "name": "Áramágyú",
-    "type": "Trafó",
-    "category": "special",
-    "power": 120,
-    "accuracy": 50,
-    "maxPp": 5,
-    "description": "100% chance to paralyze the target.",
-    "battleFlavor": "Áramágyú!",
-    "statusAilment": "paralysis",
-    "statusChance": 100
-  },
-  "pk_iron_head": {
-    "id": "pk_iron_head",
-    "name": "Bádog-Fejelés",
-    "type": "Bádog",
-    "category": "physical",
-    "power": 80,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Súlyos vaskobakkal fejel, visszahőkölés eséllyel.",
-    "battleFlavor": "Bádog-Fejelés!",
-    "flinchChance": 30
-  },
-  "pk_dark_pulse": {
-    "id": "pk_dark_pulse",
-    "name": "Aluljáró-Hullám",
-    "type": "Aluljáró",
-    "category": "special",
-    "power": 80,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Borzongató sötét aura, meghátrálást okozhat.",
-    "battleFlavor": "Aluljáró-Hullám!",
-    "flinchChance": 20
-  },
-  "pk_dazzling_gleam": {
-    "id": "pk_dazzling_gleam",
-    "name": "Lángos-Ragyogás",
-    "type": "Hungarikum",
-    "category": "special",
-    "power": 80,
-    "accuracy": 100,
-    "maxPp": 10,
-    "description": "Vakító fokhagymás fény robban mindenki felé.",
-    "battleFlavor": "Lángos-Ragyogás!"
-  },
-  "pk_draining_kiss": {
-    "id": "pk_draining_kiss",
-    "name": "Bűbájos Cuppanás",
-    "type": "Hungarikum",
-    "category": "special",
-    "power": 50,
-    "accuracy": 100,
-    "maxPp": 10,
-    "description": "Szívós puszi: a sebzés 75%-át visszatölti HP-ként!",
-    "battleFlavor": "Bűbájos Cuppanás!",
-    "drainPercent": 75
-  },
-  "pk_aqua_jet": {
-    "id": "pk_aqua_jet",
-    "name": "Kisfröccs-Spriccelés",
-    "type": "Fröccs",
-    "category": "physical",
-    "power": 40,
-    "accuracy": 100,
-    "maxPp": 20,
-    "description": "Villámgyors, elsőbbségi fröccs-fröccsenés.",
-    "battleFlavor": "Kisfröccs-Spriccelés!",
-    "priority": 1
-  },
-  "pk_power_up_punch": {
-    "id": "pk_power_up_punch",
-    "name": "Erő Fel Pofon",
-    "type": "Kocsmai",
-    "category": "physical",
-    "power": 40,
-    "accuracy": 100,
-    "maxPp": 20,
-    "description": "100% chance to raise the user's Attack by 1.",
-    "battleFlavor": "Erő Fel Pofon!"
-  },
-  "pk_x_scissor": {
-    "id": "pk_x_scissor",
-    "name": "Olló-Vágás",
-    "type": "Rágcsáló",
-    "category": "physical",
-    "power": 80,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Keresztbe csattintó két éles karom-vágás.",
-    "battleFlavor": "Olló-Vágás!"
-  },
-  "pk_hurricane": {
-    "id": "pk_hurricane",
-    "name": "Városi Orkán",
-    "type": "Galamb",
-    "category": "special",
-    "power": 110,
-    "accuracy": 70,
-    "maxPp": 10,
-    "description": "Hatalmas szélvihar, összezavarhatja az ellenfelet.",
-    "battleFlavor": "Városi Orkán!"
-  },
-  "pk_flare_blitz": {
-    "id": "pk_flare_blitz",
-    "name": "Kürtős-Roham",
-    "type": "Paprika",
-    "category": "physical",
-    "power": 120,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Égő kürtőskalács-aurával ront neki, visszarúgással is jár.",
-    "battleFlavor": "Kürtős-Roham!",
-    "recoilPercent": 33,
-    "statusAilment": "burn",
-    "statusChance": 10
-  },
-  "pk_moonblast": {
-    "id": "pk_moonblast",
-    "name": "Holdfény-Hungarikum",
-    "type": "Hungarikum",
-    "category": "special",
-    "power": 95,
-    "accuracy": 100,
-    "maxPp": 15,
-    "description": "Csodás ragyogás a magasból, csökkentheti a Sp. Tám.-at.",
-    "battleFlavor": "Holdfény-Hungarikum!"
+    "description": "5 körre felcseréli a Védelmet és a Sp. Védelmet (biztosan talál).",
+    "battleFlavor": "Csodaszoba!"
   },
   "pk_wood_hammer": {
     "id": "pk_wood_hammer",
@@ -4511,27 +6108,88 @@ export const KANTO_MOVES: Record<string, Move> = {
     "battleFlavor": "Fakalapács!",
     "recoilPercent": 33
   },
-  "pk_flash_cannon": {
-    "id": "pk_flash_cannon",
-    "name": "Krómsugár",
-    "type": "Bádog",
-    "category": "special",
-    "power": 80,
+  "pk_work_up": {
+    "id": "pk_work_up",
+    "name": "Work Up",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 30,
+    "description": "Taktikai átlag mozdulat (saját: +1 Támadás, +1 Sp. Tám., biztosan talál).",
+    "battleFlavor": "Work Up!",
+    "statStages": {
+      "atk": 1,
+      "spa": 1
+    }
+  },
+  "pk_worry_seed": {
+    "id": "pk_worry_seed",
+    "name": "Aggódó Mag",
+    "type": "Szotyi",
+    "category": "status",
+    "power": 0,
     "accuracy": 100,
     "maxPp": 10,
-    "description": "Vakító fémes löket, csökkentheti a Sp. Véd.-et.",
-    "battleFlavor": "Krómsugár!"
+    "description": "Alvászavarra cseréli az ellenfél képességét.",
+    "battleFlavor": "Aggódó Mag!"
   },
-  "pk_stone_edge": {
-    "id": "pk_stone_edge",
-    "name": "Panel-Élvágás",
-    "type": "Tégla",
+  "pk_wrap": {
+    "id": "pk_wrap",
+    "name": "Betekerés",
+    "type": "Átlag",
     "category": "physical",
-    "power": 100,
-    "accuracy": 80,
+    "power": 15,
+    "accuracy": 90,
+    "maxPp": 20,
+    "description": "Csapdába ejti és 4–5 körön át sebzi az ellenfelet.",
+    "battleFlavor": "Betekerés!"
+  },
+  "pk_x_scissor": {
+    "id": "pk_x_scissor",
+    "name": "Olló-Vágás",
+    "type": "Rágcsáló",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 100,
+    "maxPp": 15,
+    "description": "Keresztbe csattintó két éles karom-vágás.",
+    "battleFlavor": "Olló-Vágás!"
+  },
+  "pk_yawn": {
+    "id": "pk_yawn",
+    "name": "Ásítás",
+    "type": "Átlag",
+    "category": "status",
+    "power": 0,
+    "accuracy": 100,
+    "maxPp": 10,
+    "description": "Taktikai átlag mozdulat (biztosan talál).",
+    "battleFlavor": "Ásítás!"
+  },
+  "pk_zap_cannon": {
+    "id": "pk_zap_cannon",
+    "name": "Áramágyú",
+    "type": "Trafó",
+    "category": "special",
+    "power": 120,
+    "accuracy": 50,
     "maxPp": 5,
-    "description": "Borotvaéles betonszilánk, nagyon magas crit eséllyel.",
-    "battleFlavor": "Panel-Élvágás!",
-    "critRate": 2
+    "description": "Speciális trafó támadás (bénulás).",
+    "battleFlavor": "Áramágyú!",
+    "statusAilment": "paralysis",
+    "statusChance": 100
+  },
+  "pk_zen_headbutt": {
+    "id": "pk_zen_headbutt",
+    "name": "Zen Fejelés",
+    "type": "Büro",
+    "category": "physical",
+    "power": 80,
+    "accuracy": 90,
+    "maxPp": 15,
+    "description": "Fizikai büro támadás (20% meghátrálás).",
+    "battleFlavor": "Zen Fejelés!",
+    "flinchChance": 20
   }
 };

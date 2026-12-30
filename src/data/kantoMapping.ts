@@ -1,4 +1,4 @@
-// Restored 1:1 bijection between all 150 Csövimon species IDs and Kanto #1–#150
+// Restored 1:1 bijection between all 151 Csövimon species IDs and Kanto #1–#151
 export const KANTO_TO_CSOVIMON: Record<number, string> = {
   "1": "szotyis_sanyi",
   "2": "kukorica_krisz",
@@ -149,7 +149,8 @@ export const KANTO_TO_CSOVIMON: Record<number, string> = {
   "147": "gyik_gyuri",
   "148": "sarkany_saci",
   "149": "csodaszarvas",
-  "150": "blaha_csaszar"
+  "150": "blaha_csaszar",
+  "151": "foldalatti_mici"
 };
 
 export const CSOVIMON_TO_KANTO: Record<string, number> = {
@@ -302,5 +303,6 @@ export const CSOVIMON_TO_KANTO: Record<string, number> = {
   "gyik_gyuri": 147,
   "sarkany_saci": 148,
   "csodaszarvas": 149,
-  "blaha_csaszar": 150
+  "blaha_csaszar": 150,
+  "foldalatti_mici": 151
 };

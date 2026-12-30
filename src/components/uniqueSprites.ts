@@ -10,7 +10,7 @@ export const STARTER_BOSS_IDS = [
   'nagykorut_nagyura'
 ] as const;
 
-// Non-humanoid Legendary Hungarian Folklore Cryptids (#141–#150)
+// Non-humanoid Legendary Hungarian Folklore Cryptids (#141–#151)
 export const CRYPTID_MONSTER_IDS = [
   'hanyistok',
   'markolab',
@@ -21,7 +21,8 @@ export const CRYPTID_MONSTER_IDS = [
   'bakonyi_vadkan',
   'griffmadar',
   'vasorru_baba',
-  'blaha_csaszar'
+  'blaha_csaszar',
+  'foldalatti_mici'
 ] as const;
 
 const BESPOKE_A_IDS = new Set<string>([...STARTER_BOSS_IDS, ...CRYPTID_MONSTER_IDS]);

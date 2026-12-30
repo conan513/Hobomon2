@@ -84,7 +84,7 @@ function computeRarity(dexNumber: number, isLegendary: boolean, stage: number): 
 
 const BUILT_CREATURES: Record<string, CreatureSpecies> = {};
 
-for (let n = 1; n <= 150; n++) {
+for (let n = 1; n <= 151; n++) {
   const id = KANTO_TO_CSOVIMON[n];
   const kd = KANTO_SPECIES_DATA[id];
   const meta = KANTO_ROSTER_META[id];

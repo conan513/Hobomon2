@@ -202,7 +202,7 @@ export const TmAndMoveLibrary: React.FC<TmAndMoveLibraryProps> = ({ onSelectSpec
                           : `Tanulhatja: ${entry.learners.length} faj`}
                       </button>
                     ) : (
-                      <span className="text-slate-500">Kanto #1–#150 nem tanulja</span>
+                      <span className="text-slate-500">Kanto #1–#151 nem tanulja</span>
                     )}
                   </div>
 

@@ -8,6 +8,7 @@ interface StatHexChartProps {
   boostedStat?: StatKey | null;
   loweredStat?: StatKey | null;
   accentColor?: string;
+  surface?: 'dark' | 'light';
 }
 
 const HEX_AXES: { key: StatKey; label: string; angleDeg: number }[] = [
@@ -30,8 +31,10 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
   size = 196,
   boostedStat = null,
   loweredStat = null,
-  accentColor = '#fbbf24'
+  accentColor = '#fbbf24',
+  surface = 'dark'
 }) => {
+  const isLight = surface === 'light';
   const cx = 125;
   const cy = 106;
   const maxR = 62;
@@ -75,8 +78,22 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
         <polygon
           key={r}
           points={ringPoints(r)}
-          fill={r === 1 ? 'rgba(15, 23, 42, 0.72)' : 'none'}
-          stroke={r === 1 ? 'rgba(148, 163, 184, 0.45)' : 'rgba(148, 163, 184, 0.2)'}
+          fill={
+            r === 1
+              ? isLight
+                ? 'rgba(15, 23, 42, 0.05)'
+                : 'rgba(15, 23, 42, 0.72)'
+              : 'none'
+          }
+          stroke={
+            r === 1
+              ? isLight
+                ? 'rgba(15, 23, 42, 0.28)'
+                : 'rgba(148, 163, 184, 0.45)'
+              : isLight
+              ? 'rgba(15, 23, 42, 0.14)'
+              : 'rgba(148, 163, 184, 0.2)'
+          }
           strokeWidth={r === 1 ? 1.2 : 0.9}
         />
       ))}
@@ -91,7 +108,7 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
             y1={cy}
             x2={x.toFixed(1)}
             y2={y.toFixed(1)}
-            stroke="rgba(148, 163, 184, 0.22)"
+            stroke={isLight ? 'rgba(15, 23, 42, 0.15)' : 'rgba(148, 163, 184, 0.22)'}
             strokeWidth={0.9}
           />
         );
@@ -100,9 +117,9 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
       {/* Filled stat polygon */}
       <polygon
         points={dataPoints}
-        fill="rgba(251, 191, 36, 0.28)"
+        fill={isLight ? 'rgba(217, 119, 6, 0.22)' : 'rgba(251, 191, 36, 0.28)'}
         stroke={accentColor}
-        strokeWidth={2}
+        strokeWidth={isLight ? 2.2 : 2}
         strokeLinejoin="round"
       />
 
@@ -115,13 +132,13 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
           r={3}
           fill={
             boostedStat === d.key
-              ? '#34d399'
+              ? '#059669'
               : loweredStat === d.key
-              ? '#fb7185'
+              ? '#e11d48'
               : accentColor
           }
-          stroke="#0f172a"
-          strokeWidth={1}
+          stroke={isLight ? '#ffffff' : '#0f172a'}
+          strokeWidth={1.1}
         />
       ))}
 
@@ -137,9 +154,15 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
         const dyLabel = d.angleDeg === -90 ? -6 : d.angleDeg === 90 ? 4 : -1;
         const labelColor =
           boostedStat === d.key
-            ? '#6ee7b7'
+            ? isLight
+              ? '#047857'
+              : '#6ee7b7'
             : loweredStat === d.key
-            ? '#fda4af'
+            ? isLight
+              ? '#be123c'
+              : '#fda4af'
+            : isLight
+            ? '#475569'
             : '#cbd5e1';
         return (
           <g key={`lbl-${d.key}`}>
@@ -149,7 +172,7 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
               textAnchor={anchor}
               fill={labelColor}
               fontSize="10.5"
-              fontWeight="600"
+              fontWeight="700"
               fontFamily="system-ui, sans-serif"
             >
               {d.label}
@@ -158,9 +181,9 @@ export const StatHexChart: React.FC<StatHexChartProps> = ({
               x={lx.toFixed(1)}
               y={(ly + dyLabel + 11.5).toFixed(1)}
               textAnchor={anchor}
-              fill="#f8fafc"
+              fill={isLight ? '#0f172a' : '#f8fafc'}
               fontSize="11"
-              fontWeight="700"
+              fontWeight="800"
               fontFamily="ui-monospace, SFMono-Regular, monospace"
             >
               {d.value}

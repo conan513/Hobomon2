@@ -1,20 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, Search, Volume2, VolumeX, X } from 'lucide-react';
 import menuPanelComicBg from '../assets/images/menu_panel_comic_bg_1798421563743.jpg';
 import menuSceneBlaha from '../assets/images/menu_scene_blaha_chaos_1798465116526.jpg';
 import menuSceneKobanya from '../assets/images/menu_scene_kobanya_underworld_1798465117591.jpg';
 import menuSceneOdyssey from '../assets/images/menu_scene_hungary_odyssey_1798465116964.jpg';
-import { CREATURES, STARTER_IDS } from '../data/creatures';
+import { CREATURE_LIST, STARTER_IDS } from '../data/creatures';
+import { STARTER_ONLY_IDS } from '../data/kantoRoutes';
+import { ALL_TYPES, TYPE_META } from '../data/types';
 import { OVERWORLD_BACKDROPS, PANEL_INTRO_BACKDROPS } from '../utils/hdAssets';
 import { soundFx } from '../utils/sound';
 import { formatGameClock } from '../utils/timeOfDay';
 import { preloadImageAssets } from '../utils/zoneCache';
-import { ZoneId } from '../types/game';
+import { CreatureType, ZoneId } from '../types/game';
 import { ANIME_INTRO_ASSET_URLS, AnimeIntroOpening } from './AnimeIntroOpening';
+import { CsovimonTcgCard } from './CsovimonTcgCard';
+import { TcgCardZoomOverlay } from './TcgCardZoomOverlay';
 import { CsovimonComicMark } from './CsovimonLogoIntro';
-import { DetailedStarterSprite } from './DetailedStarters';
 import { MenuLivingCanvas, MenuSceneId } from './MenuLivingCanvas';
-import { DualTypeBadges } from './TypeBadge';
 
 export interface TitleSaveSummary {
   zoneId: ZoneId;
@@ -157,6 +159,10 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
   const [introRunKey, setIntroRunKey] = useState<number>(0);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [focusedStarterId, setFocusedStarterId] = useState<string>(STARTER_IDS[0]);
+  const [zoomedStarterId, setZoomedStarterId] = useState<string | null>(null);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | undefined>(undefined);
+  const [dexSearch, setDexSearch] = useState<string>('');
+  const [dexTypeFilter, setDexTypeFilter] = useState<CreatureType | 'ALL'>('ALL');
   const [menuMounted, setMenuMounted] = useState<boolean>(skipSplash);
   const [cameFromSplash, setCameFromSplash] = useState<boolean>(!skipSplash);
 
@@ -168,13 +174,28 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
 
   const activeChapter = MENU_CHAPTERS[chapterIndex];
 
+  const filteredGalleryCreatures = useMemo(() => {
+    const q = dexSearch.trim().toLowerCase();
+    return CREATURE_LIST.filter((sp) => {
+      if (dexTypeFilter !== 'ALL' && sp.type !== dexTypeFilter && sp.secondaryType !== dexTypeFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        sp.name.toLowerCase().includes(q) ||
+        String(sp.dexNumber).padStart(3, '0').includes(q) ||
+        String(sp.dexNumber).includes(q)
+      );
+    });
+  }, [dexSearch, dexTypeFilter]);
+
   const menuItems = useMemo(() => {
     const list: { id: MenuActionId; label: string }[] = [];
     if (hasSavedGame) {
       list.push({ id: 'continue', label: 'Folytatás' });
     }
     list.push({ id: 'new', label: 'Új játék' });
-    list.push({ id: 'starters', label: 'Kezdő társak' });
+    list.push({ id: 'starters', label: 'Csövimonok' });
     list.push({ id: 'controls', label: 'Irányítás' });
     return list;
   }, [hasSavedGame]);
@@ -332,6 +353,9 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
       if (phase !== 'ready') return;
 
       if (activeModal) {
+        if (activeModal === 'starters' && zoomedStarterId) {
+          return;
+        }
         if (e.key === 'Escape') {
           e.preventDefault();
           soundFx.playSelect();
@@ -848,32 +872,67 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
         </div>
       )}
 
-      {/* Starters showcase modal */}
-      {activeModal === 'starters' && (
+      {/* Csövimonok showcase: all 151 TCG cards on comic-book backdrop */}
+      {activeModal === 'starters' && !zoomedStarterId && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="starters-modal-title"
-          className="fixed inset-0 z-[100] bg-[#0c1117]/86 flex items-center justify-center p-4"
-          onClick={() => setActiveModal(null)}
+          aria-label="Csövimonok"
+          className="fixed inset-0 z-[100] tcg-comic-backdrop overflow-hidden animate-intro-pop flex flex-col"
+          onClick={() => {
+            soundFx.playSelect();
+            setActiveModal(null);
+          }}
         >
+          <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="tcg-comic-rays animate-tcg-comic-rays absolute inset-[-25%]" />
+            <div className="tcg-comic-halftone absolute inset-0" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(12,17,28,0.12)_0%,rgba(7,10,16,0.68)_100%)]" />
+          </div>
+
+          {/* Sticky compact header bar */}
           <div
-            className="w-full max-w-5xl max-h-[88vh] overflow-y-auto bg-[#1b242e] border-[3px] border-[#11151b] animate-menu-modal-in"
-            style={{ boxShadow: '9px 9px 0 #0b0f14' }}
             onClick={(e) => e.stopPropagation()}
+            className="relative z-20 shrink-0 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3"
           >
-            <div className="px-6 sm:px-8 py-4 bg-[#f2e8cf] border-b-[3px] border-[#11151b] flex items-center justify-between gap-4">
-              <div>
-                <h2
-                  id="starters-modal-title"
-                  className="font-comic-display font-extrabold text-2xl sm:text-3xl text-[#141920] leading-tight"
-                >
-                  A három kezdő társ
-                </h2>
-                <p className="mt-0.5 text-xs sm:text-sm text-[#39424b]">
-                  Egyikük a kádból csatlakozik hozzád az első éjszaka után.
-                </p>
+            <div className="flex items-baseline gap-2.5">
+              <h2
+                className="font-comic-display font-extrabold text-[#f5ecd6] tracking-wide"
+                style={{ fontSize: 'clamp(1.35rem, 2.6vw, 1.9rem)', textShadow: '3px 3px 0 #0b0f18' }}
+              >
+                Csövimonok
+              </h2>
+              <span className="font-mono-num font-bold text-[#f5b942] text-sm">
+                {filteredGalleryCreatures.length}/{CREATURE_LIST.length}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={dexSearch}
+                  onChange={(e) => setDexSearch(e.target.value)}
+                  placeholder="Keresés név / #..."
+                  aria-label="Csövimon keresése"
+                  className="pl-8 pr-3 py-1.5 min-h-[38px] w-44 sm:w-52 bg-[#141a25]/92 border-2 border-[#39445a] focus:border-[#f5b942] outline-none text-[#f5ecd6] placeholder:text-slate-400 text-sm font-medium rounded-md"
+                />
               </div>
+
+              <select
+                value={dexTypeFilter}
+                onChange={(e) => setDexTypeFilter(e.target.value as CreatureType | 'ALL')}
+                aria-label="Szűrés típus szerint"
+                className="px-3 py-1.5 min-h-[38px] bg-[#141a25]/92 border-2 border-[#39445a] focus:border-[#f5b942] outline-none text-[#f5ecd6] text-sm font-medium rounded-md cursor-pointer"
+              >
+                <option value="ALL">Összes típus</option>
+                {ALL_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_META[t].label}
+                  </option>
+                ))}
+              </select>
 
               <button
                 type="button"
@@ -882,73 +941,69 @@ export const TitleStarterScreen: React.FC<TitleStarterScreenProps> = ({
                   soundFx.playSelect();
                   setActiveModal(null);
                 }}
-                className="w-12 h-12 flex items-center justify-center bg-[#1b242e] hover:bg-[#b53e32] text-[#f2e8cf] border-[3px] border-[#11151b] transition-colors shrink-0 cursor-pointer"
-                style={{ boxShadow: '3px 3px 0 #11151b' }}
+                className="w-10 h-10 flex items-center justify-center bg-[#141a25]/92 hover:bg-[#f5b942] text-[#f5ecd6] hover:text-[#141920] border-2 border-[#39445a] hover:border-[#141920] rounded-md transition-colors cursor-pointer"
               >
-                <X className="w-6 h-6" />
+                <X className="w-5 h-5" />
               </button>
             </div>
+          </div>
 
-            <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-3 gap-5">
-              {STARTER_IDS.map((id) => {
-                const sp = CREATURES[id];
-                const isFocused = focusedStarterId === id;
+          {/* Scrollable 150-card gallery */}
+          <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-4 sm:px-6 pb-8">
+            <div
+              className="w-full max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {filteredGalleryCreatures.map((sp) => {
+                const isFocused = focusedStarterId === sp.id;
                 return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      soundFx.playMenuMove();
-                      setFocusedStarterId(id);
+                  <div
+                    key={sp.id}
+                    onMouseEnter={() => setFocusedStarterId(sp.id)}
+                    onClick={(e) => {
+                      soundFx.playSelect();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setZoomOrigin({
+                        x: rect.left + rect.width / 2 - window.innerWidth / 2,
+                        y: rect.top + rect.height / 2 - window.innerHeight / 2
+                      });
+                      setFocusedStarterId(sp.id);
+                      setZoomedStarterId(sp.id);
                     }}
-                    className={`p-5 text-left border-[3px] border-[#11151b] flex flex-col gap-3 transition-[transform,background-color] duration-150 cursor-pointer ${
-                      isFocused
-                        ? 'bg-[#2a3745] -translate-y-1'
-                        : 'bg-[#141b23] hover:bg-[#222d39]'
+                    className={`w-full cursor-pointer transition-transform duration-150 ${
+                      isFocused ? '-translate-y-1 scale-[1.03]' : 'hover:-translate-y-0.5'
                     }`}
-                    style={{
-                      boxShadow: isFocused ? '6px 6px 0 #f5b942' : '4px 4px 0 #0d1117'
-                    }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <DualTypeBadges
-                        primary={sp.type}
-                        secondary={sp.secondaryType}
-                        size="xs"
-                      />
-                      <span className="font-mono-num text-xs text-[#c7d0d6]/80">
-                        #{String(sp.dexNumber).padStart(2, '0')}
-                      </span>
-                    </div>
-
-                    <div className="py-2 flex justify-center bg-[#324250]/65 border-[2.5px] border-[#11151b]">
-                      <DetailedStarterSprite
-                        speciesId={sp.id}
-                        size={168}
-                        highlighted={isFocused}
-                        animState={isFocused ? 'happy' : 'idle'}
-                        rimTheme="panel"
-                      />
-                    </div>
-
-                    <div>
-                      <h3 className="font-comic-display font-extrabold text-xl text-[#f5ecd6]">
-                        {sp.name}
-                      </h3>
-                      <div className="text-xs font-semibold text-[#f5b942] mt-0.5">
-                        {sp.title}
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-[#d6dde2] leading-relaxed">
-                      {sp.lore}
-                    </p>
-                  </button>
+                    <CsovimonTcgCard
+                      species={sp}
+                      size="mini"
+                      staticFrame
+                      showFlipControl={false}
+                      selected={isFocused}
+                    />
+                  </div>
                 );
               })}
             </div>
+            {filteredGalleryCreatures.length === 0 && (
+              <div className="text-center text-[#f5ecd6]/80 font-comic-display text-lg py-16">
+                Nincs találat erre a szűrésre.
+              </div>
+            )}
           </div>
         </div>
+      )}
+
+      {activeModal === 'starters' && zoomedStarterId && (
+        <TcgCardZoomOverlay
+          speciesId={zoomedStarterId}
+          originOffset={zoomOrigin}
+          onClose={() => {
+            soundFx.playSelect();
+            setZoomedStarterId(null);
+          }}
+          useStarterArt={STARTER_ONLY_IDS.has(zoomedStarterId)}
+        />
       )}
 
       {/* Controls modal */}

@@ -1232,3 +1232,211 @@
 .animate-parallax-lightning {
   animation: parallax-lightning 11s ease-in-out infinite;
 }
+
+/* ── Csövimon TCG 2-Sided Card & Collector Binder Utilities ── */
+.tcg-perspective {
+  perspective: 1400px;
+}
+
+.tcg-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tcg-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.tcg-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.tcg-face-back {
+  transform: rotateY(180deg);
+}
+
+.tcg-tilt-shell {
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+@keyframes tcg-holo-sweep {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.tcg-holo-overlay {
+  background: linear-gradient(
+    118deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.06) 32%,
+    rgba(253, 224, 71, 0.24) 44%,
+    rgba(56, 189, 248, 0.24) 52%,
+    rgba(244, 114, 182, 0.24) 60%,
+    rgba(255, 255, 255, 0.08) 72%,
+    transparent 88%
+  );
+  background-size: 240% 240%;
+  mix-blend-mode: color-dodge;
+  pointer-events: none;
+}
+
+.tcg-holo-animated {
+  animation: tcg-holo-sweep 6.5s ease-in-out infinite;
+}
+
+.tcg-binder-leather {
+  background-color: #211b17;
+  background-image:
+    radial-gradient(ellipse at 22% 10%, rgba(120, 92, 68, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 82% 92%, rgba(0, 0, 0, 0.42) 0%, transparent 60%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.016) 0px,
+      rgba(255, 255, 255, 0.016) 2px,
+      transparent 2px,
+      transparent 6px
+    );
+}
+
+.tcg-binder-page {
+  background-color: #151a22;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%),
+    repeating-radial-gradient(
+      circle at 0 0,
+      rgba(255, 255, 255, 0.014) 0,
+      rgba(255, 255, 255, 0.014) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+.tcg-pocket-sheen {
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.02) 26%,
+    transparent 48%,
+    rgba(255, 255, 255, 0.04) 78%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes tcg-page-turn-next {
+  0% { opacity: 0.35; transform: perspective(1200px) translateX(18px) rotateY(-4deg); }
+  100% { opacity: 1; transform: perspective(1200px) translateX(0) rotateY(0deg); }
+}
+
+@keyframes tcg-page-turn-prev {
+  0% { opacity: 0.35; transform: perspective(1200px) translateX(-18px) rotateY(4deg); }
+  100% { opacity: 1; transform: perspective(1200px) translateX(0) rotateY(0deg); }
+}
+
+.animate-tcg-page-next {
+  animation: tcg-page-turn-next 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tcg-page-prev {
+  animation: tcg-page-turn-prev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcg-card-inner,
+  .tcg-tilt-shell {
+    transition: none;
+  }
+  .tcg-holo-animated,
+  .animate-tcg-page-next,
+  .animate-tcg-page-prev,
+  .animate-tcg-zoom-in,
+  .animate-tcg-peek-wiggle,
+  .animate-tcg-tut-hand,
+  .animate-tcg-comic-rays {
+    animation: none;
+  }
+}
+
+/* Comic-book backdrop behind TCG cards */
+.tcg-comic-backdrop {
+  background-color: #161d2b;
+  background-image:
+    radial-gradient(circle at 50% 48%, rgba(245, 185, 66, 0.24) 0%, rgba(30, 41, 59, 0.85) 52%, #0b0f18 100%);
+}
+
+.tcg-comic-rays {
+  background-image: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(245, 185, 66, 0.14) 0deg 8deg,
+    transparent 8deg 20deg
+  );
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 86%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 86%);
+}
+
+.tcg-comic-halftone {
+  background-image: radial-gradient(rgba(10, 14, 22, 0.58) 2px, transparent 2.1px);
+  background-size: 13px 13px;
+  mask-image: radial-gradient(circle at 50% 50%, transparent 26%, rgba(0,0,0,0.9) 85%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 26%, rgba(0,0,0,0.9) 85%);
+}
+
+@keyframes tcg-comic-rays-spin {
+  0% { transform: rotate(0deg) scale(1.2); }
+  100% { transform: rotate(360deg) scale(1.2); }
+}
+
+.animate-tcg-comic-rays {
+  animation: tcg-comic-rays-spin 90s linear infinite;
+}
+
+@keyframes tcg-zoom-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--tcg-ox, 0px), var(--tcg-oy, 24px), 0) scale(0.62);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-tcg-zoom-in {
+  animation: tcg-zoom-in 0.42s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+
+@keyframes tcg-peek-wiggle {
+  0%, 100% { transform: rotateY(0deg); }
+  28% { transform: rotateY(-24deg); }
+  58% { transform: rotateY(22deg); }
+  82% { transform: rotateY(-8deg); }
+}
+
+.animate-tcg-peek-wiggle {
+  animation: tcg-peek-wiggle 1.35s cubic-bezier(0.25, 0.9, 0.35, 1) 0.45s 1 both;
+}
+
+@keyframes tcg-tut-hand {
+  0% { opacity: 0; transform: translate3d(-44px, 6px, 0) rotate(-10deg) scale(0.95); }
+  16% { opacity: 1; transform: translate3d(-34px, 0px, 0) rotate(-6deg) scale(0.9); }
+  52% { opacity: 1; transform: translate3d(38px, 0px, 0) rotate(8deg) scale(0.9); }
+  74% { opacity: 1; transform: translate3d(34px, 2px, 0) rotate(6deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(-38px, 6px, 0) rotate(-10deg) scale(0.95); }
+}
+
+.animate-tcg-tut-hand {
+  animation: tcg-tut-hand 2.1s cubic-bezier(0.32, 0.05, 0.28, 1) 0.35s infinite;
+}

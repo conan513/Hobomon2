@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { RotateCw } from 'lucide-react';
 import { CREATURES, STARTER_IDS } from '../data/creatures';
 import {
   getSpeciesLearnset,
@@ -11,9 +12,10 @@ import {
   getTotalStats
 } from '../data/statsAndNatures';
 import { MoveCategory } from '../types/game';
-import { DetailedStarterSprite } from './DetailedStarters';
+import { soundFx } from '../utils/sound';
+import { CsovimonTcgCard } from './CsovimonTcgCard';
 import { StatHexChart } from './StatHexChart';
-import { DualTypeBadges, TypeBadge } from './TypeBadge';
+import { TypeBadge } from './TypeBadge';
 
 interface StarterInspectModalProps {
   speciesId: string;
@@ -41,6 +43,9 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
   onSelectOther
 }) => {
   const sp = CREATURES[speciesId] || CREATURES[STARTER_IDS[0]];
+  const [cardFlipped, setCardFlipped] = useState(false);
+  const [backMode, setBackMode] = useState<'stats' | 'brand'>('stats');
+
   const startMoveIds = getStarterOrWildMovesAtLevel(sp, 5);
   const startMoves = startMoveIds
     .map((id) => MOVES[id])
@@ -92,10 +97,10 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
         aria-modal="true"
         aria-label={`${sp.name} részletes adatai`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-full overflow-y-auto bg-[#0d1320]/98 border-2 border-amber-400 shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-[#f4f1ea] flex flex-col"
+        className="w-full max-w-5xl max-h-full overflow-y-auto bg-[#0d1320]/98 border-2 border-amber-400 shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-[#f4f1ea] flex flex-col"
       >
         {/* Top quick-switch tabs + close button */}
-        <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[#141d2e] border-b border-slate-700/90">
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#141d2e] border-b border-slate-700/90">
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {STARTER_IDS.map((id) => {
               const cand = CREATURES[id];
@@ -104,8 +109,11 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => onSelectOther(id)}
-                  className={`px-2.5 py-1 font-pixel text-sm sm:text-base whitespace-nowrap border transition-colors cursor-pointer ${
+                  onClick={() => {
+                    setCardFlipped(false);
+                    onSelectOther(id);
+                  }}
+                  className={`min-h-[38px] px-3 py-1 font-comic-display font-extrabold text-sm whitespace-nowrap border transition-colors cursor-pointer ${
                     active
                       ? 'bg-amber-400 text-slate-950 border-amber-200'
                       : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:border-amber-400/60 hover:text-white'
@@ -120,88 +128,91 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Bezárás"
-            className="px-2 py-0.5 font-pixel text-base text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-slate-700 cursor-pointer shrink-0"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center font-bold text-base text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-slate-700 cursor-pointer shrink-0"
           >
             ✕
           </button>
         </div>
 
-        {/* Main details grid */}
-        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[225px_1fr] gap-3.5 sm:gap-4">
-          {/* Left column: Sprite, identity, lore & evolution chain */}
-          <div className="flex flex-col gap-2.5">
-            <div
-              className="relative flex items-center justify-center py-2 border border-slate-700/90 overflow-hidden"
-              style={{
-                background:
-                  'radial-gradient(circle at 50% 62%, rgba(251,191,36,0.22) 0%, rgba(15,23,42,0.95) 68%)'
+        {/* Main details grid: Large Interactive 2-Sided TCG Card + Stats/Moves Dossier */}
+        <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5 items-start">
+          {/* Left column: Flippable 2-Sided TCG Card + Flip Controls */}
+          <div className="flex flex-col items-center gap-3">
+            <CsovimonTcgCard
+              species={sp}
+              flipped={cardFlipped}
+              onToggleFlip={() => {
+                soundFx.playSelect();
+                setCardFlipped((f) => !f);
               }}
-            >
-              <DetailedStarterSprite speciesId={sp.id} size={176} highlighted animState="happy" />
+              backMode={backMode}
+              size="large"
+              useStarterArt
+              interactiveTilt
+              selected
+            />
+
+            <div className="w-full max-w-[360px] flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playSelect();
+                  setCardFlipped((f) => !f);
+                }}
+                className="flex-1 min-h-[40px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 bg-amber-400/15 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/50 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>{cardFlipped ? 'Előlap mutatása' : 'Kártya megfordítása'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playSelect();
+                  const nextMode = backMode === 'stats' ? 'brand' : 'stats';
+                  setBackMode(nextMode);
+                  setCardFlipped(true);
+                }}
+                className="min-h-[40px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {backMode === 'stats' ? 'Címer hátlap' : 'Stat hátlap'}
+              </button>
             </div>
-
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="font-pixel text-2xl leading-none text-white">
-                  {sp.name}
-                </h2>
-                <DualTypeBadges
-                  primary={sp.type}
-                  secondary={sp.secondaryType}
-                  size="xs"
-                />
-              </div>
-              <div className="text-xs text-amber-300 mt-1">{sp.title}</div>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-snug">{sp.lore}</p>
-
-            <div className="text-[11px] text-slate-400 border-t border-slate-800 pt-2">
-              <span className="text-slate-500">Kedvenc:</span>{' '}
-              <span className="text-amber-200">{sp.favoriteDrink}</span>
-            </div>
-
-            {evolutionChain.length > 1 && (
-              <div className="bg-slate-950/65 border border-slate-800 p-2">
-                <div className="font-pixel text-xs text-amber-300 mb-1">
-                  Fejlődési lánc
-                </div>
-                <div className="flex flex-col gap-0.5 text-[11px] text-slate-200">
-                  {evolutionChain.map((step, idx) => (
-                    <div key={step.id} className="flex items-center gap-1.5">
-                      <span className="text-slate-500 font-mono-num">
-                        {idx === 0 ? '●' : `↳ Lv.${step.level ?? '?'}`}
-                      </span>
-                      <span className={idx === 0 ? 'text-white' : 'text-slate-300'}>
-                        {step.name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Right column: Base Stats & Moves */}
-          <div className="flex flex-col gap-3">
+          {/* Right column: Base Stats, Moves, Evolution & Lore */}
+          <div className="flex flex-col gap-3.5 min-w-0">
+            <div className="bg-slate-950/65 border border-slate-800 p-3 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                <h2 className="font-comic-display font-extrabold text-2xl text-white leading-tight">
+                  {sp.name}
+                </h2>
+                <span className="text-xs text-amber-300 font-semibold">{sp.title}</span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{sp.lore}</p>
+              <div className="text-xs text-slate-400 pt-1">
+                <span className="text-slate-500">Kedvenc csali:</span>{' '}
+                <span className="text-amber-200 font-semibold">{sp.favoriteDrink}</span>
+              </div>
+            </div>
+
             {/* 6-Stat Pokémon-style Hexagon Chart + Bars */}
-            <div className="bg-slate-950/65 border border-slate-800 p-2.5 sm:p-3">
+            <div className="bg-slate-950/65 border border-slate-800 p-3">
               <div className="flex items-baseline justify-between mb-2">
-                <span className="font-pixel text-base text-amber-300">
+                <span className="font-comic-display font-bold text-sm text-amber-300">
                   Alapértékek (6 stat)
                 </span>
-                <span className="text-[11px] font-mono-num text-slate-400">
-                  BST: <strong className="text-amber-300">{bst}</strong> · Kezdő szint: Lv.5
+                <span className="text-xs font-mono-num text-slate-400">
+                  BST: <strong className="text-amber-300">{bst}</strong> · Lv.5
                 </span>
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-3">
-                <StatHexChart stats={baseStats} maxStat={72} size={184} />
+                <StatHexChart stats={baseStats} maxStat={72} size={160} />
                 <div className="flex-1 w-full flex flex-col gap-1.5">
                   {statRows.map((row) => {
                     const pct = Math.min(100, Math.round((row.value / 72) * 100));
                     return (
                       <div key={row.label} className="flex items-center gap-2">
-                        <span className="w-[46px] text-[11px] text-slate-300 shrink-0 text-right">
+                        <span className="w-12 text-xs text-slate-300 shrink-0 text-right">
                           {row.label}
                         </span>
                         <div className="flex-1 h-2 bg-slate-800 overflow-hidden">
@@ -213,7 +224,7 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
                             }}
                           />
                         </div>
-                        <span className="w-6 text-right font-mono-num text-xs text-white shrink-0">
+                        <span className="w-7 text-right font-mono-num text-xs text-white shrink-0">
                           {row.value}
                         </span>
                       </div>
@@ -225,7 +236,7 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
 
             {/* Starting Moves */}
             <div className="flex flex-col gap-1.5">
-              <div className="font-pixel text-base text-amber-300">
+              <div className="font-comic-display font-bold text-sm text-amber-300">
                 Kezdő képességek (Lv.5)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -233,66 +244,87 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
                   const cat: MoveCategory =
                     move.category ?? (move.power > 0 ? 'physical' : 'status');
                   return (
-                  <div
-                    key={move.id}
-                    className="bg-slate-900/85 border border-slate-700/85 p-2 flex flex-col gap-1"
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-pixel text-base leading-none text-white">
-                        {move.name}
-                      </span>
-                      <TypeBadge type={move.type} size="xs" />
-                    </div>
-                    <div className="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] font-mono-num">
-                      <span className={CATEGORY_COLOR[cat]}>
-                        {CATEGORY_LABEL[cat]}
-                      </span>
-                      <span className="text-slate-300">
-                        Erő: {move.power > 0 ? move.power : '—'}
-                      </span>
-                      <span className="text-slate-300">
-                        Pont.: {move.accuracy}%
-                      </span>
-                      <span className="text-slate-400">PP: {move.maxPp}</span>
-                      {move.priority ? (
-                        <span className="text-emerald-300">
-                          Elsőbbség +{move.priority}
+                    <div
+                      key={move.id}
+                      className="bg-slate-900/85 border border-slate-700/85 p-2.5 flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-comic-display font-bold text-sm leading-none text-white">
+                          {move.name}
                         </span>
-                      ) : null}
+                        <TypeBadge type={move.type} size="xs" />
+                      </div>
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-mono-num">
+                        <span className={CATEGORY_COLOR[cat]}>
+                          {CATEGORY_LABEL[cat]}
+                        </span>
+                        <span className="text-slate-300">
+                          Erő: {move.power > 0 ? move.power : '—'}
+                        </span>
+                        <span className="text-slate-300">
+                          Pont.: {move.accuracy}%
+                        </span>
+                        <span className="text-slate-400">PP: {move.maxPp}</span>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-snug">
+                        {move.description}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-snug">
-                      {move.description}
-                    </p>
-                  </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* Upcoming level-up moves */}
-            {upcomingMoves.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400 bg-slate-950/50 border border-slate-800/80 px-2.5 py-1.5">
-                <span className="font-pixel text-sm text-amber-200 mr-1">
-                  Később tanulja:
-                </span>
-                {upcomingMoves.map((entry, idx) => (
-                  <span key={`${entry.level}-${entry.move.id}`} className="text-slate-200">
-                    <span className="font-mono-num text-amber-300">
-                      Lv.{entry.level}
-                    </span>{' '}
-                    {entry.move.name}
-                    {idx < upcomingMoves.length - 1 ? ' ·' : ''}
-                  </span>
-                ))}
-              </div>
-            )}
+            {/* Evolution Chain & Upcoming */}
+            <div className="flex flex-col sm:flex-row gap-2">
+              {evolutionChain.length > 1 && (
+                <div className="flex-1 bg-slate-950/65 border border-slate-800 px-3 py-2">
+                  <div className="text-xs font-bold text-amber-300 mb-1">
+                    Fejlődési lánc
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-200">
+                    {evolutionChain.map((step, idx) => (
+                      <span key={step.id} className="whitespace-nowrap">
+                        {idx > 0 ? (
+                          <span className="text-slate-400 font-mono-num mr-1">
+                            → Lv.{step.level ?? '?'}
+                          </span>
+                        ) : null}
+                        <span className={idx === 0 ? 'text-white font-bold' : 'text-slate-300'}>
+                          {step.name}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {upcomingMoves.length > 0 && (
+                <div className="flex-1 bg-slate-950/65 border border-slate-800 px-3 py-2">
+                  <div className="text-xs font-bold text-sky-300 mb-1">
+                    Később tanulja
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-200">
+                    {upcomingMoves.map((entry, idx) => (
+                      <span key={`${entry.level}-${entry.move.id}`}>
+                        <span className="font-mono-num text-amber-300">
+                          Lv.{entry.level}
+                        </span>{' '}
+                        {entry.move.name}
+                        {idx < upcomingMoves.length - 1 ? ' ·' : ''}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Bottom Confirmation Bar */}
-        <div className="px-3 sm:px-4 py-3 bg-[#f6f1e4] text-slate-900 border-t-2 border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="px-4 py-3 bg-[#f6f1e4] text-slate-900 border-t-2 border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
-            <div className="font-pixel text-xl leading-tight text-red-800">
+            <div className="font-comic-display font-extrabold text-lg leading-tight text-red-800">
               Biztosan őt választod: {sp.name}?
             </div>
             <div className="text-xs text-slate-700">
@@ -303,14 +335,14 @@ export const StarterInspectModal: React.FC<StarterInspectModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-900 font-pixel text-base border border-slate-500 transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[42px] px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-900 font-comic-display font-bold text-sm border border-slate-500 transition-colors whitespace-nowrap cursor-pointer"
             >
               ◀ Mégse
             </button>
             <button
               type="button"
               onClick={() => onConfirm(sp.id)}
-              className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-pixel text-base border border-slate-950 shadow-[2px_2px_0_#0f172a] transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[42px] px-5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-comic-display font-extrabold text-sm border border-slate-950 shadow-[2px_2px_0_#0f172a] transition-colors whitespace-nowrap cursor-pointer"
             >
               Igen, őt választom! ▶
             </button>

@@ -906,5 +906,11 @@ export const KANTO_ROSTER_META: Record<string, RosterMetaEntry> = {
     "title": "A Legfőbb Főbürokrata",
     "lore": "Az M2 aluljáró mélyén megalkotott tökéletes bürokrata-kriptid. Egyetlen gondolatával átírja a valóságot és a törvényt.",
     "favoriteDrink": "Végtelen Pecsétes Aszú"
+  },
+  "foldalatti_mici": {
+    "name": "Földalatti Mici",
+    "title": "A 151. Titkos Legenda",
+    "lore": "A millenniumi kisföldalatti elfelejtett vakvágányain lebegő, játékos és rejtélyes kriptid. A legenda szerint mind a 151 Csövimon ősi erejét hordozza, és bármilyen mozdulatot képes elsajátítani.",
+    "favoriteDrink": "Sárga Vonalas Szörp"
   }
 };

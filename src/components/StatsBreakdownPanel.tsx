@@ -61,8 +61,8 @@ export const BaseStatsTable: React.FC<BaseStatsTableProps> = ({
         {STAT_KEYS.map((key) => {
           const val = base[key];
           const { min, max } = getStatMinMaxAt100(val, key === 'hp', species.fixedOneHp);
-          const maxBarRef = Math.max(160, ...STAT_KEYS.map((k) => base[k]));
-          const barPct = Math.min(100, Math.max(8, Math.round((val / maxBarRef) * 100)));
+          const maxBarRef = 255;
+          const barPct = Math.min(100, Math.max(3, Math.round((val / maxBarRef) * 100)));
           const barColor = getStatBarColor(val, 160);
 
           return (
